@@ -7,6 +7,7 @@ extends Node
 
 const PlayerScript := preload("res://scripts/player.gd")
 const MapScript := preload("res://scripts/desert_greybox.gd")
+const MenuScript := preload("res://scripts/ui/menu.gd")
 
 var menu: Control
 var name_edit: LineEdit
@@ -51,11 +52,15 @@ func _handle_cmdline() -> void:
 
 func _on_host() -> void:
 	Net.local_name = _player_name()
+	menu.show_loading("BUILDING THE ARENA…", 0.3)
+	await get_tree().process_frame  # let the loading screen draw before the map builds
+	await get_tree().process_frame
 	var err := Net.host()
 	if err != OK:
-		status.text = "Could not host (error %d). Is another copy already hosting?" % err
+		menu.show_title("Could not host (error %d). Is another copy already hosting?" % err)
 		return
 	_start_world()
+	menu.set_loading_progress(1.0)
 	spawner.spawn({"id": 1, "pos": pick_spawn_point()})
 	print("Hosting on port %d" % Net.PORT)
 
@@ -67,11 +72,11 @@ func _on_join() -> void:
 		addr = "127.0.0.1"
 	var err := Net.join(addr)
 	if err != OK:
-		status.text = "Could not start connecting (error %d)." % err
+		menu.show_title("Could not start connecting (error %d)." % err)
 		return
+	menu.show_loading("CONNECTING TO %s…" % addr, 0.4)
 	_start_world()
 	_set_buttons(false)
-	status.text = "Connecting to %s..." % addr
 	print("Joining %s" % addr)
 
 
@@ -147,7 +152,7 @@ func leave_match(message: String) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_set_buttons(true)
 	menu.show()
-	status.text = message
+	menu.show_title(message)
 
 
 func _take_shots(folder: String) -> void:
@@ -178,58 +183,11 @@ func _player_name() -> String:
 
 
 func _build_menu() -> void:
-	menu = PanelContainer.new()
-	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.12, 0.09, 0.07)
-	menu.add_theme_stylebox_override("panel", bg)
+	menu = MenuScript.new()
 	add_child(menu)
-	var center := CenterContainer.new()
-	menu.add_child(center)
-	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(420, 0)
-	box.add_theme_constant_override("separation", 10)
-	center.add_child(box)
-
-	var title := Label.new()
-	title.text = "BULLETMAN"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 48)
-	title.add_theme_color_override("font_color", Color(0.95, 0.75, 0.45))
-	box.add_child(title)
-	var sub := Label.new()
-	sub.text = "Prototype: Desert grey-box, deathmatch"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(sub)
-
-	name_edit = LineEdit.new()
-	name_edit.placeholder_text = "Your name"
-	name_edit.max_length = 16
-	box.add_child(name_edit)
-
-	var host := Button.new()
-	host.text = "Host a match"
-	host.pressed.connect(_on_host)
-	box.add_child(host)
-	buttons.append(host)
-
-	addr_edit = LineEdit.new()
-	addr_edit.placeholder_text = "Host's address (Tailscale IP, e.g. 100.101.102.103)"
-	box.add_child(addr_edit)
-
-	var join := Button.new()
-	join.text = "Join a match"
-	join.pressed.connect(_on_join)
-	box.add_child(join)
-	buttons.append(join)
-
-	status = Label.new()
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD
-	status.add_theme_color_override("font_color", Color(1, 0.6, 0.5))
-	box.add_child(status)
-
-	var help := Label.new()
-	help.text = "WASD or arrow keys move · Space jump · Shift sprint · Mouse aim and fire · Hold right mouse to zoom\nQ swap weapon · R reload · V or F melee · G grenade · E pick up\nEsc pause · Up to 4 players · First to %d kills" % Net.KILLS_TO_WIN
-	help.add_theme_font_size_override("font_size", 14)
-	help.add_theme_color_override("font_color", Color(0.75, 0.7, 0.65))
-	box.add_child(help)
+	name_edit = menu.name_edit
+	addr_edit = menu.addr_edit
+	status = menu.status
+	buttons = menu.buttons
+	menu.host_pressed.connect(_on_host)
+	menu.join_pressed.connect(_on_join)
