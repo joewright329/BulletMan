@@ -1,0 +1,329 @@
+extends "res://scripts/art/map_kit.gd"
+## Underground mine: "Deep Shaft". A sunken cavern with a timber scaffold tower
+## in the middle, a rail tunnel looping all the way round it under a rock
+## gallery, and four side chambers off the tunnel (crystal cave, dynamite
+## store, lift shaft, flooded sump).
+## Identity: two stacked rings. Down low, tight tunnels and the pit; up top, a
+## gallery that looks down into the cavern with bridges out to the tower.
+## Twist (movement never changes): a runaway ore cart. Every ~35 s a bell
+## rings and the cart thunders round the rail loop for 16 s. Anyone it hits
+## takes a huge hit, so crossing the tunnel becomes a gamble.
+
+const Loadout := preload("res://scripts/loadout.gd")
+
+const C := 13.0      # cavern half size (inner wall of the tunnel)
+const R := 17.0      # tunnel outer wall
+const E := 25.0      # chambers reach out to here
+const GY := 4.5      # gallery floor (top of the tunnel roof)
+const TOP := 10.0    # cave ceiling
+const LOOP := 15.0   # rail loop runs on this square
+const CART_HIT := 150.0
+
+const BOT_ROUTES := {
+	"cavern": [Vector3(-8, 0, -8), Vector3(8, 0, 8)],
+	"north ramp": [Vector3(11.5, 0, -11.8), Vector3(4, GY, -11.8), Vector3(0, GY, -15)],
+	"south ramp": [Vector3(-11.5, 0, 11.8), Vector3(-4, GY, 11.8), Vector3(0, GY, 15)],
+	"tower": [Vector3(15, GY, 0), Vector3(2, GY, 0), Vector3(-15, GY, 0)],
+	"tunnel": [Vector3(-15, 0, -15), Vector3(15, 0, -15), Vector3(15, 0, 15), Vector3(-15, 0, 15)],
+	"crystal cave": [Vector3(0, 0, -12), Vector3(0, 0, -22)],
+	"dynamite store": [Vector3(0, 0, 12), Vector3(0, 0, 22)],
+	"lift": [Vector3(12, 0, 0), Vector3(22, 0, 0)],
+	"sump": [Vector3(-12, 0, 0), Vector3(-22, 0, 0)],
+}
+
+var look_views := [
+	[Vector3(-10, 1.7, 10), Vector3(4, 4, -6)],           # cavern floor up at the tower
+	[Vector3(-15, GY + 1.7, -15), Vector3(4, 2, 4)],       # from the gallery corner
+	[Vector3(-15, 1.7, -14), Vector3(15, 1.2, -15)],       # down the rail tunnel
+	[Vector3(0, 1.7, -14), Vector3(0, 1.5, -24)],          # into the crystal cave
+	[Vector3(0, GY + 1.7, 0), Vector3(15, GY, 0)],         # from the tower along a bridge
+	[Vector3(-11, 1.7, -14.2), Vector3(-15, 1, -15)],         # tunnel (the cart shows when it runs)
+]
+
+var rock: Material
+var rock_dark: Material
+var timber: Material
+var plank: Material
+var iron: Material
+var crystal: StandardMaterial3D
+var cart: Node3D
+var bells: Array[OmniLight3D] = []
+var _hit := {}
+var env: Environment
+
+
+func _ready() -> void:
+	rock = PT.material(PT.plaster([Color("4a3e32"), Color("54463a"), Color("5e4e40")], Color("2a2218"), 101), 2.5)
+	rock_dark = PT.material(PT.plaster([Color("2e2620"), Color("362c24"), Color("3e3228")], Color("1a1410"), 102), 3.0)
+	timber = PT.material(PT.planks([Color("5a4028"), Color("64482e"), Color("6e5034")], Color("2a1e12"), 103), 1.5)
+	plank = PT.material(PT.planks([Color("7a5a38"), Color("84623e"), Color("8e6a44")], Color("3a2a1a"), 104), 1.2)
+	iron = PT.material(PT.metal([Color("3a3836"), Color("42403e"), Color("4a4846")], Color("6a3a1e"), 105), 1.0)
+	crystal = glow(Color(0.3, 0.7, 1.0), 2.5)
+	_environment()
+	_shell()
+	_tower()
+	_chambers()
+	_rails()
+	_cart()
+	_pickups()
+	_spawns()
+	phases = [["quiet", 16.0], ["bell", 3.0], ["run", 16.0]]
+	start_phases()
+
+
+# ---------------------------------------------------------------- look
+
+func _environment() -> void:
+	env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.02, 0.015, 0.01)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.9, 0.75, 0.6)
+	env.ambient_light_energy = 0.4
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.18, 0.13, 0.09)
+	env.fog_density = 0.012
+	env.glow_enabled = true
+	env.glow_intensity = 0.8
+	env.ssao_enabled = true
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+
+func _lantern(parent: Node3D, pos: Vector3, energy := 1.4, range_ := 9.0) -> void:
+	energy *= 1.6
+	range_ *= 1.3
+	box(parent, pos, Vector3(0.25, 0.35, 0.25), glow(Color(1.0, 0.7, 0.3), 3.0), false)
+	lamp(parent, pos + Vector3(0, -0.2, 0), Color(1.0, 0.72, 0.4), energy, range_)
+
+
+func _shell() -> void:
+	box(self, Vector3(0, -0.5, 0), Vector3(E * 2 + 2, 1, E * 2 + 2), rock_dark)
+	box(self, Vector3(0, TOP + 0.5, 0), Vector3(E * 2 + 2, 1, E * 2 + 2), rock_dark)
+	# tunnel inner walls = cavern walls (4 m tall, door in the middle of each side)
+	for s in [-1.0, 1.0]:
+		wall(self, Vector3(-C, 0, s * C), Vector3(C, 0, s * C), 4.0, 0.6, rock, 4.0, 3.5)
+		wall(self, Vector3(s * C, 0, -C), Vector3(s * C, 0, C), 4.0, 0.6, rock, 4.0, 3.5)
+	# tunnel outer walls, full height (they're also the gallery's back wall)
+	for s in [-1.0, 1.0]:
+		wall(self, Vector3(-R, 0, s * R), Vector3(R, 0, s * R), TOP, 0.8, rock, 4.0, 3.5)
+		wall(self, Vector3(s * R, 0, -R), Vector3(s * R, 0, R), TOP, 0.8, rock, 4.0, 3.5)
+	# tunnel roof = gallery floor
+	for s in [-1.0, 1.0]:
+		box(self, Vector3(0, GY - 0.25, s * (R + C) / 2.0), Vector3(R * 2, 0.5, R - C), rock)
+		box(self, Vector3(s * (R + C) / 2.0, GY - 0.25, 0), Vector3(R - C, 0.5, C * 2), rock)
+	# cavern ramps up to the gallery, in opposite corners
+	wedge(self, Vector3(C - 1.0, 0, -C + 1.2), Vector3(4.0, GY, -C + 1.2), 2.2, plank)
+	wedge(self, Vector3(-C + 1.0, 0, C - 1.2), Vector3(-4.0, GY, C - 1.2), 2.2, plank)
+	# timber props in the tunnel and lanterns
+	for s in [-1.0, 1.0]:
+		for t in [-9.0, 9.0]:
+			for p in [Vector3(t, 0, s * LOOP), Vector3(s * LOOP, 0, t)]:
+				for o in [-1.85, 1.85]:
+					var off := Vector3(0, 0, o) if absf(p.z) == LOOP else Vector3(o, 0, 0)
+					box(self, p + off + Vector3(0, 2.0, 0), Vector3(0.3, 4.0, 0.3), timber, false)
+				box(self, p + Vector3(0, 3.85, 0), Vector3(0.3 if absf(p.z) == LOOP else 4.0, 0.3, 4.0 if absf(p.z) == LOOP else 0.3), timber, false)
+				_lantern(self, p + Vector3(0, 3.4, 0), 1.0, 8.0)
+	# gallery: rock pillars and ore piles for cover, lanterns on the back wall
+	for p in [Vector3(-8, GY, -15), Vector3(8, GY, 15), Vector3(15, GY, -8), Vector3(-15, GY, 8)]:
+		box(self, p + Vector3(0, 0.6, 0), Vector3(1.6, 1.2, 1.4), rock)
+	for p in [Vector3(-15, GY, -15), Vector3(15, GY, 15)]:
+		box(self, p + Vector3(0, 2.75, 0), Vector3(1.4, 5.5, 1.4), rock)
+	for p in [Vector3(0, GY + 3, -R + 0.6), Vector3(0, GY + 3, R - 0.6), Vector3(R - 0.6, GY + 3, 0), Vector3(-R + 0.6, GY + 3, 0)]:
+		_lantern(self, p, 1.6, 12.0)
+	# low lip around the pit edge, broken where the ramps and bridges arrive
+	for s in [-1.0, 1.0]:
+		box(self, Vector3(4.5 * s, GY + 0.2, s * C), Vector3(17.0, 0.4, 0.5), rock)
+		box(self, Vector3(s * C, GY + 0.2, -7.5), Vector3(0.5, 0.4, 11.0), rock)
+		box(self, Vector3(s * C, GY + 0.2, 7.5), Vector3(0.5, 0.4, 11.0), rock)
+
+
+func _tower() -> void:
+	var h := holder("Tower", Vector3.ZERO)
+	for px in [-2.0, 2.0]:
+		for pz in [-2.0, 2.0]:
+			box(h, Vector3(px, (GY + 3.0) / 2.0, pz), Vector3(0.4, GY + 3.0, 0.4), timber)
+	box(h, Vector3(0, GY - 0.15, 0), Vector3(4.8, 0.3, 4.8), plank)
+	box(h, Vector3(0, GY + 3.1, 0), Vector3(4.8, 0.2, 4.8), timber, false)
+	# cross braces (looks only)
+	for z in [-2.0, 2.0]:
+		var b := box(h, Vector3(0, GY / 2.0, z), Vector3(5.6, 0.2, 0.2), timber, false)
+		b.rotation.z = 0.7
+	# bridges out to the gallery, east and west
+	for s in [-1.0, 1.0]:
+		box(h, Vector3(s * (2.4 + C) / 2.0, GY - 0.15, 0), Vector3(C - 2.4, 0.3, 2.0), plank)
+	# winch and a crate on the platform (cover)
+	box(h, Vector3(1.2, GY + 0.5, -1.2), Vector3(1.2, 1.0, 1.0), iron)
+	box(h, Vector3(-1.4, GY + 0.4, 1.4), Vector3(0.9, 0.8, 0.9), plank)
+	_lantern(h, Vector3(0, GY + 2.6, 0), 1.8, 14.0)
+	# ore piles and carts parked on the cavern floor
+	for p in [Vector3(-7, 0, -6), Vector3(7, 0, 6), Vector3(-6, 0, 7), Vector3(6, 0, -7)]:
+		box(h, p + Vector3(0, 0.55, 0), Vector3(1.8, 1.1, 1.4), rock)
+	_lantern(h, Vector3(-9, 2.5, -9), 1.0, 8.0)
+	_lantern(h, Vector3(9, 2.5, 9), 1.0, 8.0)
+
+
+func _chambers() -> void:
+	# yaw so each chamber's local -z points outward from the tunnel door
+	var defs := [["Crystal", Vector3(0, 0, -R), 0.0], ["Dynamite", Vector3(0, 0, R), 180.0],
+			["Lift", Vector3(R, 0, 0), -90.0], ["Sump", Vector3(-R, 0, 0), 90.0]]
+	for d in defs:
+		var h := holder(d[0], d[1], d[2])
+		var depth := E - R
+		wall(h, Vector3(-5, 0, -depth), Vector3(5, 0, -depth), 4.0, 0.6, rock)
+		wall(h, Vector3(-5, 0, 0), Vector3(-5, 0, -depth), 4.0, 0.6, rock)
+		wall(h, Vector3(5, 0, 0), Vector3(5, 0, -depth), 4.0, 0.6, rock)
+		box(h, Vector3(0, 4.25, -depth / 2.0), Vector3(10.6, 0.5, depth), rock)
+		match d[0]:
+			"Crystal":
+				for p in [Vector3(-3.5, 0, -6), Vector3(3.2, 0, -3), Vector3(-2.5, 0, -2), Vector3(2, 0, -7)]:
+					var c := box(h, p + Vector3(0, 0.9, 0), Vector3(0.6, 1.8, 0.6), crystal)
+					c.rotation = Vector3(0.3, 0.6, -0.2)
+				lamp(h, Vector3(0, 2.5, -4), Color(0.4, 0.7, 1.0), 2.0, 9.0)
+			"Dynamite":
+				var crate := PT.material(PT.planks([Color("8a3a22"), Color("943e24")], Color("3a1a10"), 106), 1.0)
+				for p in [Vector3(-3, 0, -6.5), Vector3(-1.5, 0, -6.5), Vector3(3, 0, -3), Vector3(2.5, 0, -6)]:
+					box(h, p + Vector3(0, 0.5, 0), Vector3(1.2, 1.0, 1.0), crate)
+				box(h, Vector3(0, 2.6, -7.6), Vector3(3, 0.4, 0.1), PT.material(PT.hazard(), 1.0), false)
+				_lantern(h, Vector3(0, 3.4, -4), 1.2, 8.0)
+			"Lift":
+				# the lift cage and a shaft of daylight from far above
+				for p in [Vector3(-1.6, 0, -5.4), Vector3(1.6, 0, -5.4), Vector3(-1.6, 0, -2.2), Vector3(1.6, 0, -2.2)]:
+					box(h, p + Vector3(0, 1.8, 0), Vector3(0.15, 3.6, 0.15), iron)
+				box(h, Vector3(0, 0.1, -3.8), Vector3(3.4, 0.2, 3.4), iron)
+				var shaft := SpotLight3D.new()
+				shaft.position = Vector3(0, 3.9, -3.8)
+				shaft.rotation_degrees.x = -90
+				shaft.light_color = Color(0.9, 0.95, 1.0)
+				shaft.light_energy = 3.0
+				shaft.spot_range = 6.0
+				shaft.spot_angle = 30.0
+				h.add_child(shaft)
+				box(h, Vector3(3.6, 0.6, -6.6), Vector3(1.4, 1.2, 1.4), plank)
+			"Sump":
+				var water := StandardMaterial3D.new()
+				water.albedo_color = Color(0.12, 0.2, 0.18, 0.8)
+				water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				water.roughness = 0.05
+				box(h, Vector3(0, 0.03, -4.5), Vector3(9.2, 0.04, 6.5), water, false)
+				box(h, Vector3(-2.5, 0.5, -5), Vector3(1.6, 1.0, 1.2), iron)  # a sunken pump
+				box(h, Vector3(3, 0.4, -2.5), Vector3(1.2, 0.8, 1.2), rock)
+				_lantern(h, Vector3(0, 3.4, -4), 1.0, 8.0)
+
+
+# ---------------------------------------------------------------- runaway cart twist
+
+func _loop_point(t: float) -> Vector3:
+	# t in 0..1 runs once round the square loop, clockwise from the north-west corner
+	var side := LOOP * 2.0
+	var d := fposmod(t, 1.0) * side * 4.0
+	if d < side:
+		return Vector3(-LOOP + d, 0, -LOOP)
+	d -= side
+	if d < side:
+		return Vector3(LOOP, 0, -LOOP + d)
+	d -= side
+	if d < side:
+		return Vector3(LOOP - d, 0, LOOP)
+	d -= side
+	return Vector3(-LOOP, 0, LOOP - d)
+
+
+func _rails() -> void:
+	for i in 4:
+		var a := _loop_point(i / 4.0)
+		var b := _loop_point((i + 1) / 4.0 - 0.0001)
+		var mid := (a + b) / 2.0
+		var along_x := absf(b.x - a.x) > absf(b.z - a.z)
+		var length := LOOP * 2.0 + 1.0
+		for o in [-0.6, 0.6]:
+			var size := Vector3(length, 0.12, 0.1) if along_x else Vector3(0.1, 0.12, length)
+			var off := Vector3(0, 0.06, o) if along_x else Vector3(o, 0.06, 0)
+			box(self, mid + off, size, iron, false)
+		for k in 15:
+			var p := a.lerp(b, (k + 0.5) / 15.0)
+			box(self, p + Vector3(0, 0.03, 0), Vector3(0.35, 0.06, 1.8) if along_x else Vector3(1.8, 0.06, 0.35), timber, false)
+
+
+func _cart() -> void:
+	cart = Node3D.new()
+	cart.name = "Cart"
+	add_child(cart)
+	box(cart, Vector3(0, 0.9, 0), Vector3(1.5, 1.1, 2.4), iron, false)
+	box(cart, Vector3(0, 1.5, 0), Vector3(1.3, 0.3, 2.1), rock, false)  # ore heap
+	for x in [-0.6, 0.6]:
+		for z in [-0.8, 0.8]:
+			box(cart, Vector3(x, 0.3, z), Vector3(0.2, 0.5, 0.5), rock_dark, false)
+	box(cart, Vector3(0, 1.0, -1.25), Vector3(0.3, 0.3, 0.1), glow(Color(1.0, 0.85, 0.5), 4.0), false)
+	var head := SpotLight3D.new()
+	head.position = Vector3(0, 1.0, -1.3)
+	head.light_color = Color(1.0, 0.85, 0.5)
+	head.light_energy = 3.0
+	head.spot_range = 14.0
+	head.spot_angle = 35.0
+	cart.add_child(head)
+	cart.position = _loop_point(0.0)
+	cart.rotation.y = -PI / 2.0
+	for p in [Vector3(-C, 3.2, -C), Vector3(C, 3.2, C)]:
+		var b := lamp(self, p, Color(1.0, 0.3, 0.1), 0.0, 20.0)
+		bells.append(b)
+
+
+func _on_phase(state: String, frac: float, _delta: float) -> void:
+	var flash := state in ["bell", "run"] and fmod(Time.get_ticks_msec() / 1000.0, 0.6) < 0.3
+	for b in bells:
+		b.light_energy = 2.5 if flash else 0.0
+	if state != "run":
+		cart.position = _loop_point(0.0)
+		cart.rotation.y = -PI / 2.0
+		_hit.clear()
+		return
+	# ease in and out a little, one full lap
+	var t := frac * frac * (3.0 - 2.0 * frac)
+	var p := _loop_point(t)
+	var ahead := _loop_point(t + 0.002)
+	cart.position = p
+	if ahead.distance_to(p) > 0.001:
+		cart.look_at(ahead + Vector3(0, 0, 0), Vector3.UP)
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		_run_over(p)
+
+
+## Host only: the cart hits anyone in its way once per run.
+func _run_over(at: Vector3) -> void:
+	for pl in get_tree().get_nodes_in_group("players"):
+		if not (pl is Node3D) or not pl.get("alive"):
+			continue
+		var pos: Vector3 = pl.global_position
+		if pos.y < 2.0 and Vector2(pos.x - at.x, pos.z - at.z).length() < 1.6 and not _hit.has(pl):
+			_hit[pl] = true
+			pl.server_take_damage(CART_HIT, pl.peer_id, {"w": "fall"})
+
+
+# ---------------------------------------------------------------- pickups and spawns
+
+func _pickups() -> void:
+	Loadout.place(self, [
+		["TowerPower", "power", "any", Vector3(0, GY, 0)],
+		["CrystalPower", "power", "close", Vector3(0, 0, -R - 6)],
+		["GalleryN", "standard", "long", Vector3(8, GY, -15)],
+		["GallerySouth", "standard", "long", Vector3(-8, GY, 15)],
+		["Dynamite", "heavy", "close", Vector3(0, 0, R + 5)],
+		["Lift", "heavy", "close", Vector3(R + 4, 0, 0)],
+		["Sump", "standard", "close", Vector3(-R - 5, 0, 2)],
+		["Cavern", "standard", "any", Vector3(-9, 0, 0)],
+	], [
+		["Overshield", "any", Vector3(15, GY, 12)],
+		["Camo", "camo", Vector3(-R - 6, 0, -3)],
+		["SpeedBoost", "any", Vector3(15, 0, 0)],
+		["DamageBoost", "any", Vector3(-15, GY, -12)],
+		["Grenades", "nade", Vector3(9, 0, 0)],
+	])
+
+
+func _spawns() -> void:
+	for p in [Vector3(0, 0.2, -R - 5), Vector3(0, 0.2, R + 6), Vector3(R + 6, 0.2, 2), Vector3(-R - 5, 0.2, -2),
+			Vector3(-9, 0.2, -9), Vector3(9, 0.2, 9), Vector3(-15, GY + 0.2, 0), Vector3(15, GY + 0.2, 0)]:
+		spawn(p)
