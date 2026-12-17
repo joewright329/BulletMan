@@ -15,16 +15,19 @@ def hard_kick(vel=1.0):
     return np.tanh((body + click) * 3.0) * vel * 0.9
 
 
-def hard_snare(vel=1.0, tone=210):
-    n = int(0.3 * SR)
+def hard_snare(vel=1.0, tone=185):
+    """Dry, fat snare: strong low body, darker noise, short tail (not tinny)."""
+    n = int(0.22 * SR)
     t = np.arange(n) / SR
-    noise = bandpass(np.random.default_rng(3).normal(0, 1, n), 900, 10000)
-    crack = noise * np.exp(-t * 45)
-    tail = noise * np.exp(-t * 12) * 0.5
-    body = np.sin(2 * np.pi * np.cumsum(tone + 80 * np.exp(-t * 40)) / SR) * np.exp(-t * 22)
-    cl = np.zeros(n); c = clap(1.0); cl[:len(c)] = c
-    x = crack + tail + body * 1.1 + cl * 0.8
-    return np.tanh(x * 2.5) * vel * 0.75
+    noise = lowpass(bandpass(np.random.default_rng(3).normal(0, 1, n), 300, 6000), 5000)
+    crack = noise * np.exp(-t * 40)
+    tail = noise * np.exp(-t * 28) * 0.35
+    pitch = tone + 90 * np.exp(-t * 45)
+    body = np.sin(2 * np.pi * np.cumsum(pitch) / SR) * np.exp(-t * 16)
+    body2 = np.sin(2 * np.pi * np.cumsum(pitch * 1.78) / SR) * np.exp(-t * 26) * 0.4
+    cl = np.zeros(n); c = lowpass(clap(1.0), 4000); cl[:len(c)] = c[:n]
+    x = crack * 0.8 + tail + body * 1.6 + body2 + cl * 0.35
+    return np.tanh(x * 2.2) * vel * 0.8
 
 
 def ghost(vel=1.0):
@@ -57,7 +60,7 @@ def break_track(song, plan, gain=1.25):
                 if ch in 'xX':
                     song.place(buf, sound(1.0 if ch == 'X' else 0.6), bar * 16 + k)
     buf = np.tanh(buf * 1.8) / 1.8 * 1.3  # drum-bus saturation: thicker, harder hits
-    song.add(buf, gain=gain, send=0.08)
+    song.add(buf, gain=gain, send=0.0)  # drums stay dry
     # ride cymbal over full sections for that rolling jungle shimmer
     rb = song.new_track()
     for bar, name in plan:
