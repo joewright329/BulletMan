@@ -634,3 +634,59 @@ static func _pan(g: Node3D) -> void:
 	_cyl(g, 0.136, 0.136, 0.004, Vector3(0, 0.067, -0.33), dark, Vector3.ZERO, 16)           # cooking face
 	_box(g, Vector3(0.02, 0.012, 0.03), Vector3(0, 0.035, -0.195), dark)                     # rivet plate
 	_muzzle(g, Vector3(0, 0.07, -0.33))
+
+
+# ---------------------------------------------------------------- throwables
+
+## Grenade or mine model, centred on the origin (fits a 0.12 collision sphere;
+## mines are flat discs lying on Y). kind: frag, sticky, prox, remote.
+static func build_grenade(kind: String) -> Node3D:
+	var g := Node3D.new()
+	g.name = "Nade_" + kind
+	match kind:
+		"sticky": _sticky(g)
+		"prox": _prox(g)
+		"remote": _remote(g)
+		_: _frag(g)
+	return g
+
+
+static func _frag(g: Node3D) -> void:
+	var o := _olive()
+	var s := _steel()
+	_ball(g, 0.1, Vector3(0, -0.01, 0), o, Vector3(1.0, 1.15, 1.0))                   # body
+	for y in [-0.06, -0.01, 0.04]:                                                     # grip rings
+		_cyl(g, 0.098 if y != -0.01 else 0.104, 0.098 if y != -0.01 else 0.104, 0.012, Vector3(0, y, 0), _mat("fragring", Color("30361e"), Color("2a2f1a")), Vector3.ZERO, 10)
+	_cyl(g, 0.03, 0.035, 0.05, Vector3(0, 0.11, 0), s, Vector3.ZERO, 8)                # fuze
+	_rod(g, Vector3(0.03, 0.13, 0), Vector3(0.07, 0.04, 0), 0.016, s)                 # spoon
+	_cyl(g, 0.026, 0.026, 0.005, Vector3(-0.05, 0.12, 0), _brass(), Vector3(0, 0, 90), 10)  # pull ring
+
+
+static func _sticky(g: Node3D) -> void:
+	_ball(g, 0.11, Vector3.ZERO, _mat("goo", Color("2a70c0"), Color("3a88d8"), 0.0, 0.2), Vector3(1.0, 0.9, 1.0))
+	_ball(g, 0.06, Vector3(0, 0.0, 0), _glow(Color("60c0ff"), 2.0))
+	for a in [0.0, 2.1, 4.2]:  # goo blobs
+		_ball(g, 0.035, Vector3(cos(a) * 0.09, -0.04, sin(a) * 0.09), _mat("goo", Color("2a70c0"), Color("3a88d8"), 0.0, 0.2))
+	_cyl(g, 0.04, 0.045, 0.03, Vector3(0, 0.1, 0), _steel(), Vector3.ZERO, 8)         # cap
+	_cyl(g, 0.012, 0.012, 0.03, Vector3(0, 0.125, 0), _glow(Color("60c0ff"), 2.0))
+
+
+static func _prox(g: Node3D) -> void:
+	var body := _mat("minered", Color("6a2620"), Color("5a201a"), 0.2, 0.6)
+	_cyl(g, 0.15, 0.17, 0.05, Vector3(0, -0.02, 0), body, Vector3.ZERO, 12)            # disc
+	_cyl(g, 0.11, 0.11, 0.012, Vector3(0, 0.01, 0), _steel(), Vector3.ZERO, 12)        # top plate
+	for i in 3:  # sensor prongs
+		var a := TAU * i / 3.0
+		_cyl(g, 0.006, 0.008, 0.05, Vector3(cos(a) * 0.07, 0.035, sin(a) * 0.07), _steel())
+	_ball(g, 0.03, Vector3(0, 0.02, 0), _glow(Color("ff3020"), 2.5), Vector3(1, 0.6, 1))  # red eye
+
+
+static func _remote(g: Node3D) -> void:
+	var yellow := _mat("hornet", Color("d0a420"), Color("c09418"), 0.1, 0.55)
+	_cyl(g, 0.15, 0.17, 0.05, Vector3(0, -0.02, 0), yellow, Vector3.ZERO, 12)          # disc
+	for i in 4:  # black hazard wedges round the rim
+		var a := TAU * i / 4.0
+		_box(g, Vector3(0.03, 0.052, 0.04), Vector3(cos(a) * 0.15, -0.02, sin(a) * 0.15), _polymer(), Vector3(0, -rad_to_deg(a), 0))
+	_box(g, Vector3(0.09, 0.03, 0.07), Vector3(0, 0.02, 0), _polymer())                 # receiver box
+	_cyl(g, 0.004, 0.004, 0.14, Vector3(0.03, 0.1, 0.02), _steel())                    # antenna
+	_ball(g, 0.014, Vector3(-0.025, 0.04, 0), _glow(Color("40ff60"), 2.5))             # status light

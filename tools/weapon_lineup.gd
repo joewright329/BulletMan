@@ -3,6 +3,7 @@ extends SceneTree
 ## xvfb-run godot --path . --rendering-driver opengl3 -s tools/weapon_lineup.gd -- --out=/tmp/lineup
 
 const Guns := preload("res://scripts/art/weapon_models.gd")
+const NADES := [["frag", "Frag"], ["sticky", "Sticky"], ["prox", "Prox Mine"], ["remote", "Remote Mine"]]
 const ROWS := [
 	["pistol", "Pistol", "revolver", "Six-Shooter", "hornet", "Hornet Machine Pistol", "smg", "Buzzsaw SMG"],
 	["rifle", "Assault Rifle", "burst", "Burst Rifle", "longhorn", "Longhorn Marksman", "shotgun", "Shotgun"],
@@ -72,6 +73,27 @@ func _initialize() -> void:
 	for f in 8:
 		await process_frame
 	root.get_texture().get_image().save_png(out + "/weapons-lineup.png")
+	# Throwables: a second picture, closer in.
+	for ch in root.get_children():
+		if ch is Node3D and not (ch is Camera3D or ch is DirectionalLight3D):
+			ch.queue_free()
+	for i in NADES.size():
+		var n: Node3D = Guns.build_grenade(NADES[i][0])
+		n.position = Vector3((i - 1.5) * 0.42, 0.0, 0)
+		n.rotation_degrees.y = 20
+		root.add_child(n)
+		var l := Label3D.new()
+		l.text = NADES[i][1]
+		l.font_size = 40
+		l.pixel_size = 0.0006
+		l.outline_size = 10
+		l.position = Vector3((i - 1.5) * 0.42, -0.2, 0.25)
+		root.add_child(l)
+	cam.size = 1.25
+	cam.look_at_from_position(Vector3(0, 0.9, 2.5), Vector3(0, -0.03, 0))
+	for f in 8:
+		await process_frame
+	root.get_texture().get_image().save_png(out + "/grenades.png")
 	quit()
 
 
