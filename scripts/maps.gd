@@ -13,8 +13,9 @@ const MAPS := {
 	"mine": preload("res://scripts/mine.gd"),
 	"wet_market": preload("res://scripts/wet_market.gd"),
 	"haunted_house": preload("res://scripts/haunted_house.gd"),
+	"office": preload("res://scripts/office.gd"),
 }
-const NAMES := {"desert": "Desert Ruins", "underwater": "Sunken Base", "space": "Orbital Station", "rainforest": "Jungle Temple", "antarctica": "Polar Outpost", "steel_mill": "Foundry", "data_centre": "Server Farm", "mine": "Deep Shaft", "wet_market": "Lantern Market", "haunted_house": "Hollow Manor"}
+const NAMES := {"desert": "Desert Ruins", "underwater": "Sunken Base", "space": "Orbital Station", "rainforest": "Jungle Temple", "antarctica": "Polar Outpost", "steel_mill": "Foundry", "data_centre": "Server Farm", "mine": "Deep Shaft", "wet_market": "Lantern Market", "haunted_house": "Hollow Manor", "office": "Head Office"}
 const DEFAULT := "desert"
 
 
