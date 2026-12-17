@@ -9,8 +9,9 @@ const MAPS := {
 	"rainforest": preload("res://scripts/rainforest_temple.gd"),
 	"antarctica": preload("res://scripts/antarctica_outpost.gd"),
 	"steel_mill": preload("res://scripts/steel_mill.gd"),
+	"data_centre": preload("res://scripts/data_centre.gd"),
 }
-const NAMES := {"desert": "Desert Ruins", "underwater": "Sunken Base", "space": "Orbital Station", "rainforest": "Jungle Temple", "antarctica": "Polar Outpost", "steel_mill": "Foundry"}
+const NAMES := {"desert": "Desert Ruins", "underwater": "Sunken Base", "space": "Orbital Station", "rainforest": "Jungle Temple", "antarctica": "Polar Outpost", "steel_mill": "Foundry", "data_centre": "Server Farm"}
 const DEFAULT := "desert"
 
 
