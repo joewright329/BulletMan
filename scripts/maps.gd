@@ -1,0 +1,21 @@
+extends RefCounted
+## The map list. Pick one with --map=<id> on the command line (every player must
+## use the same map until the menu offers a map choice).
+
+const MAPS := {
+	"desert": preload("res://scripts/desert_greybox.gd"),
+	"underwater": preload("res://scripts/underwater_base.gd"),
+}
+const NAMES := {"desert": "Desert Ruins", "underwater": "Sunken Base"}
+const DEFAULT := "desert"
+
+
+static func chosen() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--map=") and MAPS.has(a.substr(6)):
+			return a.substr(6)
+	return DEFAULT
+
+
+static func build(id: String) -> Node3D:
+	return (MAPS.get(id, MAPS[DEFAULT]) as GDScript).new()

@@ -131,3 +131,43 @@ static func metal(cols: Array, rivet: Color, seed := 5) -> ImageTexture:
 			if (x % 16 == 3 or x % 16 == 12) and (y % 16 == 3 or y % 16 == 12):
 				img.set_pixel(x, y, rivet)
 	return _finish(img)
+
+
+## Metal floor grating: a grid of dark holes in a lighter frame.
+static func grate(cols: Array, hole: Color, seed := 6) -> ImageTexture:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	for y in SIZE:
+		for x in SIZE:
+			if x % 4 != 0 and y % 4 != 0 and (x % 4 != 3 and y % 4 != 3):
+				img.set_pixel(x, y, hole)
+			else:
+				var t := 0.55 + rng.randf_range(-0.2, 0.2)
+				img.set_pixel(x, y, _pick(cols, clampf(t, 0.0, 0.999)))
+	return _finish(img)
+
+
+## Riveted hull panels with rust streaks running down from the seams.
+static func hull(cols: Array, rust: Color, seed := 7) -> ImageTexture:
+	var img := metal(cols, cols[0].darkened(0.4), seed).get_image()
+	img.decompress()
+	if img.has_mipmaps():
+		img.clear_mipmaps()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	for streak in 5:
+		var x := rng.randi_range(0, SIZE - 1)
+		var y0: int = [2, 18][rng.randi() % 2]
+		for y in range(y0, mini(y0 + rng.randi_range(4, 12), SIZE)):
+			img.set_pixel(x, y, img.get_pixel(x, y).lerp(rust, 0.6))
+	return _finish(img)
+
+
+## Black and yellow hazard stripes.
+static func hazard(seed := 8) -> ImageTexture:
+	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	for y in SIZE:
+		for x in SIZE:
+			img.set_pixel(x, y, Color("d8a81c") if ((x + y) / 8) % 2 == 0 else Color("1c1c1c"))
+	return _finish(img)
