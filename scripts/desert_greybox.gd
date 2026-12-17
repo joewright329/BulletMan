@@ -1,6 +1,6 @@
 extends Node3D
 ## Grey-box Desert map, built in code so it is easy to tweak.
-## Layout: a raised central ruin (sniper spawns on top), two sniper towers in
+## Layout: a raised central ruin (rocket launcher on top), two sniper towers in
 ## opposite corners, two ruined rooms holding shotguns, and scattered cover.
 
 const SIZE := 80.0
@@ -120,13 +120,25 @@ func _pickups() -> void:
 	var holder := Node3D.new()
 	holder.name = "Pickups"
 	add_child(holder)
-	for spec in [["Sniper", "sniper", Vector3(0, 3, 2.5), 45.0],
+	# Weapons: [node name, weapon id, spot, respawn seconds]. Power weapons (rocket,
+	# sniper) respawn every 2 minutes with a countdown on everyone's HUD.
+	for spec in [["Rocket", "rocket", Vector3(0, 3, 2.5), 120.0],
+			["Sniper", "sniper", Vector3(-30, 7, -31.5), 120.0],
 			["ShotgunWest", "shotgun", Vector3(-24, 0, 16), 25.0],
 			["ShotgunEast", "shotgun", Vector3(24, 0, -16), 25.0]]:
 		var p := preload("res://scripts/pickup.gd").new()
 		p.setup(spec[0], spec[1], spec[3])
 		holder.add_child(p)
 		p.position = spec[2]
+	# Power-ups: [node name, kind, spot, respawn seconds]. Walk through to take.
+	for spec in [["Overshield", "overshield", Vector3(30, 7, 31.5), 120.0],
+			["Camo", "camo", Vector3(0, 0, -25), 120.0],
+			["SpeedBoost", "speed", Vector3(0, 0, 25), 90.0],
+			["DamageBoost", "damage", Vector3(-9, 0, -11), 90.0]]:
+		var u := preload("res://scripts/powerup.gd").new()
+		u.setup(spec[0], spec[1], spec[3])
+		holder.add_child(u)
+		u.position = spec[2]
 
 
 func _spawns() -> void:

@@ -11,7 +11,12 @@ What works now:
 
 - Movement, mouse look, jump, sprint with stamina
 - Shield (70) over health (45). Shields recharge 4 s after the last hit, then health refills.
-- Assault rifle and pistol at spawn. Press Q to swap. Shotgun and sniper are map pickups (press E).
+- Assault rifle and pistol at spawn. Press Q to swap. Shotgun and the power weapons are map pickups (press E).
+- Power weapons: Rocket Launcher (centre platform) and Sniper Rifle (west tower). Each comes back 2 minutes after it is taken, with a countdown under the shield bar, and the kill feed says when it is up.
+- Power-ups (walk through to take): Overshield (east tower), Camo, Speed Boost, Damage Boost. Camo, speed and damage last 20 s.
+- Crouch (hold C or Ctrl). Crouch while sprinting to slide; jump out of a slide to keep its speed.
+- Hit markers (red X on a kill), red arrows showing where damage came from
+- Medals top-right (Double Kill, Headshot, Smackdown, Revenge, Hot Potato and more), Tab scoreboard, post-match stats screen with awards
 - Headshots: the pistol does 3x once shields are down; the sniper always does 3x
 - Melee (V or F), grenades (G, 2 per life)
 - Online host and join for up to 4 players. The host decides hits and damage.
@@ -57,7 +62,9 @@ No router setup is needed. The game uses UDP port 24680.
 | Reload | R |
 | Melee | V or F |
 | Grenade | G |
+| Crouch / slide (while sprinting) | C or Ctrl |
 | Pick up weapon | E |
+| Scoreboard | Hold Tab |
 | Pause | Esc |
 
 ## Code map
@@ -68,8 +75,11 @@ No router setup is needed. The game uses UDP port 24680.
 | `scripts/net.gd` | Autoload `Net`: connections, names, scores, input bindings |
 | `scripts/player.gd` | Player movement, weapons, damage, shields, death and respawn |
 | `scripts/weapons.gd` | Weapon stats (edit to tune) |
+| `scripts/match_stats.gd` | Match stats and medals (under `Net.stats`) |
+| `scripts/powerup.gd` / `scripts/rocket.gd` / `scripts/explosion.gd` | Power-ups, rockets, shared blast damage |
+| `scripts/hud_*.gd` | Hit markers and damage arrows, medals, power timers, scoreboard |
 | `scripts/hud.gd` | HUD and pause menu |
-| `scripts/grenade.gd` / `scripts/pickup.gd` | Grenades and weapon pickups |
+| `scripts/grenade.gd` / `scripts/pickup.gd` | Grenades and weapon pickups (power weapon timers) |
 | `scripts/desert_greybox.gd` | The grey-box Desert map |
 
 ## Playtest bots

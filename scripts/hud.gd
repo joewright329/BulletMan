@@ -84,15 +84,26 @@ func _ready() -> void:
 	prompt_label.size = Vector2(600, 30)
 	root.add_child(prompt_label)
 
+	# Combat feedback, medals, power timers, scoreboard (each in its own file).
+	var combat := preload("res://scripts/hud_combat.gd").new()
+	combat.player = player
+	root.add_child(combat)
+	root.add_child(preload("res://scripts/hud_timers.gd").new())
+	root.add_child(preload("res://scripts/hud_medals.gd").new())
+	root.add_child(preload("res://scripts/hud_scoreboard.gd").new())
+
 	_build_pause(root)
 
 	Net.kill_feed.connect(_on_feed)
 	Net.hit_confirmed.connect(func() -> void: _hit_timer = 0.15)
-	Net.match_over.connect(func(w: String) -> void: _show_center("%s wins!" % w, Net.RESTART_DELAY))
 
 
 func _process(delta: float) -> void:
+	# Overshield: the bar stretches and turns gold.
+	shield_bar.max_value = maxf(player.MAX_SHIELD, player.shield)
 	shield_bar.value = player.shield
+	var over: bool = player.shield > player.MAX_SHIELD
+	(shield_bar.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = Color(1.0, 0.8, 0.3) if over else Color(0.3, 0.75, 1.0)
 	health_bar.value = player.health
 	stamina_bar.value = player.stamina
 	stamina_bar.visible = player.stamina < player.STAMINA_MAX
