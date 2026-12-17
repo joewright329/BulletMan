@@ -11,8 +11,9 @@ const MAPS := {
 	"steel_mill": preload("res://scripts/steel_mill.gd"),
 	"data_centre": preload("res://scripts/data_centre.gd"),
 	"mine": preload("res://scripts/mine.gd"),
+	"wet_market": preload("res://scripts/wet_market.gd"),
 }
-const NAMES := {"desert": "Desert Ruins", "underwater": "Sunken Base", "space": "Orbital Station", "rainforest": "Jungle Temple", "antarctica": "Polar Outpost", "steel_mill": "Foundry", "data_centre": "Server Farm", "mine": "Deep Shaft"}
+const NAMES := {"desert": "Desert Ruins", "underwater": "Sunken Base", "space": "Orbital Station", "rainforest": "Jungle Temple", "antarctica": "Polar Outpost", "steel_mill": "Foundry", "data_centre": "Server Farm", "mine": "Deep Shaft", "wet_market": "Lantern Market"}
 const DEFAULT := "desert"
 
 
