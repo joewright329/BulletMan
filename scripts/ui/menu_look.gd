@@ -202,6 +202,15 @@ static func star_rule() -> Control:
 const ARENA_COLOURS := {
 	"desert": ["2a1a14", "b4582a", "e8a04a", "4a2a1c", "8a5a34", "2a1a14"],
 	"underwater": ["06121c", "1d5a6e", "7fd0d8", "0e2a36", "1b4650", "06121c"],
+	"space": ["02030a", "1a1440", "f4f0e0", "3a4660", "8a929c", "1c2028"],
+	"rainforest": ["1a2a1c", "6a8a5a", "e8e0b0", "1f3a22", "2f5a2a", "142414"],
+	"antarctica": ["5a6a80", "c8d4e0", "f8f8ff", "8a9ab0", "dce6f0", "f0f4f8"],
+	"steel_mill": ["1a1010", "6a2a14", "ff8a2a", "2a2220", "4a3a34", "140e0c"],
+	"data_centre": ["04080e", "0e2a3a", "4ae0ff", "101820", "1a2a36", "06080c"],
+	"mine": ["0a0806", "2a1e14", "e8b04a", "1e1610", "3a2a1c", "0a0806"],
+	"wet_market": ["2a1414", "c84a2a", "ffd24a", "5a1e1a", "8a3a24", "2a1410"],
+	"haunted_house": ["0a0a14", "2a2440", "d8d8c0", "14121e", "241e2a", "08080c"],
+	"office": ["4a5a6a", "a8b8c8", "fff8e0", "6a7480", "9aa4ae", "3a4048"],
 }
 
 
