@@ -229,7 +229,7 @@ func _build_menu() -> void:
 	box.add_child(status)
 
 	var help := Label.new()
-	help.text = "WASD move · Space jump · Mouse aim and fire · Right mouse zoom\nQ swap weapon · R reload · V or F melee · G grenade · E pick up\nEsc pause · Up to 4 players · First to %d kills" % Net.KILLS_TO_WIN
+	help.text = "WASD or arrow keys move · Space jump · Mouse aim and fire · Right mouse zoom\nQ swap weapon · R reload · V or F melee · G grenade · E pick up\nEsc pause · Up to 4 players · First to %d kills" % Net.KILLS_TO_WIN
 	help.add_theme_font_size_override("font_size", 14)
 	help.add_theme_color_override("font_color", Color(0.75, 0.7, 0.65))
 	box.add_child(help)

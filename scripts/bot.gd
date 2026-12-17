@@ -223,7 +223,7 @@ func _fight(delta: float) -> void:
 			_want["swap_weapon"] = true
 		return
 
-	if dist < 2.2:
+	if dist < 4.0:
 		if not _prev.has("melee"):
 			_want["melee"] = true
 			melees += 1

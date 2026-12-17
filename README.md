@@ -50,7 +50,7 @@ No router setup is needed. The game uses UDP port 24680.
 
 | Action | Key |
 | --- | --- |
-| Move / jump | WASD / Space |
+| Move / jump | WASD or arrow keys / Space |
 | Fire / zoom | Left / right mouse |
 | Swap weapon | Q |
 | Reload | R |

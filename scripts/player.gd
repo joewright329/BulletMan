@@ -23,7 +23,10 @@ const SHIELD_DELAY := 4.0
 const SHIELD_RATE := 35.0
 const HEALTH_RATE := 15.0
 const MELEE_DAMAGE := 70.0
-const MELEE_RANGE := 2.4
+const MELEE_RANGE := 3.0         # host check, measured from the eyes
+const MELEE_CONE := 0.8           # cos of ~37 degrees: how far off-centre a melee still lands
+const LUNGE_RANGE := 5.0          # melee pulls you toward an enemy this close in front of you
+const LUNGE_SPEED := 13.0
 const MELEE_COOLDOWN := 0.9
 const GRENADE_COOLDOWN := 0.8
 const START_GRENADES := 2
@@ -63,6 +66,9 @@ var grenades := START_GRENADES
 var _cooldown := 0.0
 var _reload_left := 0.0
 var _melee_cd := 0.0
+var _lunge_t := 0.0
+var _lunge_dir := Vector3.ZERO
+var _gun_rest := Vector3.ZERO
 var _grenade_cd := 0.0
 var _zoomed := false
 var bot: Node = null          # playtest bot driving this player, if any
@@ -222,8 +228,13 @@ func _physics_process(delta: float) -> void:
 			velocity.y = JUMP_VELOCITY
 	var dir := (transform.basis * Vector3(input.x, 0, input.y)).normalized()
 	var accel := GROUND_ACCEL if is_on_floor() else AIR_ACCEL
-	velocity.x = move_toward(velocity.x, dir.x * WALK_SPEED, accel * delta)
-	velocity.z = move_toward(velocity.z, dir.z * WALK_SPEED, accel * delta)
+	if _lunge_t > 0.0:
+		_lunge_t -= delta
+		velocity.x = _lunge_dir.x * LUNGE_SPEED
+		velocity.z = _lunge_dir.z * LUNGE_SPEED
+	else:
+		velocity.x = move_toward(velocity.x, dir.x * WALK_SPEED, accel * delta)
+		velocity.z = move_toward(velocity.z, dir.z * WALK_SPEED, accel * delta)
 	move_and_slide()
 
 	if global_position.y < -30.0:
@@ -287,7 +298,7 @@ func _handle_weapons() -> void:
 	if _just("melee") and _melee_cd <= 0.0:
 		_melee_cd = MELEE_COOLDOWN
 		_cooldown = maxf(_cooldown, 0.4)
-		server_melee.rpc_id(1, camera.global_position, -camera.global_transform.basis.z)
+		_start_melee()
 
 	if _just("grenade") and grenades > 0 and _grenade_cd <= 0.0:
 		grenades -= 1
@@ -382,16 +393,61 @@ func server_fire(wid: String, origin: Vector3, dir: Vector3) -> void:
 		_fx_shot.rpc(end, hit.size() > 0)
 
 
+## Owner: swing, lunge at an enemy close in front, then ask the host to land the hit.
+func _start_melee() -> void:
+	var fwd := -camera.global_transform.basis.z
+	var flat := Vector3(fwd.x, 0, fwd.z).normalized()
+	var lunge_to: Node3D = null
+	var best := LUNGE_RANGE
+	for other in get_tree().get_nodes_in_group("players"):
+		if other == self or not other.alive:
+			continue
+		var to: Vector3 = other.global_position - global_position
+		var d := to.length()
+		if d < best and Vector3(to.x, 0, to.z).normalized().dot(flat) > MELEE_CONE:
+			best = d
+			lunge_to = other
+	var delay := 0.05
+	if lunge_to and best > 1.4:
+		var to: Vector3 = lunge_to.global_position - global_position
+		_lunge_dir = Vector3(to.x, 0, to.z).normalized()
+		_lunge_t = minf(0.2, (best - 1.2) / LUNGE_SPEED)
+		delay = _lunge_t + 0.02
+	_fx_melee.rpc()
+	get_tree().create_timer(delay).timeout.connect(func() -> void:
+		if alive:
+			server_melee.rpc_id(1, camera.global_position, -camera.global_transform.basis.z))
+
+
 @rpc("any_peer", "call_local", "reliable")
 func server_melee(origin: Vector3, dir: Vector3) -> void:
 	if not _sender_is_owner() or not alive or not _origin_ok(origin):
 		return
-	var hit := _raycast(origin, origin + dir.normalized() * MELEE_RANGE)
-	if hit:
-		var target = hit["collider"]
-		if target != self and target.has_method("server_take_damage"):
-			target.server_take_damage(MELEE_DAMAGE, peer_id)
-			_hitmarker.rpc_id(peer_id)
+	dir = dir.normalized()
+	# Forgiving: any enemy close in front of you, with nothing solid in between.
+	var best: Node3D = null
+	var best_d := MELEE_RANGE
+	for other in get_tree().get_nodes_in_group("players"):
+		if other == self or not other.alive:
+			continue
+		var chest: Vector3 = other.global_position + Vector3.UP * 1.1
+		var to := chest - origin
+		var d := to.length()
+		if d < best_d and to.normalized().dot(dir) > MELEE_CONE:
+			var q := PhysicsRayQueryParameters3D.create(origin, chest, 1)
+			if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+				best = other
+				best_d = d
+	if best:
+		if OS.has_environment("BOT_DEBUG"):
+			print("melee hit %s -> %s at %.1f m" % [Net.name_of(peer_id), Net.name_of(best.peer_id), best_d])
+		best.server_take_damage(MELEE_DAMAGE, peer_id)
+		_hitmarker.rpc_id(peer_id)
+		_fx_shot.rpc(best.global_position + Vector3.UP * 1.1, true)
+	else:
+		var hit := _raycast(origin, origin + dir * MELEE_RANGE)
+		if hit:
+			_fx_impact.rpc(hit["position"])
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -600,6 +656,38 @@ func _spawn_grenade(pos: Vector3, vel: Vector3) -> void:
 	_fx_root().add_child(g)
 	g.global_position = pos
 	g.linear_velocity = vel
+
+
+## Everyone: the gun jabs forward so a melee is visible.
+@rpc("any_peer", "call_local", "reliable")
+func _fx_melee() -> void:
+	if multiplayer.get_remote_sender_id() != peer_id:
+		return
+	if _gun_rest == Vector3.ZERO:
+		_gun_rest = gun_mesh.position
+	var tw := create_tween()
+	tw.tween_property(gun_mesh, "position", _gun_rest + Vector3(-0.12, 0.08, -0.35), 0.08)
+	tw.parallel().tween_property(gun_mesh, "rotation_degrees", Vector3(-25, 20, 0), 0.08)
+	tw.tween_property(gun_mesh, "position", _gun_rest, 0.2)
+	tw.parallel().tween_property(gun_mesh, "rotation_degrees", Vector3.ZERO, 0.2)
+
+
+## Everyone: a puff where a melee hit a wall.
+@rpc("any_peer", "call_local", "unreliable")
+func _fx_impact(at: Vector3) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	var puff := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.15
+	sm.height = 0.3
+	sm.radial_segments = 6
+	sm.rings = 3
+	puff.mesh = sm
+	puff.material_override = _flat(Color(0.95, 0.85, 0.65), true)
+	_fx_root().add_child(puff)
+	puff.global_position = at
+	get_tree().create_timer(0.12).timeout.connect(puff.queue_free)
 
 
 func _fx_root() -> Node:

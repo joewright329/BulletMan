@@ -179,6 +179,11 @@ func _setup_input() -> void:
 	_key("move_back", KEY_S)
 	_key("move_left", KEY_A)
 	_key("move_right", KEY_D)
+	# Arrow keys work too: use whichever you like.
+	_key("move_forward", KEY_UP)
+	_key("move_back", KEY_DOWN)
+	_key("move_left", KEY_LEFT)
+	_key("move_right", KEY_RIGHT)
 	_key("jump", KEY_SPACE)
 	_key("swap_weapon", KEY_Q)
 	_key("reload", KEY_R)
