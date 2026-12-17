@@ -7,8 +7,9 @@ const MAPS := {
 	"underwater": preload("res://scripts/underwater_base.gd"),
 	"space": preload("res://scripts/space_station.gd"),
 	"rainforest": preload("res://scripts/rainforest_temple.gd"),
+	"antarctica": preload("res://scripts/antarctica_outpost.gd"),
 }
-const NAMES := {"desert": "Desert Ruins", "underwater": "Sunken Base", "space": "Orbital Station", "rainforest": "Jungle Temple"}
+const NAMES := {"desert": "Desert Ruins", "underwater": "Sunken Base", "space": "Orbital Station", "rainforest": "Jungle Temple", "antarctica": "Polar Outpost"}
 const DEFAULT := "desert"
 
 
