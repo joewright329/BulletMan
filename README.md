@@ -1,6 +1,6 @@
-# Retro Arena FPS (working title)
+# BulletMan
 
-An online first-person arena shooter for up to 4 friends, built in Godot 4.
+BulletMan is an online first-person arena shooter for up to 4 friends, built in Godot 4.
 The look is clean retro (PS1/N64-inspired, without the wobble). The mechanics are modern: recharging shields, two-weapon carry, grenades, melee, and power weapons on timed respawns.
 
 Plan: https://claude.ai/artifact/TX4Xw9edFf8ebK8dMpKbJ9

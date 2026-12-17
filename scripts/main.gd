@@ -192,7 +192,7 @@ func _build_menu() -> void:
 	center.add_child(box)
 
 	var title := Label.new()
-	title.text = "RETRO ARENA"
+	title.text = "BULLETMAN"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 48)
 	title.add_theme_color_override("font_color", Color(0.95, 0.75, 0.45))
