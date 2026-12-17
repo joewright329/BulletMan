@@ -17,6 +17,7 @@ func _initialize() -> void:
 	await process_frame
 	for screen in ["title", "join", "chars", "modes", "controls", "loading"]:
 		if screen == "loading":
+			menu.set_loading_map("underwater")
 			menu.show_loading("BUILDING THE ARENA…", 0.64)
 		else:
 			menu.show_screen(screen)
