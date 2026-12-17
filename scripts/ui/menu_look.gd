@@ -211,6 +211,7 @@ const ARENA_COLOURS := {
 	"wet_market": ["2a1414", "c84a2a", "ffd24a", "5a1e1a", "8a3a24", "2a1410"],
 	"haunted_house": ["0a0a14", "2a2440", "d8d8c0", "14121e", "241e2a", "08080c"],
 	"office": ["4a5a6a", "a8b8c8", "fff8e0", "6a7480", "9aa4ae", "3a4048"],
+	"beach": ["2a7ae0", "a8e0ff", "fff4c0", "3ab0b8", "f0dca0", "e8c880"],
 }
 
 
