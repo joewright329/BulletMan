@@ -1,0 +1,473 @@
+extends "res://scripts/art/map_kit.gd"
+## Underwater: a sunken research base. Close quarters, round-the-ring routes.
+## Identity: tight metal rooms joined by glass tunnels with the sea outside.
+## Twist: the central chamber's pit floods and drains on a timer. While flooded,
+## the pit is off-limits (you drown) and fights move to the walkway around it;
+## when drained, the pit is a shortcut under the bridge and holds the rocket.
+## Movement never changes (Joe's rule): the water only blocks a route.
+##
+## Layout (top view, metres): central chamber 20x20 at the origin, four pods
+## (N, E, S, W) 26 m out, joined to the centre by glass tunnels, and four corner
+## rooms joined to the pods by glass tunnels, making an outer ring.
+
+const POD_DIST := 26.0
+const CORNER := 23.5
+const PIT := 6.0           # pit half-size
+const PIT_FLOOR := -3.0
+const WATER_LOW := -3.4    # drained: water hides under the pit floor
+const WATER_HIGH := -0.45  # flooded: just under the walkway
+const DROWN_DPS := 30.0
+
+# Flood cycle (seconds): drained, warning (lights flash), filling, flooded, draining.
+const CYCLE := [["drained", 40.0], ["warning", 6.0], ["filling", 6.0], ["flooded", 22.0], ["draining", 6.0]]
+
+## Simple bot routes for this map (lists of points), for the playtest bots.
+const BOT_ROUTES := {
+	"north pod": [Vector3(0, 0, -14), Vector3(0, 0, -23)],
+	"south pod": [Vector3(0, 0, 14), Vector3(0, 0, 23)],
+	"east pod": [Vector3(14, 0, 0), Vector3(23, 0, 0)],
+	"west pod": [Vector3(-14, 0, 0), Vector3(-23, 0, 0)],
+	"north mezzanine": [Vector3(0, 0, -14), Vector3(0, 0, -21.5), Vector3(0, 3.5, -28.5)],
+	"north-east corner": [Vector3(0, 0, -14), Vector3(0, 0, -22), Vector3(4, 0, -23.5), Vector3(23.5, 0, -23.5)],
+	"south-west corner": [Vector3(0, 0, 14), Vector3(0, 0, 22), Vector3(-4, 0, 23.5), Vector3(-23.5, 0, 23.5)],
+	"pit (when drained)": [Vector3(-8, 0, -3.5), Vector3(-6, 0, -3.5), Vector3(0, -3, -3.5), Vector3(3, -3, -3.5)],
+	"bridge": [Vector3(-12, 0, 0), Vector3(12, 0, 0)],
+}
+
+## Camera spots for tools/look_test.gd: [eye, look-at].
+var look_views := [
+	[Vector3(-8.5, 1.7, -8.5), Vector3(6, -1, 4)],        # centre chamber across the pit
+	[Vector3(0, 1.7, -13), Vector3(0, 1.5, -24)],         # spoke tunnel towards the north pod
+	[Vector3(0, 1.7, -21.5), Vector3(0, 3.5, -30)],       # inside the north pod
+	[Vector3(-12, 1.7, -23.5), Vector3(-22, 1.5, -23.5)], # ring tunnel to a corner room
+	[Vector3(-0.5, 1.7, 0), Vector3(4, -3, -4)],          # from the bridge into the pit
+	[Vector3(-60, 18, 55), Vector3(0, 0, 0)],             # the base from outside
+]
+
+var hullm: Material
+var floorm: Material
+var grate: Material
+var trim: Material
+var hazard: Material
+var glass: StandardMaterial3D
+var water: MeshInstance3D
+var water_mat: StandardMaterial3D
+var alarm_lights: Array[OmniLight3D] = []
+var flood_state := "drained"
+var _phase := 0
+var _phase_t := 0.0
+var water_y := WATER_LOW
+
+
+func _ready() -> void:
+	hullm = PT.material(PT.hull([Color("3e5560"), Color("4a6470"), Color("56717c"), Color("617d88")], Color("8a5a34"), 31), 2.0)
+	floorm = PT.material(PT.metal([Color("3a3f44"), Color("464c52"), Color("50565c")], Color("6a7076"), 32), 2.0)
+	grate = PT.material(PT.grate([Color("4e555b"), Color("5a6167"), Color("656c72")], Color("2a3034"), 33), 1.0)
+	trim = PT.material(PT.metal([Color("6b5a3a"), Color("7d6a45"), Color("8e7a52")], Color("3a2f1c"), 34), 1.0)
+	hazard = PT.material(PT.hazard(), 1.0)
+	glass = StandardMaterial3D.new()
+	glass.albedo_color = Color(0.55, 0.8, 0.9, 0.18)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.metallic = 0.3
+	glass.roughness = 0.05
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_environment()
+	_ocean()
+	_centre()
+	for i in 4:
+		var yaw: float = [0.0, -90.0, 180.0, 90.0][i]
+		var dir: Vector3 = [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)][i]
+		_pod(holder("Pod%d" % i, dir * POD_DIST, yaw))
+		_spoke(holder("Spoke%d" % i, Vector3.ZERO, yaw))
+	for c in [Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(-1, 0, -1)]:
+		_corner(c * CORNER)
+	_ring_tunnels()
+	_pickups()
+	_spawns()
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		_ask_state.rpc_id(1)
+
+
+# ---------------------------------------------------------------- look
+
+func _environment() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.02, 0.12, 0.2)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.35, 0.55, 0.65)
+	env.ambient_light_energy = 0.35
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 1.4
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.05, 0.25, 0.35)
+	env.fog_density = 0.022
+	env.glow_enabled = true
+	env.glow_intensity = 0.5
+	env.ssao_enabled = true
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 0.9
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	# Sunlight filtering down through the sea.
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-75, 20, 0)
+	sun.light_color = Color(0.55, 0.85, 0.9)
+	sun.light_energy = 0.6
+	sun.shadow_enabled = true
+	add_child(sun)
+
+
+## Seabed, rocks, kelp, light shafts and fish outside the glass (looks only).
+func _ocean() -> void:
+	var sand := PT.material(PT.sand([Color("3d4a44"), Color("4a5a50"), Color("56685c"), Color("617468")], 41), 3.0)
+	box(self, Vector3(0, -9, 0), Vector3(260, 2, 260), sand, false)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var rock := PT.material(PT.plaster([Color("2c3436"), Color("394346"), Color("465154")], Color("1c2224"), 42), 3.0)
+	var kelp := StandardMaterial3D.new()
+	kelp.albedo_color = Color("2f6a3c")
+	kelp.roughness = 0.9
+	for i in 40:
+		var ang := rng.randf() * TAU
+		var dist := rng.randf_range(36, 90)
+		var p := Vector3(cos(ang) * dist, -8, sin(ang) * dist)
+		if i % 3 == 0:
+			var r := CSGSphere3D.new()
+			r.radius = rng.randf_range(2, 6)
+			r.radial_segments = 6
+			r.rings = 4
+			r.scale = Vector3(1, rng.randf_range(0.5, 1.2), 1)
+			r.material = rock
+			r.position = p
+			add_child(r)
+		else:
+			for k in rng.randi_range(2, 4):
+				var h := rng.randf_range(5, 14)
+				var strand := CSGBox3D.new()
+				strand.size = Vector3(0.3, h, 0.08)
+				strand.material = kelp
+				strand.position = p + Vector3(rng.randf_range(-1, 1), h / 2.0, rng.randf_range(-1, 1))
+				strand.rotation_degrees = Vector3(rng.randf_range(-8, 8), rng.randf_range(0, 180), rng.randf_range(-8, 8))
+				add_child(strand)
+	# Stilts holding the base off the seabed.
+	for x in [-24, -12, 0, 12, 24]:
+		for z in [-24, -12, 0, 12, 24]:
+			box(self, Vector3(x, -5, z), Vector3(0.8, 8, 0.8), trim, false)
+	# Soft light shafts from the surface.
+	var shaft := StandardMaterial3D.new()
+	shaft.albedo_color = Color(0.6, 0.9, 1.0, 0.06)
+	shaft.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shaft.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shaft.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for i in 14:
+		var ang := rng.randf() * TAU
+		var dist := rng.randf_range(32, 70)
+		var q := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(rng.randf_range(3, 7), 60)
+		q.mesh = qm
+		q.material_override = shaft
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.position = Vector3(cos(ang) * dist, 15, sin(ang) * dist)
+		q.rotation_degrees = Vector3(0, rng.randf_range(0, 180), rng.randf_range(-12, 12))
+		add_child(q)
+	# Schools of little fish circling the base.
+	for s in 6:
+		var school := Node3D.new()
+		school.name = "Fish%d" % s
+		school.position = Vector3(0, rng.randf_range(-4, 8), 0)
+		school.set_meta("speed", rng.randf_range(0.05, 0.12) * (1 if s % 2 == 0 else -1))
+		school.set_meta("radius", rng.randf_range(36, 55))
+		school.rotation.y = rng.randf() * TAU
+		add_child(school)
+		var fishm := StandardMaterial3D.new()
+		fishm.albedo_color = [Color("d8a040"), Color("c0c8d0"), Color("d05a3a")][s % 3]
+		for f in 8:
+			var fish := MeshInstance3D.new()
+			var fm := PrismMesh.new()
+			fm.size = Vector3(0.25, 0.5, 0.1)
+			fish.mesh = fm
+			fish.material_override = fishm
+			fish.position = Vector3(school.get_meta("radius") + rng.randf_range(-2, 2), rng.randf_range(-1.5, 1.5), rng.randf_range(-2, 2))
+			fish.rotation_degrees = Vector3(90, 0, 0)
+			school.add_child(fish)
+
+
+func _process(delta: float) -> void:
+	for c in get_children():
+		if c.has_meta("speed"):
+			c.rotation.y += float(c.get_meta("speed")) * delta
+	_flood_tick(delta)
+
+
+# ---------------------------------------------------------------- modules
+
+## Central chamber: walkway ring at floor level around a pit, a bridge east-west.
+func _centre() -> void:
+	var h := 9.0
+	var c := holder("Centre", Vector3.ZERO)
+	# Walkway ring (solid down to the pit floor so the pit has walls).
+	var ring_h := -PIT_FLOOR
+	for spec in [[Vector3(0, 0, -8), Vector3(20, ring_h, 4)], [Vector3(0, 0, 8), Vector3(20, ring_h, 4)],
+			[Vector3(-8, 0, 0), Vector3(4, ring_h, 12)], [Vector3(8, 0, 0), Vector3(4, ring_h, 12)]]:
+		box(c, spec[0] + Vector3(0, -ring_h / 2.0, 0), spec[1], grate)
+	box(c, Vector3(0, PIT_FLOOR - 0.25, 0), Vector3(PIT * 2, 0.5, PIT * 2), floorm)  # pit floor
+	box(c, Vector3(0, -0.2, 0), Vector3(PIT * 2, 0.4, 2.0), grate)                   # bridge
+	# Hazard stripes along the pit edge.
+	for z in [-PIT, PIT]:
+		box(c, Vector3(0, 0.01, z + (0.15 if z < 0 else -0.15) * -1), Vector3(PIT * 2, 0.02, 0.3), hazard, false)
+	for x in [-PIT, PIT]:
+		box(c, Vector3(x - (0.15 if x < 0 else -0.15), 0.01, 0), Vector3(0.3, 0.02, PIT * 2), hazard, false)
+	# Railings on the bridge (low, so you can still jump off into the pit).
+	for z in [-1.0, 1.0]:
+		box(c, Vector3(0, 0.55, z), Vector3(PIT * 2, 0.08, 0.08), trim, false)
+		for x in [-4.5, -1.5, 1.5, 4.5]:
+			box(c, Vector3(x, 0.3, z), Vector3(0.08, 0.6, 0.08), trim, false)
+	# Ramps down into each half of the pit.
+	wedge(c, Vector3(0, PIT_FLOOR, -3.6), Vector3(-PIT, 0, -3.6), 2.6, floorm)
+	wedge(c, Vector3(0, PIT_FLOOR, 3.6), Vector3(PIT, 0, 3.6), 2.6, floorm)
+	# Walls: doorways to the four spokes, big windows high up.
+	for spec in [[Vector3(-10, 0, -10), Vector3(10, 0, -10)], [Vector3(10, 0, -10), Vector3(10, 0, 10)],
+			[Vector3(10, 0, 10), Vector3(-10, 0, 10)], [Vector3(-10, 0, 10), Vector3(-10, 0, -10)]]:
+		wall(c, spec[0], spec[1], 5.0, 0.6, hullm, 4.0, 3.4)
+		var mid: Vector3 = (spec[0] + spec[1]) / 2.0
+		var along: Vector3 = (spec[1] - spec[0]).normalized()
+		box(c, mid + Vector3.UP * 6.25, Vector3(absf(along.x) * 20 + absf(along.z) * 0.2, 2.5, absf(along.z) * 20 + absf(along.x) * 0.2), glass)
+		box(c, mid + Vector3.UP * 8.25, Vector3(absf(along.x) * 20 + absf(along.z) * 0.6, 1.5, absf(along.z) * 20 + absf(along.x) * 0.6), hullm)
+	box(c, Vector3(0, h + 0.25, 0), Vector3(21, 0.5, 21), hullm)  # roof
+	# Big glass dome over the pit.
+	box(c, Vector3(0, h + 0.3, 0), Vector3(8, 0.4, 8), glass)
+	lamp(c, Vector3(0, 7.5, 0), Color(0.75, 0.9, 1.0), 2.2, 18.0, true)
+	for p in [Vector3(-8, 4.2, -8), Vector3(8, 4.2, -8), Vector3(8, 4.2, 8), Vector3(-8, 4.2, 8)]:
+		var al := lamp(c, p, Color(1.0, 0.15, 0.1), 0.0, 12.0)
+		alarm_lights.append(al)
+		box(c, p + Vector3(0, 0.3, 0), Vector3(0.3, 0.2, 0.3), _glow(Color(0.8, 0.1, 0.08)), false)
+	# Water that rises and falls in the pit.
+	water = MeshInstance3D.new()
+	var wm := BoxMesh.new()
+	wm.size = Vector3(PIT * 2 - 0.02, 0.1, PIT * 2 - 0.02)
+	water.mesh = wm
+	water_mat = StandardMaterial3D.new()
+	water_mat.albedo_color = Color(0.1, 0.45, 0.55, 0.7)
+	water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	water_mat.metallic = 0.2
+	water_mat.roughness = 0.08
+	water_mat.emission_enabled = true
+	water_mat.emission = Color(0.02, 0.12, 0.15)
+	water_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	water.material_override = water_mat
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	c.add_child(water)
+	_set_water(WATER_LOW)
+
+
+func _glow(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = 2.0
+	return m
+
+
+## A glass tunnel from the centre chamber to a pod (built facing -Z, then rotated).
+func _spoke(h: Node3D) -> void:
+	_tunnel(h, Vector3(0, 0, -10.3), Vector3(0, 0, -19.7), 4.0)
+
+
+## Glass tunnel between two floor points (axis-aligned), width w, 3.4 m high.
+func _tunnel(parent: Node3D, a: Vector3, b: Vector3, w: float) -> void:
+	var d := b - a
+	var length := d.length()
+	var dir := d / length
+	var mid := (a + b) / 2.0
+	var side := Vector3(absf(dir.z), 0, absf(dir.x))
+	var lenv := _len(dir, length)
+	box(parent, mid + Vector3(0, -0.25, 0), lenv + side * w + Vector3(0, 0.5, 0), floorm)
+	for s in [-1.0, 1.0]:
+		box(parent, mid + side * s * (w / 2.0 + 0.1) + Vector3(0, 1.7, 0), lenv + side * 0.2 + Vector3(0, 3.4, 0), glass)
+	box(parent, mid + Vector3(0, 3.55, 0), lenv + side * (w + 0.4) + Vector3(0, 0.3, 0), glass)
+	# Metal ribs every 2.5 m.
+	var n := int(length / 2.5)
+	for i in range(n + 1):
+		var p := a + dir * (length * i / maxf(n, 1))
+		for s in [-1.0, 1.0]:
+			box(parent, p + side * s * (w / 2.0 + 0.15) + Vector3(0, 1.75, 0), side * 0.3 + _len(dir, 0.25) + Vector3(0, 3.5, 0), trim, false)
+		box(parent, p + Vector3(0, 3.75, 0), side * (w + 0.6) + _len(dir, 0.25) + Vector3(0, 0.25, 0), trim, false)
+	lamp(parent, mid + Vector3(0, 3.0, 0), Color(0.6, 0.85, 1.0), 0.8, 7.0)
+
+
+## A pod: 12x12 room, front (+Z local) faces the centre. Mezzanine along the back
+## wall at 3.5 m, reached by a solid ramp in the middle. Side doors near the front.
+func _pod(h: Node3D) -> void:
+	var hh := 7.0
+	box(h, Vector3(0, -0.25, 0), Vector3(12, 0.5, 12), floorm)
+	box(h, Vector3(0, hh + 0.25, 0), Vector3(12.6, 0.5, 12.6), hullm)
+	wall(h, Vector3(-6, 0, 6), Vector3(6, 0, 6), hh, 0.6, hullm, 4.0, 3.4)          # front, to the centre
+	wall(h, Vector3(-6, 0, -6), Vector3(6, 0, -6), hh, 0.6, hullm)                  # back
+	# Side doors 2.5 m towards the front, lining up with the corner rooms.
+	var side_at := (POD_DIST - CORNER + 6.0) / 12.0
+	wall(h, Vector3(6, 0, -6), Vector3(6, 0, 6), hh, 0.6, hullm, 3.0, 3.4, side_at)
+	wall(h, Vector3(-6, 0, -6), Vector3(-6, 0, 6), hh, 0.6, hullm, 3.0, 3.4, side_at)
+	# Mezzanine and its ramp.
+	box(h, Vector3(0, 3.3, -4.0), Vector3(11.4, 0.4, 4.0), grate)
+	box(h, Vector3(0, 4.05, -1.95), Vector3(11.4, 0.1, 0.1), trim, false)  # rail
+	for x in [-5.0, -2.5, 2.5, 5.0]:
+		box(h, Vector3(x, 3.75, -1.95), Vector3(0.1, 0.9, 0.1), trim, false)
+	wedge(h, Vector3(5.0, 0, -0.8), Vector3(-1.0, 3.5, -0.8), 2.4, trim)  # runs sideways, leaves the doors clear
+	# Portholes on the back wall, looking out to sea.
+	for x in [-3.5, 0.0, 3.5]:
+		_porthole(h, Vector3(x, 5.2, -5.68))
+	# Crates for cover on the ground floor.
+	box(h, Vector3(-3.8, 0.6, 1.5), Vector3(1.2, 1.2, 1.2), trim)
+	box(h, Vector3(3.8, 0.6, 2.9), Vector3(1.2, 1.2, 1.6), trim)
+	lamp(h, Vector3(0, 6.2, 0), Color(0.85, 0.95, 1.0), 1.2, 11.0)
+	lamp(h, Vector3(0, 2.6, -4.5), Color(1.0, 0.8, 0.5), 0.6, 6.0)
+
+
+func _porthole(parent: Node3D, pos: Vector3) -> void:
+	var ring := CSGTorus3D.new()
+	ring.inner_radius = 0.45
+	ring.outer_radius = 0.62
+	ring.sides = 10
+	ring.ring_sides = 4
+	ring.material = trim
+	ring.position = pos
+	ring.rotation_degrees.x = 90
+	parent.add_child(ring)
+	var disc := CSGCylinder3D.new()
+	disc.radius = 0.46
+	disc.height = 0.05
+	disc.sides = 10
+	disc.material = _glow(Color(0.1, 0.4, 0.55))
+	disc.position = pos
+	disc.rotation_degrees.x = 90
+	parent.add_child(disc)
+
+
+## Corner room: 10x10, low ceiling, doors facing the two neighbouring pods.
+func _corner(center: Vector3) -> void:
+	var h := holder("Corner", center)
+	var hh := 4.5
+	box(h, Vector3(0, -0.25, 0), Vector3(10, 0.5, 10), floorm)
+	box(h, Vector3(0, hh + 0.25, 0), Vector3(10.6, 0.5, 10.6), hullm)
+	var sx := -signf(center.x)  # side facing the north/south pod (towards x = 0)
+	var sz := -signf(center.z)  # side facing the east/west pod (towards z = 0)
+	wall(h, Vector3(sx * 5, 0, -5), Vector3(sx * 5, 0, 5), hh, 0.6, hullm, 3.0, 3.4, 0.5)
+	wall(h, Vector3(-sx * 5, 0, -5), Vector3(-sx * 5, 0, 5), hh, 0.6, hullm)
+	wall(h, Vector3(-5, 0, sz * 5), Vector3(5, 0, sz * 5), hh, 0.6, hullm, 3.0, 3.4, 0.5)
+	wall(h, Vector3(-5, 0, -sz * 5), Vector3(5, 0, -sz * 5), hh, 0.6, hullm)
+	box(h, Vector3(-sx * 2.0, 0.55, -sz * 2.0), Vector3(2.4, 1.1, 1.0), trim)  # cover
+	_porthole(h, Vector3(0, 2.4, -sz * 4.68))
+	lamp(h, Vector3(0, 3.8, 0), Color(1.0, 0.85, 0.6), 0.9, 9.0)
+
+
+## Outer ring: glass tunnels from each pod's side doors to the corner rooms.
+func _ring_tunnels() -> void:
+	var off := CORNER  # the pods' side doors and the corner rooms' doors line up here
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			# North/south pod to corner: runs along X.
+			_tunnel(self, Vector3(sx * 6.3, 0, sz * off), Vector3(sx * (CORNER - 5.3), 0, sz * off), 3.0)
+			# East/west pod to corner: runs along Z.
+			_tunnel(self, Vector3(sx * off, 0, sz * 6.3), Vector3(sx * off, 0, sz * (CORNER - 5.3)), 3.0)
+
+
+# ---------------------------------------------------------------- flooding
+
+func _set_water(y: float) -> void:
+	water_y = y
+	var size_y := maxf(y - PIT_FLOOR + 0.4, 0.1)
+	(water.mesh as BoxMesh).size.y = size_y
+	water.position.y = y - size_y / 2.0
+	water.visible = y > PIT_FLOOR + 0.05
+
+
+func _flood_tick(delta: float) -> void:
+	_phase_t += delta
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server() and _phase_t >= CYCLE[_phase][1]:
+		_set_phase.rpc((_phase + 1) % CYCLE.size(), 0.0)
+	elif not multiplayer.has_multiplayer_peer() and _phase_t >= CYCLE[_phase][1]:
+		_set_phase((_phase + 1) % CYCLE.size(), 0.0)
+	var state: String = CYCLE[_phase][0]
+	var frac := clampf(_phase_t / CYCLE[_phase][1], 0.0, 1.0)
+	match state:
+		"drained", "warning":
+			_set_water(WATER_LOW)
+		"filling":
+			_set_water(lerpf(WATER_LOW, WATER_HIGH, frac))
+		"flooded":
+			_set_water(WATER_HIGH + sin(Time.get_ticks_msec() * 0.002) * 0.05)
+		"draining":
+			_set_water(lerpf(WATER_HIGH, WATER_LOW, frac))
+	var flash := state in ["warning", "filling", "draining"] and fmod(_phase_t, 0.8) < 0.4
+	for l in alarm_lights:
+		l.light_energy = 2.5 if flash else 0.0
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server() and water_y > PIT_FLOOR + 1.0:
+		_drown(delta)
+
+
+## Host only: anyone whose head is under the water takes damage.
+func _drown(delta: float) -> void:
+	for p in get_tree().get_nodes_in_group("players"):
+		if not (p is Node3D) or not p.get("alive"):
+			continue
+		var pos: Vector3 = p.global_position
+		if absf(pos.x) < PIT and absf(pos.z) < PIT and pos.y + 1.5 < water_y:
+			p.server_take_damage(DROWN_DPS * delta, p.peer_id, {"w": "fall"})
+
+
+## Dev helper for screenshots: jump straight to the flooded state.
+func debug_flood() -> void:
+	_set_phase(3, 0.0)
+	_set_water(WATER_HIGH)
+	for l in alarm_lights:
+		l.light_energy = 2.5
+
+
+@rpc("authority", "call_local", "reliable")
+func _set_phase(phase: int, t: float) -> void:
+	_phase = phase
+	_phase_t = t
+	flood_state = CYCLE[phase][0]
+
+
+@rpc("any_peer", "reliable")
+func _ask_state() -> void:
+	if multiplayer.is_server():
+		_set_phase.rpc_id(multiplayer.get_remote_sender_id(), _phase, _phase_t)
+
+
+# ---------------------------------------------------------------- pickups and spawns
+
+func _pickups() -> void:
+	var holder_ := Node3D.new()
+	holder_.name = "Pickups"
+	add_child(holder_)
+	# Weapons: [node name, weapon id, spot, respawn seconds].
+	# The rocket sits in the pit: only reachable when the water is out.
+	for spec in [["Rocket", "rocket", Vector3(3, PIT_FLOOR, -3.6), 120.0],
+			["Sniper", "sniper", Vector3(0, 3.5, -POD_DIST - 4.0), 120.0],
+			["ShotgunEast", "shotgun", Vector3(POD_DIST, 0, 0), 25.0],
+			["ShotgunWest", "shotgun", Vector3(-POD_DIST, 0, 0), 25.0]]:
+		var p := preload("res://scripts/pickup.gd").new()
+		p.setup(spec[0], spec[1], spec[3])
+		holder_.add_child(p)
+		p.position = spec[2]
+	for spec in [["Overshield", "overshield", Vector3(0, 3.5, POD_DIST + 4.0), 120.0],
+			["Camo", "camo", Vector3(CORNER, 0, CORNER), 120.0],
+			["SpeedBoost", "speed", Vector3(-CORNER, 0, -CORNER), 90.0],
+			["DamageBoost", "damage", Vector3(-3, PIT_FLOOR, 3.6), 90.0]]:
+		var u := preload("res://scripts/powerup.gd").new()
+		u.setup(spec[0], spec[1], spec[3])
+		holder_.add_child(u)
+		u.position = spec[2]
+
+
+func _spawns() -> void:
+	for c in [Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(-1, 0, -1)]:
+		spawn(c * CORNER + Vector3(0, 0.2, 0))
+	for d in [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)]:
+		spawn(d * (POD_DIST - 2.0) + Vector3(0, 0.2, 0))

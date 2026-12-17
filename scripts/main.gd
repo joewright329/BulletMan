@@ -6,7 +6,7 @@ extends Node
 ## it prints a report and quits). See README.
 
 const PlayerScript := preload("res://scripts/player.gd")
-const MapScript := preload("res://scripts/desert_greybox.gd")
+const Maps := preload("res://scripts/maps.gd")
 const MenuScript := preload("res://scripts/ui/menu.gd")
 
 var menu: Control
@@ -111,7 +111,7 @@ func _start_world() -> void:
 	world = Node3D.new()
 	world.name = "World"
 	add_child(world)
-	var map := MapScript.new()
+	var map := Maps.build(Maps.chosen())
 	map.name = "Map"
 	world.add_child(map)
 	players = Node3D.new()
