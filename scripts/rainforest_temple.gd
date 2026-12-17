@@ -110,13 +110,28 @@ func _environment() -> void:
 
 func _ground() -> void:
 	box(self, Vector3(0, -0.5, 0), Vector3(90, 1, 90), mud)
-	# jungle walls: rock cliffs with a thick canopy on top
-	for s in [1.0, -1.0]:
-		box(self, Vector3(s * 41, 6, 0), Vector3(4, 12, 86), moss)
-		box(self, Vector3(0, 6, s * 41), Vector3(86, 12, 4), moss)
-		box(self, Vector3(s * 41, 13, 0), Vector3(10, 3, 90), leaf_dark, false)
-		box(self, Vector3(0, 13, s * 41), Vector3(90, 3, 10), leaf_dark, false)
-	# waterfall into the river from the north cliff
+	# The jungle carries on past the edge: mossy boulders and roots you can't
+	# climb out over (an invisible wall stops you), then thick forest beyond.
+	seed(4141)
+	box(self, Vector3(0, -0.52, 0), Vector3(260, 1, 260), mud, false)
+	edge_line(39.5, 39.5, moss, 0.9, 2.4, 41)
+	barrier_ring(39.5, 39.5)
+	for p in ring_points(39.5, 39.5, 3.0, 30.0, 70, 42):
+		var t := CSGCylinder3D.new()
+		var th := randf_range(12.0, 22.0)
+		t.radius = randf_range(0.6, 1.5)
+		t.height = th
+		t.sides = 7
+		t.material = bark
+		t.position = p + Vector3(0, th / 2.0, 0)
+		add_child(t)
+		var c := randf_range(7.0, 13.0)
+		box(self, p + Vector3(0, th, 0), Vector3(c, c * 0.35, c), leaf if t.sides % 2 == int(th) % 2 else leaf_dark, false).rotation.y = randf() * TAU
+	for p in ring_points(39.5, 39.5, 1.0, 8.0, 40, 43):  # undergrowth
+		var k := randf_range(1.5, 3.0)
+		box(self, p + Vector3(0, k * 0.4, 0), Vector3(k, k * 0.8, k), leaf_dark, false).rotation.y = randf() * TAU
+	# rocky outcrop and waterfall into the river from the north
+	box(self, Vector3(31, 6, -42), Vector3(10, 12, 5), moss, false)
 	var fall := glow(Color(0.75, 0.9, 1.0), 0.3)
 	fall.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	fall.albedo_color.a = 0.7

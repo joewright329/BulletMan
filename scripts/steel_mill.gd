@@ -49,6 +49,7 @@ var floor_m: Material
 var concrete: Material
 var rust: Material
 var stripe: Material
+var fence_m: Material
 var molten: StandardMaterial3D
 var pools: Array[CSGBox3D] = []
 var streams: Array[CSGBox3D] = []
@@ -64,6 +65,7 @@ func _ready() -> void:
 	brick = PT.material(PT.blocks([Color("6a3a2a"), Color("74402e"), Color("7e4832")], Color("2a1a14"), 83), 2.0)
 	floor_m = PT.material(PT.grate([Color("4a4640"), Color("54504a"), Color("5e5a54")], Color("1e1c1a"), 84), 1.0)
 	concrete = PT.material(PT.plaster([Color("6a665e"), Color("747068"), Color("7e7a72")], Color("3a3832"), 85), 3.0)
+	fence_m = wire_mat(Color("8a8a84"))
 	rust = PT.material(PT.hull([Color("6a4a32"), Color("7a5236"), Color("5a3e2a")], Color("8a4a1e"), 86), 2.0)
 	stripe = PT.material(PT.hazard(), 1.0)
 	molten = glow(Color(1.0, 0.45, 0.08), 0.4)
@@ -135,10 +137,31 @@ func _ground() -> void:
 	# outside: north strip behind the hall and the whole yard
 	box(self, Vector3(0, -1.5, -HZ - 2.5), Vector3(HX * 2 + 6, 3, 5), concrete)
 	box(self, Vector3(0, -1.5, (HZ + YARD_Z + 3) / 2.0), Vector3(HX * 2 + 6, 3, YARD_Z + 3 - HZ), concrete)
-	# boundary: brick walls around the yard
+	# boundary: a low brick wall with a wire fence on top, an invisible wall
+	# behind it, and the rest of the steelworks going on beyond
 	for s in [1.0, -1.0]:
-		box(self, Vector3(s * (HX + 2.5), 3, (HZ + YARD_Z) / 2.0), Vector3(1, 6, YARD_Z - HZ + 2), brick)
-	box(self, Vector3(0, 3, YARD_Z + 0.5), Vector3(HX * 2 + 6, 6, 1), brick)
+		box(self, Vector3(s * (HX + 2.5), 0.6, (HZ + YARD_Z) / 2.0), Vector3(1, 1.2, YARD_Z - HZ + 2), brick)
+		box(self, Vector3(s * (HX + 2.5), 2.0, (HZ + YARD_Z) / 2.0), Vector3(0.08, 1.6, YARD_Z - HZ + 2), fence_m, false)
+	box(self, Vector3(0, 0.6, YARD_Z + 0.5), Vector3(HX * 2 + 6, 1.2, 1), brick)
+	box(self, Vector3(0, 2.0, YARD_Z + 0.5), Vector3(HX * 2 + 6, 1.6, 0.08), fence_m, false)
+	barrier_ring(HX + 2.5, (YARD_Z + HZ + 5.5) / 2.0, 40.0, 0.0, (YARD_Z - HZ - 5.0) / 2.0)
+	box(self, Vector3(0, -1.52, 0), Vector3(300, 3, 300), concrete, false)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 211
+	for i in 14:  # other sheds, stacks and a cooling tower out past the fence
+		var side := i % 3
+		var p := Vector3(rng.randf_range(-70, 70), 0, rng.randf_range(48, 95))
+		if side == 1:
+			p = Vector3(rng.randf_range(40, 80), 0, rng.randf_range(-40, 40))
+		elif side == 2:
+			p = Vector3(-rng.randf_range(40, 80), 0, rng.randf_range(-40, 40))
+		if i % 4 == 0:
+			far_shape(p, rng.randf_range(1.2, 2.2), rng.randf_range(20, 34), brick, false, 8)
+		else:
+			var w := rng.randf_range(10, 22)
+			var hgt := rng.randf_range(7, 14)
+			box(self, p + Vector3(0, hgt / 2.0, 0), Vector3(w, hgt, rng.randf_range(10, 18)), dark if i % 2 else brick, false)
+	far_shape(Vector3(-60, 0, 110), 14, 30, concrete, true, 12).scale = Vector3(1, 1, 1)
 
 
 func _hall() -> void:

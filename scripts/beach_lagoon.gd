@@ -129,11 +129,43 @@ func _land() -> void:
 	# sandbar from the slope out to the island ramp
 	box(self, Vector3(0, BAR - 1.0, -2.0), Vector3(4.0, 2.0, 6.0), wet_sand)
 	# reef and ocean beyond the lagoon, cliffs at the back of the beach
-	for x in range(-44, 45, 6):
-		box(self, Vector3(x, -0.5, -34.0 + fmod(absf(x) * 0.7, 2.0)), Vector3(6.5, 7.0, 3.0), rock)
-	box(self, Vector3(0, 4, 36.5), Vector3(92, 10, 3), rock)
-	box(self, Vector3(46.5, 4, 0), Vector3(3, 10, 74), rock)
-	box(self, Vector3(-46.5, 4, 0), Vector3(3, 10, 74), rock)
+	# a low, broken reef just breaking the surface, open sea beyond it
+	var rrng := RandomNumberGenerator.new()
+	rrng.seed = 163
+	for x in range(-44, 45, 4):
+		var top := rrng.randf_range(-0.6, 1.4)
+		var r := box(self, Vector3(x + rrng.randf_range(-1, 1), (top - 4.0) / 2.0, -34.0 + rrng.randf_range(-1.5, 1.5)), Vector3(rrng.randf_range(3, 5.5), top + 4.0, rrng.randf_range(2, 4)), rock)
+		r.rotation.y = rrng.randf_range(-0.4, 0.4)
+	# Behind the beach: grassy dunes and palm groves going on inland; at the
+	# sides, boulders down to the sea. An invisible wall keeps you in.
+	box(self, Vector3(0, -2.02, 80), Vector3(300, 4, 90), sand, false)
+	for s in [-1.0, 1.0]:
+		box(self, Vector3(s * 100, -2.02, -14.5), Vector3(110, 4, 39), sand, false)
+	barrier_ring(45.0, 34.5, 40.0, 0.0, 0.5)
+	var grass := PT.material(PT.sand([Color("5a8a3a"), Color("6a9a42"), Color("7aaa4a")], 161), 1.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 162
+	var x := -46.0
+	while x < 46.0:  # dune line along the back
+		var w := rng.randf_range(4.0, 8.0)
+		var hgt := rng.randf_range(0.8, 2.2)
+		box(self, Vector3(x + w / 2.0, hgt / 2.0, 35.5 + rng.randf_range(0, 1.5)), Vector3(w, hgt, 3.0), sand)
+		box(self, Vector3(x + w / 2.0, hgt + 0.1, 36.5), Vector3(w * 0.8, 0.3, 2.0), grass, false)
+		x += w * 0.9
+	for s in [-1.0, 1.0]:  # boulders down the sides
+		var z := -34.0
+		while z < 36.0:
+			var k := rng.randf_range(2.0, 4.0)
+			var b := box(self, Vector3(s * (45.5 + rng.randf_range(0, 1.5)), k * 0.4, z), Vector3(k * 1.2, k, k), rock)
+			b.rotation.y = rng.randf() * TAU
+			z += k * 0.8
+	for i in 26:  # palm groves inland and on the headlands
+		var p := Vector3(rng.randf_range(-80, 80), 0, rng.randf_range(40, 75))
+		if i % 3 == 0:
+			p = Vector3(rng.randf_range(50, 80) * (1 if i % 2 else -1), 0, rng.randf_range(-30, 30))
+		_palm(p, rng.randf_range(-0.25, 0.25), rng.randf_range(6.0, 9.0))
+	for i in 7:  # hills far inland
+		far_shape(Vector3(rng.randf_range(-140, 140), 0, rng.randf_range(110, 160)), rng.randf_range(25, 40), rng.randf_range(18, 35), grass)
 	water_box = box(self, Vector3(0, LOW, -40), Vector3(200, 0.05, 90), water, false)
 	var sea := StandardMaterial3D.new()
 	sea.albedo_color = Color(0.1, 0.45, 0.7)

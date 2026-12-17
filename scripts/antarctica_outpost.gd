@@ -132,11 +132,23 @@ func _ground() -> void:
 	# ice chunks down in the crevasse (cover)
 	for x in [-12.0, 3.0, 16.0]:
 		box(self, Vector3(x, -CREV_D + 0.5, CREV_Z + (0.8 if int(x) % 2 else -0.8)), Vector3(1.6, 1.0, 1.4), ice)
-	# edge cliffs
+	# Edge: low snow banks and pressure ridges with an invisible wall behind,
+	# then the ice sheet runs off to far mountains.
+	box(self, Vector3(0, -1.52, 0), Vector3(320, 3, 320), snow, false)
+	edge_line(41.0, 41.0, snow, 1.0, 2.2, 51, 3.0)
+	barrier_ring(41.0, 41.0)
 	for s in [1.0, -1.0]:
-		box(self, Vector3(s * 43, 5, 0), Vector3(4, 10, 90), ice)
-		box(self, Vector3(0, 5, s * 43), Vector3(90, 10, 4), ice)
-		box(self, Vector3(s * 41, 1.2, s * 12), Vector3(6, 2.4, 14), snow)  # drifts
+		box(self, Vector3(s * 39, 1.2, s * 12), Vector3(4, 2.4, 14), snow)  # drifts
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 52
+	for p in ring_points(41.0, 41.0, 4.0, 22.0, 18, 53):  # ice blocks out on the sheet
+		var k := rng.randf_range(1.5, 4.0)
+		box(self, p + Vector3(0, k * 0.4, 0), Vector3(k * 1.4, k, k), ice, false).rotation.y = rng.randf() * TAU
+	var peak := PT.material(PT.plaster([Color("dfe8f2"), Color("c8d4e2"), Color("eef4fa")], Color("9aa8b8"), 54), 6.0)
+	for i in 11:
+		var ang := TAU * i / 11.0 + rng.randf_range(-0.15, 0.15)
+		var dist := rng.randf_range(110, 160)
+		far_shape(Vector3(cos(ang) * dist, 0, sin(ang) * dist), rng.randf_range(22, 40), rng.randf_range(30, 60), peak).rotation.y = rng.randf()
 
 
 func _lab() -> void:

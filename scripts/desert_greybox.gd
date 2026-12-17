@@ -74,13 +74,15 @@ func _environment() -> void:
 
 func _layout() -> void:
 	var h := SIZE / 2.0
-	# Ground and boundary walls.
+	# Ground runs on past the play area so the desert looks open.
 	_box(Vector3(0, -1, 0), Vector3(SIZE, 2, SIZE), sand)
-	# 14 m tall so nobody can jump out from the 7 m sniper towers.
-	_box(Vector3(0, 7, -h), Vector3(SIZE, 14, 1), dark)
-	_box(Vector3(0, 7, h), Vector3(SIZE, 14, 1), dark)
-	_box(Vector3(-h, 7, 0), Vector3(1, 14, SIZE), dark)
-	_box(Vector3(h, 7, 0), Vector3(1, 14, SIZE), dark)
+	_deco_box(Vector3(0, -1.02, 0), Vector3(400, 2, 400), sand)
+	# The edge is an invisible wall (40 m, out of reach from the 7 m towers);
+	# what players see there is a low, broken outer wall and dunes beyond.
+	for z in [-h, h]:
+		_barrier(Vector3(0, 20, z), Vector3(SIZE + 2, 40, 1))
+		_barrier(Vector3(z, 20, 0), Vector3(1, 40, SIZE + 2))
+	_edge_ruins(h)
 
 	# Central ruin: platform 3 m up, ramps north and south, low parapets.
 	# A tunnel runs east-west underneath (3.5 m wide, 2.4 m high).
@@ -143,7 +145,7 @@ func _dressing() -> void:
 	rng.seed = 7
 	for i in 9:
 		var ang := TAU * i / 9.0 + rng.randf_range(-0.2, 0.2)
-		var dist := rng.randf_range(95, 140)
+		var dist := rng.randf_range(90, 135)
 		var m := CSGCylinder3D.new()
 		m.radius = rng.randf_range(14, 26)
 		m.height = rng.randf_range(18, 34)
@@ -153,12 +155,6 @@ func _dressing() -> void:
 		m.position = Vector3(cos(ang) * dist, m.height / 2.0 - 1.0, sin(ang) * dist)
 		m.rotation_degrees.y = rng.randf_range(0, 60)
 		add_child(m)
-	# Battlements along the boundary walls so they read as old fortress walls.
-	for i in range(-9, 10):
-		var x := i * 4.0
-		for z in [-h, h]:
-			_deco_box(Vector3(x, 14.5, z), Vector3(2, 1, 1.4), dark)
-			_deco_box(Vector3(z, 14.5, x), Vector3(1.4, 1, 2), dark)
 	# Faded cloth awnings on the ruined rooms and the central ruin.
 	for o in [Vector3(-24, 0, 16), Vector3(24, 0, -16)]:
 		var a := _deco_box(o + Vector3(2.2, 3.4, 4.9), Vector3(3.2, 0.12, 1.8), cloth)
@@ -182,6 +178,59 @@ func _dressing() -> void:
 		r.collision_layer = 1
 		r.collision_mask = 0
 		add_child(r)
+
+
+## Invisible solid wall: stops players, bullets and grenades at the map edge.
+func _barrier(center: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.position = center
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	add_child(body)
+
+
+## A crumbling outer wall along the edge: waist to head height with gaps,
+## so players see open desert past it instead of a tall fortress wall.
+func _edge_ruins(h: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	for side in 4:
+		var along := -h + 2.0
+		while along < h - 2.0:
+			var seg := rng.randf_range(3.0, 7.0)
+			var hgt := rng.randf_range(1.1, 2.6)
+			if rng.randf() < 0.22:
+				hgt = 0.5   # a collapsed stretch
+			var mid := along + seg / 2.0
+			var c: Vector3
+			var size: Vector3
+			if side < 2:
+				c = Vector3(mid, hgt / 2.0, -h + 0.6 if side == 0 else h - 0.6)
+				size = Vector3(seg, hgt, 1.2)
+			else:
+				c = Vector3(-h + 0.6 if side == 2 else h - 0.6, hgt / 2.0, mid)
+				size = Vector3(1.2, hgt, seg)
+			_box(c, size, dark if rng.randf() < 0.5 else stone)
+			along += seg + (rng.randf_range(0.6, 2.0) if rng.randf() < 0.35 else 0.0)
+	# Dunes and rocks outside the edge, then the mesas further out.
+	for i in 22:
+		var ang := TAU * i / 22.0 + rng.randf_range(-0.1, 0.1)
+		var dist := rng.randf_range(50, 66)
+		var p := Vector3(cos(ang) * dist, 0, sin(ang) * dist)
+		var d := CSGSphere3D.new()
+		d.radius = 1.0
+		d.radial_segments = 12
+		d.rings = 6
+		d.scale = Vector3(rng.randf_range(8, 16), rng.randf_range(2.5, 6), rng.randf_range(7, 13))
+		d.rotation_degrees.y = rng.randf_range(0, 180)
+		d.material = sand
+		d.position = p + Vector3(0, -1.5, 0)
+		add_child(d)
 
 
 func _cactus(p: Vector3, mat: Material) -> void:

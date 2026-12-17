@@ -66,7 +66,7 @@ func _ready() -> void:
 	wallpaper = PT.material(PT.plaster([Color("5a3a3e"), Color("643f44"), Color("6e464a")], Color("3a2226"), 124), 1.5)
 	wallpaper2 = PT.material(PT.plaster([Color("3e4a3a"), Color("465242"), Color("4e5a4a")], Color("222a20"), 125), 1.5)
 	roof_m = PT.material(PT.blocks([Color("2e2a2a"), Color("363232"), Color("3e3a3a")], Color("1a1818"), 126), 1.0)
-	fence = PT.material(PT.grate([Color("1e1e22"), Color("26262a")], Color("6a7a6a"), 127), 0.8)
+	fence = wire_mat(Color("2a2a2e"), 0.5)
 	dirt = PT.material(PT.sand([Color("2e3424"), Color("363c2a"), Color("2a2a20"), Color("3a3a2a")], 128), 3.0)
 	stone = PT.material(PT.blocks([Color("6a6a66"), Color("74746e"), Color("7e7e78")], Color("3a3a36"), 129), 1.5)
 	dark_wood = PT.material(PT.planks([Color("2e2018"), Color("36261c"), Color("3e2c20")], Color("1a120c"), 130), 1.0)
@@ -128,13 +128,16 @@ func _light(pos: Vector3, energy := 1.2, range_ := 8.0) -> void:
 func _garden() -> void:
 	box(self, Vector3(0, -0.5, (GZ0 + GZ1) / 2.0), Vector3(GX * 2 + 2, 1, GZ1 - GZ0 + 2), dirt)
 	# iron fence all round (with stone posts), front gate gap stays closed off
-	box(self, Vector3(0, 1.5, GZ1), Vector3(GX * 2, 3, 0.3), fence)
-	box(self, Vector3(0, 1.5, GZ0), Vector3(GX * 2, 3, 0.3), fence)
-	box(self, Vector3(GX, 1.5, (GZ0 + GZ1) / 2.0), Vector3(0.3, 3, GZ1 - GZ0), fence)
-	box(self, Vector3(-GX, 1.5, (GZ0 + GZ1) / 2.0), Vector3(0.3, 3, GZ1 - GZ0), fence)
+	# (chest high, so you look out into the woods; an invisible wall stops you)
+	box(self, Vector3(0, 0.8, GZ1), Vector3(GX * 2, 1.6, 0.3), fence)
+	box(self, Vector3(0, 0.8, GZ0), Vector3(GX * 2, 1.6, 0.3), fence)
+	box(self, Vector3(GX, 0.8, (GZ0 + GZ1) / 2.0), Vector3(0.3, 1.6, GZ1 - GZ0), fence)
+	box(self, Vector3(-GX, 0.8, (GZ0 + GZ1) / 2.0), Vector3(0.3, 1.6, GZ1 - GZ0), fence)
 	for x in range(-24, 25, 8):
 		for z in [GZ0, GZ1]:
-			box(self, Vector3(x, 1.7, z), Vector3(0.7, 3.4, 0.7), stone)
+			box(self, Vector3(x, 1.0, z), Vector3(0.6, 2.0, 0.6), stone)
+	barrier_ring(GX, (GZ1 - GZ0) / 2.0, 40.0, 0.0, (GZ0 + GZ1) / 2.0)
+	box(self, Vector3(0, -0.52, 0), Vector3(240, 1, 240), dirt, false)
 	# dark woods beyond the fence (looks only)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1313
