@@ -3,10 +3,13 @@ extends Node3D
 const Weapons := preload("res://scripts/weapons.gd")
 ## A weapon on a fixed spot that comes back RESPAWN seconds after it is taken.
 ## Players press E nearby; the host decides who gets it.
+## Power weapons (see weapons.gd) also show a respawn countdown on everyone's HUD.
 
 var weapon_id := "shotgun"
 var respawn := 25.0
 var available := true
+var ready_at := 0.0     # seconds (Time.get_ticks_msec / 1000) when it comes back, on every peer
+var _gen := 0           # stops an old respawn timer after a match restart
 var _mesh: MeshInstance3D
 var _label: Label3D
 
@@ -51,22 +54,56 @@ func setup(id: String, wid: String, respawn_time: float) -> void:
 
 func _process(delta: float) -> void:
 	_mesh.rotate_y(delta * 1.5)
+	if not available and is_power():
+		_label.visible = true
+		_label.text = "%s  %d" % [Weapons.def(weapon_id)["name"], ceili(seconds_left())]
+
+
+func is_power() -> bool:
+	return Weapons.is_power(weapon_id)
+
+
+func display_name() -> String:
+	return str(Weapons.def(weapon_id)["name"])
+
+
+func seconds_left() -> float:
+	return maxf(0.0, ready_at - Time.get_ticks_msec() / 1000.0)
 
 
 ## Host only.
 func server_take() -> void:
 	if not multiplayer.is_server() or not available:
 		return
-	set_available.rpc(false)
+	set_available.rpc(false, respawn)
+	var gen := _gen
 	get_tree().create_timer(respawn).timeout.connect(func() -> void:
-		if is_inside_tree() and multiplayer.is_server():
-			set_available.rpc(true))
+		if is_inside_tree() and multiplayer.is_server() and gen == _gen:
+			server_spawn_now())
+
+
+## Host only: put it back right away (respawn timer ran out, or a new match).
+func server_spawn_now() -> void:
+	if not multiplayer.is_server():
+		return
+	_gen += 1
+	var was_gone := not available
+	set_available.rpc(true, 0.0)
+	if is_power() and was_gone and Net.match_running:
+		Net.server_announce("%s is up!" % display_name())
+
+
+## Host only: tell a player who just joined.
+func server_send_state_to(id: int) -> void:
+	set_available.rpc_id(id, available, seconds_left())
 
 
 @rpc("any_peer", "call_local", "reliable")
-func set_available(v: bool) -> void:
+func set_available(v: bool, wait: float) -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
 	available = v
+	ready_at = Time.get_ticks_msec() / 1000.0 + wait
 	_mesh.visible = v
 	_label.visible = v
+	_label.text = display_name()
