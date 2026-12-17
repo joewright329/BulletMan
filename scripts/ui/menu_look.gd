@@ -212,6 +212,7 @@ const ARENA_COLOURS := {
 	"haunted_house": ["0a0a14", "2a2440", "d8d8c0", "14121e", "241e2a", "08080c"],
 	"office": ["4a5a6a", "a8b8c8", "fff8e0", "6a7480", "9aa4ae", "3a4048"],
 	"beach": ["2a7ae0", "a8e0ff", "fff4c0", "3ab0b8", "f0dca0", "e8c880"],
+	"casino": ["1a0828", "ff3399", "ffd633", "6a1a2a", "3a1a5a", "120618"],
 }
 
 

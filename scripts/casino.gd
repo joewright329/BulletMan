@@ -1,0 +1,451 @@
+extends "res://scripts/art/map_kit.gd"
+## Casino: "High Roller". The loudest map in the game: a neon casino floor with
+## rows of flashing slot machines, card tables, a raised roulette stage with a
+## giant spinning wheel under a chandelier, a bar with a VIP balcony above it,
+## a cashier's cage, a show stage with a giant slot machine on the wall, and a
+## locked vault full of gold.
+## Identity: chaos. Close fights between slot rows, a balcony that overlooks
+## everything, and the floor changes every 25 seconds.
+## Twist (movement never changes): the house runs three events in turn, each
+## after 25 s of normal play.
+##   JACKPOT (15 s): the giant slot machine hits, confetti everywhere and the
+##     vault door rolls open, so you can grab the power weapon inside.
+##   SECURITY (15 s): two red laser fences sweep across the middle of the floor.
+##     Touching one hurts, so time your runs or go round.
+##   BLACKOUT (12 s): the main lights cut out, leaving only neon and disco lights.
+
+const Loadout := preload("res://scripts/loadout.gd")
+
+const CX := 25.0     # building half size
+const CZ := 20.0
+const CH := 9.0
+const VIP := 4.5     # balcony height
+const STAGE_R := 6.0
+const STAGE_H := 0.8
+const LASER_X := 12.0
+const LASER_DPS := 45.0
+
+const BOT_ROUTES := {
+	"main floor": [Vector3(-12, 0, 0), Vector3(12, 0, 0)],
+	"roulette stage": [Vector3(0, 0, 10), Vector3(0, STAGE_H, 4), Vector3(0, STAGE_H, -4), Vector3(0, 0, -10)],
+	"west slots": [Vector3(-12, 0, -14), Vector3(-12, 0, 14)],
+	"east slots": [Vector3(12, 0, 14), Vector3(12, 0, -14)],
+	"vip north stair": [Vector3(-16.6, 0, -13), Vector3(-16.6, VIP, -1.5), Vector3(-21, VIP, -8)],
+	"vip south stair": [Vector3(-16.6, 0, 13), Vector3(-16.6, VIP, 1.5), Vector3(-21, VIP, 8)],
+	"vault": [Vector3(20, 0, -9), Vector3(20, 0, -16)],
+	"cashier": [Vector3(21.5, 0, 8), Vector3(21.5, 0, 0)],
+	"show stage": [Vector3(-12, 0, -16), Vector3(-8, 1.2, -17.5), Vector3(8, 1.2, -17.5)],
+}
+
+var look_views := [
+	[Vector3(-4, 1.7, 17), Vector3(0, 2.5, -8)],             # from the entrance over the floor
+	[Vector3(-19, VIP + 1.7, 6), Vector3(4, 1, -4)],         # from the VIP balcony
+	[Vector3(-12, 1.7, -3), Vector3(-12, 1.5, -15)],         # down a row of slots
+	[Vector3(17.2, 1.7, -6.5), Vector3(20, 1.2, -16)],           # the vault door
+	[Vector3(6, STAGE_H + 1.7, 5), Vector3(-3, 3, -18)],     # roulette stage toward the show stage
+	[Vector3(22.5, 2.2, 18.5), Vector3(-6, 1.5, -4)],              # whole floor from the south-east
+]
+
+var look_phases := [["jackpot", 3], ["jackpot", 4], ["security", 0], ["blackout", 5]]
+
+var carpet: Material
+var gold: Material
+var wall_m: Material
+var dark: Material
+var felt: Material
+var neon: Array[StandardMaterial3D] = []
+var screens: Array[StandardMaterial3D] = []
+var reels: Array[StandardMaterial3D] = []
+var main_lights: Array[Light3D] = []
+var _main_base := {}
+var disco: Array[OmniLight3D] = []
+var alarm: Array[OmniLight3D] = []
+var wheel: Node3D
+var vault_door: CSGBox3D
+var vault_closed_x := 0.0
+var lasers: Array = []   # [Node3D holder, direction +1/-1]
+var confetti: CPUParticles3D
+var env: Environment
+
+
+func _ready() -> void:
+	carpet = PT.material(PT.blocks([Color("6a1a2a"), Color("7a1e30"), Color("5a1624")], Color("c89a30"), 171), 1.0)
+	gold = PT.material(PT.metal([Color("c8a040"), Color("d4ac4a"), Color("e0b856")], Color("8a6a20"), 172), 1.0)
+	wall_m = PT.material(PT.plaster([Color("2a1a3a"), Color("321e44"), Color("2e1c40")], Color("1a1028"), 173), 2.0)
+	dark = PT.material(PT.metal([Color("1e1a24"), Color("26222c"), Color("2e2a34")], Color("100c14"), 174), 1.5)
+	felt = PT.material(PT.sand([Color("1a6a3a"), Color("1e7442"), Color("166034")], 175), 1.0)
+	_environment()
+	_shell()
+	_roulette()
+	_slots()
+	_tables()
+	_bar_and_vip()
+	_cashier_and_vault()
+	_show_stage()
+	_lasers()
+	_confetti()
+	_pickups()
+	_spawns()
+	phases = [["floor1", 25.0], ["jackpot", 15.0], ["floor2", 25.0], ["security", 15.0], ["floor3", 25.0], ["blackout", 12.0]]
+	start_phases()
+
+
+# ---------------------------------------------------------------- look
+
+func _environment() -> void:
+	env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.02, 0.01, 0.03)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(1.0, 0.85, 0.9)
+	env.ambient_light_energy = 0.35
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.3
+	env.glow_enabled = true
+	env.glow_intensity = 1.0
+	env.glow_bloom = 0.15
+	env.ssao_enabled = true
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+
+func _neon(col: Color, energy := 3.0) -> StandardMaterial3D:
+	var m := glow(col, energy)
+	neon.append(m)
+	return m
+
+
+func _main_light(pos: Vector3, col: Color, energy: float, range_: float, shadows := false) -> void:
+	var l := lamp(self, pos, col, energy, range_, shadows)
+	main_lights.append(l)
+	_main_base[l] = energy
+
+
+const NEON_COLS := [Color(1.0, 0.2, 0.6), Color(0.2, 0.9, 1.0), Color(1.0, 0.85, 0.2), Color(0.5, 1.0, 0.3), Color(0.7, 0.3, 1.0)]
+
+
+func _shell() -> void:
+	box(self, Vector3(0, -0.5, 0), Vector3(CX * 2 + 2, 1, CZ * 2 + 2), carpet)
+	box(self, Vector3(0, CH + 0.25, 0), Vector3(CX * 2 + 2, 0.5, CZ * 2 + 2), wall_m)
+	for s in [-1.0, 1.0]:
+		box(self, Vector3(0, CH / 2.0, s * CZ), Vector3(CX * 2 + 0.6, CH, 0.5), wall_m)
+		box(self, Vector3(s * CX, CH / 2.0, 0), Vector3(0.5, CH, CZ * 2 + 0.6), wall_m)
+	# neon stripes round the walls at two heights, and on the ceiling
+	var i := 0
+	for y in [3.2, 7.6]:
+		var m := _neon(NEON_COLS[i % 5], 2.5)
+		for s in [-1.0, 1.0]:
+			box(self, Vector3(0, y, s * (CZ - 0.28)), Vector3(CX * 2 - 1, 0.15, 0.05), m, false)
+			box(self, Vector3(s * (CX - 0.28), y, 0), Vector3(0.05, 0.15, CZ * 2 - 1), m, false)
+		i += 1
+	for k in 5:
+		var z := -16.0 + k * 8.0
+		box(self, Vector3(0, CH - 0.05, z), Vector3(CX * 2 - 2, 0.06, 0.2), _neon(NEON_COLS[k % 5], 2.0), false)
+	# main lights and disco lights
+	for x in [-14.0, 0.0, 14.0]:
+		for z in [-10.0, 10.0]:
+			_main_light(Vector3(x, CH - 1.0, z), Color(1.0, 0.9, 0.75), 1.4, 14.0, x == 0.0)
+	for k in 6:
+		var d := lamp(self, Vector3(-15 + k * 6, CH - 2.0, (k % 2) * 10.0 - 5.0), NEON_COLS[k % 5], 0.0, 14.0)
+		disco.append(d)
+	for p in [Vector3(-CX + 1, 7, 0), Vector3(CX - 1, 7, 0), Vector3(0, 7, CZ - 1)]:
+		alarm.append(lamp(self, p, Color(1.0, 0.1, 0.1), 0.0, 30.0))
+	# entrance: revolving doors (looks only) and a fountain
+	for x in [-6.0, 6.0]:
+		box(self, Vector3(x, 1.6, CZ - 0.3), Vector3(3.0, 3.2, 0.1), glass_mat(Color(0.8, 0.9, 1.0, 0.25)), false)
+		box(self, Vector3(x, 3.4, CZ - 0.35), Vector3(3.4, 0.3, 0.1), gold, false)
+	var ring := CSGCylinder3D.new()
+	ring.radius = 2.6
+	ring.height = 0.7
+	ring.position = Vector3(0, 0.35, 14.5)
+	ring.material = gold
+	ring.use_collision = true
+	add_child(ring)
+	var pool := CSGCylinder3D.new()
+	pool.radius = 2.3
+	pool.height = 0.1
+	pool.position = Vector3(0, 0.72, 14.5)
+	pool.material = glow(Color(0.2, 0.7, 1.0), 1.0)
+	add_child(pool)
+	box(self, Vector3(0, 1.6, 14.5), Vector3(0.5, 2.2, 0.5), gold)
+	box(self, Vector3(0, 2.9, 14.5), Vector3(1.2, 0.3, 1.2), _neon(Color(1.0, 0.85, 0.2), 3.0), false)
+
+
+func _roulette() -> void:
+	var st := CSGCylinder3D.new()
+	st.radius = STAGE_R
+	st.height = STAGE_H
+	st.sides = 24
+	st.position = Vector3(0, STAGE_H / 2.0, 0)
+	st.material = gold
+	st.use_collision = true
+	add_child(st)
+	for s in [-1.0, 1.0]:
+		wedge(self, Vector3(0, 0, s * (STAGE_R + 2.0)), Vector3(0, STAGE_H, s * (STAGE_R - 0.6)), 3.0, gold)
+		wedge(self, Vector3(s * (STAGE_R + 2.0), 0, 0), Vector3(s * (STAGE_R - 0.6), STAGE_H, 0), 3.0, gold)
+	# the wheel: a slowly spinning disc of red and black pockets (looks only, you stand on the stage)
+	wheel = Node3D.new()
+	wheel.position = Vector3(0, STAGE_H + 0.02, 0)
+	add_child(wheel)
+	var red := glow(Color(0.9, 0.1, 0.15), 0.5)
+	var black := glow(Color(0.05, 0.05, 0.06), 0.0)
+	for k in 16:
+		var a := k * TAU / 16.0
+		var seg := box(wheel, Vector3(cos(a) * 3.2, 0, sin(a) * 3.2), Vector3(2.4, 0.04, 1.2), red if k % 2 else black, false)
+		seg.rotation.y = -a
+	var hub := CSGCylinder3D.new()
+	hub.radius = 1.0
+	hub.height = 0.9
+	hub.position = Vector3(0, STAGE_H + 0.45, 0)
+	hub.material = gold
+	hub.use_collision = true
+	add_child(hub)
+	box(self, Vector3(0, STAGE_H + 1.3, 0), Vector3(0.25, 0.8, 0.25), gold)
+	# chandelier above
+	box(self, Vector3(0, CH - 1.6, 0), Vector3(3.6, 0.3, 3.6), gold, false)
+	for k in 8:
+		var a := k * TAU / 8.0
+		box(self, Vector3(cos(a) * 2.2, CH - 2.3, sin(a) * 2.2), Vector3(0.25, 0.9, 0.25), _neon(Color(1.0, 0.95, 0.8), 3.0), false)
+	_main_light(Vector3(0, CH - 2.6, 0), Color(1.0, 0.92, 0.75), 2.0, 16.0, true)
+
+
+func _slot_machine(p: Vector3, facing: float) -> void:
+	var h := holder("Slot", p, facing)
+	box(h, Vector3(0, 0.9, 0), Vector3(1.0, 1.8, 0.9), dark)
+	box(h, Vector3(0, 2.0, 0.05), Vector3(1.0, 0.4, 0.8), _neon(NEON_COLS[int(absf(p.x + p.z)) % 5], 2.5), false)
+	var sc := glow(Color(1.0, 0.9, 0.5), 1.0)
+	screens.append(sc)
+	box(h, Vector3(0, 1.2, -0.46), Vector3(0.7, 0.5, 0.02), sc, false)
+	box(h, Vector3(0.55, 1.1, -0.2), Vector3(0.08, 0.5, 0.08), gold, false)  # lever
+
+
+func _slots() -> void:
+	# four rows of back-to-back slot machines, two on each side of the floor
+	for sx in [-1.0, 1.0]:
+		for x in [10.5, 14.5]:
+			for zs in [[-15.0, -5.0], [5.0, 15.0]]:
+				var z: float = zs[0]
+				while z <= zs[1]:
+					_slot_machine(Vector3(sx * x - 0.5, 0, z), 90.0)
+					_slot_machine(Vector3(sx * x + 0.5, 0, z), -90.0)
+					z += 1.25
+
+
+func _tables() -> void:
+	# blackjack and poker tables (low cover) around the roulette stage
+	for p in [Vector3(-6, 0, 10), Vector3(6, 0, 10), Vector3(-6, 0, -10), Vector3(6, 0, -10), Vector3(-19, 0, 15), Vector3(19, 0, 15)]:
+		var t := CSGCylinder3D.new()
+		t.radius = 1.4
+		t.height = 0.95
+		t.position = p + Vector3(0, 0.475, 0)
+		t.material = felt
+		t.use_collision = true
+		add_child(t)
+		box(self, p + Vector3(0, 0.98, 0), Vector3(0.5, 0.08, 0.3), _neon(NEON_COLS[int(absf(p.x)) % 5], 1.5), false)  # chips
+		lamp(self, p + Vector3(0, 3.0, 0), Color(1.0, 0.85, 0.6), 0.8, 5.0)
+
+
+func _bar_and_vip() -> void:
+	# bar under the balcony: counter, glowing bottle shelves
+	box(self, Vector3(-20.5, 0.55, 0), Vector3(1.0, 1.1, 18.0), gold)
+	for z in [-6.0, 0.0, 6.0]:
+		box(self, Vector3(-CX + 0.6, 1.8, z), Vector3(0.6, 1.6, 4.0), _neon(NEON_COLS[int(absf(z)) % 5], 1.2), false)
+	# VIP balcony over the west side, with two stairs and railings
+	box(self, Vector3(-(CX + 18.0) / 2.0, VIP - 0.15, 0), Vector3(CX - 18.0, 0.3, CZ * 2), carpet)
+	for s in [-1.0, 1.0]:
+		wedge(self, Vector3(-16.6, 0, s * 12.0), Vector3(-16.6, VIP, s * 1.0), 2.2, gold)
+		box(self, Vector3(-18.0, VIP + 0.5, s * 11.5), Vector3(0.12, 1.0, 17.0), gold)
+	box(self, Vector3(-18.05, VIP - 0.4, 0), Vector3(0.15, 0.5, CZ * 2), _neon(Color(1.0, 0.2, 0.6), 2.5), false)
+	# VIP sofas and a private card table
+	box(self, Vector3(-23.5, VIP + 0.45, -12), Vector3(1.0, 0.9, 4.0), carpet)
+	box(self, Vector3(-23.5, VIP + 0.45, 12), Vector3(1.0, 0.9, 4.0), carpet)
+	var t := CSGCylinder3D.new()
+	t.radius = 1.2
+	t.height = 0.95
+	t.position = Vector3(-21.5, VIP + 0.475, 6.5)
+	t.material = felt
+	t.use_collision = true
+	add_child(t)
+	_main_light(Vector3(-21.5, CH - 1.0, 0), Color(1.0, 0.7, 0.85), 1.2, 12.0)
+
+
+func _cashier_and_vault() -> void:
+	# cashier's cage on the east wall (bars you can see and shoot through the gaps of)
+	var bars := PT.material(PT.grate([Color("c8a040"), Color("d4ac4a")], Color("1a1410"), 176), 0.5)
+	box(self, Vector3(18.0, 0.55, 0), Vector3(0.8, 1.1, 10.0), gold)                   # counter
+	for k in 17:
+		box(self, Vector3(18.0, 2.2, -4.0 + k * 0.5), Vector3(0.08, 2.2, 0.08), gold)    # bars
+	box(self, Vector3(18.0, 3.4, 0), Vector3(0.3, 0.3, 10.0), gold)
+	wall(self, Vector3(18.0, 0, -5.2), Vector3(CX, 0, -5.2), 3.5, 0.3, bars)
+	wall(self, Vector3(18.0, 0, 5.2), Vector3(CX, 0, 5.2), 3.5, 0.3, bars, 1.6, 2.6, 0.5)  # staff door
+	box(self, Vector3(21.5, 3.65, 0), Vector3(7.0, 0.3, 10.7), dark)
+	box(self, Vector3(18.0, 4.2, 0), Vector3(0.1, 0.8, 6.0), _neon(Color(1.0, 0.85, 0.2), 3.0), false)  # CASHIER sign
+	# vault in the north-east corner, door on its south face
+	var vx0 := 15.0
+	var vz1 := -12.0
+	wall(self, Vector3(vx0, 0, -CZ), Vector3(vx0, 0, vz1), 4.0, 0.8, dark)
+	box(self, Vector3((vx0 + CX) / 2.0, 4.2, (vz1 - CZ) / 2.0), Vector3(CX - vx0 + 0.8, 0.4, CZ + vz1 + 0.8), dark)
+	box(self, Vector3(16.5, 2.0, vz1), Vector3(3.8, 4.0, 0.8), dark)   # wall west of the door
+	box(self, Vector3(23.5, 2.0, vz1), Vector3(3.8, 4.0, 0.8), dark)   # wall east of the door
+	box(self, Vector3(20.0, 3.6, vz1), Vector3(3.2, 0.8, 0.8), dark)   # lintel
+	vault_door = box(self, Vector3(20.0, 1.6, vz1), Vector3(3.2, 3.2, 0.7), gold)
+	vault_closed_x = 20.0
+	box(self, Vector3(20.0, 1.6, vz1 + 0.4), Vector3(1.4, 1.4, 0.1), PT.material(PT.metal([Color("8a8a8a"), Color("9a9a9a")], Color("4a4a4a"), 177), 0.5), false)
+	# gold bars inside
+	for p in [Vector3(17.5, 0, -18.5), Vector3(22.5, 0, -18.5), Vector3(23.5, 0, -14)]:
+		box(self, p + Vector3(0, 0.4, 0), Vector3(1.6, 0.8, 1.0), _neon(Color(1.0, 0.8, 0.2), 1.2))
+	lamp(self, Vector3(20, 3.2, -16), Color(1.0, 0.85, 0.4), 1.5, 8.0)
+
+
+func _show_stage() -> void:
+	box(self, Vector3(0, 0.6, -17.5), Vector3(20.0, 1.2, 4.0), dark)
+	for s in [-1.0, 1.0]:
+		wedge(self, Vector3(s * 13.5, 0, -17.5), Vector3(s * 9.9, 1.2, -17.5), 2.4, dark)
+	# giant slot machine on the north wall with three reels
+	box(self, Vector3(0, 5.0, -CZ + 0.4), Vector3(9.0, 5.0, 0.4), gold, false)
+	for k in 3:
+		var m := glow(Color(1.0, 1.0, 1.0), 1.5)
+		reels.append(m)
+		box(self, Vector3(-2.8 + k * 2.8, 5.0, -CZ + 0.65), Vector3(2.2, 3.0, 0.05), m, false)
+	box(self, Vector3(0, 8.0, -CZ + 0.5), Vector3(7.0, 0.7, 0.1), _neon(Color(1.0, 0.2, 0.6), 3.5), false)
+	box(self, Vector3(5.5, 5.5, -CZ + 0.7), Vector3(0.3, 3.0, 0.3), gold, false)  # its lever
+	# speakers and lights on the stage (cover)
+	for x in [-8.0, 8.0]:
+		box(self, Vector3(x, 2.1, -18.6), Vector3(1.4, 1.8, 1.2), dark)
+
+
+# ---------------------------------------------------------------- chaos events
+
+func _lasers() -> void:
+	for dirn in [1.0, -1.0]:
+		var h := Node3D.new()
+		h.name = "Laser"
+		add_child(h)
+		var m := glow(Color(1.0, 0.05, 0.05), 6.0)
+		for y in [0.4, 1.1, 1.8]:
+			box(h, Vector3(0, y, 0), Vector3(LASER_X * 2, 0.06, 0.06), m, false)
+		for x in [-LASER_X, LASER_X]:
+			box(h, Vector3(x, 1.1, 0), Vector3(0.2, 2.2, 0.2), dark, false)
+		h.visible = false
+		lasers.append([h, dirn])
+
+
+func _confetti() -> void:
+	confetti = CPUParticles3D.new()
+	confetti.amount = 1200
+	confetti.lifetime = 3.0
+	confetti.emitting = false
+	confetti.local_coords = false
+	confetti.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	confetti.emission_box_extents = Vector3(CX - 2, 0.5, CZ - 2)
+	confetti.position = Vector3(0, CH - 0.8, 0)
+	confetti.direction = Vector3(0, -1, 0)
+	confetti.spread = 40.0
+	confetti.initial_velocity_min = 1.0
+	confetti.initial_velocity_max = 3.0
+	confetti.gravity = Vector3(0, -2.5, 0)
+	confetti.angular_velocity_min = -300.0
+	confetti.angular_velocity_max = 300.0
+	var q := QuadMesh.new()
+	q.size = Vector2(0.12, 0.08)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	q.material = m
+	confetti.mesh = q
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75, 1.0])
+	g.colors = PackedColorArray([Color(1, 0.2, 0.6), Color(0.2, 0.9, 1), Color(1, 0.85, 0.2), Color(0.5, 1, 0.3), Color(0.7, 0.3, 1)])
+	confetti.color_initial_ramp = g
+	confetti.visibility_aabb = AABB(Vector3(-CX, -1, -CZ), Vector3(CX * 2, CH + 2, CZ * 2))
+	add_child(confetti)
+
+
+func _process(delta: float) -> void:
+	if wheel:
+		wheel.rotation.y += delta * 0.6
+
+
+func _on_phase(state: String, frac: float, delta: float) -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	var jackpot := state == "jackpot"
+	var security := state == "security"
+	var blackout := state == "blackout"
+	# vault door rolls open during the jackpot (and shut again in its last second)
+	var open := 0.0
+	if jackpot:
+		open = clampf(minf(frac * 8.0, (1.0 - frac) * 15.0), 0.0, 1.0)
+	vault_door.position.x = vault_closed_x + open * 3.4
+	confetti.emitting = jackpot
+	for k in reels.size():
+		var spin := jackpot and frac < 0.25
+		var col: Color = NEON_COLS[(int(t * 12.0) + k * 2) % 5] if spin else (Color(1.0, 0.85, 0.2) if jackpot else Color(1, 1, 1))
+		reels[k].emission = col
+	for s in screens:
+		s.emission_energy_multiplier = (2.5 + 2.0 * sin(t * 20.0)) if jackpot else 1.0
+	# lasers sweep across the middle of the floor and back
+	for l in lasers:
+		var h: Node3D = l[0]
+		h.visible = security
+		if security:
+			var sweep := sin(frac * TAU * 1.5) * 15.0 * float(l[1])
+			h.position = Vector3(0, 0, sweep)
+	for a in alarm:
+		a.light_energy = (2.0 if fmod(t, 0.6) < 0.3 else 0.0) if security else 0.0
+	# lights: blackout leaves only neon and disco
+	for l in main_lights:
+		l.light_energy = float(_main_base[l]) * (0.05 if blackout else 1.0)
+	env.ambient_light_energy = 0.06 if blackout else 0.35
+	for k in disco.size():
+		var d: OmniLight3D = disco[k]
+		d.light_energy = 2.5 if blackout or jackpot else 0.0
+		d.light_color = NEON_COLS[(k + int(t * 3.0)) % 5]
+	var pulse := 2.5 + 1.0 * sin(t * (8.0 if blackout or jackpot else 2.0))
+	for m in neon:
+		m.emission_energy_multiplier = pulse * (1.6 if blackout else 1.0)
+	if security and multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		_zap(delta)
+
+
+## Host only: anyone touching a laser fence gets hurt.
+func _zap(delta: float) -> void:
+	for p in get_tree().get_nodes_in_group("players"):
+		if not (p is Node3D) or not p.get("alive"):
+			continue
+		var pos: Vector3 = p.global_position
+		if absf(pos.x) > LASER_X or pos.y > 2.2:
+			continue
+		for l in lasers:
+			if absf(pos.z - (l[0] as Node3D).position.z) < 0.45:
+				p.server_take_damage(LASER_DPS * delta, p.peer_id, {"w": "laser"})
+				break
+
+
+# ---------------------------------------------------------------- pickups and spawns
+
+func _pickups() -> void:
+	Loadout.place(self, [
+		["VaultPower", "power", "close", Vector3(20, 0, -16)],
+		["VIPPower", "power", "long", Vector3(-21.5, VIP, -6)],
+		["Roulette", "heavy", "any", Vector3(0, STAGE_H, 3.0)],
+		["ShowStage", "standard", "long", Vector3(-4, 1.2, -17.5)],
+		["Cashier", "heavy", "close", Vector3(21.5, 0, 0)],
+		["Bar", "standard", "close", Vector3(-22.5, 0, 5)],
+		["WestSlots", "standard", "close", Vector3(-12.5, 0, -10)],
+		["EastSlots", "standard", "close", Vector3(12.5, 0, 10)],
+	], [
+		["Overshield", "any", Vector3(0, STAGE_H, -3.0)],
+		["Camo", "camo", Vector3(-12.5, 0, 10)],
+		["SpeedBoost", "any", Vector3(12.5, 0, -10)],
+		["DamageBoost", "any", Vector3(-21.5, VIP, 15)],
+		["Grenades", "nade", Vector3(4, 0, 16.5)],
+	])
+
+
+func _spawns() -> void:
+	for p in [Vector3(-20, 0.2, 18), Vector3(20, 0.2, 18), Vector3(-22.5, 0.2, -15), Vector3(10, 0.2, -17),
+			Vector3(-8, 0.2, 16), Vector3(8, 0.2, 2), Vector3(-22, VIP + 0.2, -2), Vector3(-8, 0.2, -4)]:
+		spawn(p)
