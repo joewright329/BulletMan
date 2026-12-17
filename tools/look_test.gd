@@ -9,6 +9,12 @@ const VIEWS := [
 	[Vector3(-30, 8.7, -30), Vector3(10, 0, 10)],   # sniper tower overlook
 	[Vector3(-10, 1.7, 32), Vector3(-24, 2, 16)],   # towards a ruined room
 	[Vector3(0, 4.7, 4), Vector3(30, 7, 30)],       # from the central ruin
+	[Vector3(-12, 1.7, 0.5), Vector3(0, 1.4, 0)],   # looking into the tunnel
+	[Vector3(-4.5, 4.7, 5), Vector3(-22, 5.5, 12)], # along the west bridge
+	[Vector3(-23, 6.2, 13), Vector3(0, 3, 0)],      # from the west room roof
+	[Vector3(12, 8, -30), Vector3(22, 3, -16)],     # east room, roof and back ramp
+	[Vector3(-45, 30, 45), Vector3(0, 0, 0)],       # overview
+	[Vector3(-36, 3, 4), Vector3(-30, 2, 14)],      # west room side ramp
 ]
 
 

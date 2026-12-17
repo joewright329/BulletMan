@@ -83,7 +83,17 @@ func _layout() -> void:
 	_box(Vector3(h, 7, 0), Vector3(1, 14, SIZE), dark)
 
 	# Central ruin: platform 3 m up, ramps north and south, low parapets.
-	_box(Vector3(0, 1.5, 0), Vector3(12, 3, 12), stone)
+	# A tunnel runs east-west underneath (3.5 m wide, 2.4 m high).
+	_box(Vector3(0, 1.5, -3.875), Vector3(12, 3, 4.25), stone)
+	_box(Vector3(0, 1.5, 3.875), Vector3(12, 3, 4.25), stone)
+	_box(Vector3(0, 2.7, 0), Vector3(12, 0.6, 3.5), dark)
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(0, 2.0, 0)
+	lamp.light_color = Color(1.0, 0.7, 0.4)
+	lamp.light_energy = 1.2
+	lamp.omni_range = 7.0
+	add_child(lamp)
+	_deco_box(Vector3(0, 2.32, 0), Vector3(0.3, 0.15, 0.3), accent)  # lamp fitting
 	_ramp(Vector3(0, -0.05, -15.3), Vector3(0, 3, -6), 3.5, stone)
 	_ramp(Vector3(0, -0.05, 15.3), Vector3(0, 3, 6), 3.5, stone)
 	_box(Vector3(-5.5, 3.6, 0), Vector3(1, 1.2, 6), dark)
@@ -98,9 +108,16 @@ func _layout() -> void:
 	_ramp(Vector3(30, -0.05, 12.7), Vector3(30, 7, 27), 3, stone)
 	_box(Vector3(27.3, 7.6, 30.5), Vector3(0.6, 1.2, 5), dark)
 
-	# Two ruined rooms (shotguns inside), each with two doorways.
+	# Two ruined rooms (shotguns inside), each with two doorways and a roof you can stand on.
 	_room(Vector3(-24, 0, 16))
-	_room(Vector3(24, 0, -16))
+	_room(Vector3(24, 0, -16), true)
+
+	# Rope-bridge style walkways from the central ruin up to each room's roof.
+	_ramp(Vector3(-5.6, 3.0, 5.6), Vector3(-22.0, 4.6, 11.8), 2.2, dark)
+	_ramp(Vector3(5.6, 3.0, -5.6), Vector3(19.8, 4.6, -16.0), 2.2, dark)
+	# Support posts under the middle of each bridge.
+	for m in [Vector3(-13.8, 0, 8.7), Vector3(12.7, 0, -10.8)]:
+		_box(m + Vector3(0, 1.8, 0), Vector3(0.5, 3.6, 0.5), stone)
 
 	# Pillars and low walls for cover.
 	for p in [Vector3(-12, 0, -8), Vector3(12, 0, 8), Vector3(-14, 0, 24), Vector3(14, 0, -24),
@@ -205,7 +222,7 @@ func _deco_box(center: Vector3, size: Vector3, mat: Material) -> CSGBox3D:
 	return b
 
 
-func _room(origin: Vector3) -> void:
+func _room(origin: Vector3, ramp_on_back := false) -> void:
 	var w := 9.0
 	var hgt := 4.0
 	var t := 0.6
@@ -217,8 +234,19 @@ func _room(origin: Vector3) -> void:
 	_box(origin + Vector3(2.75, hgt / 2, half), Vector3(3.5, hgt, t), stone)
 	_box(origin + Vector3(half, hgt / 2, -2.75), Vector3(t, hgt, 3.5), stone)
 	_box(origin + Vector3(half, hgt / 2, 2.75), Vector3(t, hgt, 3.5), stone)
-	# Half-collapsed roof.
-	_box(origin + Vector3(-1.5, hgt + 0.2, -1.5), Vector3(6, 0.4, 6), dark)
+	# Walkable roof with a collapsed corner over the doorways (drop in or jump out).
+	var top := hgt + 0.2
+	_box(origin + Vector3(0, top, -1.65), Vector3(w + 0.6, 0.4, 6.3 + 0.3), dark)
+	_box(origin + Vector3(-1.65, top, 3.15), Vector3(6.3 + 0.3, 0.4, 3.3), dark)
+	# Low parapets on the two sides facing the middle of the map.
+	_box(origin + Vector3(-1.6, top + 0.6, half + 0.05), Vector3(6.4, 0.8, 0.4), stone)
+	_box(origin + Vector3(half + 0.05, top + 0.6, -0.25), Vector3(0.4, 0.8, 3.5), stone)
+	# Outside ramp up to the roof: along the left wall, or along the back wall.
+	if ramp_on_back:
+		_wedge(origin + Vector3(7.0, 0, -6.0), origin + Vector3(-2.0, top + 0.2, -6.0), 2.5, stone)
+	else:
+		_wedge(origin + Vector3(-6.0, 0, -7.0), origin + Vector3(-6.0, top + 0.2, 2.0), 2.5, stone)
+		_box(origin + Vector3(-5.3, top, 3.4), Vector3(1.2, 0.4, 2.8), dark)  # landing joins ramp to roof
 
 
 func _pickups() -> void:
@@ -268,6 +296,23 @@ func _ramp(a: Vector3, b: Vector3, width: float, mat: Material) -> void:
 	var basis := Basis.looking_at(d.normalized(), Vector3.UP)
 	r.transform = Transform3D(basis, (a + b) * 0.5 - basis.y * (thick / 2.0))
 	add_child(r)
+
+
+## A solid ramp (nothing to get stuck under): rises from `low` (on the ground) to `high`.
+func _wedge(low: Vector3, high: Vector3, width: float, mat: Material) -> void:
+	var flat := Vector3(high.x - low.x, 0, high.z - low.z)
+	var length := flat.length()
+	var x := flat / length
+	var z := x.cross(Vector3.UP)
+	var w := CSGPolygon3D.new()
+	w.polygon = PackedVector2Array([Vector2(0, -0.05), Vector2(length, -0.05), Vector2(length, high.y - low.y)])
+	w.depth = width
+	w.material = mat
+	w.use_collision = true
+	w.collision_layer = 1
+	w.collision_mask = 0
+	w.transform = Transform3D(Basis(x, Vector3.UP, z), low + z * (width / 2.0))
+	add_child(w)
 
 
 ## A squashed low-poly sphere sunk into the ground: about 1 m high, gentle edges.
