@@ -74,7 +74,7 @@ func _face_height(model: Node3D) -> float:
 		if n is Node3D:
 			y += (n as Node3D).position.y
 		n = n.get_parent()
-	return y + 0.15
+	return y + 0.18
 
 
 func set_spinning(on: bool) -> void:
