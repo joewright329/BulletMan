@@ -51,14 +51,27 @@ var hits := 0
 var grenades_thrown := 0
 var melees := 0
 var sprints := 0
+var slides := 0
+var slides_done := 0
+var crouches := 0
+var _crouch_t := 0.0
+var powerups: Array[String] = []
 var min_stamina := 3.0
 var started := 0.0
+var medals: Array[String] = []
 
 
 func _ready() -> void:
 	p = get_parent()
 	_rng.randomize()
 	Net.hit_confirmed.connect(func() -> void: hits += 1)
+	Net.powerup_picked.connect(func(id: int, kind: String) -> void:
+		if id == p.peer_id:
+			powerups.append(kind))
+	Net.medal_earned.connect(func(m: String) -> void: medals.append(m))
+	Net.slide_started.connect(func(id: int) -> void:
+		if id == p.peer_id:
+			slides_done += 1)
 	started = Time.get_ticks_msec() / 1000.0
 	_new_goal()
 
@@ -99,6 +112,10 @@ func think(delta: float) -> void:
 		if _route.size() > 0 and p.global_position.distance_to(_route[0]) > 12.0 and p.stamina > 0.5:
 			_want["sprint"] = true
 			sprints += 1
+			# Sometimes slide: tap crouch while sprinting.
+			if p.sprinting and _rng.randf() < 0.004:
+				_want["crouch"] = true
+				slides += 1
 
 	# Turn the wanted world direction into the player's local input.
 	if walk_dir != Vector3.ZERO:
@@ -164,6 +181,14 @@ func _new_goal() -> void:
 			_route = _route_to(pick.global_position)
 			_leave_room_first()
 			return
+	# Or a power-up.
+	for pu in p.get_tree().get_nodes_in_group("powerups"):
+		if pu.available and _rng.randf() < 0.25:
+			_goal = "power-up " + str(pu.name)
+			_route = _route_to(pu.global_position)
+			_route.append(pu.global_position)
+			_leave_room_first()
+			return
 	var names := ROUTES.keys()
 	_goal = names[_rng.randi() % names.size()]
 	_route = (ROUTES[_goal] as Array).duplicate()
@@ -182,11 +207,10 @@ func _leave_room_first() -> void:
 
 
 func _route_to(spot: Vector3) -> Array:
-	if spot.y > 2.0:  # the sniper sits on the centre platform
-		return (ROUTES["centre platform (north ramp)"] as Array).duplicate()
-	for key in ["west room", "east room"]:
+	# Up high or inside a room: use the named route that ends there.
+	for key in ROUTES.keys():
 		var r: Array = ROUTES[key]
-		if Vector3(r[-1]).distance_to(spot) < 3.0:
+		if Vector3(r[-1]).distance_to(spot) < 3.5 and (spot.y > 2.0 or key.ends_with("room")):
 			return r.duplicate()
 	return [spot]
 
@@ -198,9 +222,9 @@ func _find_target() -> Node3D:
 	for other in p.get_tree().get_nodes_in_group("players"):
 		if other == p or not other.alive or not other.visible:
 			continue
-		var chest: Vector3 = other.global_position + Vector3.UP * 1.1
+		var chest: Vector3 = other.global_position + Vector3.UP * (other.body_height() - 0.7)
 		var d: float = p.head.global_position.distance_to(chest)
-		if d > best_d:
+		if d > best_d or (other.is_camo() and d > 10.0):  # camo is hard to spot
 			continue
 		var q := PhysicsRayQueryParameters3D.create(p.head.global_position, chest, 1)
 		if space.intersect_ray(q).is_empty():  # nothing solid in the way
@@ -210,7 +234,7 @@ func _find_target() -> Node3D:
 
 
 func _fight(delta: float) -> void:
-	var chest: Vector3 = _target.global_position + Vector3.UP * 1.1
+	var chest: Vector3 = _target.global_position + Vector3.UP * (_target.body_height() - 0.7)
 	var to: Vector3 = chest - p.head.global_position
 	var dist := to.length()
 	_aim_err_t -= delta
@@ -224,12 +248,20 @@ func _fight(delta: float) -> void:
 	var other_wid: String = p.weapons[1 - p.active]
 	var other_st: Dictionary = p.ammo[other_wid]
 	var empty: bool = int(st["mag"]) == 0 and int(st["reserve"]) == 0
-	var wrong_range: bool = (wid == "shotgun" and dist > 20.0) or (wid == "sniper" and dist < 8.0)
+	var wrong_range: bool = (wid == "shotgun" and dist > 20.0) or (wid == "sniper" and dist < 8.0) \
+		or (wid == "rocket" and dist < 7.0)
 	if (empty or wrong_range) and int(other_st["mag"]) + int(other_st["reserve"]) > 0:
 		if not _prev.has("swap_weapon"):
 			_want["swap_weapon"] = true
 		return
 
+	# Now and then, crouch behind cover mid-fight, or slide in when sprinting.
+	if _rng.randf() < 0.01:
+		_crouch_t = _rng.randf_range(0.4, 1.2)
+		crouches += 1
+	if _crouch_t > 0.0:
+		_crouch_t -= delta
+		_want["crouch"] = true
 	if dist < 4.0:
 		if not _prev.has("melee"):
 			_want["melee"] = true
@@ -275,7 +307,11 @@ func print_report() -> void:
 	lines.append("  reached: %s" % _fmt(reached))
 	lines.append("  gave up on: %s" % _fmt(failed))
 	lines.append("  stuck moments: %d, highest point: %.1f m" % [stuck_events, max_height])
-	lines.append("  sprint frames: %d, lowest stamina: %.1f s" % [sprints, min_stamina])
+	lines.append("  sprint frames: %d, lowest stamina: %.1f s, slides %d of %d tried, crouches %d" % [sprints, min_stamina, slides_done, slides, crouches])
+	lines.append("  power-ups: %s" % (", ".join(powerups) if powerups else "none"))
+	lines.append("  medals: %s" % (", ".join(medals) if medals else "none"))
+	var st: Dictionary = Net.stats.table.get(id, {})
+	lines.append("  host stats: %s" % str(st))
 	print("\n".join(lines))
 
 
