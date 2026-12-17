@@ -298,7 +298,7 @@ func _burn(delta: float) -> void:
 			continue
 		var pos: Vector3 = p.global_position
 		if absf(absf(pos.x) - CH_X) < CH_W / 2.0 and absf(pos.z) < HZ and pos.y < level + 0.4:
-			p.server_take_damage(BURN_DPS * delta, p.peer_id, {"w": "fall"})
+			p.server_take_damage(BURN_DPS * delta, p.peer_id, {"w": "molten"})
 
 
 # ---------------------------------------------------------------- pickups and spawns

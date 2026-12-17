@@ -299,7 +299,7 @@ func _run_over(at: Vector3) -> void:
 		var pos: Vector3 = pl.global_position
 		if pos.y < 2.0 and Vector2(pos.x - at.x, pos.z - at.z).length() < 1.6 and not _hit.has(pl):
 			_hit[pl] = true
-			pl.server_take_damage(CART_HIT, pl.peer_id, {"w": "fall"})
+			pl.server_take_damage(CART_HIT, pl.peer_id, {"w": "cart"})
 
 
 # ---------------------------------------------------------------- pickups and spawns

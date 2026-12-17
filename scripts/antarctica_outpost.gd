@@ -334,7 +334,7 @@ func _freeze(delta: float) -> void:
 		if not (p is Node3D) or not p.get("alive"):
 			continue
 		if not is_sheltered(p.global_position):
-			p.server_take_damage(COLD_DPS * delta, p.peer_id, {"w": "fall"})
+			p.server_take_damage(COLD_DPS * delta, p.peer_id, {"w": "cold"})
 
 
 # ---------------------------------------------------------------- pickups and spawns

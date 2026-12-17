@@ -304,7 +304,7 @@ func _drown(delta: float) -> void:
 			continue
 		var pos: Vector3 = p.global_position
 		if absf(pos.x) < LX and pos.z < BEACH_Z and pos.y + 1.5 < water_y:
-			p.server_take_damage(DROWN_DPS * delta, p.peer_id, {"w": "fall"})
+			p.server_take_damage(DROWN_DPS * delta, p.peer_id, {"w": "drown"})
 
 
 # ---------------------------------------------------------------- pickups and spawns

@@ -417,7 +417,7 @@ func _drown(delta: float) -> void:
 			continue
 		var pos: Vector3 = p.global_position
 		if absf(pos.x) < PIT and absf(pos.z) < PIT and pos.y + 1.5 < water_y:
-			p.server_take_damage(DROWN_DPS * delta, p.peer_id, {"w": "fall"})
+			p.server_take_damage(DROWN_DPS * delta, p.peer_id, {"w": "drown"})
 
 
 ## Dev helper for screenshots: jump straight to the flooded state.
