@@ -6,25 +6,10 @@ const Weapons := preload("res://scripts/weapons.gd")
 ## keeps notes for a report: where it managed to go, where it got stuck, what it hit.
 ## Start the game with:  -- --bot --bot-time=90   (plus --host or --join=ADDRESS)
 
-## Routes to every part of the Desert map, as points to walk through in order.
-const ROUTES := {
-	"centre platform (north ramp)": [Vector3(0, 0, -18), Vector3(0, 3, -5), Vector3(2.5, 3, -2), Vector3(1.5, 3, 2.5)],
-	"centre platform (south ramp)": [Vector3(0, 0, 18), Vector3(0, 3, 5), Vector3(0, 3, 3)],
-	"west sniper tower": [Vector3(-30, 0, -10), Vector3(-30, 7, -28), Vector3(-30, 7, -31)],
-	"east sniper tower": [Vector3(30, 0, 10), Vector3(30, 7, 28), Vector3(30, 7, 31)],
-	"west room": [Vector3(-24, 0, 23), Vector3(-24, 0, 16)],
-	"east room": [Vector3(24, 0, -10), Vector3(24, 0, -16)],
-	"north-west dune": [Vector3(-20, 0, 25), Vector3(-20, 1, 32)],
-	"south-east dune": [Vector3(20, 0, -25), Vector3(20, 1, -32)],
-	"tunnel (west end)": [Vector3(-10, 0, 0), Vector3(0, 0, 0)],
-	"tunnel (east end)": [Vector3(10, 0, 0), Vector3(0, 0, 0)],
-	"west roof": [Vector3(-30, 0, 7), Vector3(-30, 4.4, 18), Vector3(-26, 4.4, 18), Vector3(-24, 4.4, 14)],
-	"east roof": [Vector3(32, 0, -22), Vector3(22, 4.4, -22), Vector3(22, 4.4, -19), Vector3(24, 4.4, -18)],
-	"west bridge": [Vector3(0, 0, 18), Vector3(0, 3, 5), Vector3(-5, 3, 5), Vector3(-21, 4.6, 11.5), Vector3(-24, 4.4, 14)],
-	"east bridge": [Vector3(0, 0, -18), Vector3(0, 3, -5), Vector3(5, 3, -5), Vector3(19.5, 4.6, -15.8), Vector3(24, 4.4, -18)],
-}
-## Ruined rooms (centre, half size): leave them through the front door first.
-const ROOMS := [Vector3(-24, 0, 16), Vector3(24, 0, -16)]
+## Routes come from the map: its BOT_ROUTES (name -> points to walk through in order)
+## and optional BOT_ROOMS (centres of rooms to leave by the front door first).
+var ROUTES: Dictionary = {}
+var ROOMS: Array = []
 const GOAL_TIMEOUT := 30.0
 const SIGHT := 70.0
 
@@ -72,6 +57,14 @@ var medals: Array[String] = []
 
 func _ready() -> void:
 	p = get_parent()
+	var map: Node = p.get_tree().current_scene.get("world").get_node_or_null("Map")
+	if map:
+		var r = map.get("BOT_ROUTES")
+		ROUTES = r if r is Dictionary else {}
+		var rooms = map.get("BOT_ROOMS")
+		ROOMS = rooms if rooms is Array else []
+	if ROUTES.is_empty():
+		ROUTES = {"centre": [Vector3(0, 0, 0)]}
 	_rng.randomize()
 	Net.hit_confirmed.connect(func() -> void: hits += 1)
 	Net.powerup_picked.connect(func(id: int, kind: String) -> void:
@@ -225,7 +218,7 @@ func _route_to(spot: Vector3) -> Array:
 	var options: Array = []
 	for key in ROUTES.keys():
 		var r: Array = ROUTES[key]
-		if Vector3(r[-1]).distance_to(spot) < 3.5 and (spot.y > 2.0 or key.ends_with("room") or key.begins_with("tunnel")):
+		if Vector3(r[-1]).distance_to(spot) < 3.5:
 			options.append(r)
 	if not options.is_empty():
 		return (options.pick_random() as Array).duplicate()

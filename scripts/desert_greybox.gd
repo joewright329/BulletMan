@@ -5,6 +5,26 @@ extends Node3D
 
 const SIZE := 80.0
 
+## Playtest bot routes (see scripts/bot.gd): name -> points to walk through in order.
+const BOT_ROUTES := {
+	"centre platform (north ramp)": [Vector3(0, 0, -18), Vector3(0, 3, -5), Vector3(2.5, 3, -2), Vector3(1.5, 3, 2.5)],
+	"centre platform (south ramp)": [Vector3(0, 0, 18), Vector3(0, 3, 5), Vector3(0, 3, 3)],
+	"west sniper tower": [Vector3(-30, 0, -10), Vector3(-30, 7, -28), Vector3(-30, 7, -31)],
+	"east sniper tower": [Vector3(30, 0, 10), Vector3(30, 7, 28), Vector3(30, 7, 31)],
+	"west room": [Vector3(-24, 0, 23), Vector3(-24, 0, 16)],
+	"east room": [Vector3(24, 0, -10), Vector3(24, 0, -16)],
+	"north-west dune": [Vector3(-20, 0, 25), Vector3(-20, 1, 32)],
+	"south-east dune": [Vector3(20, 0, -25), Vector3(20, 1, -32)],
+	"tunnel (west end)": [Vector3(-10, 0, 0), Vector3(0, 0, 0)],
+	"tunnel (east end)": [Vector3(10, 0, 0), Vector3(0, 0, 0)],
+	"west roof": [Vector3(-30, 0, 7), Vector3(-30, 4.4, 18), Vector3(-26, 4.4, 18), Vector3(-24, 4.4, 14)],
+	"east roof": [Vector3(32, 0, -22), Vector3(22, 4.4, -22), Vector3(22, 4.4, -19), Vector3(24, 4.4, -18)],
+	"west bridge": [Vector3(0, 0, 18), Vector3(0, 3, 5), Vector3(-5, 3, 5), Vector3(-21, 4.6, 11.5), Vector3(-24, 4.4, 14)],
+	"east bridge": [Vector3(0, 0, -18), Vector3(0, 3, -5), Vector3(5, 3, -5), Vector3(19.5, 4.6, -15.8), Vector3(24, 4.4, -18)],
+}
+## Ruined rooms (centre): bots leave them through the front door first.
+const BOT_ROOMS := [Vector3(-24, 0, 16), Vector3(24, 0, -16)]
+
 const PT := preload("res://scripts/art/pixel_tex.gd")
 const Moods := preload("res://scripts/art/desert_moods.gd")
 
