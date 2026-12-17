@@ -20,7 +20,16 @@ What works now:
 
 Everything is grey-box: the meshes are placeholders, there's no sound yet, and the map is built in code (`scripts/desert_greybox.gd`).
 
-## Run it
+## Run it on a Mac
+
+1. Download Godot from https://godotengine.org/download/macos (the standard version, not .NET). Open the download and drag **Godot** into **Applications**.
+2. Unzip `retro-arena-fps-prototype.zip`. You get a folder called `retro-arena-fps`.
+3. Open Godot. In the Project Manager, click **Import**, go into the `retro-arena-fps` folder, pick `project.godot`, then click **Import & Edit**.
+4. Press **Cmd+B** (or the play button at the top right) to play. Click **Host a match** to run around on your own.
+
+A mouse is best. On a trackpad, a two-finger click is right-click (zoom). Press Esc to get your cursor back.
+
+## Run it on Windows or Linux
 
 1. Install [Godot 4.8](https://godotengine.org/download) (the standard build, not .NET).
 2. Open Godot, click **Import**, and pick this folder's `project.godot`.
@@ -30,7 +39,7 @@ To test multiplayer on one PC, open **Debug > Customize Run Instances**, enable 
 
 ## Playing with friends
 
-Everyone installs [Tailscale](https://tailscale.com) (free) and joins the same tailnet.
+Everyone installs [Tailscale](https://tailscale.com) (free; on a Mac it's in the App Store) and joins the same tailnet.
 The host clicks **Host a match**. The others type the host's Tailscale IP (100.x.y.z, shown in the Tailscale app) and click **Join**.
 No router setup is needed. The game uses UDP port 24680.
 
