@@ -78,6 +78,10 @@ static func make_theme() -> Theme:
 	t.set_font_size("font_size", "ModeCard", 24)
 	t.set_color("font_color", "ModeCard", GOLD)
 	t.set_constant("h_separation", "ModeCard", 0)
+	# Map choice: iron slab, gold border when chosen.
+	t.set_type_variation("MapPick", "Button")
+	t.set_stylebox("pressed", "MapPick", _box(Color("2a1810"), GOLD, 3, glow))
+	t.set_color("font_pressed_color", "MapPick", GOLD)
 	# Panels.
 	t.set_type_variation("Card", "PanelContainer")
 	var card := _box(SOOT, IRON, 3)
@@ -192,28 +196,36 @@ static func star_rule() -> Control:
 	return c
 
 
-## Stand-in art for the loading screen until there is a real map screenshot:
-## a dusk sky, distant mesas and dunes in the desert palette.
-static func desert_card() -> Control:
+## Stand-in art for the loading screen until there are real map screenshots:
+## a sky, a sun, a far ridge and two near layers, coloured per map.
+## Set meta "theme" to a map id and call queue_redraw() to switch.
+const ARENA_COLOURS := {
+	"desert": ["2a1a14", "b4582a", "e8a04a", "4a2a1c", "8a5a34", "2a1a14"],
+	"underwater": ["06121c", "1d5a6e", "7fd0d8", "0e2a36", "1b4650", "06121c"],
+}
+
+
+static func arena_card() -> Control:
 	var c := Control.new()
 	c.clip_contents = true
 	c.draw.connect(func() -> void:
+		var pal: Array = ARENA_COLOURS.get(c.get_meta("theme", "desert"), ARENA_COLOURS["desert"])
 		var w := c.size.x
 		var h := c.size.y
 		var steps := 12
 		for i in steps:
 			var t := float(i) / steps
-			c.draw_rect(Rect2(0, h * 0.62 * t, w, h * 0.62 / steps + 1), Color("2a1a14").lerp(Color("b4582a"), t))
-		c.draw_circle(Vector2(w * 0.7, h * 0.5), h * 0.16, Color("e8a04a"))
+			c.draw_rect(Rect2(0, h * 0.62 * t, w, h * 0.62 / steps + 1), Color(pal[0]).lerp(Color(pal[1]), t))
+		c.draw_circle(Vector2(w * 0.7, h * 0.5), h * 0.16, Color(pal[2]))
 		var mesa := PackedVector2Array([Vector2(0, h * 0.62), Vector2(w * 0.08, h * 0.45), Vector2(w * 0.22, h * 0.45),
 			Vector2(w * 0.27, h * 0.56), Vector2(w * 0.5, h * 0.52), Vector2(w * 0.55, h * 0.4), Vector2(w * 0.66, h * 0.4),
 			Vector2(w * 0.7, h * 0.55), Vector2(w, h * 0.5), Vector2(w, h), Vector2(0, h)])
-		c.draw_colored_polygon(mesa, Color("4a2a1c"))
+		c.draw_colored_polygon(mesa, Color(pal[3]))
 		var dune := PackedVector2Array([Vector2(0, h * 0.78), Vector2(w * 0.3, h * 0.7), Vector2(w * 0.6, h * 0.8),
 			Vector2(w, h * 0.72), Vector2(w, h), Vector2(0, h)])
-		c.draw_colored_polygon(dune, Color("8a5a34"))
+		c.draw_colored_polygon(dune, Color(pal[4]))
 		var near := PackedVector2Array([Vector2(0, h * 0.92), Vector2(w * 0.45, h * 0.86), Vector2(w, h * 0.95), Vector2(w, h), Vector2(0, h)])
-		c.draw_colored_polygon(near, Color("2a1a14")))
+		c.draw_colored_polygon(near, Color(pal[5])))
 	return c
 
 

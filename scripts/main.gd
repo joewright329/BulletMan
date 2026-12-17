@@ -18,6 +18,7 @@ var players: Node3D
 var spawner: MultiplayerSpawner
 var buttons: Array[Button] = []
 var bot_time := 0.0
+var map_id: String = Maps.DEFAULT  # the host picks it; joiners are told by the host
 
 
 func _ready() -> void:
@@ -64,6 +65,7 @@ func _on_host() -> void:
 	if err != OK:
 		menu.show_title("Could not host (error %d). Is another copy already hosting?" % err)
 		return
+	map_id = menu.picked_map()
 	_start_world()
 	menu.set_loading_progress(1.0)
 	spawner.spawn({"id": 1, "pos": pick_spawn_point()})
@@ -80,13 +82,43 @@ func _on_join() -> void:
 		menu.show_title("Could not start connecting (error %d)." % err)
 		return
 	menu.show_loading("CONNECTING TO %s…" % addr, 0.4)
-	_start_world()
+	# Build the empty world now so the host's players can arrive; the map itself is
+	# added when the host says which one it is playing (_load_map).
+	_start_world(false)
 	_set_buttons(false)
 	print("Joining %s" % addr)
 
 
 func _on_peer_connected(id: int) -> void:
 	if not multiplayer.is_server() or world == null:
+		return
+	_load_map.rpc_id(id, map_id)  # the joiner builds this map, then calls _map_ready
+	print("Peer %d joined" % id)
+
+
+## Joiner: the host tells us its map. Build it, then tell the host we are ready.
+@rpc("authority", "call_remote", "reliable")
+func _load_map(id: String) -> void:
+	if world == null or world.has_node("Map"):
+		return
+	map_id = id if Maps.MAPS.has(id) else Maps.DEFAULT
+	menu.set_loading_map(map_id)
+	menu.show_loading("BUILDING THE ARENA…", 0.7)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if world == null:
+		return
+	_add_map()
+	_map_ready.rpc_id(1)
+
+
+## Host: a joiner has built the map, so spawn them and send them the match state.
+@rpc("any_peer", "call_remote", "reliable")
+func _map_ready() -> void:
+	if not multiplayer.is_server() or world == null:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if players.has_node(str(id)):
 		return
 	spawner.spawn({"id": id, "pos": pick_spawn_point()})
 	for p in get_tree().get_nodes_in_group("pickups"):
@@ -96,7 +128,7 @@ func _on_peer_connected(id: int) -> void:
 	for pl in get_tree().get_nodes_in_group("players"):
 		if pl.peer_id != id:
 			pl.server_send_state_to(id)
-	print("Peer %d joined" % id)
+	print("Peer %d ready on %s" % [id, map_id])
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -107,13 +139,11 @@ func _on_peer_disconnected(id: int) -> void:
 	print("Peer %d left" % id)
 
 
-func _start_world() -> void:
+## Builds the world: map (unless a joiner is still waiting to hear which), players, spawner.
+func _start_world(with_map := true) -> void:
 	world = Node3D.new()
 	world.name = "World"
 	add_child(world)
-	var map := Maps.build(Maps.chosen())
-	map.name = "Map"
-	world.add_child(map)
 	players = Node3D.new()
 	players.name = "Players"
 	world.add_child(players)
@@ -122,6 +152,15 @@ func _start_world() -> void:
 	spawner.spawn_path = NodePath("../Players")
 	spawner.spawn_function = _spawn_player
 	world.add_child(spawner)
+	if with_map:
+		_add_map()
+
+
+func _add_map() -> void:
+	var map := Maps.build(map_id)
+	map.name = "Map"
+	world.add_child(map)
+	world.move_child(map, 0)
 	Net.match_started.emit("deathmatch")
 
 
