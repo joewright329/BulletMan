@@ -24,8 +24,8 @@ Everything is grey-box: the meshes are placeholders, there's no sound yet, and t
 ## Run it on a Mac
 
 1. Download Godot from https://godotengine.org/download/macos (the standard version, not .NET). Open the download and drag **Godot** into **Applications**.
-2. Unzip `retro-arena-fps-prototype.zip`. You get a folder called `retro-arena-fps`.
-3. Open Godot. In the Project Manager, click **Import**, go into the `retro-arena-fps` folder, pick `project.godot`, then click **Import & Edit**.
+2. Unzip `BulletMan.zip`. You get a folder called `BulletMan`.
+3. Open Godot. In the Project Manager, click **Import**, go into the `BulletMan` folder, pick `project.godot`, then click **Import & Edit**.
 4. Press **Cmd+B** (or the play button at the top right) to play. Click **Host a match** to run around on your own.
 
 When you host for the first time, macOS asks whether Godot may accept incoming network connections. Click **Allow**, or your friends won't be able to join.
