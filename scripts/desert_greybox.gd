@@ -5,19 +5,29 @@ extends Node3D
 
 const SIZE := 80.0
 
-var sand: StandardMaterial3D
-var stone: StandardMaterial3D
-var dark: StandardMaterial3D
-var accent: StandardMaterial3D
+const PT := preload("res://scripts/art/pixel_tex.gd")
+const Moods := preload("res://scripts/art/desert_moods.gd")
+
+var mood: Dictionary
+var sand: Material
+var stone: Material
+var dark: Material
+var accent: Material
+var cloth: Material
 
 
 func _ready() -> void:
-	sand = _mat(Color(0.86, 0.72, 0.5))
-	stone = _mat(Color(0.74, 0.6, 0.44))
-	dark = _mat(Color(0.55, 0.43, 0.32))
-	accent = _mat(Color(0.75, 0.35, 0.2))
+	mood = Moods.get_mood()
+	sand = PT.material(PT.sand(mood.sand, 11), 3.0)
+	stone = PT.material(PT.blocks(mood.stone, mood.mortar, 12), 2.0)
+	dark = PT.material(PT.plaster(mood.dark, mood.mortar, 13), 2.5)
+	var acc_ramp := [mood.accent.darkened(0.3), mood.accent.darkened(0.15), mood.accent, mood.accent.lightened(0.15)]
+	accent = PT.material(PT.blocks(acc_ramp, mood.mortar, 14), 1.5)
+	var cloth_ramp := [mood.cloth.darkened(0.3), mood.cloth, mood.cloth.lightened(0.1)]
+	cloth = PT.material(PT.planks(cloth_ramp, mood.cloth.darkened(0.45), 15), 1.0)
 	_environment()
 	_layout()
+	_dressing()
 	_pickups()
 	_spawns()
 
@@ -27,31 +37,38 @@ func _environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.32, 0.52, 0.82)
-	sky_mat.sky_horizon_color = Color(0.95, 0.8, 0.6)
-	sky_mat.ground_horizon_color = Color(0.9, 0.75, 0.55)
-	sky_mat.ground_bottom_color = Color(0.6, 0.48, 0.35)
+	sky_mat.sky_top_color = mood.sky_top
+	sky_mat.sky_horizon_color = mood.sky_horizon
+	sky_mat.ground_horizon_color = mood.ground_horizon
+	sky_mat.ground_bottom_color = mood.ground_bottom
+	sky_mat.sun_angle_max = 8.0
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.45
+	env.ambient_light_energy = mood.ambient
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.93, 0.8, 0.62)
-	env.fog_density = 0.004
-	env.glow_enabled = true
-	env.glow_intensity = 0.25
 	env.tonemap_white = 1.6
+	env.fog_enabled = true
+	env.fog_light_color = mood.fog_color
+	env.fog_density = mood.fog_density
+	env.fog_sky_affect = 0.35
+	env.glow_enabled = true
+	env.glow_intensity = 0.3
 	env.ssao_enabled = true
+	env.ssao_intensity = 1.5
+	env.adjustment_enabled = true
+	env.adjustment_saturation = mood.get("saturation", 1.0)
+	env.adjustment_contrast = 1.08
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50, 35, 0)
-	sun.light_color = Color(1.0, 0.92, 0.8)
-	sun.light_energy = 1.0
+	sun.rotation_degrees = mood.sun_rot
+	sun.light_color = mood.sun_color
+	sun.light_energy = mood.sun_energy
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 120.0
 	add_child(sun)
 
 
@@ -66,7 +83,17 @@ func _layout() -> void:
 	_box(Vector3(h, 7, 0), Vector3(1, 14, SIZE), dark)
 
 	# Central ruin: platform 3 m up, ramps north and south, low parapets.
-	_box(Vector3(0, 1.5, 0), Vector3(12, 3, 12), stone)
+	# A tunnel runs east-west underneath (3.5 m wide, 2.4 m high).
+	_box(Vector3(0, 1.5, -3.875), Vector3(12, 3, 4.25), stone)
+	_box(Vector3(0, 1.5, 3.875), Vector3(12, 3, 4.25), stone)
+	_box(Vector3(0, 2.7, 0), Vector3(12, 0.6, 3.5), dark)
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(0, 2.0, 0)
+	lamp.light_color = Color(1.0, 0.7, 0.4)
+	lamp.light_energy = 1.2
+	lamp.omni_range = 7.0
+	add_child(lamp)
+	_deco_box(Vector3(0, 2.32, 0), Vector3(0.3, 0.15, 0.3), accent)  # lamp fitting
 	_ramp(Vector3(0, -0.05, -15.3), Vector3(0, 3, -6), 3.5, stone)
 	_ramp(Vector3(0, -0.05, 15.3), Vector3(0, 3, 6), 3.5, stone)
 	_box(Vector3(-5.5, 3.6, 0), Vector3(1, 1.2, 6), dark)
@@ -81,9 +108,16 @@ func _layout() -> void:
 	_ramp(Vector3(30, -0.05, 12.7), Vector3(30, 7, 27), 3, stone)
 	_box(Vector3(27.3, 7.6, 30.5), Vector3(0.6, 1.2, 5), dark)
 
-	# Two ruined rooms (shotguns inside), each with two doorways.
+	# Two ruined rooms (shotguns inside), each with two doorways and a roof you can stand on.
 	_room(Vector3(-24, 0, 16))
-	_room(Vector3(24, 0, -16))
+	_room(Vector3(24, 0, -16), true)
+
+	# Rope-bridge style walkways from the central ruin up to each room's roof.
+	_ramp(Vector3(-5.6, 3.0, 5.6), Vector3(-22.0, 4.6, 11.8), 2.2, dark)
+	_ramp(Vector3(5.6, 3.0, -5.6), Vector3(19.8, 4.6, -16.0), 2.2, dark)
+	# Support posts under the middle of each bridge.
+	for m in [Vector3(-13.8, 0, 8.7), Vector3(12.7, 0, -10.8)]:
+		_box(m + Vector3(0, 1.8, 0), Vector3(0.5, 3.6, 0.5), stone)
 
 	# Pillars and low walls for cover.
 	for p in [Vector3(-12, 0, -8), Vector3(12, 0, 8), Vector3(-14, 0, 24), Vector3(14, 0, -24),
@@ -100,7 +134,95 @@ func _layout() -> void:
 	_dune(Vector3(20, 0, -32))
 
 
-func _room(origin: Vector3) -> void:
+## Looks only: no collision, outside or along the play space.
+func _dressing() -> void:
+	var h := SIZE / 2.0
+	# Distant mesas beyond the walls give the horizon a shape.
+	var mesa_mat := PT.material(PT.plaster([mood.mesa.darkened(0.2), mood.mesa, mood.mesa.lightened(0.1)], mood.mesa.darkened(0.4), 21), 8.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 9:
+		var ang := TAU * i / 9.0 + rng.randf_range(-0.2, 0.2)
+		var dist := rng.randf_range(95, 140)
+		var m := CSGCylinder3D.new()
+		m.radius = rng.randf_range(14, 26)
+		m.height = rng.randf_range(18, 34)
+		m.sides = 7
+		m.cone = false
+		m.material = mesa_mat
+		m.position = Vector3(cos(ang) * dist, m.height / 2.0 - 1.0, sin(ang) * dist)
+		m.rotation_degrees.y = rng.randf_range(0, 60)
+		add_child(m)
+	# Battlements along the boundary walls so they read as old fortress walls.
+	for i in range(-9, 10):
+		var x := i * 4.0
+		for z in [-h, h]:
+			_deco_box(Vector3(x, 14.5, z), Vector3(2, 1, 1.4), dark)
+			_deco_box(Vector3(z, 14.5, x), Vector3(1.4, 1, 2), dark)
+	# Faded cloth awnings on the ruined rooms and the central ruin.
+	for o in [Vector3(-24, 0, 16), Vector3(24, 0, -16)]:
+		var a := _deco_box(o + Vector3(2.2, 3.4, 4.9), Vector3(3.2, 0.12, 1.8), cloth)
+		a.rotation_degrees.x = -14
+	# Banners hanging off the sniper towers.
+	_deco_box(Vector3(-27.0, 5.0, -30), Vector3(0.1, 3.6, 1.6), cloth)
+	_deco_box(Vector3(27.0, 5.0, 30), Vector3(0.1, 3.6, 1.6), cloth)
+	# Low-poly cacti and rocks in corners where they don't block lines of fire.
+	var cactus := PT.material(PT.planks([Color("3d6b3a"), Color("4f8746"), Color("63a055")], Color("2b4d2a"), 22), 1.0)
+	for p in [Vector3(-37, 0, -20), Vector3(37, 0, 20), Vector3(-20, 0, -37), Vector3(20, 0, 37), Vector3(-37, 0, 26), Vector3(37, 0, -26)]:
+		_cactus(p, cactus)
+	for p in [Vector3(-36, 0, 12), Vector3(36, 0, -12), Vector3(10, 0, 37), Vector3(-10, 0, -37), Vector3(-28, 0, 36), Vector3(28, 0, -36)]:
+		var r := CSGSphere3D.new()
+		r.radius = 1.0
+		r.radial_segments = 6
+		r.rings = 3
+		r.scale = Vector3(rng.randf_range(1.2, 2.0), rng.randf_range(0.7, 1.2), rng.randf_range(1.0, 1.8))
+		r.material = stone
+		r.position = p
+		r.use_collision = true
+		r.collision_layer = 1
+		r.collision_mask = 0
+		add_child(r)
+
+
+func _cactus(p: Vector3, mat: Material) -> void:
+	var trunk := CSGCylinder3D.new()
+	trunk.radius = 0.35
+	trunk.height = 3.2
+	trunk.sides = 6
+	trunk.material = mat
+	trunk.position = p + Vector3(0, 1.6, 0)
+	trunk.use_collision = true
+	trunk.collision_layer = 1
+	trunk.collision_mask = 0
+	add_child(trunk)
+	for side in [-1.0, 1.0]:
+		var arm := CSGCylinder3D.new()
+		arm.radius = 0.22
+		arm.height = 1.2
+		arm.sides = 6
+		arm.material = mat
+		arm.position = p + Vector3(side * 0.7, 1.9 + side * 0.3, 0)
+		add_child(arm)
+		var link := CSGCylinder3D.new()
+		link.radius = 0.2
+		link.height = 0.5
+		link.sides = 6
+		link.material = mat
+		link.rotation_degrees.z = 90
+		link.position = p + Vector3(side * 0.45, 1.4 + side * 0.3, 0)
+		add_child(link)
+
+
+func _deco_box(center: Vector3, size: Vector3, mat: Material) -> CSGBox3D:
+	var b := CSGBox3D.new()
+	b.size = size
+	b.position = center
+	b.material = mat
+	add_child(b)
+	return b
+
+
+func _room(origin: Vector3, ramp_on_back := false) -> void:
 	var w := 9.0
 	var hgt := 4.0
 	var t := 0.6
@@ -112,8 +234,19 @@ func _room(origin: Vector3) -> void:
 	_box(origin + Vector3(2.75, hgt / 2, half), Vector3(3.5, hgt, t), stone)
 	_box(origin + Vector3(half, hgt / 2, -2.75), Vector3(t, hgt, 3.5), stone)
 	_box(origin + Vector3(half, hgt / 2, 2.75), Vector3(t, hgt, 3.5), stone)
-	# Half-collapsed roof.
-	_box(origin + Vector3(-1.5, hgt + 0.2, -1.5), Vector3(6, 0.4, 6), dark)
+	# Walkable roof with a collapsed corner over the doorways (drop in or jump out).
+	var top := hgt + 0.2
+	_box(origin + Vector3(0, top, -1.65), Vector3(w + 0.6, 0.4, 6.3 + 0.3), dark)
+	_box(origin + Vector3(-1.65, top, 3.15), Vector3(6.3 + 0.3, 0.4, 3.3), dark)
+	# Low parapets on the two sides facing the middle of the map.
+	_box(origin + Vector3(-1.6, top + 0.6, half + 0.05), Vector3(6.4, 0.8, 0.4), stone)
+	_box(origin + Vector3(half + 0.05, top + 0.6, -0.25), Vector3(0.4, 0.8, 3.5), stone)
+	# Outside ramp up to the roof: along the left wall, or along the back wall.
+	if ramp_on_back:
+		_wedge(origin + Vector3(7.0, 0, -6.0), origin + Vector3(-2.0, top + 0.2, -6.0), 2.5, stone)
+	else:
+		_wedge(origin + Vector3(-6.0, 0, -7.0), origin + Vector3(-6.0, top + 0.2, 2.0), 2.5, stone)
+		_box(origin + Vector3(-5.3, top, 3.4), Vector3(1.2, 0.4, 2.8), dark)  # landing joins ramp to roof
 
 
 func _pickups() -> void:
@@ -177,6 +310,23 @@ func _ramp(a: Vector3, b: Vector3, width: float, mat: Material) -> void:
 	add_child(r)
 
 
+## A solid ramp (nothing to get stuck under): rises from `low` (on the ground) to `high`.
+func _wedge(low: Vector3, high: Vector3, width: float, mat: Material) -> void:
+	var flat := Vector3(high.x - low.x, 0, high.z - low.z)
+	var length := flat.length()
+	var x := flat / length
+	var z := x.cross(Vector3.UP)
+	var w := CSGPolygon3D.new()
+	w.polygon = PackedVector2Array([Vector2(0, -0.05), Vector2(length, -0.05), Vector2(length, high.y - low.y)])
+	w.depth = width
+	w.material = mat
+	w.use_collision = true
+	w.collision_layer = 1
+	w.collision_mask = 0
+	w.transform = Transform3D(Basis(x, Vector3.UP, z), low + z * (width / 2.0))
+	add_child(w)
+
+
 ## A squashed low-poly sphere sunk into the ground: about 1 m high, gentle edges.
 func _dune(center: Vector3) -> void:
 	var c := CSGCombiner3D.new()
@@ -193,9 +343,3 @@ func _dune(center: Vector3) -> void:
 	c.add_child(sphere)
 	add_child(c)
 
-
-static func _mat(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 1.0
-	return m

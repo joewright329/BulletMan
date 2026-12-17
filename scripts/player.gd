@@ -5,6 +5,7 @@ const Weapons := preload("res://scripts/weapons.gd")
 ## The host owns everything that decides fights: hits, damage, shields, deaths, respawns.
 
 const HudScript := preload("res://scripts/hud.gd")
+const Look := preload("res://scripts/art/player_look.gd")
 const BotScript := preload("res://scripts/bot.gd")
 const GrenadeScript := preload("res://scripts/grenade.gd")
 const RocketScript := preload("res://scripts/rocket.gd")
@@ -201,6 +202,7 @@ func _ready() -> void:
 		var d := Weapons.def(id)
 		ammo[id] = {"mag": int(d["mag"]), "reserve": int(d["reserve"])}
 	_update_gun_look()
+	Look.attach(self)  # character + gun models (scripts/art)
 	Net.roster_changed.connect(_refresh_name)
 	_refresh_name()
 	if is_multiplayer_authority():
@@ -948,17 +950,7 @@ func _fx_shot(end: Vector3, impact: bool) -> void:
 	tracer.global_transform = Transform3D(Basis.looking_at((end - start).normalized(), Vector3.UP), (start + end) * 0.5)
 	get_tree().create_timer(0.05).timeout.connect(tracer.queue_free)
 	if impact:
-		var spark := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.08
-		sm.height = 0.16
-		sm.radial_segments = 6
-		sm.rings = 3
-		spark.mesh = sm
-		spark.material_override = _flat(Color(1.0, 0.95, 0.7), true)
-		_fx_root().add_child(spark)
-		spark.global_position = end
-		get_tree().create_timer(0.08).timeout.connect(spark.queue_free)
+		Look.hit_fx(self, start, end)  # red splatter on players, dust on walls
 
 
 @rpc("any_peer", "call_local", "reliable")

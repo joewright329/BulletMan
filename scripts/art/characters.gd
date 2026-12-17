@@ -1,0 +1,373 @@
+extends RefCounted
+## BulletMan's 8 playable characters, built from low-poly shapes and tiny pixel
+## textures drawn in code (all original). Each model stands on its feet at the
+## origin, faces -Z, is about 1.8 m tall, and has named parts for animation:
+## Hips, Torso, Head, ArmL, ArmR (pivot at shoulder), LegL, LegR (pivot at hip).
+## `accent` is the player's colour, used on one bold part (scarf, tie, etc.).
+##
+##   var Chars = preload("res://scripts/art/characters.gd")
+##   add_child(Chars.build("sheriff", Color.RED))
+
+const IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken"]
+const NAMES := {
+	"chef": "The Chef", "sheriff": "The Sheriff", "fish": "The Fish Person", "ape": "The Ape",
+	"businessman": "The Businessman", "skeleton": "The Skeleton", "alien": "Fat Alien",
+	"chicken": "Dr Chicken",
+}
+
+# ---------------------------------------------------------------- materials
+
+static var _cache := {}
+
+
+static func _mat(key, col := Color.WHITE, tex: Texture2D = null) -> StandardMaterial3D:
+	var k := str(key) + str(col)
+	if _cache.has(k):
+		return _cache[k]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = 0.9
+	if tex:
+		m.albedo_texture = tex
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	_cache[k] = m
+	return m
+
+
+static func _tex(size: int, painter: Callable) -> ImageTexture:
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y in size:
+		for x in size:
+			img.set_pixel(x, y, painter.call(x, y))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+static func _noise_tex(a: Color, b: Color, amount: float, seed: int) -> ImageTexture:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	return _tex(16, func(_x, _y): return a.lerp(b, rng.randf() * amount))
+
+
+static func _checks(a: Color, b: Color) -> ImageTexture:
+	return _tex(8, func(x, y): return a if (x / 2 + y / 2) % 2 == 0 else b)
+
+
+static func _pinstripe(a: Color, b: Color) -> ImageTexture:
+	return _tex(8, func(x, _y): return b if x % 4 == 0 else a)
+
+
+static func _scales(a: Color, b: Color) -> ImageTexture:
+	return _tex(8, func(x, y): return b if (x + (y / 2) * 2) % 4 == 0 or y % 2 == 0 and x % 4 == 2 else a)
+
+
+## A tiny pixel face: list of [x, y, w, h, colour] rectangles on a skin colour.
+static func _face(skin: Color, rects: Array, size := 16) -> ImageTexture:
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(skin)
+	for r in rects:
+		img.fill_rect(Rect2i(r[0], r[1], r[2], r[3]), r[4])
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+# ---------------------------------------------------------------- shapes
+
+
+static func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
+	var m := BoxMesh.new()
+	m.size = size
+	return _add(parent, m, pos, mat, rot)
+
+
+static func _cyl(parent: Node3D, r_top: float, r_bot: float, h: float, pos: Vector3, mat: Material, rot := Vector3.ZERO, sides := 8) -> MeshInstance3D:
+	var m := CylinderMesh.new()
+	m.top_radius = r_top
+	m.bottom_radius = r_bot
+	m.height = h
+	m.radial_segments = sides
+	m.rings = 1
+	return _add(parent, m, pos, mat, rot)
+
+
+static func _ball(parent: Node3D, r: float, pos: Vector3, mat: Material, scale := Vector3.ONE, segs := 10) -> MeshInstance3D:
+	var m := SphereMesh.new()
+	m.radius = r
+	m.height = r * 2
+	m.radial_segments = segs
+	m.rings = segs / 2
+	var mi := _add(parent, m, pos, mat)
+	mi.scale = scale
+	return mi
+
+
+static func _prism(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
+	var m := PrismMesh.new()
+	m.size = size
+	return _add(parent, m, pos, mat, rot)
+
+
+## A face decal: a quad just in front of a head, facing -Z.
+static func _decal(parent: Node3D, size: Vector2, pos: Vector3, tex: Texture2D) -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = size
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.roughness = 0.9
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	return _add(parent, q, pos, m, Vector3(0, 180, 0))
+
+
+static func _add(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = pos
+	mi.rotation_degrees = rot
+	mi.material_override = mat
+	parent.add_child(mi)
+	return mi
+
+
+static func _pivot(parent: Node3D, name: String, pos: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.name = name
+	n.position = pos
+	parent.add_child(n)
+	return n
+
+# ---------------------------------------------------------------- body plan
+
+## Builds the shared skeleton of pivots. Proportions vary per character.
+## Returns a dict of pivots: root, hips, torso, head, arm_l, arm_r, leg_l, leg_r.
+static func _rig(root: Node3D, hip_h: float, shoulder_h: float, shoulder_w: float, hip_w: float, neck_h: float) -> Dictionary:
+	var hips := _pivot(root, "Hips", Vector3(0, hip_h, 0))
+	var torso := _pivot(hips, "Torso", Vector3.ZERO)
+	var head := _pivot(torso, "Head", Vector3(0, neck_h - hip_h, 0))
+	var arm_l := _pivot(torso, "ArmL", Vector3(-shoulder_w, shoulder_h - hip_h, 0))
+	var arm_r := _pivot(torso, "ArmR", Vector3(shoulder_w, shoulder_h - hip_h, 0))
+	var leg_l := _pivot(hips, "LegL", Vector3(-hip_w, 0, 0))
+	var leg_r := _pivot(hips, "LegR", Vector3(hip_w, 0, 0))
+	return {"root": root, "hips": hips, "torso": torso, "head": head, "arm_l": arm_l,
+		"arm_r": arm_r, "leg_l": leg_l, "leg_r": leg_r}
+
+
+## Simple limb: upper+lower as one tapered box, plus a hand or foot.
+static func _arms(r: Dictionary, len: float, thick: float, sleeve: Material, hand: Material, hand_size := 0.11) -> void:
+	for side in ["arm_l", "arm_r"]:
+		var p: Node3D = r[side]
+		_box(p, Vector3(thick, len, thick), Vector3(0, -len / 2, 0), sleeve)
+		_box(p, Vector3(hand_size, hand_size, hand_size), Vector3(0, -len - hand_size / 2, 0), hand)
+
+
+static func _legs(r: Dictionary, len: float, thick: float, trouser: Material, shoe: Material, shoe_len := 0.26) -> void:
+	for side in ["leg_l", "leg_r"]:
+		var p: Node3D = r[side]
+		_box(p, Vector3(thick, len - 0.1, thick), Vector3(0, -(len - 0.1) / 2, 0), trouser)
+		_box(p, Vector3(thick + 0.02, 0.1, shoe_len), Vector3(0, -len + 0.05, -0.04), shoe)
+
+# ---------------------------------------------------------------- characters
+
+
+static func build(id: String, accent: Color) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Character_" + id
+	var acc := _mat("accent", accent)
+	match id:
+		"chef": _chef(root, acc)
+		"sheriff": _sheriff(root, acc)
+		"fish": _fish(root, acc)
+		"ape": _ape(root, acc)
+		"businessman": _businessman(root, acc)
+		"skeleton": _skeleton(root, acc)
+		"alien": _alien(root, acc)
+		"chicken": _chicken(root, acc)
+		_: _businessman(root, acc)
+	return root
+
+
+static func _chef(root: Node3D, acc: Material) -> void:
+	var skin := Color("d9a27c")
+	var white := _mat("chefwhite", Color.WHITE, _noise_tex(Color("d8d5ca"), Color("b8b4a4"), 1.0, 31))
+	var r := _rig(root, 0.9, 1.4, 0.29, 0.11, 1.5)
+	# Round belly in a white double-breasted jacket.
+	_ball(r.torso, 0.3, Vector3(0, 0.22, -0.02), white, Vector3(1.0, 1.15, 0.85))
+	_box(r.torso, Vector3(0.48, 0.3, 0.3), Vector3(0, 0.45, 0), white)
+	for i in 3:
+		for s in [-0.08, 0.08]:
+			_box(r.torso, Vector3(0.03, 0.03, 0.02), Vector3(s, 0.48 - i * 0.12, -0.27), _mat("btn", Color("3a3a3a")))
+	_box(r.torso, Vector3(0.38, 0.08, 0.32), Vector3(0, 0.56, -0.01), acc)  # neckerchief
+	_prism(r.torso, Vector3(0.16, 0.14, 0.02), Vector3(0, 0.47, -0.175), acc, Vector3(0, 0, 180))
+	_arms(r, 0.55, 0.13, white, _mat("skin_chef", skin))
+	_legs(r, 0.9, 0.16, _mat("checks", Color.WHITE, _checks(Color("2b2b2b"), Color("dcdcd0"))), _mat("shoe_blk", Color("1e1e1e")))
+	var head := _box(r.head, Vector3(0.3, 0.32, 0.3), Vector3(0, 0.16, 0), _mat("skin_chef", skin))
+	_decal(r.head, Vector2(0.3, 0.32), Vector3(0, 0.16, -0.152), _face(skin, [
+		[3, 5, 3, 2, Color.BLACK], [10, 5, 3, 2, Color.BLACK],       # eyes
+		[2, 9, 12, 2, Color("4a2a18")], [1, 10, 2, 2, Color("4a2a18")], [13, 10, 2, 2, Color("4a2a18")],  # curly moustache
+		[6, 12, 4, 1, Color("7a3a2a")]]))
+	# Tall puffy chef's hat.
+	_cyl(r.head, 0.17, 0.16, 0.26, Vector3(0, 0.45, 0), white)
+	_ball(r.head, 0.2, Vector3(0, 0.6, 0), white, Vector3(1.05, 0.7, 1.05))
+
+
+static func _sheriff(root: Node3D, acc: Material) -> void:
+	var skin := Color("c98d64")
+	var shirt := _mat("shirt_sher", Color.WHITE, _noise_tex(Color("b9a27a"), Color("a08a64"), 1.0, 41))
+	var vest := _mat("vest", Color.WHITE, _noise_tex(Color("6b4528"), Color("53351f"), 1.0, 42))
+	var r := _rig(root, 0.95, 1.45, 0.27, 0.11, 1.52)
+	_box(r.torso, Vector3(0.44, 0.55, 0.26), Vector3(0, 0.25, 0), shirt)
+	_box(r.torso, Vector3(0.46, 0.45, 0.28), Vector3(0, 0.27, 0), vest)
+	_box(r.torso, Vector3(0.48, 0.08, 0.3), Vector3(0, 0.0, 0), _mat("belt", Color("2e1f14")))
+	_box(r.torso, Vector3(0.1, 0.07, 0.02), Vector3(0, 0.0, -0.16), _mat("gold", Color("d8b040")))
+	_prism(r.torso, Vector3(0.09, 0.09, 0.02), Vector3(-0.12, 0.38, -0.15), _mat("gold", Color("d8b040")))  # star badge
+	_box(r.torso, Vector3(0.3, 0.07, 0.26), Vector3(0, 0.55, -0.01), acc)  # bandana
+	_arms(r, 0.55, 0.12, shirt, _mat("skin_sher", skin))
+	_legs(r, 0.95, 0.15, _mat("jeans", Color.WHITE, _noise_tex(Color("4a5568"), Color("3a4252"), 1.0, 43)), _mat("boots", Color("4a2c18")), 0.3)
+	_box(r.head, Vector3(0.28, 0.3, 0.28), Vector3(0, 0.15, 0), _mat("skin_sher", skin))
+	_decal(r.head, Vector2(0.28, 0.3), Vector3(0, 0.15, -0.142), _face(skin, [
+		[3, 6, 3, 1, Color.BLACK], [10, 6, 3, 1, Color.BLACK],       # squinting eyes
+		[3, 4, 3, 1, Color("5a3a22")], [10, 4, 3, 1, Color("5a3a22")],  # brows
+		[3, 10, 10, 2, Color("8a8070")], [3, 12, 2, 2, Color("8a8070")], [11, 12, 2, 2, Color("8a8070")]]))  # horseshoe moustache
+	# Wide-brimmed hat.
+	var hat := _mat("hat", Color.WHITE, _noise_tex(Color("8a6a44"), Color("715434"), 1.0, 44))
+	_cyl(r.head, 0.38, 0.38, 0.03, Vector3(0, 0.31, 0), hat, Vector3.ZERO, 10)
+	_cyl(r.head, 0.13, 0.17, 0.17, Vector3(0, 0.4, 0), hat)
+	_cyl(r.head, 0.172, 0.172, 0.04, Vector3(0, 0.345, 0), _mat("hatband", Color("2e1f14")))
+
+
+static func _fish(root: Node3D, acc: Material) -> void:
+	var scales := _mat("scales", Color.WHITE, _scales(Color("3f8f86"), Color("2c6b67")))
+	var belly := _mat("belly", Color("cfd8b0"))
+	var fin := _mat("fin", Color("e07a3a"))
+	var r := _rig(root, 0.88, 1.32, 0.27, 0.12, 1.36)
+	_box(r.torso, Vector3(0.44, 0.52, 0.3), Vector3(0, 0.22, 0), scales)
+	_box(r.torso, Vector3(0.3, 0.42, 0.02), Vector3(0, 0.2, -0.155), belly)
+	_prism(r.torso, Vector3(0.04, 0.3, 0.35), Vector3(0, 0.35, 0.22), fin, Vector3(0, 90, 0))  # dorsal fin
+	_box(r.torso, Vector3(0.46, 0.08, 0.32), Vector3(0, -0.02, 0), acc)  # swim-shorts waistband
+	_arms(r, 0.5, 0.11, scales, scales)
+	for side in ["arm_l", "arm_r"]:
+		_prism(r[side], Vector3(0.03, 0.14, 0.12), Vector3(0, -0.25, 0.08), fin)  # arm fins
+	_legs(r, 0.88, 0.15, scales, _mat("flipper", Color("e07a3a")), 0.38)
+	# Big fish head, wider than tall, mouth at the front, eyes on the sides.
+	_ball(r.head, 0.24, Vector3(0, 0.18, -0.04), scales, Vector3(1.1, 0.95, 1.3))
+	_box(r.head, Vector3(0.24, 0.06, 0.05), Vector3(0, 0.08, -0.33), _mat("lips", Color("b8606a")))
+	for s in [-1, 1]:
+		_ball(r.head, 0.07, Vector3(s * 0.24, 0.26, -0.1), _mat("eyewhite", Color("f2f0d8")), Vector3.ONE, 8)
+		_ball(r.head, 0.035, Vector3(s * 0.29, 0.27, -0.13), _mat("pupil", Color.BLACK), Vector3.ONE, 6)
+		_prism(r.head, Vector3(0.02, 0.12, 0.14), Vector3(s * 0.27, 0.12, 0.08), fin, Vector3(0, 0, s * 20))  # gills/fins
+
+
+static func _ape(root: Node3D, acc: Material) -> void:
+	var fur := _mat("fur", Color.WHITE, _noise_tex(Color("3b2b22"), Color("241812"), 1.0, 51))
+	var face_col := Color("8b6b55")
+	var skin := _mat("apeskin", face_col)
+	var r := _rig(root, 0.78, 1.38, 0.38, 0.15, 1.44)
+	# Big hunched chest and shoulders.
+	_box(r.torso, Vector3(0.62, 0.6, 0.42), Vector3(0, 0.32, 0.03), fur, Vector3(-10, 0, 0))
+	_box(r.torso, Vector3(0.36, 0.34, 0.02), Vector3(0, 0.33, -0.19), skin, Vector3(-10, 0, 0))
+	_box(r.torso, Vector3(0.5, 0.25, 0.36), Vector3(0, 0.0, 0), fur)
+	_box(r.torso, Vector3(0.52, 0.07, 0.38), Vector3(0, -0.03, 0), acc)  # belt
+	_arms(r, 0.78, 0.17, fur, skin, 0.16)  # long arms
+	_legs(r, 0.78, 0.18, fur, skin, 0.3)
+	_box(r.head, Vector3(0.32, 0.3, 0.3), Vector3(0, 0.12, -0.04), fur)
+	_box(r.head, Vector3(0.36, 0.07, 0.12), Vector3(0, 0.2, -0.16), fur)  # heavy brow
+	_box(r.head, Vector3(0.24, 0.14, 0.1), Vector3(0, 0.04, -0.21), skin)  # muzzle
+	_decal(r.head, Vector2(0.24, 0.14), Vector3(0, 0.04, -0.262), _face(face_col, [
+		[4, 4, 2, 2, Color("2a1a12")], [10, 4, 2, 2, Color("2a1a12")],  # nostrils
+		[3, 11, 10, 1, Color("2a1a12")]]))
+	_decal(r.head, Vector2(0.24, 0.06), Vector3(0, 0.15, -0.192), _face(face_col, [
+		[2, 4, 4, 8, Color.BLACK], [10, 4, 4, 8, Color.BLACK]]))  # eyes under the brow
+
+
+static func _businessman(root: Node3D, acc: Material) -> void:
+	var skin := Color("e0b28e")
+	var suit := _mat("suit", Color.WHITE, _pinstripe(Color("3a3f4a"), Color("4c525e")))
+	var r := _rig(root, 0.92, 1.45, 0.26, 0.1, 1.53)
+	_box(r.torso, Vector3(0.44, 0.58, 0.25), Vector3(0, 0.26, 0), suit)
+	_prism(r.torso, Vector3(0.16, 0.3, 0.02), Vector3(0, 0.42, -0.13), _mat("shirtw", Color("f0f0ea")), Vector3(0, 0, 180))  # shirt V
+	_box(r.torso, Vector3(0.06, 0.32, 0.02), Vector3(0, 0.36, -0.145), acc)  # tie
+	_box(r.torso, Vector3(0.09, 0.06, 0.025), Vector3(0, 0.53, -0.145), acc)  # knot
+	_arms(r, 0.56, 0.12, suit, _mat("skin_bm", skin))
+	_legs(r, 0.92, 0.15, suit, _mat("shoe_shiny", Color("151515")))
+	_box(r.head, Vector3(0.27, 0.31, 0.28), Vector3(0, 0.15, 0), _mat("skin_bm", skin))
+	_box(r.head, Vector3(0.29, 0.08, 0.3), Vector3(0, 0.31, 0.01), _mat("hair_slick", Color("1d1a18")))
+	_decal(r.head, Vector2(0.27, 0.31), Vector3(0, 0.15, -0.142), _face(skin, [
+		[2, 5, 5, 3, Color("222222")], [9, 5, 5, 3, Color("222222")], [7, 6, 2, 1, Color("222222")],  # glasses
+		[3, 6, 3, 1, Color("88aacc")], [10, 6, 3, 1, Color("88aacc")],
+		[5, 12, 6, 1, Color("8a4a3a")]]))  # thin smile
+	# Briefcase on the hip (decoration).
+	_box(r.hips, Vector3(0.06, 0.28, 0.36), Vector3(0.3, -0.05, 0.12), _mat("brief", Color("5a3820")))
+
+
+static func _skeleton(root: Node3D, acc: Material) -> void:
+	var bone := _mat("bone", Color.WHITE, _noise_tex(Color("d8cfb4"), Color("aea384"), 1.0, 61))
+	var dark := _mat("socket", Color("161210"))
+	var r := _rig(root, 0.95, 1.45, 0.24, 0.1, 1.52)
+	_cyl(r.torso, 0.04, 0.04, 0.5, Vector3(0, 0.25, 0.07), bone)  # spine
+	for i in 4:  # ribs
+		var w := 0.36 - i * 0.04
+		_box(r.torso, Vector3(w, 0.04, 0.2), Vector3(0, 0.44 - i * 0.08, 0), bone)
+	_box(r.torso, Vector3(0.46, 0.05, 0.12), Vector3(0, 0.5, 0.02), bone)  # collarbones
+	_box(r.torso, Vector3(0.3, 0.12, 0.16), Vector3(0, 0.0, 0), bone)  # pelvis
+	_box(r.torso, Vector3(0.3, 0.12, 0.02), Vector3(0, 0.56, -0.08), acc)  # tattered scarf
+	_box(r.torso, Vector3(0.08, 0.24, 0.02), Vector3(0.1, 0.42, -0.1), acc, Vector3(0, 0, 10))
+	_arms(r, 0.56, 0.05, bone, bone, 0.09)
+	_legs(r, 0.95, 0.06, bone, bone, 0.2)
+	_ball(r.head, 0.15, Vector3(0, 0.16, 0), bone, Vector3(1, 1.05, 1.1), 10)
+	_box(r.head, Vector3(0.16, 0.07, 0.12), Vector3(0, 0.03, -0.07), bone)  # jaw
+	for s in [-1, 1]:
+		_ball(r.head, 0.045, Vector3(s * 0.06, 0.18, -0.135), dark, Vector3(1, 1, 0.5), 6)
+	_box(r.head, Vector3(0.025, 0.04, 0.02), Vector3(0, 0.11, -0.16), dark)  # nose hole
+	_box(r.head, Vector3(0.11, 0.015, 0.02), Vector3(0, 0.055, -0.135), dark)  # teeth line
+
+
+static func _alien(root: Node3D, acc: Material) -> void:
+	var green := _mat("alien", Color.WHITE, _noise_tex(Color("7cb34a"), Color("5f9438"), 1.0, 71))
+	var r := _rig(root, 0.45, 1.2, 0.42, 0.16, 1.4)
+	# One big round blob body.
+	_ball(r.torso, 0.48, Vector3(0, 0.42, 0), green, Vector3(1.0, 1.0, 0.92), 12)
+	_ball(r.torso, 0.33, Vector3(0, 0.36, -0.2), _mat("alienbelly", Color("b8d88a")), Vector3(1, 1, 0.6), 10)
+	_cyl(r.torso, 0.49, 0.47, 0.08, Vector3(0, 0.12, 0), acc, Vector3.ZERO, 12)  # belt
+	_arms(r, 0.4, 0.1, green, green, 0.12)
+	_legs(r, 0.45, 0.17, green, _mat("alienfoot", Color("4a7a2a")), 0.28)
+	# Small head on top with huge black eyes and antennae.
+	_ball(r.head, 0.2, Vector3(0, 0.12, 0), green, Vector3(1.1, 0.9, 1.0), 10)
+	for s in [-1, 1]:
+		_ball(r.head, 0.075, Vector3(s * 0.09, 0.15, -0.15), _mat("aeye", Color("0d0d14")), Vector3(1, 1.3, 0.5), 8)
+		_ball(r.head, 0.02, Vector3(s * 0.07, 0.19, -0.19), _mat("glint", Color.WHITE), Vector3.ONE, 4)
+		_cyl(r.head, 0.012, 0.012, 0.25, Vector3(s * 0.1, 0.38, 0), green, Vector3(0, 0, -s * 20), 4)
+		_ball(r.head, 0.045, Vector3(s * 0.145, 0.5, 0), acc, Vector3.ONE, 6)
+	_box(r.head, Vector3(0.12, 0.02, 0.02), Vector3(0, 0.02, -0.2), _mat("amouth", Color("2c3a18")))
+
+
+static func _chicken(root: Node3D, acc: Material) -> void:
+	var feathers := _mat("feather", Color.WHITE, _noise_tex(Color("e6e2d6"), Color("c8c2b0"), 1.0, 81))
+	var coat := _mat("labcoat", Color.WHITE, _noise_tex(Color("d4dadc"), Color("b4bec2"), 0.6, 82))
+	var yellow := _mat("beak", Color("e8a52a"))
+	var r := _rig(root, 0.85, 1.38, 0.26, 0.11, 1.45)
+	# Long lab coat over a round feathered chest.
+	_box(r.torso, Vector3(0.46, 0.56, 0.3), Vector3(0, 0.25, 0.01), coat)
+	_box(r.hips, Vector3(0.46, 0.4, 0.3), Vector3(0, -0.16, 0.01), coat)
+	_prism(r.torso, Vector3(0.2, 0.35, 0.02), Vector3(0, 0.38, -0.155), feathers, Vector3(0, 0, 180))
+	_box(r.torso, Vector3(0.08, 0.1, 0.02), Vector3(0.14, 0.32, -0.165), _mat("pocket", Color("9fb2ba")))
+	_box(r.torso, Vector3(0.015, 0.12, 0.02), Vector3(0.12, 0.38, -0.17), acc)  # pen
+	# Stethoscope in the player's colour.
+	_box(r.torso, Vector3(0.03, 0.22, 0.02), Vector3(-0.09, 0.4, -0.165), acc)
+	_ball(r.torso, 0.03, Vector3(-0.09, 0.28, -0.17), _mat("steel", Color("b0b4b8")), Vector3.ONE, 6)
+	_arms(r, 0.52, 0.12, coat, feathers)
+	for side in ["arm_l", "arm_r"]:
+		_prism(r[side], Vector3(0.03, 0.18, 0.14), Vector3(0, -0.5, 0.05), feathers)  # wing tips
+	# Skinny yellow legs with three-toed feet.
+	for side in ["leg_l", "leg_r"]:
+		var p: Node3D = r[side]
+		_box(p, Vector3(0.05, 0.8, 0.05), Vector3(0, -0.42, 0), yellow)
+		for t in [-30, 0, 30]:
+			_box(p, Vector3(0.03, 0.03, 0.16), Vector3(0, -0.83, -0.06), yellow, Vector3(0, t, 0))
+	# Head: round, beak, red comb and wattle, round spectacles.
+	_ball(r.head, 0.17, Vector3(0, 0.18, 0), feathers, Vector3(1, 1.15, 1.1), 10)
+	_prism(r.head, Vector3(0.09, 0.14, 0.06), Vector3(0, 0.15, -0.23), yellow, Vector3(-90, 0, 0))
+	_box(r.head, Vector3(0.05, 0.08, 0.05), Vector3(0, 0.07, -0.17), _mat("wattle", Color("c92a2a")))
+	for i in 3:
+		_ball(r.head, 0.05, Vector3(0, 0.38 - i * 0.01, -0.06 + i * 0.07), _mat("comb", Color("d62e2e")), Vector3(0.6, 1, 1), 6)
+	for s in [-1, 1]:
+		_cyl(r.head, 0.05, 0.05, 0.015, Vector3(s * 0.07, 0.22, -0.18), _mat("glassrim", Color("2a2a2a")), Vector3(90, 0, 0), 8)
+		_ball(r.head, 0.022, Vector3(s * 0.07, 0.22, -0.18), _mat("pupil", Color.BLACK), Vector3.ONE, 6)
