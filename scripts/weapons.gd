@@ -6,7 +6,7 @@ const DATA := {
 	"rifle": {
 		"name": "Assault Rifle", "auto": true, "rate": 9.0, "damage": 7.0, "pellets": 1,
 		"spread": 0.016, "mag": 32, "reserve": 160, "reload": 2.0, "range": 150.0,
-		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.35, 0.4, 0.35),
+		"head_mult": 1.0, "head_always": false, "zoom": 0.75, "color": Color(0.35, 0.4, 0.35),
 	},
 	"pistol": {
 		"name": "Pistol", "auto": false, "rate": 4.0, "damage": 16.0, "pellets": 1,

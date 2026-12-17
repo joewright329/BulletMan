@@ -6,6 +6,7 @@ const Weapons := preload("res://scripts/weapons.gd")
 var player: Node
 var shield_bar: ProgressBar
 var health_bar: ProgressBar
+var stamina_bar: ProgressBar
 var ammo_label: Label
 var crosshair: Label
 var feed_label: Label
@@ -36,6 +37,11 @@ func _ready() -> void:
 	health_bar.position = Vector2(-160, 38)
 	health_bar.size = Vector2(320, 6)
 	root.add_child(health_bar)
+	stamina_bar = _bar(Color(1.0, 0.85, 0.3), player.STAMINA_MAX)
+	stamina_bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	stamina_bar.position = Vector2(-80, 50)
+	stamina_bar.size = Vector2(160, 4)
+	root.add_child(stamina_bar)
 
 	crosshair = _label("+", 28)
 	crosshair.set_anchors_preset(Control.PRESET_CENTER)
@@ -88,6 +94,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	shield_bar.value = player.shield
 	health_bar.value = player.health
+	stamina_bar.value = player.stamina
+	stamina_bar.visible = player.stamina < player.STAMINA_MAX
 
 	var wid: String = player.weapons[player.active]
 	var st: Dictionary = player.ammo[wid]

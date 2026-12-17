@@ -9,6 +9,11 @@ const BotScript := preload("res://scripts/bot.gd")
 const GrenadeScript := preload("res://scripts/grenade.gd")
 
 const WALK_SPEED := 7.0
+const SPRINT_SPEED := 10.5
+const STAMINA_MAX := 3.0          # seconds of sprint from full
+const STAMINA_REGEN_DELAY := 1.2  # wait after sprinting before stamina refills
+const STAMINA_REGEN := 1.0        # seconds of sprint regained per second
+const ZOOM_SPEED := 16.0          # how quickly the view zooms in and out
 const GROUND_ACCEL := 60.0
 const AIR_ACCEL := 14.0
 const JUMP_VELOCITY := 6.8
@@ -71,6 +76,10 @@ var _lunge_dir := Vector3.ZERO
 var _gun_rest := Vector3.ZERO
 var _grenade_cd := 0.0
 var _zoomed := false
+var stamina := STAMINA_MAX
+var sprinting := false
+var _stamina_wait := 0.0
+var _sprint_locked := false       # after running dry or firing: let go of Shift to sprint again
 var bot: Node = null          # playtest bot driving this player, if any
 var shots_fired := 0
 var pickups_taken := 0
@@ -226,15 +235,17 @@ func _physics_process(delta: float) -> void:
 		input = bot.move if bot else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		if _just("jump") and is_on_floor():
 			velocity.y = JUMP_VELOCITY
+	_update_sprint(delta, can_act, input)
 	var dir := (transform.basis * Vector3(input.x, 0, input.y)).normalized()
+	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
 	var accel := GROUND_ACCEL if is_on_floor() else AIR_ACCEL
 	if _lunge_t > 0.0:
 		_lunge_t -= delta
 		velocity.x = _lunge_dir.x * LUNGE_SPEED
 		velocity.z = _lunge_dir.z * LUNGE_SPEED
 	else:
-		velocity.x = move_toward(velocity.x, dir.x * WALK_SPEED, accel * delta)
-		velocity.z = move_toward(velocity.z, dir.z * WALK_SPEED, accel * delta)
+		velocity.x = move_toward(velocity.x, dir.x * speed, accel * delta)
+		velocity.z = move_toward(velocity.z, dir.z * speed, accel * delta)
 	move_and_slide()
 
 	if global_position.y < -30.0:
@@ -242,6 +253,37 @@ func _physics_process(delta: float) -> void:
 
 	if can_act:
 		_handle_weapons()
+	else:
+		_zoomed = false
+	_update_fov(delta)
+
+
+## Sprint: hold Shift while moving forward. Runs out after STAMINA_MAX seconds,
+## refills after a short rest. Running dry means letting go of Shift first.
+func _update_sprint(delta: float, can_act: bool, input: Vector2) -> void:
+	var wants := can_act and _held("sprint")
+	if not wants:
+		_sprint_locked = false
+	sprinting = wants and not _sprint_locked and input.y < -0.3 and stamina > 0.0 and not _zoomed and _reload_left <= 0.0
+	if sprinting:
+		stamina = maxf(stamina - delta, 0.0)
+		_stamina_wait = STAMINA_REGEN_DELAY
+		if stamina <= 0.0:
+			sprinting = false
+			_sprint_locked = true
+	elif _stamina_wait > 0.0:
+		_stamina_wait -= delta
+	else:
+		stamina = minf(STAMINA_MAX, stamina + STAMINA_REGEN * delta)
+
+
+func _update_fov(delta: float) -> void:
+	var target := BASE_FOV
+	if _zoomed:
+		target *= float(Weapons.def(weapons[active])["zoom"])
+	elif sprinting:
+		target *= 1.08
+	camera.fov = lerpf(camera.fov, target, 1.0 - exp(-ZOOM_SPEED * delta))
 
 
 ## Input from the keyboard and mouse, or from the playtest bot.
@@ -279,8 +321,12 @@ func _handle_weapons() -> void:
 		_show_gun.rpc(weapons[active])
 		return
 
-	if _just("zoom"):
-		_set_zoom(not _zoomed and float(d["zoom"]) < 1.0)
+	# Zoom while the right mouse button is held.
+	_zoomed = _held("zoom") and float(d["zoom"]) < 1.0 and _reload_left <= 0.0
+
+	if sprinting and (_held("fire") or _just("grenade")):
+		sprinting = false        # firing ends a sprint
+		_sprint_locked = true
 
 	var wants: bool = _held("fire") if bool(d["auto"]) else _just("fire")
 	if wants and _cooldown <= 0.0 and _reload_left <= 0.0:
@@ -320,7 +366,6 @@ func _start_reload(d: Dictionary, st: Dictionary) -> void:
 
 func _set_zoom(on: bool) -> void:
 	_zoomed = on
-	camera.fov = BASE_FOV * (float(Weapons.def(weapons[active])["zoom"]) if on else 1.0)
 
 
 ## Closest available pickup within reach, or null. Used for the HUD prompt too.
@@ -583,6 +628,7 @@ func _respawn(pos: Vector3) -> void:
 		active = 0
 		_reload_left = 0.0
 		grenades = START_GRENADES
+		stamina = STAMINA_MAX
 		for id in Weapons.DATA.keys():
 			var d := Weapons.def(id)
 			ammo[id] = {"mag": int(d["mag"]), "reserve": int(d["reserve"])}

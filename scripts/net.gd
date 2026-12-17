@@ -185,6 +185,7 @@ func _setup_input() -> void:
 	_key("move_left", KEY_LEFT)
 	_key("move_right", KEY_RIGHT)
 	_key("jump", KEY_SPACE)
+	_key("sprint", KEY_SHIFT)
 	_key("swap_weapon", KEY_Q)
 	_key("reload", KEY_R)
 	_key("interact", KEY_E)

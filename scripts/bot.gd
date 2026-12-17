@@ -50,6 +50,8 @@ var max_height := 0.0
 var hits := 0
 var grenades_thrown := 0
 var melees := 0
+var sprints := 0
+var min_stamina := 3.0
 var started := 0.0
 
 
@@ -81,6 +83,7 @@ func think(delta: float) -> void:
 		_was_alive = true
 		_new_goal()
 	max_height = maxf(max_height, p.global_position.y)
+	min_stamina = minf(min_stamina, p.stamina)
 
 	_scan_t -= delta
 	if _scan_t <= 0.0:
@@ -92,6 +95,10 @@ func think(delta: float) -> void:
 		_fight(delta)
 	elif walk_dir != Vector3.ZERO:
 		_turn_towards(walk_dir, 0.0, delta)
+		# Sprint on long walks, like a person would, and let stamina refill.
+		if _route.size() > 0 and p.global_position.distance_to(_route[0]) > 12.0 and p.stamina > 0.5:
+			_want["sprint"] = true
+			sprints += 1
 
 	# Turn the wanted world direction into the player's local input.
 	if walk_dir != Vector3.ZERO:
@@ -231,7 +238,7 @@ func _fight(delta: float) -> void:
 	if dist > 9.0 and dist < 22.0 and p.grenades > 0 and _rng.randf() < 0.004:
 		_want["grenade"] = true
 		grenades_thrown += 1
-	if wid == "sniper" and dist > 20.0 and not p._zoomed and not _prev.has("zoom"):
+	if (wid == "sniper" and dist > 20.0) or (wid == "rifle" and dist > 30.0):
 		_want["zoom"] = true
 
 	if on_target:
@@ -268,6 +275,7 @@ func print_report() -> void:
 	lines.append("  reached: %s" % _fmt(reached))
 	lines.append("  gave up on: %s" % _fmt(failed))
 	lines.append("  stuck moments: %d, highest point: %.1f m" % [stuck_events, max_height])
+	lines.append("  sprint frames: %d, lowest stamina: %.1f s" % [sprints, min_stamina])
 	print("\n".join(lines))
 
 

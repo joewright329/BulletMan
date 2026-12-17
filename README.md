@@ -9,7 +9,7 @@ Plan: https://claude.ai/artifact/TX4Xw9edFf8ebK8dMpKbJ9
 
 What works now:
 
-- Movement, mouse look, jump
+- Movement, mouse look, jump, sprint with stamina
 - Shield (70) over health (45). Shields recharge 4 s after the last hit, then health refills.
 - Assault rifle and pistol at spawn. Press Q to swap. Shotgun and sniper are map pickups (press E).
 - Headshots: the pistol does 3x once shields are down; the sniper always does 3x
@@ -51,7 +51,8 @@ No router setup is needed. The game uses UDP port 24680.
 | Action | Key |
 | --- | --- |
 | Move / jump | WASD or arrow keys / Space |
-| Fire / zoom | Left / right mouse |
+| Sprint (runs out, refills after a rest) | Hold Shift while moving forward |
+| Fire / zoom | Left mouse / hold right mouse |
 | Swap weapon | Q |
 | Reload | R |
 | Melee | V or F |
