@@ -10,6 +10,7 @@ signal join_pressed
 const Look := preload("res://scripts/ui/menu_look.gd")
 const Stage := preload("res://scripts/ui/char_stage.gd")
 const CHARS_PATH := "res://scripts/art/characters.gd"
+const MAPS_PATH := "res://scripts/maps.gd"
 const FALLBACK_IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken"]
 const FALLBACK_NAMES := ["The Chef", "The Sheriff", "The Fish Person", "The Ape",
 	"The Businessman", "The Skeleton", "Fat Alien", "Dr Chicken"]
@@ -28,8 +29,14 @@ var _tiles: Array[Button] = []
 var _big_stage: Control
 var _big_name: Label
 var _loading_title: Label
+var _loading_arena: Label
 var _loading_bar: ProgressBar
 var _loading_note: Label
+var _map_ids: Array = []
+var _map_names: Array = []
+var _map_pick := 0
+var _map_buttons: Array[Button] = []
+var _loading_art: Control
 var _click: AudioStreamPlayer
 var _tick: AudioStreamPlayer
 
@@ -38,6 +45,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = Look.make_theme()
 	_load_character_list()
+	_load_map_list()
 	_click = _sound(Look.click_sound(), -4.0)
 	_tick = _sound(Look.tick_sound(), -14.0)
 	add_child(Look.backdrop())
@@ -78,6 +86,23 @@ func show_loading(note: String, progress: float) -> void:
 
 func set_loading_progress(progress: float) -> void:
 	_loading_bar.value = progress * 100.0
+
+
+## The map id the host picked ("desert", ...).
+func picked_map() -> String:
+	return _map_ids[_map_pick]
+
+
+## Shows this map's name and art on the loading screen.
+func set_loading_map(id: String) -> void:
+	var i := _map_ids.find(id)
+	if i < 0:
+		return
+	_loading_title.text = String(_map_names[i]).to_upper()
+	_loading_title.add_theme_font_size_override("font_size", 64 if _loading_title.text.length() <= 8 else 40)
+	_loading_arena.text = "ARENA %02d" % (i + 1)
+	_loading_art.set_meta("theme", id)
+	_loading_art.queue_redraw()
 
 
 ## The character id the local player picked ("sheriff", ...).
@@ -143,7 +168,7 @@ var _join_after_pick := false
 
 func _build_chars() -> Control:
 	var s := _screen()
-	_header(s, "CHOOSE YOUR SHOOTER", "FREE FOR ALL  ·  DESERT")
+	_header(s, "CHOOSE YOUR SHOOTER", "FREE FOR ALL")
 	var grid := HBoxContainer.new()
 	grid.add_theme_constant_override("separation", 16)
 	grid.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -209,8 +234,8 @@ func _build_modes() -> Control:
 	row.add_theme_constant_override("separation", 24)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	row.offset_top = 130
-	row.offset_bottom = 380
+	row.offset_top = 136
+	row.offset_bottom = 326
 	s.add_child(row)
 	var modes := [
 		["FREE FOR ALL", "First to %d kills wins" % _kills_to_win(), true],
@@ -221,7 +246,7 @@ func _build_modes() -> Control:
 	for m in modes:
 		var b := Button.new()
 		b.theme_type_variation = "ModeCard"
-		b.custom_minimum_size = Vector2(270, 230)
+		b.custom_minimum_size = Vector2(270, 190)
 		b.disabled = not m[2]
 		var inner := VBoxContainer.new()
 		inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -238,10 +263,30 @@ func _build_modes() -> Control:
 		inner.add_child(small)
 		if not m[2]:
 			big.modulate = Color(1, 1, 1, 0.35)
-		b.pressed.connect(func() -> void: _start_host())
+		b.pressed.connect(func() -> void:
+			if not _map_buttons.is_empty():
+				_map_buttons[_map_pick].grab_focus())
 		_wire_sounds(b)
 		row.add_child(b)
-	var col := _vbox(s, 12, Vector2(0, 420))
+	var map_col := _vbox(s, 10, Vector2(0, 346))
+	map_col.add_child(Look.caption("CHOOSE THE ARENA", 18, 6, Look.GOLD, Look.serif()))
+	var map_row := HBoxContainer.new()
+	map_row.add_theme_constant_override("separation", 16)
+	map_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	map_col.add_child(map_row)
+	for i in _map_ids.size():
+		var mb := Button.new()
+		mb.text = String(_map_names[i]).to_upper()
+		mb.toggle_mode = true
+		mb.theme_type_variation = "MapPick"
+		mb.custom_minimum_size = Vector2(280, 56)
+		var idx := i
+		mb.pressed.connect(func() -> void: _pick_map(idx))
+		_wire_sounds(mb)
+		map_row.add_child(mb)
+		_map_buttons.append(mb)
+	_pick_map(_map_pick)
+	var col := _vbox(s, 12, Vector2(0, 478))
 	col.add_child(Look.caption("MODIFIERS (ONE-HIT, MELEE ONLY, PAINTBALL, BIG HEAD) COMING SOON", 16, 3))
 	_menu_button(col, "FIGHT ▶", _start_host)
 	_menu_button(col, "BACK", func() -> void: show_screen("chars"))
@@ -269,16 +314,19 @@ func _build_loading() -> Control:
 	shot.position = Vector2(64, 64)
 	shot.size = Vector2(760, 428)
 	s.add_child(shot)
-	shot.add_child(Look.desert_card())
+	_loading_art = Look.arena_card()
+	shot.add_child(_loading_art)
 	var side := VBoxContainer.new()
 	side.position = Vector2(868, 64)
 	side.size = Vector2(350, 400)
 	side.add_theme_constant_override("separation", 10)
 	s.add_child(side)
-	var arena := Look.caption("ARENA 01", 16, 8)
-	arena.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	side.add_child(arena)
+	_loading_arena = Look.caption("ARENA 01", 16, 8)
+	_loading_arena.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	side.add_child(_loading_arena)
 	_loading_title = Look.heading("DESERT", 64)
+	_loading_title.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_loading_title.custom_minimum_size = Vector2(350, 0)
 	_loading_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	side.add_child(_loading_title)
 	var rule := Look.caption("FREE FOR ALL  ·  FIRST TO %d" % _kills_to_win(), 18, 3, Look.BONE)
@@ -316,6 +364,12 @@ func _pick(i: int, play_sound := true) -> void:
 		_click.play()
 
 
+func _pick_map(i: int) -> void:
+	_map_pick = i
+	for b in _map_buttons.size():
+		_map_buttons[b].set_pressed_no_signal(b == i)
+
+
 func _lock_in() -> void:
 	var net := get_node_or_null("/root/Net")
 	if net:
@@ -331,6 +385,7 @@ func _lock_in() -> void:
 
 
 func _start_host() -> void:
+	set_loading_map(picked_map())
 	show_loading("BUILDING THE ARENA…", 0.3)
 	host_pressed.emit()
 
@@ -363,6 +418,18 @@ func _load_character_list() -> void:
 	else:
 		_char_ids = FALLBACK_IDS.duplicate()
 		_char_names = FALLBACK_NAMES.duplicate()
+
+
+func _load_map_list() -> void:
+	if ResourceLoader.exists(MAPS_PATH):
+		var maps: Script = load(MAPS_PATH)
+		_map_ids = Array(maps.MAPS.keys())
+		for id in _map_ids:
+			_map_names.append(maps.NAMES.get(id, String(id).capitalize()))
+		_map_pick = maxi(0, _map_ids.find(maps.chosen()))
+	else:
+		_map_ids = ["desert"]
+		_map_names = ["Desert"]
 
 
 func _make_model(i: int) -> Node3D:
