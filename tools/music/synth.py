@@ -93,8 +93,19 @@ def inst_pad(f, dur, vel=1.0):
     return lowpass(x, 1800) * e * vel * 0.12
 
 
+_PLUCK_CACHE = {}
+
+
 def inst_pluck(f, dur, vel=1.0, bright=0.5):
-    """Karplus-Strong plucked string (twangy guitar)."""
+    """Karplus-Strong plucked string (twangy guitar). Cached per note."""
+    key = (round(f, 2), round(dur, 3), bright)
+    if key not in _PLUCK_CACHE:
+        _PLUCK_CACHE[key] = _pluck(f, dur, bright)
+    return _PLUCK_CACHE[key] * vel
+
+
+def _pluck(f, dur, bright):
+    vel = 1.0
     n = int(max(dur, 0.6) * SR)
     p = int(SR / f)
     rng = np.random.default_rng(int(f * 100))
@@ -290,3 +301,41 @@ def write_wav(path, stereo):
 def encode(wav, out, fmt):
     args = {'mp3': ['-codec:a', 'libmp3lame', '-q:a', '2'], 'ogg': ['-codec:a', 'libvorbis', '-q:a', '5']}[fmt]
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, *args, out], check=True)
+
+
+def sub(f, dur, vel=1.0):
+    n = int(dur * SR)
+    e = env_adsr(n, 0.005, 0.1, 0.9, 0.05)
+    return np.tanh(osc('sine', f, len(e)) * 1.4) * e * vel * 0.45
+
+
+def riser(dur, vel=1.0):
+    n = int(dur * SR)
+    t = np.linspace(0, 1, n)
+    x = np.random.default_rng(9).normal(0, 1, n)
+    x = highpass(x, 600) * t ** 2
+    return x * vel * 0.15
+
+
+def whip(vel=1.0):
+    n = int(0.12 * SR)
+    t = np.arange(n) / SR
+    x = highpass(np.random.default_rng(10).normal(0, 1, n), 3000) * np.exp(-t * 35)
+    return x * vel * 0.5
+
+
+def ride(vel=1.0):
+    n = int(0.5 * SR)
+    t = np.arange(n) / SR
+    x = sum(np.sin(2 * np.pi * f * t) for f in (3150, 4270, 5340, 6810))
+    x = x / 4 + highpass(np.random.default_rng(11).normal(0, 1, n), 6000) * 0.4
+    return x * np.exp(-t * 7) * vel * 0.12
+
+
+def bars_to_tokens(bars):
+    """bars: list of lists of (note_or_'.', steps). Returns token string."""
+    toks = []
+    for bar in bars:
+        for note, steps in bar:
+            toks += [note] + (['-'] if note != '.' else ['.']) * (steps - 1)
+    return ' '.join(toks)
