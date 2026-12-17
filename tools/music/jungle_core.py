@@ -4,19 +4,49 @@ from synth import *
 
 BPM = 172
 
+
+# ---- hard jungle kit: punchier, saturated, layered ----
+def hard_kick(vel=1.0):
+    n = int(0.4 * SR)
+    t = np.arange(n) / SR
+    f = 48 + 180 * np.exp(-t * 28)
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 7)
+    click = highpass(np.random.default_rng(2).normal(0, 1, n), 2000) * np.exp(-t * 300) * 0.6
+    return np.tanh((body + click) * 3.0) * vel * 0.9
+
+
+def hard_snare(vel=1.0, tone=210):
+    n = int(0.3 * SR)
+    t = np.arange(n) / SR
+    noise = bandpass(np.random.default_rng(3).normal(0, 1, n), 900, 10000)
+    crack = noise * np.exp(-t * 45)
+    tail = noise * np.exp(-t * 12) * 0.5
+    body = np.sin(2 * np.pi * np.cumsum(tone + 80 * np.exp(-t * 40)) / SR) * np.exp(-t * 22)
+    cl = np.zeros(n); c = clap(1.0); cl[:len(c)] = c
+    x = crack + tail + body * 1.1 + cl * 0.8
+    return np.tanh(x * 2.5) * vel * 0.75
+
+
+def ghost(vel=1.0):
+    return hard_snare(vel * 0.45, 260)
+
+
+def hard_hat(vel=1.0):
+    return hat(vel * 1.3)
+
 # 16-step break patterns (synthesised, original). X = accent, x = ghost
 BREAKS = {
-    'main': [(kick, 'X.........X.....'), (snare, '....X.......X...'),
-             (lambda v: snare(v * 0.4, 260), '.......x.x....x.'), (hat, 'x.x.x.x.x.x.x.x.')],
-    'roll': [(kick, 'X.X.......X..x..'), (snare, '....X..x.x..X...'),
-             (lambda v: snare(v * 0.4, 260), '.x....x......x.x'), (hat, 'x.xxx.x.x.xxx.x.')],
-    'fill': [(kick, 'X.........X.....'), (snare, '....X.x.X.xxXxXX'), (hat, 'x.x.x.x.........')],
-    'hats': [(hat, 'x.x.x.x.x.x.x.x.'), (lambda v: hat(v, True), '..............x.')],
-    'half': [(kick, 'X...............'), (snare, '........X.......'), (hat, 'x...x...x...x...')],
+    'main': [(hard_kick, 'X.X.......X..x..'), (hard_snare, '....X.......X...'),
+             (ghost, '.x.....x.x.x..x.'), (hard_hat, 'x.xxx.x.x.xxx.xx')],
+    'roll': [(hard_kick, 'X.........XX....'), (hard_snare, '....X..X.x..X..x'),
+             (ghost, '.x.x..x.....x.x.'), (hard_hat, 'xxx.x.xxx.x.x.xx')],
+    'fill': [(hard_kick, 'X.X.......X.....'), (hard_snare, '....X.xXX.xXXxXX'), (hard_hat, 'x.x.x.x.........')],
+    'hats': [(hard_hat, 'x.x.x.x.x.x.x.x.'), (lambda v: hat(v, True), '..............x.')],
+    'half': [(hard_kick, 'X.....X.........'), (hard_snare, '........X.......'), (hard_hat, 'x.x.x.x.x.x.x.x.')],
 }
 
 
-def break_track(song, plan, gain=0.95):
+def break_track(song, plan, gain=1.25):
     """plan: list of (bar, pattern_name). Appends drum tracks to the song."""
     buf = song.new_track()
     for bar, name in plan:
@@ -26,7 +56,8 @@ def break_track(song, plan, gain=0.95):
             for k, ch in enumerate(pat):
                 if ch in 'xX':
                     song.place(buf, sound(1.0 if ch == 'X' else 0.6), bar * 16 + k)
-    song.add(buf, gain=gain, send=0.1)
+    buf = np.tanh(buf * 1.8) / 1.8 * 1.3  # drum-bus saturation: thicker, harder hits
+    song.add(buf, gain=gain, send=0.08)
     # ride cymbal over full sections for that rolling jungle shimmer
     rb = song.new_track()
     for bar, name in plan:
