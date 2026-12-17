@@ -1,0 +1,69 @@
+# Retro Arena FPS (working title)
+
+An online first-person arena shooter for up to 4 friends, built in Godot 4.
+The look is clean retro (PS1/N64-inspired, without the wobble). The mechanics are modern: recharging shields, two-weapon carry, grenades, melee, and power weapons on timed respawns.
+
+Plan: https://claude.ai/artifact/TX4Xw9edFf8ebK8dMpKbJ9
+
+## Status: prototype (weeks 1 to 3)
+
+What works now:
+
+- Movement, mouse look, jump
+- Shield (70) over health (45). Shields recharge 4 s after the last hit, then health refills.
+- Assault rifle and pistol at spawn. Press Q to swap. Shotgun and sniper are map pickups (press E).
+- Headshots: the pistol does 3x once shields are down; the sniper always does 3x
+- Melee (V or F), grenades (G, 2 per life)
+- Online host and join for up to 4 players. The host decides hits and damage.
+- Deathmatch, first to 15 kills, kill feed and scores, 3 s respawn at the safest spawn point
+- Grey-box Desert map: central ruin, two sniper towers, two ruined rooms, cover
+
+Everything is grey-box: the meshes are placeholders, there's no sound yet, and the map is built in code (`scripts/desert_greybox.gd`).
+
+## Run it
+
+1. Install [Godot 4.8](https://godotengine.org/download) (the standard build, not .NET).
+2. Open Godot, click **Import**, and pick this folder's `project.godot`.
+3. Press **F5** to play.
+
+To test multiplayer on one PC, open **Debug > Customize Run Instances**, enable multiple instances, and set it to 2. Press F5. In one window click **Host a match**. In the other, leave the address blank and click **Join a match**.
+
+## Playing with friends
+
+Everyone installs [Tailscale](https://tailscale.com) (free) and joins the same tailnet.
+The host clicks **Host a match**. The others type the host's Tailscale IP (100.x.y.z, shown in the Tailscale app) and click **Join**.
+No router setup is needed. The game uses UDP port 24680.
+
+## Controls
+
+| Action | Key |
+| --- | --- |
+| Move / jump | WASD / Space |
+| Fire / zoom | Left / right mouse |
+| Swap weapon | Q |
+| Reload | R |
+| Melee | V or F |
+| Grenade | G |
+| Pick up weapon | E |
+| Pause | Esc |
+
+## Code map
+
+| File | What it does |
+| --- | --- |
+| `scripts/main.gd` | Menu, starting and leaving a match, spawning players |
+| `scripts/net.gd` | Autoload `Net`: connections, names, scores, input bindings |
+| `scripts/player.gd` | Player movement, weapons, damage, shields, death and respawn |
+| `scripts/weapons.gd` | Weapon stats (edit to tune) |
+| `scripts/hud.gd` | HUD and pause menu |
+| `scripts/grenade.gd` / `scripts/pickup.gd` | Grenades and weapon pickups |
+| `scripts/desert_greybox.gd` | The grey-box Desert map |
+
+## Headless self-test
+
+```
+godot --headless --path . -- --name=Host --host --autotest &
+godot --headless --path . -- --name=Guest --join=127.0.0.1 --autotest
+```
+
+With `--autotest`, both players aim at each other and cycle through firing, swapping, melee and grenades. The test prints damage and the kill feed.

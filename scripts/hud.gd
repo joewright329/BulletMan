@@ -1,0 +1,183 @@
+extends CanvasLayer
+## Local player's HUD: shield and health, ammo, crosshair, scores, kill feed, pause menu.
+
+var player: Node
+var shield_bar: ProgressBar
+var health_bar: ProgressBar
+var ammo_label: Label
+var crosshair: Label
+var feed_label: Label
+var score_label: Label
+var center_label: Label
+var prompt_label: Label
+var pause_panel: PanelContainer
+var _feed: Array[String] = []
+var _feed_timer := 0.0
+var _hit_timer := 0.0
+var _center_timer := 0.0
+
+
+func _ready() -> void:
+	player = get_parent()
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	shield_bar = _bar(Color(0.3, 0.75, 1.0), player.MAX_SHIELD)
+	shield_bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	shield_bar.position = Vector2(-160, 20)
+	shield_bar.size = Vector2(320, 14)
+	root.add_child(shield_bar)
+	health_bar = _bar(Color(0.95, 0.3, 0.25), player.MAX_HEALTH)
+	health_bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	health_bar.position = Vector2(-160, 38)
+	health_bar.size = Vector2(320, 6)
+	root.add_child(health_bar)
+
+	crosshair = _label("+", 28)
+	crosshair.set_anchors_preset(Control.PRESET_CENTER)
+	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	crosshair.position = Vector2(-20, -20)
+	crosshair.size = Vector2(40, 40)
+	root.add_child(crosshair)
+
+	ammo_label = _label("", 22)
+	ammo_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ammo_label.position = Vector2(-420, -90)
+	ammo_label.size = Vector2(400, 70)
+	root.add_child(ammo_label)
+
+	feed_label = _label("", 18)
+	feed_label.position = Vector2(20, 20)
+	feed_label.size = Vector2(500, 160)
+	root.add_child(feed_label)
+
+	score_label = _label("", 18)
+	score_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	score_label.position = Vector2(-320, 20)
+	score_label.size = Vector2(300, 160)
+	root.add_child(score_label)
+
+	center_label = _label("", 34)
+	center_label.set_anchors_preset(Control.PRESET_CENTER)
+	center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	center_label.position = Vector2(-400, -120)
+	center_label.size = Vector2(800, 60)
+	root.add_child(center_label)
+
+	prompt_label = _label("", 20)
+	prompt_label.set_anchors_preset(Control.PRESET_CENTER)
+	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt_label.position = Vector2(-300, 60)
+	prompt_label.size = Vector2(600, 30)
+	root.add_child(prompt_label)
+
+	_build_pause(root)
+
+	Net.kill_feed.connect(_on_feed)
+	Net.hit_confirmed.connect(func() -> void: _hit_timer = 0.15)
+	Net.match_over.connect(func(w: String) -> void: _show_center("%s wins!" % w, Net.RESTART_DELAY))
+
+
+func _process(delta: float) -> void:
+	shield_bar.value = player.shield
+	health_bar.value = player.health
+
+	var wid: String = player.weapons[player.active]
+	var st: Dictionary = player.ammo[wid]
+	var other: String = Weapons.def(player.weapons[1 - player.active])["name"]
+	var reload := "  RELOADING" if player.is_reloading() else ""
+	ammo_label.text = "%s  %d / %d%s\nGrenades %d   [Q] %s" % [
+		player.current_weapon_name(), int(st["mag"]), int(st["reserve"]), reload, player.grenades, other]
+
+	_hit_timer -= delta
+	crosshair.modulate = Color(1, 0.25, 0.2) if _hit_timer > 0.0 else Color(1, 1, 1, 0.85)
+
+	_feed_timer -= delta
+	if _feed_timer <= 0.0 and not _feed.is_empty():
+		_feed.pop_front()
+		_feed_timer = 4.0
+		feed_label.text = "\n".join(_feed)
+
+	var ids := Net.kills.keys()
+	ids.sort_custom(func(a, b) -> bool: return int(Net.kills[a]) > int(Net.kills[b]))
+	var lines: Array[String] = ["First to %d" % Net.KILLS_TO_WIN]
+	for id in ids:
+		lines.append("%s  %d" % [Net.name_of(id), int(Net.kills[id])])
+	score_label.text = "\n".join(lines)
+
+	_center_timer -= delta
+	if not player.alive:
+		center_label.text = "Respawning..."
+	elif _center_timer <= 0.0:
+		center_label.text = ""
+
+	var p: Node3D = player.nearby_pickup() if player.alive else null
+	prompt_label.text = "[E] pick up %s" % Weapons.def(p.weapon_id)["name"] if p else ""
+
+	pause_panel.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Net.autotest
+
+
+func is_pause_click(pos: Vector2) -> bool:
+	return pause_panel.visible and pause_panel.get_global_rect().has_point(pos)
+
+
+func _on_feed(text: String) -> void:
+	_feed.append(text)
+	while _feed.size() > 5:
+		_feed.pop_front()
+	_feed_timer = 4.0
+	feed_label.text = "\n".join(_feed)
+
+
+func _show_center(text: String, seconds: float) -> void:
+	center_label.text = text
+	_center_timer = seconds
+
+
+func _build_pause(root: Control) -> void:
+	pause_panel = PanelContainer.new()
+	pause_panel.set_anchors_preset(Control.PRESET_CENTER)
+	pause_panel.position = Vector2(-150, -70)
+	pause_panel.size = Vector2(300, 140)
+	root.add_child(pause_panel)
+	var box := VBoxContainer.new()
+	pause_panel.add_child(box)
+	box.add_child(_label("Paused (click the game to resume)", 16))
+	var resume := Button.new()
+	resume.text = "Resume"
+	resume.pressed.connect(func() -> void: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	box.add_child(resume)
+	var leave := Button.new()
+	leave.text = "Leave match"
+	leave.pressed.connect(func() -> void: get_tree().current_scene.leave_match("You left the match."))
+	box.add_child(leave)
+	pause_panel.visible = false
+
+
+func _bar(color: Color, max_value: float) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.max_value = max_value
+	b.show_percentage = false
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	b.add_theme_stylebox_override("fill", fill)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0, 0, 0, 0.45)
+	b.add_theme_stylebox_override("background", bg)
+	return b
+
+
+func _label(text: String, size: int) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 4)
+	return l
