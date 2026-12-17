@@ -85,7 +85,9 @@ func _on_peer_connected(id: int) -> void:
 		return
 	spawner.spawn({"id": id, "pos": pick_spawn_point()})
 	for p in get_tree().get_nodes_in_group("pickups"):
-		p.set_available.rpc_id(id, p.available)
+		p.server_send_state_to(id)
+	for p in get_tree().get_nodes_in_group("powerups"):
+		p.server_send_state_to(id)
 	for pl in get_tree().get_nodes_in_group("players"):
 		if pl.peer_id != id:
 			pl.server_send_state_to(id)
@@ -115,6 +117,7 @@ func _start_world() -> void:
 	spawner.spawn_path = NodePath("../Players")
 	spawner.spawn_function = _spawn_player
 	world.add_child(spawner)
+	Net.match_started.emit("deathmatch")
 
 
 func _spawn_player(data: Variant) -> Node:

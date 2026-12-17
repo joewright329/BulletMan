@@ -6,11 +6,30 @@ signal roster_changed
 signal kill_feed(text: String)
 signal match_over(winner_name: String)
 signal hit_confirmed
+signal kill_confirmed                          # your shot or blast finished someone
+signal medal_earned(medal: String)             # you earned a medal (HUD, sounds)
+signal damage_taken(from: Vector3)             # you were hurt from this spot
+signal stats_changed                           # Net.stats.table was updated
+# Sound hooks: emitted on every peer, for every player.
+signal weapon_fired(peer_id: int, weapon_id: String)
+signal reload_started(peer_id: int, weapon_id: String)
+signal footstep(peer_id: int, surface: String)
+signal jumped(peer_id: int)
+signal landed(peer_id: int)
+signal slide_started(peer_id: int)
+signal melee_swung(peer_id: int)
+signal explosion(position: Vector3)
+signal player_died(peer_id: int)
+signal player_spawned(peer_id: int)
+signal weapon_picked(peer_id: int, weapon_id: String)
+signal powerup_picked(peer_id: int, kind: String)
+signal match_started(mode: String)
 
 const PORT := 24680
 const MAX_PLAYERS := 4
 const KILLS_TO_WIN := 15
-const RESTART_DELAY := 8.0
+const RESTART_DELAY := 15.0  # long enough to read the post-match stats
+const StatsScript := preload("res://scripts/match_stats.gd")
 
 var player_names: Dictionary = {}  # peer id -> String
 var kills: Dictionary = {}         # peer id -> int
@@ -20,9 +39,13 @@ var match_running := true
 var slots: Dictionary = {}         # peer id -> colour slot 0..3, in join order
 var bot := false                   # set by --bot: a playtest bot drives the local player
 var _match_gen := 0                # stops an old restart timer touching a newer match
+var stats: Node                    # match_stats.gd: per-player stats and medals
 
 
 func _ready() -> void:
+	stats = StatsScript.new()
+	stats.name = "Stats"
+	add_child(stats)
 	_setup_input()
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
@@ -60,6 +83,14 @@ func name_of(id: int) -> String:
 	return str(player_names.get(id, "Player %d" % id))
 
 
+## The player node for a peer id, or null.
+func player_node(id: int) -> Node:
+	for p in get_tree().get_nodes_in_group("players"):
+		if p.peer_id == id:
+			return p
+	return null
+
+
 func slot_of(id: int) -> int:
 	return int(slots.get(id, 0))
 
@@ -71,6 +102,7 @@ func _reset_state() -> void:
 	slots.clear()
 	match_running = true
 	_match_gen += 1
+	stats.reset()
 
 
 func _on_connected_to_server() -> void:
@@ -81,6 +113,7 @@ func _on_peer_disconnected(id: int) -> void:
 	if not multiplayer.is_server():
 		return
 	player_names.erase(id)
+	stats.forget(id)
 	kills.erase(id)
 	deaths.erase(id)
 	slots.erase(id)
@@ -126,7 +159,7 @@ func _sync_roster(names: Dictionary, k: Dictionary, d: Dictionary, s: Dictionary
 
 
 ## Server only: record a kill, announce it, and end the match at KILLS_TO_WIN.
-func server_report_kill(killer: int, victim: int) -> void:
+func server_report_kill(killer: int, victim: int, cause: Dictionary = {}, assists: Array = []) -> void:
 	if not multiplayer.is_server() or not player_names.has(victim):
 		return
 	var text: String
@@ -140,10 +173,12 @@ func server_report_kill(killer: int, victim: int) -> void:
 			kills[killer] = int(kills.get(killer, 0)) + 1
 	if match_running:
 		deaths[victim] = int(deaths.get(victim, 0)) + 1
+		stats.server_on_kill(killer, victim, cause, assists)
 	_announce.rpc(text)
 	_sync_roster.rpc(player_names, kills, deaths, slots)
 	if match_running and killer != victim and int(kills.get(killer, 0)) >= KILLS_TO_WIN:
 		match_running = false
+		stats.server_send()
 		_match_end.rpc(name_of(killer))
 		var gen := _match_gen
 		get_tree().create_timer(RESTART_DELAY).timeout.connect(func() -> void: _server_restart_match(gen))
@@ -156,10 +191,33 @@ func _server_restart_match(gen: int) -> void:
 		kills[id] = 0
 		deaths[id] = 0
 	match_running = true
+	stats.reset()
+	stats.server_send()
 	_sync_roster.rpc(player_names, kills, deaths, slots)
 	for p in get_tree().get_nodes_in_group("players"):
 		p.server_force_respawn()
+	for group in ["pickups", "powerups"]:
+		for p in get_tree().get_nodes_in_group(group):
+			p.server_spawn_now()
 	_announce.rpc("New match: first to %d kills" % KILLS_TO_WIN)
+	_started.rpc("deathmatch")
+
+
+## Host only: a line in everyone's kill feed.
+func server_announce(text: String) -> void:
+	if multiplayer.is_server():
+		_announce.rpc(text)
+
+
+## Host only: a line in one player's kill feed.
+func server_announce_to(id: int, text: String) -> void:
+	if multiplayer.is_server():
+		_announce.rpc_id(id, text)
+
+
+@rpc("authority", "call_local", "reliable")
+func _started(mode: String) -> void:
+	match_started.emit(mode)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -192,6 +250,9 @@ func _setup_input() -> void:
 	_key("melee", KEY_V)
 	_key("melee", KEY_F)
 	_key("grenade", KEY_G)
+	_key("crouch", KEY_C)
+	_key("crouch", KEY_CTRL)
+	_key("scoreboard", KEY_TAB)
 	_mouse("fire", MOUSE_BUTTON_LEFT)
 	_mouse("zoom", MOUSE_BUTTON_RIGHT)
 	_key("pause", KEY_ESCAPE)
