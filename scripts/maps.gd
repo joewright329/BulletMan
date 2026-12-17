@@ -5,8 +5,9 @@ extends RefCounted
 const MAPS := {
 	"desert": preload("res://scripts/desert_greybox.gd"),
 	"underwater": preload("res://scripts/underwater_base.gd"),
+	"space": preload("res://scripts/space_station.gd"),
 }
-const NAMES := {"desert": "Desert Ruins", "underwater": "Sunken Base"}
+const NAMES := {"desert": "Desert Ruins", "underwater": "Sunken Base", "space": "Orbital Station"}
 const DEFAULT := "desert"
 
 

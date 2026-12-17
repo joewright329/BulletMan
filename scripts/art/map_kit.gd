@@ -107,3 +107,79 @@ func spawn(pos: Vector3) -> void:
 	m.position = pos
 	m.add_to_group("spawn_points")
 	add_child(m)
+
+
+# ---------------------------------------------------------------- timed map events
+## A map with a timed twist sets `phases` (list of [state name, seconds]) and
+## overrides _on_phase(state, frac, delta), called every frame on every computer.
+## The host decides when phases change and tells everyone, so all players agree;
+## anyone who joins late asks the host for the current phase.
+
+var phases: Array = []
+var _ph := 0
+var _ph_t := 0.0
+
+
+func start_phases() -> void:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		_kit_ask_phase.rpc_id(1)
+
+
+func _physics_process(delta: float) -> void:
+	if phases.is_empty():
+		return
+	_ph_t += delta
+	var online := multiplayer.has_multiplayer_peer()
+	if _ph_t >= phases[_ph][1] and (not online or multiplayer.is_server()):
+		if online:
+			_kit_set_phase.rpc((_ph + 1) % phases.size(), 0.0)
+		else:
+			_kit_set_phase((_ph + 1) % phases.size(), 0.0)
+	_on_phase(phases[_ph][0], clampf(_ph_t / phases[_ph][1], 0.0, 1.0), delta)
+
+
+func _on_phase(_state: String, _frac: float, _delta: float) -> void:
+	pass
+
+
+func phase_name() -> String:
+	return phases[_ph][0] if not phases.is_empty() else ""
+
+
+## Dev helper (screenshots): jump to a named phase.
+func debug_phase(state: String) -> void:
+	for i in phases.size():
+		if phases[i][0] == state:
+			_kit_set_phase(i, phases[i][1] * 0.5)
+			_on_phase(state, 0.5, 0.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _kit_set_phase(i: int, t: float) -> void:
+	_ph = i
+	_ph_t = t
+
+
+@rpc("any_peer", "reliable")
+func _kit_ask_phase() -> void:
+	if multiplayer.is_server():
+		_kit_set_phase.rpc_id(multiplayer.get_remote_sender_id(), _ph, _ph_t)
+
+
+func glow(col: Color, energy := 2.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = energy
+	return m
+
+
+func glass_mat(tint := Color(0.6, 0.8, 0.9, 0.15)) -> StandardMaterial3D:
+	var g := StandardMaterial3D.new()
+	g.albedo_color = tint
+	g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	g.metallic = 0.3
+	g.roughness = 0.05
+	g.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return g
