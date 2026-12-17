@@ -10,6 +10,7 @@ extends RigidBody3D
 ## goes off and tells everyone (same node name on every peer).
 
 const Explosion := preload("res://scripts/explosion.gd")
+const Guns := preload("res://scripts/art/weapon_models.gd")
 const KINDS := {
 	"frag": {"fuse": 2.2, "damage": 110.0, "radius": 5.5, "color": Color(0.25, 0.35, 0.2)},
 	"sticky": {"fuse": 2.0, "damage": 150.0, "radius": 5.0, "color": Color(0.3, 0.6, 1.0)},
@@ -56,20 +57,8 @@ func _ready() -> void:
 	add_to_group("grenades")
 	if kind in ["prox", "remote"]:
 		(physics_material_override as PhysicsMaterial).bounce = 0.05
-	var mesh := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.12 if kind != "prox" and kind != "remote" else 0.18
-	sm.height = sm.radius * (2.0 if kind != "prox" and kind != "remote" else 0.9)
-	sm.radial_segments = 6
-	sm.rings = 3
-	mesh.mesh = sm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = _k["color"]
-	m.emission_enabled = kind != "frag"
-	m.emission = _k["color"]
-	m.emission_energy_multiplier = 0.8
-	mesh.material_override = m
-	add_child(mesh)
+	# Model from the art script (bouncer rounds look like frags).
+	add_child(Guns.build_grenade(kind if kind != "bouncer" else "frag"))
 	if kind in ["sticky", "prox", "remote"]:
 		_light = OmniLight3D.new()
 		_light.light_color = _k["color"]
