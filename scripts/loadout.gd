@@ -116,6 +116,8 @@ static func place(map: Node3D, weapon_spots: Array, powerup_spots: Array) -> Nod
 		elif kind == "nade":
 			kind = GRENADES[k % GRENADES.size()]
 			k += 1
+		if not preload("res://scripts/powerup.gd").KINDS.has(kind):
+			continue  # this game version doesn't have that pickup yet
 		var u := preload("res://scripts/powerup.gd").new()
 		u.setup(s[0], kind, 120.0 if kind in ["overshield", "camo"] else 90.0)
 		holder.add_child(u)
