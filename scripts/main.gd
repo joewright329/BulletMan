@@ -36,6 +36,11 @@ func _handle_cmdline() -> void:
 			name_edit.text = a.substr(7)
 		elif a == "--bot":
 			Net.bot = true
+		elif a == "--weapon-test":  # testing: the weapon test range (tools/weapon_test.gd)
+			add_child(load("res://tools/weapon_test.gd").new())
+			return
+		elif a.begins_with("--loadout="):  # testing: spawn with a random (or given) weapon
+			Net.test_loadout = a.substr(10)
 		elif a.begins_with("--bot-time="):
 			bot_time = float(a.substr(11))
 		elif a.begins_with("--shots="):  # dev helper: save screenshots to this folder

@@ -2,7 +2,8 @@ extends VBoxContainer
 ## Medals you just earned, stacked top-right under the scores. Each stays a few seconds.
 
 const SHOW_TIME := 3.5
-const SILLY := ["Hot Potato", "Bullseye", "From the Grave", "Two for One", "Rocket Science", "BulletMan"]
+const SILLY := ["Hot Potato", "Bullseye", "From the Grave", "Two for One", "Rocket Science", "BulletMan",
+	"Bonk!", "Toasted", "Boing", "Shish Kebab", "Reeled In", "Mowed Down", "Chop Chop", "Stuck!"]
 
 
 func _ready() -> void:

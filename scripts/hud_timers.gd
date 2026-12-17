@@ -37,7 +37,7 @@ func _process(_delta: float) -> void:
 			coming.append("%s %s" % [p.display_name(), _clock(p.seconds_left())])
 	# Power-ups only show for their last 30 seconds, to keep this short.
 	for p in get_tree().get_nodes_in_group("powerups"):
-		if not p.available and p.seconds_left() <= 30.0:
+		if not p.available and p.seconds_left() <= 30.0 and not p.is_grenades():
 			coming.append("%s %s" % [p.display_name(), _clock(p.seconds_left())])
 	if not coming.is_empty():
 		lines.append("   ".join(coming))

@@ -3,6 +3,7 @@ extends Node
 ## The host counts everything and sends the table to all players after each kill
 ## and at the end of the match. Medals go only to the player who earned them.
 
+const Weapons := preload("res://scripts/weapons.gd")
 const MULTI_WINDOW := 4.5     # seconds between kills for a multi-kill
 const LONG_SHOT := 50.0       # metres
 const BULLSEYE := 20.0        # metres a grenade travelled for "Bullseye"
@@ -104,24 +105,41 @@ func server_on_kill(killer: int, victim: int, cause: Dictionary, assists: Array)
 	if cause.get("head", false):
 		add(killer, "headshots", 1)
 		medals.append("Sniper Headshot" if w == "sniper" else "Headshot")
-	if w == "melee":
+	if cause.get("melee", false) or w == "melee":
 		add(killer, "melee_kills", 1)
-		medals.append("Backstab" if cause.get("back", false) else "Smackdown")
-	if w == "grenade":
+		if w == "pan":
+			medals.append("Bonk!")
+		elif w == "machete":
+			medals.append("Backstab" if cause.get("back", false) else "Chop Chop")
+		else:
+			medals.append("Backstab" if cause.get("back", false) else "Smackdown")
+	if w in ["grenade", "sticky", "prox", "remote"]:
 		add(killer, "grenade_kills", 1)
-		medals.append("Bullseye" if float(cause.get("dist", 0.0)) > BULLSEYE else "Frag")
-	if w == "rocket":
-		medals.append("Rocket Science")
-	if w in ["sniper", "rocket"]:
+	match w:
+		"grenade": medals.append("Bullseye" if float(cause.get("dist", 0.0)) > BULLSEYE else "Frag")
+		"sticky": medals.append("Stuck!")
+		"prox", "remote": medals.append("Mined")
+		"rocket": medals.append("Rocket Science")
+		"sheriff": medals.append("Sheriff's Justice")
+		"flamer": medals.append("Toasted")
+		"crossbow": medals.append("Pinned")
+		"minigun": medals.append("Mowed Down")
+		"railgun": medals.append("Zapped")
+		"bouncer": medals.append("Boing")
+		"harpoon": medals.append("Reeled In")
+	if cause.get("reeled", false) and w != "harpoon":
+		medals.append("Reeled In")
+	if Weapons.has(w) and Weapons.is_power(w):
 		add(killer, "power_kills", 1)
-	if w not in ["grenade", "rocket", "melee"] and float(cause.get("dist", 0.0)) > LONG_SHOT:
+	var explosive := w in ["grenade", "sticky", "prox", "remote", "rocket", "bouncer", "crossbow"]
+	if not explosive and not cause.get("melee", false) and float(cause.get("dist", 0.0)) > LONG_SHOT:
 		medals.append("Long Shot")
 	# Two or more from one explosion.
 	if cause.has("blast"):
 		var key := "%d:%d" % [killer, int(cause["blast"])]
 		_blasts[key] = int(_blasts.get(key, 0)) + 1
 		if _blasts[key] == 2:
-			medals.append("Two for One")
+			medals.append("Shish Kebab" if w == "railgun" else "Two for One")
 		if _blasts[key] == 1 and _blasts.has("self:" + key):
 			medals.append("Hot Potato")
 	# Situations.

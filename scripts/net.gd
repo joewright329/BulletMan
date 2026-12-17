@@ -38,6 +38,7 @@ var local_name := "Player"
 var match_running := true
 var slots: Dictionary = {}         # peer id -> colour slot 0..3, in join order
 var bot := false                   # set by --bot: a playtest bot drives the local player
+var test_loadout := ""             # --loadout=random (or a weapon id): testing, spawn with that
 var _match_gen := 0                # stops an old restart timer touching a newer match
 var stats: Node                    # match_stats.gd: per-player stats and medals
 
@@ -250,6 +251,7 @@ func _setup_input() -> void:
 	_key("melee", KEY_V)
 	_key("melee", KEY_F)
 	_key("grenade", KEY_G)
+	_key("grenade_switch", KEY_X)
 	_key("crouch", KEY_C)
 	_key("crouch", KEY_CTRL)
 	_key("scoreboard", KEY_TAB)

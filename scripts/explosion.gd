@@ -4,6 +4,12 @@ extends RefCounted
 static var _next_blast := 0
 
 
+## A fresh id that groups all the kills of one blast or one railgun beam.
+static func new_blast_id() -> int:
+	_next_blast += 1
+	return _next_blast
+
+
 ## Host only: hurt every living player in range that a wall does not shield.
 ## Damage falls off with distance. All kills from one blast share a blast id
 ## (used for multi-kill medals).

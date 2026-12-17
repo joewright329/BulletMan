@@ -16,6 +16,12 @@ const ROUTES := {
 	"east room": [Vector3(24, 0, -10), Vector3(24, 0, -16)],
 	"north-west dune": [Vector3(-20, 0, 25), Vector3(-20, 1, 32)],
 	"south-east dune": [Vector3(20, 0, -25), Vector3(20, 1, -32)],
+	"tunnel (west end)": [Vector3(-10, 0, 0), Vector3(0, 0, 0)],
+	"tunnel (east end)": [Vector3(10, 0, 0), Vector3(0, 0, 0)],
+	"west roof": [Vector3(-30, 0, 7), Vector3(-30, 4.4, 18), Vector3(-26, 4.4, 18), Vector3(-24, 4.4, 14)],
+	"east roof": [Vector3(32, 0, -22), Vector3(22, 4.4, -22), Vector3(22, 4.4, -19), Vector3(24, 4.4, -18)],
+	"west bridge": [Vector3(0, 0, 18), Vector3(0, 3, 5), Vector3(-5, 3, 5), Vector3(-21, 4.6, 11.5), Vector3(-24, 4.4, 14)],
+	"east bridge": [Vector3(0, 0, -18), Vector3(0, 3, -5), Vector3(5, 3, -5), Vector3(19.5, 4.6, -15.8), Vector3(24, 4.4, -18)],
 }
 ## Ruined rooms (centre, half size): leave them through the front door first.
 const ROOMS := [Vector3(-24, 0, 16), Vector3(24, 0, -16)]
@@ -55,6 +61,9 @@ var slides := 0
 var slides_done := 0
 var crouches := 0
 var _crouch_t := 0.0
+var _close_in := false
+var thrown_kinds: Dictionary = {}
+var weapons_used: Dictionary = {}
 var powerups: Array[String] = []
 var min_stamina := 3.0
 var started := 0.0
@@ -104,8 +113,12 @@ func think(delta: float) -> void:
 		_target = _find_target()
 
 	var walk_dir := _walk(delta)
+	_close_in = false
 	if _target:
 		_fight(delta)
+		if _close_in:
+			var to: Vector3 = _target.global_position - p.global_position
+			walk_dir = Vector3(to.x, 0, to.z).normalized()
 	elif walk_dir != Vector3.ZERO:
 		_turn_towards(walk_dir, 0.0, delta)
 		# Sprint on long walks, like a person would, and let stamina refill.
@@ -122,6 +135,7 @@ func think(delta: float) -> void:
 		var local: Vector3 = p.global_transform.basis.inverse() * walk_dir
 		move = Vector2(local.x, local.z).limit_length(1.0)
 
+	weapons_used[p.weapons[p.active]] = true
 	var pick: Node3D = p.nearby_pickup()
 	if pick and pick.weapon_id not in p.weapons:
 		_want["interact"] = true
@@ -208,10 +222,13 @@ func _leave_room_first() -> void:
 
 func _route_to(spot: Vector3) -> Array:
 	# Up high or inside a room: use the named route that ends there.
+	var options: Array = []
 	for key in ROUTES.keys():
 		var r: Array = ROUTES[key]
-		if Vector3(r[-1]).distance_to(spot) < 3.5 and (spot.y > 2.0 or key.ends_with("room")):
-			return r.duplicate()
+		if Vector3(r[-1]).distance_to(spot) < 3.5 and (spot.y > 2.0 or key.ends_with("room") or key.begins_with("tunnel")):
+			options.append(r)
+	if not options.is_empty():
+		return (options.pick_random() as Array).duplicate()
 	return [spot]
 
 
@@ -248,8 +265,7 @@ func _fight(delta: float) -> void:
 	var other_wid: String = p.weapons[1 - p.active]
 	var other_st: Dictionary = p.ammo[other_wid]
 	var empty: bool = int(st["mag"]) == 0 and int(st["reserve"]) == 0
-	var wrong_range: bool = (wid == "shotgun" and dist > 20.0) or (wid == "sniper" and dist < 8.0) \
-		or (wid == "rocket" and dist < 7.0)
+	var wrong_range := _wrong_range(wid, dist)
 	if (empty or wrong_range) and int(other_st["mag"]) + int(other_st["reserve"]) > 0:
 		if not _prev.has("swap_weapon"):
 			_want["swap_weapon"] = true
@@ -262,17 +278,39 @@ func _fight(delta: float) -> void:
 	if _crouch_t > 0.0:
 		_crouch_t -= delta
 		_want["crouch"] = true
+	var wtype := Weapons.type_of(wid)
+	if wtype == "melee":
+		_close_in = true  # walk at them (see think)
+		if dist < float(Weapons.def(wid)["range"]) + 1.5 and not _prev.has("fire"):
+			_want["fire"] = true
+			melees += 1
+		return
 	if dist < 4.0:
 		if not _prev.has("melee"):
 			_want["melee"] = true
 			melees += 1
 		return
-	if dist > 9.0 and dist < 22.0 and p.grenades > 0 and _rng.randf() < 0.004:
+	# Remote mines: set them off when the target walks near one.
+	if p._own_live("remote") and p.grenade_kind == "remote":
+		for g in p.get_tree().get_nodes_in_group("grenades"):
+			if g.thrower == p.peer_id and g.kind == "remote" and g.global_position.distance_to(_target.global_position) < 3.5:
+				if not _prev.has("grenade"):
+					_want["grenade"] = true
+				break
+	elif dist > 9.0 and dist < 22.0 and int(p.grenades.get(p.grenade_kind, 0)) > 0 and _rng.randf() < 0.004:
 		_want["grenade"] = true
 		grenades_thrown += 1
+		thrown_kinds[p.grenade_kind] = int(thrown_kinds.get(p.grenade_kind, 0)) + 1
+	if _rng.randf() < 0.003 and not _prev.has("grenade_switch"):
+		_want["grenade_switch"] = true
 	if (wid == "sniper" and dist > 20.0) or (wid == "rifle" and dist > 30.0):
 		_want["zoom"] = true
 
+	if wtype == "rail":
+		# Hold to charge, let go once charged.
+		if on_target and p.charge < float(Weapons.def(wid)["charge"]) + 0.05:
+			_want["fire"] = true
+		return
 	if on_target:
 		if bool(Weapons.def(wid)["auto"]):
 			_want["fire"] = true
@@ -281,6 +319,21 @@ func _fight(delta: float) -> void:
 			if _semi_t <= 0.0 and not _prev.has("fire"):
 				_semi_t = 0.18
 				_want["fire"] = true
+
+
+func _wrong_range(wid: String, dist: float) -> bool:
+	match wid:
+		"shotgun", "twinbarrel", "flamer":
+			return dist > 16.0
+		"machete", "pan":
+			return dist > 12.0
+		"sniper", "longhorn", "railgun":
+			return dist < 8.0
+		"rocket", "bouncer", "crossbow":
+			return dist < 7.0
+		"harpoon":
+			return dist > 30.0
+	return false
 
 
 ## Turns body and head toward a world direction. Returns true when lined up.
@@ -309,6 +362,8 @@ func print_report() -> void:
 	lines.append("  stuck moments: %d, highest point: %.1f m" % [stuck_events, max_height])
 	lines.append("  sprint frames: %d, lowest stamina: %.1f s, slides %d of %d tried, crouches %d" % [sprints, min_stamina, slides_done, slides, crouches])
 	lines.append("  power-ups: %s" % (", ".join(powerups) if powerups else "none"))
+	lines.append("  weapons held: %s" % ", ".join(weapons_used.keys()))
+	lines.append("  throwables: %s" % _fmt(thrown_kinds))
 	lines.append("  medals: %s" % (", ".join(medals) if medals else "none"))
 	var st: Dictionary = Net.stats.table.get(id, {})
 	lines.append("  host stats: %s" % str(st))

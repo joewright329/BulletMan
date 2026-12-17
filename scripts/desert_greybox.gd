@@ -1,6 +1,6 @@
 extends Node3D
 ## Grey-box Desert map, built in code so it is easy to tweak.
-## Layout: a raised central ruin (rocket launcher on top), two sniper towers in
+## Layout: a raised central ruin (power weapon on top, another in the tunnel), two sniper towers in
 ## opposite corners, two ruined rooms holding shotguns, and scattered cover.
 
 const SIZE := 80.0
@@ -253,21 +253,40 @@ func _pickups() -> void:
 	var holder := Node3D.new()
 	holder.name = "Pickups"
 	add_child(holder)
-	# Weapons: [node name, weapon id, spot, respawn seconds]. Power weapons (rocket,
-	# sniper) respawn every 2 minutes with a countdown on everyone's HUD.
-	for spec in [["Rocket", "rocket", Vector3(0, 3, 2.5), 120.0],
-			["Sniper", "sniper", Vector3(-30, 7, -31.5), 120.0],
-			["ShotgunWest", "shotgun", Vector3(-24, 0, 16), 25.0],
-			["ShotgunEast", "shotgun", Vector3(24, 0, -16), 25.0]]:
+	# Weapon spots: [node name, weapon id or pool, spot, respawn seconds]. A spot with a
+	# pool picks a different weapon from it each time it comes back. Power spots
+	# respawn every 2 minutes with a countdown on everyone's HUD.
+	var power_long := ["rocket", "sniper", "railgun", "sheriff", "minigun", "bouncer"]
+	var power_close := ["pan", "flamer", "minigun", "bouncer"]
+	var close := ["shotgun", "twinbarrel", "machete"]
+	var precise := ["longhorn", "burst", "crossbow", "revolver"]
+	var fast := ["smg", "hornet", "burst", "revolver", "harpoon"]
+	for spec in [["PowerCentre", power_long, Vector3(0, 3, 2.5), 120.0],
+			["PowerTower", ["sniper", "railgun", "sheriff"], Vector3(-30, 7, -31.5), 120.0],
+			["PowerTunnel", power_close, Vector3(0, 0, 0), 120.0],
+			["RoomWest", close, Vector3(-24, 0, 16), 30.0],
+			["RoomEast", close, Vector3(24, 0, -16), 30.0],
+			["RoofWest", precise, Vector3(-24, 4.4, 14), 30.0],
+			["RoofEast", precise, Vector3(24, 4.4, -18), 30.0],
+			["FieldNorth", fast, Vector3(-20, 0, -24), 30.0],
+			["FieldSouth", fast, Vector3(20, 0, 24), 30.0]]:
 		var p := preload("res://scripts/pickup.gd").new()
 		p.setup(spec[0], spec[1], spec[3])
 		holder.add_child(p)
 		p.position = spec[2]
-	# Power-ups: [node name, kind, spot, respawn seconds]. Walk through to take.
+	# Power-ups and grenades: [node name, kind, spot, respawn seconds]. Walk through to take.
 	for spec in [["Overshield", "overshield", Vector3(30, 7, 31.5), 120.0],
 			["Camo", "camo", Vector3(0, 0, -25), 120.0],
 			["SpeedBoost", "speed", Vector3(0, 0, 25), 90.0],
-			["DamageBoost", "damage", Vector3(-9, 0, -11), 90.0]]:
+			["DamageBoost", "damage", Vector3(-9, 0, -11), 90.0],
+			["StickyWest", "nade_sticky", Vector3(-20, 0, 0), 30.0],
+			["StickyEast", "nade_sticky", Vector3(20, 0, 0), 30.0],
+			["ProxNorth", "nade_prox", Vector3(12, 0, -26), 45.0],
+			["ProxSouth", "nade_prox", Vector3(-12, 0, 26), 45.0],
+			["RemoteWest", "nade_remote", Vector3(-30, 0, 24), 45.0],
+			["RemoteEast", "nade_remote", Vector3(32, 0, -27), 45.0],
+			["FragNorthWest", "nade_frag", Vector3(-34, 0, -20), 30.0],
+			["FragSouthEast", "nade_frag", Vector3(34, 0, 20), 30.0]]:
 		var u := preload("res://scripts/powerup.gd").new()
 		u.setup(spec[0], spec[1], spec[3])
 		holder.add_child(u)

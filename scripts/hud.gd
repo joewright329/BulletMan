@@ -54,8 +54,8 @@ func _ready() -> void:
 	ammo_label = _label("", 22)
 	ammo_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	ammo_label.position = Vector2(-420, -90)
-	ammo_label.size = Vector2(400, 70)
+	ammo_label.position = Vector2(-620, -90)
+	ammo_label.size = Vector2(600, 70)
 	root.add_child(ammo_label)
 
 	feed_label = _label("", 18)
@@ -112,8 +112,26 @@ func _process(delta: float) -> void:
 	var st: Dictionary = player.ammo[wid]
 	var other: String = Weapons.def(player.weapons[1 - player.active])["name"]
 	var reload := "  RELOADING" if player.is_reloading() else ""
-	ammo_label.text = "%s  %d / %d%s\nGrenades %d   [Q] %s" % [
-		player.current_weapon_name(), int(st["mag"]), int(st["reserve"]), reload, player.grenades, other]
+	var count := "%d / %d" % [int(st["mag"]), int(st["reserve"])]
+	if Weapons.unlimited(wid):
+		count = ""
+	elif Weapons.is_melee(wid):
+		count = "%d swings" % int(st["mag"])
+	var d := Weapons.def(wid)
+	if d.has("charge") and player.charge > 0.0:
+		var pct := clampf(player.charge / float(d["charge"]), 0.0, 1.0)
+		reload = "  CHARGE " + "|".repeat(int(pct * 10)) + (" READY" if pct >= 1.0 else "")
+	# Grenades: the selected kind first, then any others you carry (X picks the next).
+	var nades: Array[String] = []
+	for k in Weapons.GRENADES.keys():
+		var n := int(player.grenades.get(k, 0))
+		var label := "%s %d" % [Weapons.GRENADES[k]["name"], n]
+		if k == player.grenade_kind:
+			nades.push_front("[G] " + label)
+		elif n > 0:
+			nades.append(label)
+	ammo_label.text = "%s  %s%s\n%s   [Q] %s" % [
+		player.current_weapon_name(), count, reload, "  ".join(nades) + ("  [X] next" if nades.size() > 1 else ""), other]
 
 	_hit_timer -= delta
 	crosshair.modulate = Color(1, 0.25, 0.2) if _hit_timer > 0.0 else Color(1, 1, 1, 0.85)
