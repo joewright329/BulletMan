@@ -29,6 +29,11 @@ const PORT := 24680
 const MAX_PLAYERS := 4
 const KILLS_TO_WIN := 15
 const RESTART_DELAY := 15.0  # long enough to read the post-match stats
+## Kill feed wording when nobody else gets the kill, by cause "w" (map hazards use these).
+const SELF_DEATHS := {"fall": "fell to their death", "drown": "drowned", "molten": "fell in the molten steel",
+	"cart": "got run over by a mine cart", "cold": "froze", "rocket": "blew themselves up",
+	"grenade": "blew themselves up", "sticky": "blew themselves up", "prox": "stepped on their own mine",
+	"remote": "blew themselves up", "bouncer": "blew themselves up", "crossbow": "pinned themselves"}
 const StatsScript := preload("res://scripts/match_stats.gd")
 
 var player_names: Dictionary = {}  # peer id -> String
@@ -165,7 +170,7 @@ func server_report_kill(killer: int, victim: int, cause: Dictionary = {}, assist
 		return
 	var text: String
 	if killer == victim or not player_names.has(killer):
-		text = "%s died" % name_of(victim)
+		text = "%s %s" % [name_of(victim), SELF_DEATHS.get(str(cause.get("w", "")), "died")]
 		if match_running:
 			kills[victim] = int(kills.get(victim, 0)) - 1
 	else:
