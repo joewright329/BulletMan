@@ -1,4 +1,4 @@
-class_name Weapons
+extends RefCounted
 ## Weapon definitions. Damage numbers assume 70 shield + 45 health = 115 total.
 ## head_mult applies once the target's shield is down, or always if head_always.
 

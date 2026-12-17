@@ -1,7 +1,9 @@
 extends Node
 ## Menu (host or join) and the running match: map, players and spawning.
 ##
-## Command line (after "--"): --name=Joe  --host  --join=100.64.0.1  --autotest
+## Command line (after "--"): --name=Joe  --host  --join=100.64.0.1
+## Playtest bots: add --bot (a bot plays for you) and --bot-time=60 (seconds, then
+## it prints a report and quits). See README.
 
 const PlayerScript := preload("res://scripts/player.gd")
 const MapScript := preload("res://scripts/desert_greybox.gd")
@@ -13,6 +15,8 @@ var status: Label
 var world: Node3D
 var players: Node3D
 var spawner: MultiplayerSpawner
+var buttons: Array[Button] = []
+var bot_time := 0.0
 
 
 func _ready() -> void:
@@ -29,8 +33,14 @@ func _handle_cmdline() -> void:
 	for a in args:
 		if a.begins_with("--name="):
 			name_edit.text = a.substr(7)
-		elif a == "--autotest":
-			Net.autotest = true
+		elif a == "--bot":
+			Net.bot = true
+		elif a.begins_with("--bot-time="):
+			bot_time = float(a.substr(11))
+		elif a.begins_with("--shots="):  # dev helper: save screenshots to this folder
+			_take_shots(a.substr(8))
+	if bot_time > 0.0:
+		get_tree().create_timer(bot_time).timeout.connect(_bot_report_and_quit)
 	for a in args:
 		if a == "--host":
 			_on_host()
@@ -60,6 +70,7 @@ func _on_join() -> void:
 		status.text = "Could not start connecting (error %d)." % err
 		return
 	_start_world()
+	_set_buttons(false)
 	status.text = "Connecting to %s..." % addr
 	print("Joining %s" % addr)
 
@@ -70,6 +81,9 @@ func _on_peer_connected(id: int) -> void:
 	spawner.spawn({"id": id, "pos": pick_spawn_point()})
 	for p in get_tree().get_nodes_in_group("pickups"):
 		p.set_available.rpc_id(id, p.available)
+	for pl in get_tree().get_nodes_in_group("players"):
+		if pl.peer_id != id:
+			pl.server_send_state_to(id)
 	print("Peer %d joined" % id)
 
 
@@ -96,13 +110,14 @@ func _start_world() -> void:
 	spawner.spawn_path = NodePath("../Players")
 	spawner.spawn_function = _spawn_player
 	world.add_child(spawner)
-	menu.hide()
 
 
 func _spawn_player(data: Variant) -> Node:
 	var p := PlayerScript.new()
 	p.setup(int(data["id"]))
 	p.position = data["pos"]
+	if p.peer_id == multiplayer.get_unique_id():
+		menu.hide()  # we are in: show the game
 	return p
 
 
@@ -130,8 +145,31 @@ func leave_match(message: String) -> void:
 		players = null
 		spawner = null
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_set_buttons(true)
 	menu.show()
 	status.text = message
+
+
+func _take_shots(folder: String) -> void:
+	for i in 4:
+		await get_tree().create_timer(6.0 if i == 0 else 9.0).timeout
+		get_viewport().get_texture().get_image().save_png("%s/shot_%d.png" % [folder, i])
+
+
+func _set_buttons(on: bool) -> void:
+	for b in buttons:
+		b.disabled = not on
+
+
+func _bot_report_and_quit() -> void:
+	var me: Node = null
+	if players:
+		me = players.get_node_or_null(str(multiplayer.get_unique_id()))
+	if me and me.bot:
+		me.bot.print_report()
+	else:
+		print("BOT REPORT: %s never got into a match" % Net.local_name)
+	get_tree().quit()
 
 
 func _player_name() -> String:
@@ -173,6 +211,7 @@ func _build_menu() -> void:
 	host.text = "Host a match"
 	host.pressed.connect(_on_host)
 	box.add_child(host)
+	buttons.append(host)
 
 	addr_edit = LineEdit.new()
 	addr_edit.placeholder_text = "Host's address (Tailscale IP, e.g. 100.101.102.103)"
@@ -182,6 +221,7 @@ func _build_menu() -> void:
 	join.text = "Join a match"
 	join.pressed.connect(_on_join)
 	box.add_child(join)
+	buttons.append(join)
 
 	status = Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD

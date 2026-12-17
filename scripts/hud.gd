@@ -1,4 +1,6 @@
 extends CanvasLayer
+
+const Weapons := preload("res://scripts/weapons.gd")
 ## Local player's HUD: shield and health, ammo, crosshair, scores, kill feed, pause menu.
 
 var player: Node
@@ -119,7 +121,7 @@ func _process(delta: float) -> void:
 	var p: Node3D = player.nearby_pickup() if player.alive else null
 	prompt_label.text = "[E] pick up %s" % Weapons.def(p.weapon_id)["name"] if p else ""
 
-	pause_panel.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Net.autotest
+	pause_panel.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Net.bot
 
 
 func is_pause_click(pos: Vector2) -> bool:

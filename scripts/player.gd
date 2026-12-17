@@ -1,8 +1,11 @@
 extends CharacterBody3D
+
+const Weapons := preload("res://scripts/weapons.gd")
 ## A player. The owning peer moves it (client-authoritative movement, synced to others).
 ## The host owns everything that decides fights: hits, damage, shields, deaths, respawns.
 
 const HudScript := preload("res://scripts/hud.gd")
+const BotScript := preload("res://scripts/bot.gd")
 const GrenadeScript := preload("res://scripts/grenade.gd")
 
 const WALK_SPEED := 7.0
@@ -62,7 +65,9 @@ var _reload_left := 0.0
 var _melee_cd := 0.0
 var _grenade_cd := 0.0
 var _zoomed := false
-var _autotest_t := 0.0
+var bot: Node = null          # playtest bot driving this player, if any
+var shots_fired := 0
+var pickups_taken := 0
 
 
 ## Builds the node tree. Runs identically on every peer so node paths match.
@@ -82,7 +87,7 @@ func setup(id: int) -> void:
 	shape.position.y = 0.9
 	add_child(shape)
 
-	var color: Color = COLORS[absi(id) % COLORS.size()]
+	var color: Color = COLORS[0]
 	body_mesh = MeshInstance3D.new()
 	var cm := CapsuleMesh.new()
 	cm.radius = 0.4
@@ -124,9 +129,9 @@ func setup(id: int) -> void:
 
 	gun_mesh = MeshInstance3D.new()
 	var gb := BoxMesh.new()
-	gb.size = Vector3(0.09, 0.11, 0.55)
+	gb.size = Vector3(0.06, 0.08, 0.4)
 	gun_mesh.mesh = gb
-	gun_mesh.position = Vector3(0.26, -0.22, -0.45)
+	gun_mesh.position = Vector3(0.22, -0.2, -0.42)
 	head.add_child(gun_mesh)
 
 	var sync := MultiplayerSynchronizer.new()
@@ -155,11 +160,19 @@ func _ready() -> void:
 		name_tag.visible = false
 		hud = HudScript.new()
 		add_child(hud)
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if Net.bot:
+			bot = BotScript.new()
+			bot.name = "Bot"
+			add_child(bot)
+		else:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _refresh_name() -> void:
 	name_tag.text = Net.name_of(peer_id)
+	var color: Color = COLORS[Net.slot_of(peer_id) % COLORS.size()]
+	body_mesh.material_override = _flat(color)
+	name_tag.modulate = color
 
 
 # ---------------------------------------------------------------- owner input
@@ -177,6 +190,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		if hud and not hud.is_pause_click(event.position):
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			_cooldown = maxf(_cooldown, 0.25)  # the resume click should not fire
 			get_viewport().set_input_as_handled()
 
 
@@ -189,21 +203,22 @@ func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	_melee_cd = maxf(_melee_cd - delta, 0.0)
 	_grenade_cd = maxf(_grenade_cd - delta, 0.0)
+	_tick_reload(delta)
 
 	if not alive:
 		velocity = Vector3.ZERO
 		return
 
-	var can_act := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Net.autotest
-	if Net.autotest:
-		_autotest_inputs(delta)
+	var can_act := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or bot != null
+	if bot:
+		bot.think(delta)
 
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	var input := Vector2.ZERO
 	if can_act:
-		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-		if Input.is_action_just_pressed("jump") and is_on_floor():
+		input = bot.move if bot else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		if _just("jump") and is_on_floor():
 			velocity.y = JUMP_VELOCITY
 	var dir := (transform.basis * Vector3(input.x, 0, input.y)).normalized()
 	var accel := GROUND_ACCEL if is_on_floor() else AIR_ACCEL
@@ -215,22 +230,36 @@ func _physics_process(delta: float) -> void:
 		server_fell.rpc_id(1)
 
 	if can_act:
-		_handle_weapons(delta)
+		_handle_weapons()
 
 
-func _handle_weapons(delta: float) -> void:
+## Input from the keyboard and mouse, or from the playtest bot.
+func _just(action: String) -> bool:
+	return bot.just(action) if bot else Input.is_action_just_pressed(action)
+
+
+func _held(action: String) -> bool:
+	return bot.held(action) if bot else Input.is_action_pressed(action)
+
+
+func _tick_reload(delta: float) -> void:
+	if _reload_left <= 0.0:
+		return
+	_reload_left -= delta
+	if _reload_left <= 0.0:
+		var d := Weapons.def(weapons[active])
+		var st: Dictionary = ammo[weapons[active]]
+		var take := mini(int(d["mag"]) - int(st["mag"]), int(st["reserve"]))
+		st["mag"] = int(st["mag"]) + take
+		st["reserve"] = int(st["reserve"]) - take
+
+
+func _handle_weapons() -> void:
 	var wid := weapons[active]
 	var d := Weapons.def(wid)
 	var st: Dictionary = ammo[wid]
 
-	if _reload_left > 0.0:
-		_reload_left -= delta
-		if _reload_left <= 0.0:
-			var take := mini(int(d["mag"]) - int(st["mag"]), int(st["reserve"]))
-			st["mag"] = int(st["mag"]) + take
-			st["reserve"] = int(st["reserve"]) - take
-
-	if Input.is_action_just_pressed("swap_weapon"):
+	if _just("swap_weapon"):
 		active = 1 - active
 		_reload_left = 0.0
 		_cooldown = 0.35
@@ -239,32 +268,33 @@ func _handle_weapons(delta: float) -> void:
 		_show_gun.rpc(weapons[active])
 		return
 
-	if Input.is_action_just_pressed("zoom"):
+	if _just("zoom"):
 		_set_zoom(not _zoomed and float(d["zoom"]) < 1.0)
 
-	var wants: bool = Input.is_action_pressed("fire") if bool(d["auto"]) else Input.is_action_just_pressed("fire")
+	var wants: bool = _held("fire") if bool(d["auto"]) else _just("fire")
 	if wants and _cooldown <= 0.0 and _reload_left <= 0.0:
 		if int(st["mag"]) > 0:
 			st["mag"] = int(st["mag"]) - 1
 			_cooldown = 1.0 / float(d["rate"])
+			shots_fired += 1
 			server_fire.rpc_id(1, wid, camera.global_position, -camera.global_transform.basis.z)
 		else:
 			_start_reload(d, st)
 
-	if Input.is_action_just_pressed("reload") and int(st["mag"]) < int(d["mag"]):
+	if _just("reload") and int(st["mag"]) < int(d["mag"]):
 		_start_reload(d, st)
 
-	if Input.is_action_just_pressed("melee") and _melee_cd <= 0.0:
+	if _just("melee") and _melee_cd <= 0.0:
 		_melee_cd = MELEE_COOLDOWN
 		_cooldown = maxf(_cooldown, 0.4)
 		server_melee.rpc_id(1, camera.global_position, -camera.global_transform.basis.z)
 
-	if Input.is_action_just_pressed("grenade") and grenades > 0 and _grenade_cd <= 0.0:
+	if _just("grenade") and grenades > 0 and _grenade_cd <= 0.0:
 		grenades -= 1
 		_grenade_cd = GRENADE_COOLDOWN
 		server_throw.rpc_id(1, camera.global_position, -camera.global_transform.basis.z)
 
-	if Input.is_action_just_pressed("interact"):
+	if _just("interact"):
 		var p := nearby_pickup()
 		if p:
 			server_pickup.rpc_id(1, String(p.name))
@@ -309,7 +339,8 @@ func _update_gun_look() -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _show_gun(wid: String) -> void:
-	if multiplayer.get_remote_sender_id() != peer_id or not Weapons.has(wid):
+	var sender := multiplayer.get_remote_sender_id()
+	if (sender != peer_id and sender != 1) or not Weapons.has(wid):
 		return
 	if not is_multiplayer_authority():
 		weapons[active] = wid
@@ -407,8 +438,6 @@ func server_take_damage(amount: float, attacker: int) -> void:
 	health -= amount - to_shield
 	_vitals_dirty = true
 	_vitals_timer = 0.0
-	if Net.autotest:
-		print("damage %s -> %s: %.0f (shield %.0f, health %.0f)" % [attacker, peer_id, amount, shield, health])
 	if health <= 0.0:
 		health = 0.0
 		alive = false
@@ -433,6 +462,22 @@ func _server_tick(delta: float) -> void:
 		_vitals_dirty = false
 		_vitals_timer = 0.05
 		_sync_vitals.rpc(shield, health)
+
+
+## Host: put everyone back at full strength for a new match.
+func server_force_respawn() -> void:
+	if multiplayer.is_server():
+		_server_respawn()
+
+
+## Host: tell a player who just joined what this player looks like right now.
+func server_send_state_to(id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_sync_vitals.rpc_id(id, shield, health)
+	_show_gun.rpc_id(id, weapons[active])
+	if not alive:
+		_set_dead.rpc_id(id)
 
 
 func _server_respawn() -> void:
@@ -472,10 +517,10 @@ func _respawn(pos: Vector3) -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
 	alive = true
+	global_position = pos  # every peer, so no "ghost" is left at the death spot
 	collision_layer = 2
+	visible = true
 	if is_multiplayer_authority():
-		visible = true
-		global_position = pos
 		velocity = Vector3.ZERO
 		head.rotation.x = 0.0
 		weapons = ["rifle", "pistol"]
@@ -487,9 +532,6 @@ func _respawn(pos: Vector3) -> void:
 			ammo[id] = {"mag": int(d["mag"]), "reserve": int(d["reserve"])}
 		_update_gun_look()
 		_show_gun.rpc(weapons[active])
-	else:
-		# Wait a frame so the synced position lands before we reappear.
-		get_tree().create_timer(0.1).timeout.connect(func() -> void: visible = alive)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -505,6 +547,7 @@ func _give_weapon(wid: String) -> void:
 	weapons[active] = wid
 	ammo[wid] = {"mag": int(d["mag"]), "reserve": int(d["reserve"])}
 	_reload_left = 0.0
+	pickups_taken += 1
 	_set_zoom(false)
 	_update_gun_look()
 	_show_gun.rpc(wid)
@@ -560,7 +603,8 @@ func _spawn_grenade(pos: Vector3, vel: Vector3) -> void:
 
 
 func _fx_root() -> Node:
-	return get_tree().current_scene
+	var w = get_tree().current_scene.get("world")
+	return w if w != null else get_tree().current_scene
 
 
 static func _flat(color: Color, unshaded := false) -> StandardMaterial3D:
@@ -570,35 +614,3 @@ static func _flat(color: Color, unshaded := false) -> StandardMaterial3D:
 	if unshaded:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return m
-
-
-# ---------------------------------------------------------------- headless test
-
-## Presses actions on a schedule so a headless run exercises the gameplay code.
-func _autotest_inputs(delta: float) -> void:
-	_autotest_t += delta
-	var t := fmod(_autotest_t, 4.0)
-	for a in ["fire", "swap_weapon", "melee", "grenade", "jump", "reload", "move_forward"]:
-		Input.action_release(a)
-	if t < 1.0:
-		Input.action_press("fire")
-		Input.action_press("move_forward")
-	elif t < 1.05:
-		Input.action_press("swap_weapon")
-	elif t < 1.1:
-		Input.action_press("melee")
-	elif t < 1.15:
-		Input.action_press("grenade")
-	elif t < 1.2:
-		Input.action_press("jump")
-	elif t < 1.25:
-		Input.action_press("reload")
-	# Aim at the nearest other living player so hits, deaths and respawns get exercised.
-	var target: Node3D = null
-	for pl in get_tree().get_nodes_in_group("players"):
-		if pl != self and pl.alive:
-			target = pl
-	if target:
-		var to := target.global_position + Vector3.UP * 1.0 - head.global_position
-		rotation.y = atan2(-to.x, -to.z)
-		head.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())

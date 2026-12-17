@@ -1,0 +1,280 @@
+extends Node
+
+const Weapons := preload("res://scripts/weapons.gd")
+## Playtest bot. Plays the local player like a person would, through the same
+## controls (move, jump, aim, fire, swap, reload, melee, grenade, pick up), and
+## keeps notes for a report: where it managed to go, where it got stuck, what it hit.
+## Start the game with:  -- --bot --bot-time=90   (plus --host or --join=ADDRESS)
+
+## Routes to every part of the Desert map, as points to walk through in order.
+const ROUTES := {
+	"centre platform (north ramp)": [Vector3(0, 0, -18), Vector3(0, 3, -5), Vector3(2.5, 3, -2), Vector3(1.5, 3, 2.5)],
+	"centre platform (south ramp)": [Vector3(0, 0, 18), Vector3(0, 3, 5), Vector3(0, 3, 3)],
+	"west sniper tower": [Vector3(-30, 0, -10), Vector3(-30, 7, -28), Vector3(-30, 7, -31)],
+	"east sniper tower": [Vector3(30, 0, 10), Vector3(30, 7, 28), Vector3(30, 7, 31)],
+	"west room": [Vector3(-24, 0, 23), Vector3(-24, 0, 16)],
+	"east room": [Vector3(24, 0, -10), Vector3(24, 0, -16)],
+	"north-west dune": [Vector3(-20, 0, 25), Vector3(-20, 1, 32)],
+	"south-east dune": [Vector3(20, 0, -25), Vector3(20, 1, -32)],
+}
+## Ruined rooms (centre, half size): leave them through the front door first.
+const ROOMS := [Vector3(-24, 0, 16), Vector3(24, 0, -16)]
+const GOAL_TIMEOUT := 30.0
+const SIGHT := 70.0
+
+var p: Node            # the player this bot drives
+var move := Vector2.ZERO
+var _want: Dictionary = {}
+var _prev: Dictionary = {}
+var _rng := RandomNumberGenerator.new()
+
+var _goal := ""
+var _route: Array = []
+var _goal_t := 0.0
+var _last_pos := Vector3.ZERO
+var _stuck_t := 0.0
+var _stuck_here := 0
+var _unstick_t := 0.0
+var _unstick_dir := Vector2.ZERO
+var _target: Node3D = null
+var _scan_t := 0.0
+var _aim_err := Vector2.ZERO
+var _aim_err_t := 0.0
+var _semi_t := 0.0
+var _was_alive := true
+
+var reached: Dictionary = {}
+var failed: Dictionary = {}
+var stuck_events := 0
+var max_height := 0.0
+var hits := 0
+var grenades_thrown := 0
+var melees := 0
+var started := 0.0
+
+
+func _ready() -> void:
+	p = get_parent()
+	_rng.randomize()
+	Net.hit_confirmed.connect(func() -> void: hits += 1)
+	started = Time.get_ticks_msec() / 1000.0
+	_new_goal()
+
+
+func held(action: String) -> bool:
+	return _want.has(action)
+
+
+func just(action: String) -> bool:
+	return _want.has(action) and not _prev.has(action)
+
+
+## Called by the player every physics frame, before it reads its inputs.
+func think(delta: float) -> void:
+	_prev = _want
+	_want = {}
+	move = Vector2.ZERO
+	if not p.alive:
+		_was_alive = false
+		return
+	if not _was_alive:
+		_was_alive = true
+		_new_goal()
+	max_height = maxf(max_height, p.global_position.y)
+
+	_scan_t -= delta
+	if _scan_t <= 0.0:
+		_scan_t = 0.15
+		_target = _find_target()
+
+	var walk_dir := _walk(delta)
+	if _target:
+		_fight(delta)
+	elif walk_dir != Vector3.ZERO:
+		_turn_towards(walk_dir, 0.0, delta)
+
+	# Turn the wanted world direction into the player's local input.
+	if walk_dir != Vector3.ZERO:
+		var local: Vector3 = p.global_transform.basis.inverse() * walk_dir
+		move = Vector2(local.x, local.z).limit_length(1.0)
+
+	var pick: Node3D = p.nearby_pickup()
+	if pick and pick.weapon_id not in p.weapons:
+		_want["interact"] = true
+
+
+func _walk(delta: float) -> Vector3:
+	_goal_t += delta
+	if _goal_t > GOAL_TIMEOUT:
+		failed[_goal] = int(failed.get(_goal, 0)) + 1
+		_new_goal()
+		return Vector3.ZERO
+	if _route.is_empty():
+		reached[_goal] = int(reached.get(_goal, 0)) + 1
+		_new_goal()
+		return Vector3.ZERO
+	var next: Vector3 = _route[0]
+	var pos: Vector3 = p.global_position
+	var flat := Vector3(next.x - pos.x, 0, next.z - pos.z)
+	if flat.length() < 1.3 and absf(next.y - pos.y) < 1.6:
+		_route.pop_front()
+		_stuck_here = 0
+		return Vector3.ZERO
+
+	# Stuck: barely moved for a while. Jump and sidestep, like a person would.
+	if pos.distance_to(_last_pos) < 1.5 * delta:
+		_stuck_t += delta
+	else:
+		_stuck_t = 0.0
+	_last_pos = pos
+	if _stuck_t > 0.8:
+		_stuck_t = 0.0
+		stuck_events += 1
+		if OS.has_environment("BOT_DEBUG"):
+			print("stuck at %s going to %s (%s)" % [pos.snapped(Vector3.ONE * 0.1), next, _goal])
+		_unstick_t = 0.6
+		_unstick_dir = Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)).normalized()
+		_want["jump"] = true
+		_stuck_here += 1
+		if _stuck_here >= 2:
+			# Something is in the way: walk around it via a point off to one side.
+			_stuck_here = 0
+			var side := flat.normalized().cross(Vector3.UP) * (6.0 if _rng.randf() < 0.5 else -6.0)
+			_route.push_front(Vector3(pos.x, next.y if absf(next.y - pos.y) < 1.0 else pos.y, pos.z) + side - flat.normalized() * 2.0)
+	if _unstick_t > 0.0:
+		_unstick_t -= delta
+		return (flat.normalized() * 0.3 + Vector3(_unstick_dir.x, 0, _unstick_dir.y)).normalized()
+	return flat.normalized()
+
+
+func _new_goal() -> void:
+	_goal_t = 0.0
+	_stuck_t = 0.0
+	# Head for a power weapon when one is free and we do not have it.
+	for pick in p.get_tree().get_nodes_in_group("pickups"):
+		if pick.available and pick.weapon_id not in p.weapons and _rng.randf() < 0.35:
+			_goal = "pick up " + str(pick.name)
+			_route = _route_to(pick.global_position)
+			_leave_room_first()
+			return
+	var names := ROUTES.keys()
+	_goal = names[_rng.randi() % names.size()]
+	_route = (ROUTES[_goal] as Array).duplicate()
+	_leave_room_first()
+
+
+## If we are inside a ruined room, walk out of its front door before anything else.
+func _leave_room_first() -> void:
+	var pos: Vector3 = p.global_position
+	for c in ROOMS:
+		if absf(pos.x - c.x) < 4.5 and absf(pos.z - c.z) < 4.5:
+			if not (_route.size() > 0 and Vector3(_route[-1]).distance_to(c) < 1.0):
+				_route.push_front(c + Vector3(0, 0, 7.5))
+				_route.push_front(c + Vector3(0, 0, 3.0))
+			return
+
+
+func _route_to(spot: Vector3) -> Array:
+	if spot.y > 2.0:  # the sniper sits on the centre platform
+		return (ROUTES["centre platform (north ramp)"] as Array).duplicate()
+	for key in ["west room", "east room"]:
+		var r: Array = ROUTES[key]
+		if Vector3(r[-1]).distance_to(spot) < 3.0:
+			return r.duplicate()
+	return [spot]
+
+
+func _find_target() -> Node3D:
+	var best: Node3D = null
+	var best_d := SIGHT
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	for other in p.get_tree().get_nodes_in_group("players"):
+		if other == p or not other.alive or not other.visible:
+			continue
+		var chest: Vector3 = other.global_position + Vector3.UP * 1.1
+		var d: float = p.head.global_position.distance_to(chest)
+		if d > best_d:
+			continue
+		var q := PhysicsRayQueryParameters3D.create(p.head.global_position, chest, 1)
+		if space.intersect_ray(q).is_empty():  # nothing solid in the way
+			best = other
+			best_d = d
+	return best
+
+
+func _fight(delta: float) -> void:
+	var chest: Vector3 = _target.global_position + Vector3.UP * 1.1
+	var to: Vector3 = chest - p.head.global_position
+	var dist := to.length()
+	_aim_err_t -= delta
+	if _aim_err_t <= 0.0:
+		_aim_err_t = 0.5
+		_aim_err = Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * 0.035
+	var on_target := _turn_towards(to, _aim_err.y, delta, _aim_err.x)
+
+	var wid: String = p.weapons[p.active]
+	var st: Dictionary = p.ammo[wid]
+	var other_wid: String = p.weapons[1 - p.active]
+	var other_st: Dictionary = p.ammo[other_wid]
+	var empty: bool = int(st["mag"]) == 0 and int(st["reserve"]) == 0
+	var wrong_range: bool = (wid == "shotgun" and dist > 20.0) or (wid == "sniper" and dist < 8.0)
+	if (empty or wrong_range) and int(other_st["mag"]) + int(other_st["reserve"]) > 0:
+		if not _prev.has("swap_weapon"):
+			_want["swap_weapon"] = true
+		return
+
+	if dist < 2.2:
+		if not _prev.has("melee"):
+			_want["melee"] = true
+			melees += 1
+		return
+	if dist > 9.0 and dist < 22.0 and p.grenades > 0 and _rng.randf() < 0.004:
+		_want["grenade"] = true
+		grenades_thrown += 1
+	if wid == "sniper" and dist > 20.0 and not p._zoomed and not _prev.has("zoom"):
+		_want["zoom"] = true
+
+	if on_target:
+		if bool(Weapons.def(wid)["auto"]):
+			_want["fire"] = true
+		else:
+			_semi_t -= delta
+			if _semi_t <= 0.0 and not _prev.has("fire"):
+				_semi_t = 0.18
+				_want["fire"] = true
+
+
+## Turns body and head toward a world direction. Returns true when lined up.
+func _turn_towards(dir: Vector3, pitch_err: float, delta: float, yaw_err := 0.0) -> bool:
+	var want_yaw := atan2(-dir.x, -dir.z) + yaw_err
+	var want_pitch := atan2(dir.y, Vector2(dir.x, dir.z).length()) + pitch_err
+	if _target == null:
+		want_pitch = 0.0
+	var t := minf(1.0, 9.0 * delta)
+	p.rotation.y = lerp_angle(p.rotation.y, want_yaw, t)
+	p.head.rotation.x = lerpf(p.head.rotation.x, clampf(want_pitch, -1.5, 1.5), t)
+	return absf(angle_difference(p.rotation.y, want_yaw)) < 0.12 and absf(p.head.rotation.x - want_pitch) < 0.12
+
+
+func print_report() -> void:
+	var secs := Time.get_ticks_msec() / 1000.0 - started
+	var id: int = p.peer_id
+	var shots: int = p.shots_fired
+	var lines: Array[String] = []
+	lines.append("BOT REPORT: %s (%s), %.0f s" % [Net.name_of(id), "host" if id == 1 else "guest", secs])
+	lines.append("  kills %d, deaths %d, shots %d, hits %d (%.0f%%), melee %d, grenades %d, pickups %d" % [
+		int(Net.kills.get(id, 0)), int(Net.deaths.get(id, 0)), shots, hits,
+		100.0 * hits / maxf(1.0, shots), melees, grenades_thrown, p.pickups_taken])
+	lines.append("  reached: %s" % _fmt(reached))
+	lines.append("  gave up on: %s" % _fmt(failed))
+	lines.append("  stuck moments: %d, highest point: %.1f m" % [stuck_events, max_height])
+	print("\n".join(lines))
+
+
+func _fmt(d: Dictionary) -> String:
+	if d.is_empty():
+		return "nothing"
+	var parts: Array[String] = []
+	for k in d.keys():
+		parts.append("%s x%d" % [k, int(d[k])])
+	return ", ".join(parts)

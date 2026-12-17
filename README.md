@@ -16,7 +16,8 @@ What works now:
 - Melee (V or F), grenades (G, 2 per life)
 - Online host and join for up to 4 players. The host decides hits and damage.
 - Deathmatch, first to 15 kills, kill feed and scores, 3 s respawn at the safest spawn point
-- Grey-box Desert map: central ruin, two sniper towers, two ruined rooms, cover
+- Grey-box Desert map: central ruin, two sniper towers, two ruined rooms, dunes, cover
+- Playtest bots for solo and online test matches (see below)
 
 Everything is grey-box: the meshes are placeholders, there's no sound yet, and the map is built in code (`scripts/desert_greybox.gd`).
 
@@ -26,6 +27,8 @@ Everything is grey-box: the meshes are placeholders, there's no sound yet, and t
 2. Unzip `retro-arena-fps-prototype.zip`. You get a folder called `retro-arena-fps`.
 3. Open Godot. In the Project Manager, click **Import**, go into the `retro-arena-fps` folder, pick `project.godot`, then click **Import & Edit**.
 4. Press **Cmd+B** (or the play button at the top right) to play. Click **Host a match** to run around on your own.
+
+When you host for the first time, macOS asks whether Godot may accept incoming network connections. Click **Allow**, or your friends won't be able to join.
 
 A mouse is best. On a trackpad, a two-finger click is right-click (zoom). Press Esc to get your cursor back.
 
@@ -68,11 +71,17 @@ No router setup is needed. The game uses UDP port 24680.
 | `scripts/grenade.gd` / `scripts/pickup.gd` | Grenades and weapon pickups |
 | `scripts/desert_greybox.gd` | The grey-box Desert map |
 
-## Headless self-test
+## Playtest bots
+
+Bots play through the same controls a person uses. They walk every route on the map, pick up weapons, and fight. Each bot prints a report at the end: kills, accuracy, the places it reached, and where it got stuck.
 
 ```
-godot --headless --path . -- --name=Host --host --autotest &
-godot --headless --path . -- --name=Guest --join=127.0.0.1 --autotest
+# Solo: one bot explores the map on its own for 2 minutes
+godot --headless --path . -- --name=Solo --host --bot --bot-time=120
+
+# Together: a host bot plus guest bots (run each line in its own terminal)
+godot --headless --path . -- --name=Ana --host --bot --bot-time=180
+godot --headless --path . -- --name=Ben --join=127.0.0.1 --bot --bot-time=170
 ```
 
-With `--autotest`, both players aim at each other and cycle through firing, swapping, melee and grenades. The test prints damage and the kill feed.
+Add `BOT_DEBUG=1` in front of a command to print every spot where a bot gets stuck.

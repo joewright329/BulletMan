@@ -34,12 +34,14 @@ func _environment() -> void:
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.8
+	env.ambient_light_energy = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.93, 0.8, 0.62)
-	env.fog_density = 0.006
+	env.fog_density = 0.004
 	env.glow_enabled = true
+	env.glow_intensity = 0.25
+	env.tonemap_white = 1.6
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -48,7 +50,7 @@ func _environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, 35, 0)
 	sun.light_color = Color(1.0, 0.92, 0.8)
-	sun.light_energy = 1.3
+	sun.light_energy = 1.0
 	sun.shadow_enabled = true
 	add_child(sun)
 
@@ -57,26 +59,27 @@ func _layout() -> void:
 	var h := SIZE / 2.0
 	# Ground and boundary walls.
 	_box(Vector3(0, -1, 0), Vector3(SIZE, 2, SIZE), sand)
-	_box(Vector3(0, 3, -h), Vector3(SIZE, 6, 1), dark)
-	_box(Vector3(0, 3, h), Vector3(SIZE, 6, 1), dark)
-	_box(Vector3(-h, 3, 0), Vector3(1, 6, SIZE), dark)
-	_box(Vector3(h, 3, 0), Vector3(1, 6, SIZE), dark)
+	# 14 m tall so nobody can jump out from the 7 m sniper towers.
+	_box(Vector3(0, 7, -h), Vector3(SIZE, 14, 1), dark)
+	_box(Vector3(0, 7, h), Vector3(SIZE, 14, 1), dark)
+	_box(Vector3(-h, 7, 0), Vector3(1, 14, SIZE), dark)
+	_box(Vector3(h, 7, 0), Vector3(1, 14, SIZE), dark)
 
 	# Central ruin: platform 3 m up, ramps north and south, low parapets.
 	_box(Vector3(0, 1.5, 0), Vector3(12, 3, 12), stone)
-	_ramp(Vector3(0, 0, -15), Vector3(0, 3, -6), 3.5, stone)
-	_ramp(Vector3(0, 0, 15), Vector3(0, 3, 6), 3.5, stone)
+	_ramp(Vector3(0, -0.05, -15.3), Vector3(0, 3, -6), 3.5, stone)
+	_ramp(Vector3(0, -0.05, 15.3), Vector3(0, 3, 6), 3.5, stone)
 	_box(Vector3(-5.5, 3.6, 0), Vector3(1, 1.2, 6), dark)
 	_box(Vector3(5.5, 3.6, 0), Vector3(1, 1.2, 6), dark)
 	_box(Vector3(0, 5.5, 0), Vector3(1.5, 5, 1.5), accent)   # broken obelisk, blocks the straight line
 
 	# Sniper towers in opposite corners, reached by long ramps.
 	_box(Vector3(-30, 3.5, -30), Vector3(6, 7, 6), stone)
-	_ramp(Vector3(-30, 0, -13), Vector3(-30, 7, -27), 3, stone)
-	_box(Vector3(-30, 7.6, -27.2), Vector3(6, 1.2, 0.6), dark)
+	_ramp(Vector3(-30, -0.05, -12.7), Vector3(-30, 7, -27), 3, stone)
+	_box(Vector3(-27.3, 7.6, -30.5), Vector3(0.6, 1.2, 5), dark)  # cover on the side facing the middle
 	_box(Vector3(30, 3.5, 30), Vector3(6, 7, 6), stone)
-	_ramp(Vector3(30, 0, 13), Vector3(30, 7, 27), 3, stone)
-	_box(Vector3(30, 7.6, 27.2), Vector3(6, 1.2, 0.6), dark)
+	_ramp(Vector3(30, -0.05, 12.7), Vector3(30, 7, 27), 3, stone)
+	_box(Vector3(27.3, 7.6, 30.5), Vector3(0.6, 1.2, 5), dark)
 
 	# Two ruined rooms (shotguns inside), each with two doorways.
 	_room(Vector3(-24, 0, 16))
@@ -92,9 +95,9 @@ func _layout() -> void:
 		var b := _box(w[0] + Vector3(0, 0.6, 0), Vector3(5, 1.2, 0.7), dark)
 		b.rotation_degrees.y = w[1]
 
-	# Dunes: big, gentle mounds you can walk over.
-	_box(Vector3(-20, -0.6, 32), Vector3(14, 2.4, 6), sand).rotation_degrees = Vector3(0, 20, 0)
-	_box(Vector3(20, -0.6, -32), Vector3(14, 2.4, 6), sand).rotation_degrees = Vector3(0, 20, 0)
+	# Dunes: low, gentle mounds you can walk over.
+	_dune(Vector3(-20, 0, 32))
+	_dune(Vector3(20, 0, -32))
 
 
 func _room(origin: Vector3) -> void:
@@ -147,17 +150,36 @@ func _box(center: Vector3, size: Vector3, mat: Material) -> CSGBox3D:
 	return b
 
 
-## A walkable slab from point a to point b.
+## A walkable slab whose top surface runs from point a to point b.
 func _ramp(a: Vector3, b: Vector3, width: float, mat: Material) -> void:
 	var d := b - a
+	var thick := 0.4
 	var r := CSGBox3D.new()
-	r.size = Vector3(width, 0.4, d.length())
+	r.size = Vector3(width, thick, d.length())
 	r.material = mat
 	r.use_collision = true
 	r.collision_layer = 1
 	r.collision_mask = 0
-	r.transform = Transform3D(Basis.looking_at(d.normalized(), Vector3.UP), (a + b) * 0.5)
+	var basis := Basis.looking_at(d.normalized(), Vector3.UP)
+	r.transform = Transform3D(basis, (a + b) * 0.5 - basis.y * (thick / 2.0))
 	add_child(r)
+
+
+## A squashed low-poly sphere sunk into the ground: about 1 m high, gentle edges.
+func _dune(center: Vector3) -> void:
+	var c := CSGCombiner3D.new()
+	c.use_collision = true
+	c.collision_layer = 1
+	c.collision_mask = 0
+	c.position = center + Vector3(0, -2, 0)
+	var sphere := CSGSphere3D.new()
+	sphere.radius = 1.0
+	sphere.radial_segments = 14
+	sphere.rings = 8
+	sphere.scale = Vector3(10, 3, 8)
+	sphere.material = sand
+	c.add_child(sphere)
+	add_child(c)
 
 
 static func _mat(c: Color) -> StandardMaterial3D:

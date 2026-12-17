@@ -17,7 +17,9 @@ var kills: Dictionary = {}         # peer id -> int
 var deaths: Dictionary = {}        # peer id -> int
 var local_name := "Player"
 var match_running := true
-var autotest := false              # set by --autotest, drives inputs for headless checks
+var slots: Dictionary = {}         # peer id -> colour slot 0..3, in join order
+var bot := false                   # set by --bot: a playtest bot drives the local player
+var _match_gen := 0                # stops an old restart timer touching a newer match
 
 
 func _ready() -> void:
@@ -58,11 +60,17 @@ func name_of(id: int) -> String:
 	return str(player_names.get(id, "Player %d" % id))
 
 
+func slot_of(id: int) -> int:
+	return int(slots.get(id, 0))
+
+
 func _reset_state() -> void:
 	player_names.clear()
 	kills.clear()
 	deaths.clear()
+	slots.clear()
 	match_running = true
+	_match_gen += 1
 
 
 func _on_connected_to_server() -> void:
@@ -75,7 +83,14 @@ func _on_peer_disconnected(id: int) -> void:
 	player_names.erase(id)
 	kills.erase(id)
 	deaths.erase(id)
-	_sync_roster.rpc(player_names, kills, deaths)
+	slots.erase(id)
+	# Deferred: sending while ENet is still tearing down the leaving peer prints errors.
+	_broadcast_roster.call_deferred()
+
+
+func _broadcast_roster() -> void:
+	if multiplayer.is_server():
+		_sync_roster.rpc(player_names, kills, deaths, slots)
 
 
 @rpc("any_peer", "reliable")
@@ -92,51 +107,64 @@ func _register(id: int, n: String) -> void:
 	player_names[id] = n
 	kills[id] = int(kills.get(id, 0))
 	deaths[id] = int(deaths.get(id, 0))
-	_sync_roster.rpc(player_names, kills, deaths)
+	if not slots.has(id):
+		var used := slots.values()
+		for i in MAX_PLAYERS:
+			if not i in used:
+				slots[id] = i
+				break
+	_sync_roster.rpc(player_names, kills, deaths, slots)
 
 
 @rpc("authority", "call_local", "reliable")
-func _sync_roster(names: Dictionary, k: Dictionary, d: Dictionary) -> void:
+func _sync_roster(names: Dictionary, k: Dictionary, d: Dictionary, s: Dictionary) -> void:
 	player_names = names
 	kills = k
 	deaths = d
+	slots = s
 	roster_changed.emit()
 
 
 ## Server only: record a kill, announce it, and end the match at KILLS_TO_WIN.
 func server_report_kill(killer: int, victim: int) -> void:
-	if not multiplayer.is_server():
+	if not multiplayer.is_server() or not player_names.has(victim):
 		return
-	deaths[victim] = int(deaths.get(victim, 0)) + 1
 	var text: String
-	if killer == victim or killer == 0:
-		kills[victim] = int(kills.get(victim, 0)) - 1
+	if killer == victim or not player_names.has(killer):
 		text = "%s died" % name_of(victim)
+		if match_running:
+			kills[victim] = int(kills.get(victim, 0)) - 1
 	else:
-		kills[killer] = int(kills.get(killer, 0)) + 1
 		text = "%s killed %s" % [name_of(killer), name_of(victim)]
+		if match_running:
+			kills[killer] = int(kills.get(killer, 0)) + 1
+	if match_running:
+		deaths[victim] = int(deaths.get(victim, 0)) + 1
 	_announce.rpc(text)
-	_sync_roster.rpc(player_names, kills, deaths)
+	_sync_roster.rpc(player_names, kills, deaths, slots)
 	if match_running and killer != victim and int(kills.get(killer, 0)) >= KILLS_TO_WIN:
 		match_running = false
 		_match_end.rpc(name_of(killer))
-		get_tree().create_timer(RESTART_DELAY).timeout.connect(_server_restart_match)
+		var gen := _match_gen
+		get_tree().create_timer(RESTART_DELAY).timeout.connect(func() -> void: _server_restart_match(gen))
 
 
-func _server_restart_match() -> void:
-	if not multiplayer.is_server():
+func _server_restart_match(gen: int) -> void:
+	if not multiplayer.is_server() or gen != _match_gen:
 		return
 	for id in kills.keys():
 		kills[id] = 0
 		deaths[id] = 0
 	match_running = true
-	_sync_roster.rpc(player_names, kills, deaths)
+	_sync_roster.rpc(player_names, kills, deaths, slots)
+	for p in get_tree().get_nodes_in_group("players"):
+		p.server_force_respawn()
 	_announce.rpc("New match: first to %d kills" % KILLS_TO_WIN)
 
 
 @rpc("authority", "call_local", "reliable")
 func _announce(text: String) -> void:
-	if autotest:
+	if bot:
 		print("feed: ", text)
 	kill_feed.emit(text)
 
@@ -161,7 +189,6 @@ func _setup_input() -> void:
 	_mouse("fire", MOUSE_BUTTON_LEFT)
 	_mouse("zoom", MOUSE_BUTTON_RIGHT)
 	_key("pause", KEY_ESCAPE)
-	_key("scores", KEY_TAB)
 
 
 func _key(action: String, code: Key) -> void:

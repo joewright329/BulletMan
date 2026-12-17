@@ -1,4 +1,6 @@
 extends Node3D
+
+const Weapons := preload("res://scripts/weapons.gd")
 ## A weapon on a fixed spot that comes back RESPAWN seconds after it is taken.
 ## Players press E nearby; the host decides who gets it.
 
