@@ -57,7 +57,8 @@ func _environment() -> void:
 	env.ssao_enabled = true
 	env.ssao_intensity = 1.5
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.1
+	env.adjustment_saturation = mood.get("saturation", 1.0)
+	env.adjustment_contrast = 1.08
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)

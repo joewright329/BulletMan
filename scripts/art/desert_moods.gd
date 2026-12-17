@@ -4,15 +4,17 @@ extends RefCounted
 
 const MOODS := {
 	"midday": {
-		"sky_top": Color(0.16, 0.38, 0.78), "sky_horizon": Color(0.72, 0.84, 0.95),
-		"ground_horizon": Color(0.92, 0.82, 0.62), "ground_bottom": Color(0.55, 0.44, 0.3),
-		"sun_rot": Vector3(-62, 30, 0), "sun_color": Color(1.0, 0.96, 0.88), "sun_energy": 1.25,
-		"ambient": 0.55, "fog_color": Color(0.9, 0.84, 0.72), "fog_density": 0.0035,
-		"sand": [Color("a87a48"), Color("bf945e"), Color("d0aa76"), Color("dcbc8c")],
-		"stone": [Color("8f6a48"), Color("aa8260"), Color("c29a74"), Color("d6b18a")],
-		"dark": [Color("5e4634"), Color("735843"), Color("876a52"), Color("9a7c62")],
-		"mortar": Color("7a5a40"), "accent": Color("c2502c"), "cloth": Color("2f7fa8"),
-		"mesa": Color("b0714a"),
+		# Joe's pick: bright midday with PS1 grit (earthy, slightly muted).
+		"sky_top": Color(0.2, 0.36, 0.62), "sky_horizon": Color(0.7, 0.74, 0.76),
+		"ground_horizon": Color(0.72, 0.62, 0.48), "ground_bottom": Color(0.4, 0.33, 0.25),
+		"sun_rot": Vector3(-58, 30, 0), "sun_color": Color(1.0, 0.93, 0.82), "sun_energy": 1.0,
+		"ambient": 0.32, "fog_color": Color(0.72, 0.66, 0.56), "fog_density": 0.0045,
+		"saturation": 0.82,
+		"sand": [Color("8e6c48"), Color("a07c55"), Color("b28d63"), Color("c09c70")],
+		"stone": [Color("6e5440"), Color("84664d"), Color("98795c"), Color("a98a6b")],
+		"dark": [Color("4b3d33"), Color("5a493c"), Color("6a5747"), Color("786453")],
+		"mortar": Color("4e3d30"), "accent": Color("8e3f2a"), "cloth": Color("5d6e6a"),
+		"mesa": Color("8a6148"),
 	},
 	"sunset": {
 		"sky_top": Color(0.22, 0.16, 0.42), "sky_horizon": Color(1.0, 0.55, 0.3),
@@ -39,8 +41,11 @@ const MOODS := {
 }
 
 
+const DEFAULT := "midday"
+
+
 static func get_mood() -> Dictionary:
-	var name := "midday"
+	var name := DEFAULT
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--mood="):
 			name = a.substr(7)
