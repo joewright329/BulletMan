@@ -44,6 +44,30 @@ func _handle_cmdline() -> void:
 			Net.test_loadout = a.substr(10)
 		elif a.begins_with("--bot-time="):
 			bot_time = float(a.substr(11))
+		# Custom game (host): --kills=10 --time=5 --respawn=2 --mods=one_hit,big_head
+		# --map-pack=snipers --start-pack=marksman --player-packs --no-powerups --no-grenades
+		# Your own start pack when players pick: --pack=brawler
+		elif a.begins_with("--kills="):
+			Net.settings["kills_to_win"] = int(a.substr(8))
+		elif a.begins_with("--time="):
+			Net.settings["time_limit"] = int(a.substr(7))
+		elif a.begins_with("--respawn="):
+			Net.settings["respawn_time"] = float(a.substr(10))
+		elif a.begins_with("--mods="):
+			Net.settings["modifiers"] = Array(a.substr(7).split(",", false))
+		elif a.begins_with("--map-pack="):
+			Net.settings["map_pack"] = a.substr(11)
+		elif a.begins_with("--start-pack="):
+			Net.settings["start_pack"] = a.substr(13)
+		elif a == "--player-packs":
+			Net.settings["player_packs"] = true
+		elif a == "--no-powerups":
+			Net.settings["powerups"] = false
+		elif a == "--no-grenades":
+			Net.settings["grenade_pickups"] = false
+			Net.settings["start_grenades"] = 0
+		elif a.begins_with("--pack="):
+			Net.my_pack = a.substr(7)
 		elif a.begins_with("--shots="):  # dev helper: save screenshots to this folder
 			_take_shots(a.substr(8))
 	if bot_time > 0.0:

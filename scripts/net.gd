@@ -24,16 +24,34 @@ signal player_spawned(peer_id: int)
 signal weapon_picked(peer_id: int, weapon_id: String)
 signal powerup_picked(peer_id: int, kind: String)
 signal match_started(mode: String)
+signal settings_changed
 
 const PORT := 24680
 const MAX_PLAYERS := 4
-const KILLS_TO_WIN := 15
+const KILLS_TO_WIN := 15  # default only: use kills_to_win()
 const RESTART_DELAY := 15.0  # long enough to read the post-match stats
 ## Kill feed wording when nobody else gets the kill, by cause "w" (map hazards use these).
 const SELF_DEATHS := {"fall": "fell to their death", "drown": "drowned", "molten": "fell in the molten steel",
 	"cart": "got run over by a mine cart", "cold": "froze", "rocket": "blew themselves up",
 	"grenade": "blew themselves up", "sticky": "blew themselves up", "prox": "stepped on their own mine",
 	"remote": "blew themselves up", "bouncer": "blew themselves up", "crossbow": "pinned themselves", "laser": "walked into a laser"}
+const Packs := preload("res://scripts/packs.gd")
+const Loadout := preload("res://scripts/loadout.gd")
+## Custom game settings. The host sets these (menu or command line) before hosting;
+## everyone gets a copy when they join. Read them with Net.settings["..."].
+const DEFAULT_SETTINGS := {
+	"mode": "deathmatch",
+	"kills_to_win": 15,       # 0 = no kill limit
+	"time_limit": 0,          # minutes, 0 = none (most kills when time runs out wins)
+	"respawn_time": 3.0,      # seconds
+	"powerups": true,         # Overshield, Camo, Speed, Damage on the map
+	"grenade_pickups": true,  # grenade pickups on the map
+	"start_grenades": 2,      # frags you spawn with
+	"map_pack": "classic",    # Packs.MAP_PACKS: what the weapon spots hold
+	"start_pack": "classic",  # Packs.START_PACKS: what you spawn with
+	"player_packs": false,    # each player picks their own start pack
+	"modifiers": [],          # any of Packs.MODIFIERS: one_hit, melee_only, paintball, big_head
+}
 const StatsScript := preload("res://scripts/match_stats.gd")
 
 var player_names: Dictionary = {}  # peer id -> String
@@ -46,6 +64,10 @@ var bot := false                   # set by --bot: a playtest bot drives the loc
 var test_loadout := ""             # --loadout=random (or a weapon id): testing, spawn with that
 var _match_gen := 0                # stops an old restart timer touching a newer match
 var stats: Node                    # match_stats.gd: per-player stats and medals
+var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
+var player_packs: Dictionary = {}  # peer id -> start pack id (when settings.player_packs)
+var my_pack := "classic"           # the start pack this player picked
+var time_left := 0.0               # seconds left in a timed match (every peer counts down)
 
 
 func _ready() -> void:
@@ -54,6 +76,7 @@ func _ready() -> void:
 	add_child(stats)
 	_setup_input()
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
 
 
@@ -65,6 +88,9 @@ func host(port: int = PORT) -> Error:
 	multiplayer.multiplayer_peer = peer
 	_reset_state()
 	_register(1, local_name)
+	player_packs[1] = my_pack
+	_apply_map_pack()
+	_start_clock()
 	return OK
 
 
@@ -83,6 +109,69 @@ func leave() -> void:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	_reset_state()
+
+
+func kills_to_win() -> int:
+	return int(settings.get("kills_to_win", KILLS_TO_WIN))
+
+
+func has_mod(m: String) -> bool:
+	return m in settings.get("modifiers", [])
+
+
+## Host, before hosting: apply settings. Also feeds the map pack to the weapon spots.
+func apply_settings(s: Dictionary) -> void:
+	for k in s.keys():
+		settings[k] = s[k]
+	_apply_map_pack()
+	if multiplayer.multiplayer_peer and multiplayer.is_server():
+		_sync_settings.rpc(settings)
+
+
+func _apply_map_pack() -> void:
+	var pack: Dictionary = Packs.MAP_PACKS.get(str(settings.get("map_pack", "classic")), Packs.MAP_PACKS["classic"])
+	Loadout.override = pack["override"]
+	if has_mod("melee_only"):
+		Loadout.override = Packs.MAP_PACKS["melee"]["override"]
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_settings(s: Dictionary) -> void:
+	settings = s
+	_apply_map_pack()
+	settings_changed.emit()
+
+
+## The start pack this player spawns with: their own pick when players choose, else the host's.
+func start_pack_of(id: int) -> Dictionary:
+	var pick := str(settings.get("start_pack", "classic"))
+	if settings.get("player_packs", false):
+		if id == multiplayer.get_unique_id():
+			pick = my_pack
+		elif player_packs.has(id):
+			pick = str(player_packs[id])
+	if has_mod("melee_only"):
+		return {"weapons": ["machete", "rifle"]}
+	return Packs.START_PACKS.get(pick, Packs.START_PACKS["classic"])
+
+
+## A player picks their own start pack (used when settings.player_packs is on).
+func submit_pack(pack: String) -> void:
+	my_pack = pack
+	if multiplayer.multiplayer_peer and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		_submit_pack.rpc_id(1, pack)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _submit_pack(pack: String) -> void:
+	if multiplayer.is_server() and Packs.START_PACKS.has(pack):
+		player_packs[multiplayer.get_remote_sender_id()] = pack
+		_sync_packs.rpc(player_packs)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_packs(p: Dictionary) -> void:
+	player_packs = p
 
 
 func name_of(id: int) -> String:
@@ -106,6 +195,8 @@ func _reset_state() -> void:
 	kills.clear()
 	deaths.clear()
 	slots.clear()
+	player_packs.clear()
+	time_left = 0.0
 	match_running = true
 	_match_gen += 1
 	stats.reset()
@@ -113,6 +204,15 @@ func _reset_state() -> void:
 
 func _on_connected_to_server() -> void:
 	_submit_name.rpc_id(1, local_name)
+	_submit_pack.rpc_id(1, my_pack)
+
+
+func _on_peer_connected(id: int) -> void:
+	if multiplayer.is_server():
+		_sync_settings.rpc_id(id, settings)
+		_sync_packs.rpc_id(id, player_packs)
+		if time_left > 0.0:
+			_sync_clock.rpc_id(id, time_left)
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -123,6 +223,7 @@ func _on_peer_disconnected(id: int) -> void:
 	kills.erase(id)
 	deaths.erase(id)
 	slots.erase(id)
+	player_packs.erase(id)
 	# Deferred: sending while ENet is still tearing down the leaving peer prints errors.
 	_broadcast_roster.call_deferred()
 
@@ -182,12 +283,49 @@ func server_report_kill(killer: int, victim: int, cause: Dictionary = {}, assist
 		stats.server_on_kill(killer, victim, cause, assists)
 	_announce.rpc(text)
 	_sync_roster.rpc(player_names, kills, deaths, slots)
-	if match_running and killer != victim and int(kills.get(killer, 0)) >= KILLS_TO_WIN:
-		match_running = false
-		stats.server_send()
-		_match_end.rpc(name_of(killer))
-		var gen := _match_gen
-		get_tree().create_timer(RESTART_DELAY).timeout.connect(func() -> void: _server_restart_match(gen))
+	if match_running and killer != victim and kills_to_win() > 0 and int(kills.get(killer, 0)) >= kills_to_win():
+		_server_end_match(name_of(killer))
+
+
+## Host: the match is over (kill limit reached or time ran out).
+func _server_end_match(winner: String) -> void:
+	print("Match over, winner: %s" % winner)
+	match_running = false
+	time_left = 0.0
+	_sync_clock.rpc(0.0)
+	stats.server_send()
+	_match_end.rpc(winner)
+	var gen := _match_gen
+	get_tree().create_timer(RESTART_DELAY).timeout.connect(func() -> void: _server_restart_match(gen))
+
+
+## Timed matches: everyone counts down; the host decides when it ends.
+func _start_clock() -> void:
+	time_left = float(settings.get("time_limit", 0)) * 60.0
+	if multiplayer.is_server():
+		_sync_clock.rpc(time_left)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_clock(t: float) -> void:
+	time_left = t
+
+
+func _process(delta: float) -> void:
+	if time_left <= 0.0:
+		return
+	time_left = maxf(time_left - delta, 0.0)
+	if time_left <= 0.0 and multiplayer.multiplayer_peer and multiplayer.is_server() and match_running:
+		var best := -999
+		var leaders: Array = []
+		for id in kills.keys():
+			if int(kills[id]) > best:
+				best = int(kills[id])
+				leaders = [id]
+			elif int(kills[id]) == best:
+				leaders.append(id)
+		_server_end_match("Nobody" if leaders.is_empty() else (name_of(leaders[0]) if leaders.size() == 1 else "It's a draw:"
+			+ " " + ", ".join(leaders.map(func(i) -> String: return name_of(i)))))
 
 
 func _server_restart_match(gen: int) -> void:
@@ -205,8 +343,23 @@ func _server_restart_match(gen: int) -> void:
 	for group in ["pickups", "powerups"]:
 		for p in get_tree().get_nodes_in_group(group):
 			p.server_spawn_now()
-	_announce.rpc("New match: first to %d kills" % KILLS_TO_WIN)
-	_started.rpc("deathmatch")
+	_start_clock()
+	_announce.rpc(match_goal_text())
+	_started.rpc(str(settings.get("mode", "deathmatch")))
+
+
+## "First to 15 kills", "Most kills in 10 minutes", plus any modifiers.
+func match_goal_text() -> String:
+	var parts: Array[String] = []
+	if kills_to_win() > 0:
+		parts.append("First to %d kills" % kills_to_win())
+	if int(settings.get("time_limit", 0)) > 0:
+		parts.append("%d minute%s" % [int(settings["time_limit"]), "" if int(settings["time_limit"]) == 1 else "s"])
+	var mods: Array[String] = []
+	for m in settings.get("modifiers", []):
+		if Packs.MODIFIERS.has(m):
+			mods.append(Packs.MODIFIERS[m]["label"])
+	return ", ".join(parts) + ("  ·  " + ", ".join(mods) if not mods.is_empty() else "")
 
 
 ## Host only: a line in everyone's kill feed.

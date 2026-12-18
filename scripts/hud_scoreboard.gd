@@ -61,7 +61,7 @@ func _process(_delta: float) -> void:
 
 
 func _rebuild() -> void:
-	_title.text = ("%s wins!  Match stats" % winner) if post_match else "Scoreboard  (first to %d)" % Net.KILLS_TO_WIN
+	_title.text = ("%s wins!  Match stats" % winner) if post_match else "Scoreboard  (%s)" % Net.match_goal_text()
 	for c in _grid.get_children():
 		c.queue_free()
 	_grid.add_child(_cell("Player", 16, Color(0.7, 0.65, 0.6)))

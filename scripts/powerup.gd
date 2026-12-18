@@ -94,8 +94,14 @@ func _process(delta: float) -> void:
 	_orb.rotate_y(delta)
 
 
+## Custom games can switch power-ups or grenade pickups off.
+func allowed() -> bool:
+	return bool(Net.settings.get("grenade_pickups" if is_grenades() else "powerups", true))
+
+
 func _physics_process(_delta: float) -> void:
-	if not available or not multiplayer.is_server():
+	visible = allowed()
+	if not available or not multiplayer.is_server() or not allowed():
 		return
 	for p in get_tree().get_nodes_in_group("players"):
 		if p.alive and p.global_position.distance_to(global_position) < TOUCH_RANGE:

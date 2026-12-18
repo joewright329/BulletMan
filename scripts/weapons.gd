@@ -10,6 +10,7 @@ extends RefCounted
 ##   "rail"    hold fire to charge, release: a beam through everyone in line
 ##   "flame"   short cone of fire that sets people burning
 ##   "melee"   fire swings it. "mag" is swings left (0 = unlimited)
+## "dual": one-handed, can be held in both hands (hold E on a second one).
 ## "power": sits on a power spot, respawns on a long timer with a HUD countdown,
 ## and its ammo is never topped up.
 ## Optional: "burst" shots per click, "spin_up" seconds before firing,
@@ -26,6 +27,7 @@ const DATA := {
 		"name": "Pistol", "auto": false, "rate": 4.0, "damage": 16.0, "pellets": 1,
 		"spread": 0.003, "mag": 12, "reserve": 48, "reload": 1.4, "range": 120.0,
 		"head_mult": 3.0, "head_always": false, "zoom": 0.6, "color": Color(0.3, 0.3, 0.35),
+		"dual": true,
 	},
 	# ---- everyday pickups
 	"shotgun": {
@@ -42,16 +44,19 @@ const DATA := {
 		"name": "Buzzsaw SMG", "auto": true, "rate": 14.0, "damage": 5.0, "pellets": 1,
 		"spread": 0.035, "mag": 48, "reserve": 192, "reload": 1.8, "range": 60.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.25, 0.25, 0.28),
+		"dual": true,
 	},
 	"hornet": {
 		"name": "Hornet Machine Pistol", "auto": true, "rate": 11.0, "damage": 5.5, "pellets": 1,
 		"spread": 0.028, "mag": 30, "reserve": 150, "reload": 1.5, "range": 70.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.7, 0.6, 0.15),
+		"dual": true,
 	},
 	"revolver": {
 		"name": "Six-Shooter", "auto": false, "rate": 2.0, "damage": 30.0, "pellets": 1,
 		"spread": 0.002, "mag": 6, "reserve": 30, "reload": 2.2, "range": 120.0,
 		"head_mult": 2.5, "head_always": false, "zoom": 0.6, "color": Color(0.45, 0.3, 0.2),
+		"dual": true,
 	},
 	"longhorn": {
 		"name": "Longhorn Marksman", "auto": false, "rate": 2.8, "damage": 23.0, "pellets": 1,
@@ -147,6 +152,11 @@ static func def(id: String) -> Dictionary:
 
 static func is_power(id: String) -> bool:
 	return bool(DATA[id].get("power", false))
+
+
+## One-handed: can be dual-wielded (hold E on a second one).
+static func is_dual(id: String) -> bool:
+	return bool(DATA[id].get("dual", false))
 
 
 static func type_of(id: String) -> String:

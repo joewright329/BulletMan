@@ -41,7 +41,9 @@ const GRENADE_COOLDOWN := 0.8
 const PULL_SPEED := 15.0           # harpoon drag
 const PULL_TIME := 0.35
 const BACK_BLOCK := -0.3          # pan: shots from behind (dot with facing below this) are blocked
-const RESPAWN_TIME := 3.0
+const RESPAWN_TIME := 3.0          # default; the host's custom game setting wins
+const BIG_HEAD_ZONE := 0.7         # "Big Heads" modifier: headshot zone from the top
+const DUAL_HOLD := 0.45            # hold E this long on a one-handed gun to dual-wield it
 const HEAD_ZONE := 0.38           # hits this close to the top of the body count as headshots
 const STAND_HEIGHT := 1.8
 const CROUCH_HEIGHT := 1.2
@@ -112,6 +114,13 @@ var active := 0
 var ammo: Dictionary = {}  # weapon id -> {"mag": int, "reserve": int}
 var grenades: Dictionary = {}    # grenade kind -> count (see Weapons.GRENADES)
 var grenade_kind := "frag"       # the kind G throws; X picks the next one you have
+var left_wid := ""               # dual-wield: the gun in your left hand ("" = none). Synced for looks.
+var left_ammo := {"mag": 0, "reserve": 0}
+var _left_cd := 0.0
+var _left_reload := 0.0
+var _e_held := 0.0               # how long E has been held (tap = swap, hold = dual-wield)
+var _e_used := false
+var left_gun_mesh: MeshInstance3D
 var charge := 0.0                # railgun: seconds held
 var _spin := 0.0                 # minigun: seconds spun up
 var _burst_left := 0
@@ -216,6 +225,16 @@ func setup(id: int) -> void:
 	gun_mesh.position = Vector3(0.22, -0.2, -0.42)
 	head.add_child(gun_mesh)
 
+	# Dual-wield: the second gun, in the left hand (hidden until you hold two).
+	left_gun_mesh = MeshInstance3D.new()
+	left_gun_mesh.name = "LeftGun"
+	var lb := BoxMesh.new()
+	lb.size = Vector3(0.06, 0.08, 0.35)
+	left_gun_mesh.mesh = lb
+	left_gun_mesh.position = Vector3(-0.22, -0.2, -0.42)
+	left_gun_mesh.visible = false
+	head.add_child(left_gun_mesh)
+
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "Sync"
 	var cfg := SceneReplicationConfig.new()
@@ -234,9 +253,10 @@ func _ready() -> void:
 	for id in Weapons.DATA.keys():
 		var d := Weapons.def(id)
 		ammo[id] = {"mag": int(d["mag"]), "reserve": int(d["reserve"])}
-	_reset_grenades()
 	if is_multiplayer_authority():
-		_apply_test_loadout()
+		_spawn_loadout.call_deferred()  # after the host's settings are in
+	else:
+		_reset_grenades()
 	_update_gun_look()
 	Look.attach(self)  # character + gun models (scripts/art)
 	Net.roster_changed.connect(_refresh_name)
@@ -434,6 +454,7 @@ func _process(delta: float) -> void:
 	visor.position.y = lerpf(1.55, CROUCH_EYE - 0.05, _crouch_amt)
 	name_tag.position.y = lerpf(2.2, 1.6, _crouch_amt)
 	_apply_camo()
+	_apply_big_head()
 	_footsteps(delta)
 
 
@@ -449,6 +470,16 @@ func _apply_camo() -> void:
 		(n as GeometryInstance3D).transparency = t
 	if not is_multiplayer_authority():
 		name_tag.visible = camo_left <= 0.0 and alive
+
+
+## Big Heads modifier: blow up the character model's head.
+var _model_head: Node3D = null
+func _apply_big_head() -> void:
+	if _model_head == null or not is_instance_valid(_model_head):
+		_model_head = body_mesh.find_child("Head", true, false) as Node3D
+		if _model_head == null:
+			return
+	_model_head.scale = Vector3.ONE * (2.4 if Net.has_mod("big_head") else 1.0)
 
 
 func is_camo() -> bool:
@@ -507,11 +538,15 @@ func _handle_weapons() -> void:
 	var dt := get_physics_process_delta_time()
 
 	if _just("swap_weapon"):
+		if left_wid != "":
+			_set_left("")  # swapping drops the gun in your left hand
 		_switch_to(1 - active)
 		return
 
-	# Zoom while the right mouse button is held.
-	_zoomed = _held("zoom") and float(d["zoom"]) < 1.0 and _reload_left <= 0.0
+	# Zoom while the right mouse button is held (when dual-wielding it fires the left gun).
+	_zoomed = left_wid == "" and _held("zoom") and float(d["zoom"]) < 1.0 and _reload_left <= 0.0
+	_handle_left_gun(dt)
+	var guns_off := Net.has_mod("melee_only") and wtype != "melee"
 
 	if sprinting and (_held("fire") or _just("grenade")):
 		sprinting = false        # firing ends a sprint
@@ -533,7 +568,11 @@ func _handle_weapons() -> void:
 	else:
 		_spin = 0.0
 
-	if wtype == "melee":
+	if guns_off:
+		if _just("fire") and _melee_cd <= 0.0:  # Melee Only: fire swings the gun butt
+			_melee_cd = MELEE_COOLDOWN
+			_start_melee("")
+	elif wtype == "melee":
 		if _just("fire") and _melee_cd <= 0.0 and (Weapons.unlimited(wid) or int(st["mag"]) > 0):
 			_melee_cd = 1.0 / float(d["rate"])
 			if not Weapons.unlimited(wid):
@@ -577,7 +616,7 @@ func _handle_weapons() -> void:
 	if _just("grenade_switch"):
 		_next_grenade_kind()
 
-	if _just("grenade") and _grenade_cd <= 0.0:
+	if _just("grenade") and _grenade_cd <= 0.0 and not Net.has_mod("melee_only"):
 		if grenade_kind == "remote" and _own_live("remote"):
 			server_detonate.rpc_id(1, "remote")  # G again sets off your remote mines
 			_grenade_cd = 0.3
@@ -599,10 +638,93 @@ func _handle_weapons() -> void:
 		_update_gun_look()
 		_show_gun.rpc(spare)
 
-	if _just("interact"):
-		var p := nearby_pickup()
-		if p:
-			server_pickup.rpc_id(1, String(p.name))
+	_handle_interact(dt)
+
+
+## E near a weapon: tap to swap it for the one in your hand. If both are one-handed
+## guns, hold E to take it in your left hand as well (dual-wield).
+func _handle_interact(dt: float) -> void:
+	var p := nearby_pickup()
+	if _held("interact"):
+		_e_held += dt
+		if not _e_used and p and can_dual(p.weapon_id) and _e_held >= DUAL_HOLD:
+			_e_used = true
+			server_pickup.rpc_id(1, String(p.name), true)
+		elif not _e_used and p and not can_dual(p.weapon_id):
+			_e_used = true  # nothing to hold for: swap right away
+			server_pickup.rpc_id(1, String(p.name), false)
+	else:
+		if _e_held > 0.0 and not _e_used and p:
+			server_pickup.rpc_id(1, String(p.name), false)
+		_e_held = 0.0
+		_e_used = false
+
+
+## True if you could hold this pickup in your left hand alongside your current gun.
+func can_dual(pick_wid: String) -> bool:
+	return left_wid == "" and Weapons.is_dual(pick_wid) and Weapons.is_dual(weapons[active]) \
+		and not Net.has_mod("melee_only")
+
+
+## Dual-wield: the zoom button fires the left gun; it reloads itself when empty.
+func _handle_left_gun(dt: float) -> void:
+	if left_wid == "":
+		return
+	_left_cd = maxf(_left_cd - dt, 0.0)
+	var d := Weapons.def(left_wid)
+	if _left_reload > 0.0:
+		_left_reload -= dt
+		if _left_reload <= 0.0:
+			var take := mini(int(d["mag"]) - int(left_ammo["mag"]), int(left_ammo["reserve"]))
+			left_ammo["mag"] = int(left_ammo["mag"]) + take
+			left_ammo["reserve"] = int(left_ammo["reserve"]) - take
+		return
+	var wants: bool = _held("zoom") if bool(d["auto"]) else _just("zoom")
+	if Net.has_mod("melee_only"):
+		wants = false
+	if wants and _left_cd <= 0.0:
+		if int(left_ammo["mag"]) > 0:
+			left_ammo["mag"] = int(left_ammo["mag"]) - 1
+			_left_cd = 1.0 / float(d["rate"])
+			shots_fired += 1
+			var origin := camera.global_position + camera.global_transform.basis.x * -0.15
+			server_fire.rpc_id(1, left_wid, origin, -camera.global_transform.basis.z)
+		elif int(left_ammo["reserve"]) > 0:
+			_left_reload = float(d["reload"])
+		elif int(left_ammo["mag"]) + int(left_ammo["reserve"]) <= 0:
+			_set_left("")  # empty and nothing left: drop it
+	if _just("reload") and int(left_ammo["mag"]) < int(d["mag"]) and int(left_ammo["reserve"]) > 0:
+		_left_reload = float(d["reload"])
+
+
+## Owner: put a gun in the left hand ("" empties it) and show everyone.
+func _set_left(wid: String) -> void:
+	left_wid = wid
+	_left_reload = 0.0
+	_left_cd = 0.0
+	if wid != "":
+		var d := Weapons.def(wid)
+		left_ammo = {"mag": int(d["mag"]), "reserve": int(d["reserve"])}
+	_show_left.rpc(wid)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _show_left(wid: String) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != peer_id and sender != 1:
+		return
+	if wid != "" and not Weapons.has(wid):
+		return
+	left_wid = wid
+	left_gun_mesh.visible = wid != ""
+	if wid != "":
+		left_gun_mesh.material_override = _flat(Weapons.def(wid)["color"])
+	if wid != "":
+		Net.weapon_picked.emit(peer_id, wid)
+
+
+func is_left_reloading() -> bool:
+	return _left_reload > 0.0
 
 
 func _shoot(wid: String, st: Dictionary) -> void:
@@ -729,7 +851,8 @@ func server_fire(wid: String, origin: Vector3, dir: Vector3) -> void:
 			var target = hit["collider"]
 			if target != self and target.has_method("server_take_damage"):
 				var dmg := float(d["damage"])
-				var headshot: bool = end.y - target.global_position.y > target.body_height() - HEAD_ZONE
+				var zone := BIG_HEAD_ZONE if Net.has_mod("big_head") else HEAD_ZONE
+				var headshot: bool = end.y - target.global_position.y > target.body_height() - zone
 				var bonus: bool = headshot and (bool(d["head_always"]) or target.shield <= 0.0) and float(d["head_mult"]) > 1.0
 				if bonus:
 					dmg *= float(d["head_mult"])
@@ -877,7 +1000,7 @@ func server_detonate(kind: String) -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func server_pickup(pickup_name: String) -> void:
+func server_pickup(pickup_name: String, dual: bool = false) -> void:
 	if not _sender_is_owner() or not alive:
 		return
 	var p: Node3D = null
@@ -887,7 +1010,7 @@ func server_pickup(pickup_name: String) -> void:
 	if p == null or not p.available or p.global_position.distance_to(global_position) > 3.0:
 		return
 	p.server_take()
-	_give_weapon.rpc_id(peer_id, p.weapon_id)
+	_give_weapon.rpc_id(peer_id, p.weapon_id, dual)
 	_fx_event.rpc("pick", p.weapon_id)
 
 
@@ -911,6 +1034,8 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 	if not multiplayer.is_server() or not alive:
 		return false
 	var atk: Node = Net.player_node(attacker)
+	if Net.has_mod("one_hit") and amount > 0.0:
+		amount = 9999.0
 	# Golden Frying Pan in hand: shots (not blasts or melee) from behind bounce off it.
 	if weapons[active] == "pan" and attacker != peer_id and not cause.has("blast") \
 			and not cause.get("melee", false) and cause.has("from"):
@@ -950,7 +1075,7 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 			cause["reeled"] = true
 		_burn(0.0, 0, 0.0)
 		Net.server_report_kill(attacker, peer_id, cause, assists)
-		get_tree().create_timer(RESPAWN_TIME).timeout.connect(_server_respawn)
+		get_tree().create_timer(float(Net.settings.get("respawn_time", RESPAWN_TIME))).timeout.connect(_server_respawn)
 	return true
 
 
@@ -1120,6 +1245,7 @@ func _set_dead() -> void:
 		crouching = false
 		_slide_t = 0.0
 		_pull_t = 0.0
+		_set_left("")
 		_burst_left = 0
 		charge = 0.0
 		_spin = 0.0
@@ -1138,24 +1264,23 @@ func _respawn(pos: Vector3) -> void:
 	if is_multiplayer_authority():
 		velocity = Vector3.ZERO
 		head.rotation.x = 0.0
-		weapons = ["rifle", "pistol"]
-		active = 0
 		_reload_left = 0.0
-		_reset_grenades()
-		_apply_test_loadout()
 		stamina = STAMINA_MAX
 		for id in Weapons.DATA.keys():
 			var d := Weapons.def(id)
 			ammo[id] = {"mag": int(d["mag"]), "reserve": int(d["reserve"])}
-		_update_gun_look()
-		_show_gun.rpc(weapons[active])
+		_spawn_loadout()
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _give_weapon(wid: String) -> void:
+func _give_weapon(wid: String, dual: bool = false) -> void:
 	if multiplayer.get_remote_sender_id() != 1 or not Weapons.has(wid):
 		return
 	var d := Weapons.def(wid)
+	if dual and can_dual(wid):
+		_set_left(wid)
+		pickups_taken += 1
+		return
 	if wid in weapons:
 		var st: Dictionary = ammo[wid]
 		st["reserve"] = int(d["reserve"])
@@ -1204,6 +1329,20 @@ func _fx_event(kind: String, arg: String = "") -> void:
 		"powerup": Net.powerup_picked.emit(peer_id, arg)
 
 
+## Owner: weapons and grenades you spawn with (custom game start pack).
+func _spawn_loadout() -> void:
+	var pack: Dictionary = Net.start_pack_of(peer_id)
+	weapons.assign(pack["weapons"])
+	active = 0
+	_set_left("")
+	if pack.get("dual", false) and Weapons.is_dual(weapons[0]):
+		_set_left(weapons[0])
+	_reset_grenades()
+	_apply_test_loadout()
+	_update_gun_look()
+	_show_gun.rpc(weapons[active])
+
+
 ## Testing only (--loadout=random or a weapon id): spawn with that weapon and some of every grenade.
 func _apply_test_loadout() -> void:
 	if Net.test_loadout == "":
@@ -1221,6 +1360,7 @@ func _apply_test_loadout() -> void:
 func _reset_grenades() -> void:
 	for k in Weapons.GRENADES.keys():
 		grenades[k] = int(Weapons.GRENADES[k]["start"])
+	grenades["frag"] = int(Net.settings.get("start_grenades", grenades["frag"]))
 	grenade_kind = "frag"
 
 
@@ -1302,6 +1442,28 @@ func _fx_shot(end: Vector3, impact: bool) -> void:
 	get_tree().create_timer(0.05).timeout.connect(tracer.queue_free)
 	if impact:
 		Look.hit_fx(self, start, end)  # red splatter on players, dust on walls
+		if Net.has_mod("paintball"):
+			_paint(end)
+
+
+## Paintball modifier: a splat of the shooter's colour that stays a while.
+func _paint(at: Vector3) -> void:
+	var splat := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.16
+	sm.height = 0.12
+	sm.radial_segments = 8
+	sm.rings = 3
+	splat.mesh = sm
+	splat.material_override = _flat(COLORS[Net.slot_of(peer_id) % COLORS.size()], true)
+	splat.add_to_group("paint")
+	_fx_root().add_child(splat)
+	splat.global_position = at
+	splat.scale = Vector3.ONE * randf_range(0.8, 1.6)
+	var paint := get_tree().get_nodes_in_group("paint")
+	if paint.size() > 250:
+		paint[0].queue_free()
+	get_tree().create_timer(45.0).timeout.connect(splat.queue_free)
 
 
 @rpc("any_peer", "call_local", "reliable")
