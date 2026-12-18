@@ -1,0 +1,135 @@
+"""BulletMan sound effects, all synthesised from scratch (original, free to use).
+python3 tools/music/sfx.py assets/audio/sfx"""
+import os, sys, wave
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from synth import *
+
+R = np.random.default_rng(42)
+
+
+def t_(sec):
+    return np.arange(int(sec * SR)) / SR
+
+
+def noise(sec):
+    return R.normal(0, 1, int(sec * SR))
+
+
+def sweep(f0, f1, sec, kind='sine', curve=1.0):
+    t = t_(sec)
+    f = f0 + (f1 - f0) * (t / t[-1]) ** curve
+    ph = np.cumsum(f) / SR
+    if kind == 'sine':
+        return np.sin(2 * np.pi * ph)
+    if kind == 'saw':
+        return 2 * (ph % 1) - 1
+    return np.where(ph % 1 < 0.5, 1.0, -1.0)
+
+
+def mix(*parts):
+    n = max(len(p) for p in parts)
+    out = np.zeros(n)
+    for p in parts:
+        out[:len(p)] += p
+    return out
+
+
+def at(x, sec):
+    return np.concatenate([np.zeros(int(sec * SR)), x])
+
+
+def gunshot(body=1.0, crack=1.0, tail=0.35, low=80, bright=6000, dist=2.5):
+    """Generic firearm: sharp noise crack + low thump + short room tail."""
+    t = t_(tail + 0.1)
+    n = noise(tail + 0.1)
+    c = bandpass(n, 900, bright) * np.exp(-t * 60) * crack
+    th = np.sin(2 * np.pi * np.cumsum(low + low * 2 * np.exp(-t * 50)) / SR) * np.exp(-t * 18) * body
+    tl = lowpass(n, 1800) * np.exp(-t * (3 / tail)) * 0.35
+    return np.tanh((c + th + tl) * dist)
+
+
+def whoosh(sec=0.25, lo=400, hi=2500, vel=1.0):
+    t = t_(sec)
+    e = np.sin(np.pi * t / t[-1]) ** 2
+    return bandpass(noise(sec), lo, hi) * e * vel
+
+
+def clicky(f=2500, sec=0.03):
+    t = t_(sec)
+    return bandpass(noise(sec), f * 0.6, min(f * 1.6, 20000)) * np.exp(-t * 200)
+
+
+def blip(notes, step=0.07, inst=inst_pulse, **kw):
+    out = []
+    for i, nme in enumerate(notes):
+        out.append(at(inst(hz(midi(nme)), step * 1.4, 1.0, **kw), i * step))
+    return mix(*out)
+
+
+S = {}
+# ---- weapons ----
+S['fire_rifle'] = gunshot(body=0.8, crack=1.0, tail=0.25, low=90)
+S['fire_pistol'] = gunshot(body=0.6, crack=1.1, tail=0.3, low=120, bright=8000)
+S['fire_shotgun'] = gunshot(body=1.4, crack=1.2, tail=0.6, low=60, bright=5000, dist=3.5)
+S['fire_burst'] = gunshot(body=0.7, crack=1.0, tail=0.2, low=100)
+S['fire_smg'] = gunshot(body=0.5, crack=0.9, tail=0.15, low=130, bright=9000)
+S['fire_hornet'] = mix(gunshot(body=0.3, crack=0.6, tail=0.12, low=200), sweep(1800, 900, 0.12, 'square') * np.exp(-t_(0.12) * 25) * 0.25)
+S['fire_revolver'] = gunshot(body=1.0, crack=1.3, tail=0.55, low=85, bright=7000, dist=3)
+S['fire_longhorn'] = gunshot(body=1.2, crack=1.2, tail=0.7, low=70, dist=3)
+S['fire_twinbarrel'] = mix(gunshot(body=1.4, crack=1.2, tail=0.6, low=55, dist=3.5), at(gunshot(body=1.0, crack=0.8, tail=0.5, low=60), 0.04))
+S['fire_crossbow'] = mix(inst_pluck(hz(midi('E3')), 0.35, 1.5, bright=0.9), whoosh(0.18, 1500, 6000, 0.5))
+S['fire_harpoon'] = mix(gunshot(body=0.9, crack=0.3, tail=0.2, low=70), whoosh(0.35, 300, 2000, 0.8), inst_metal(hz(midi('A3')), 0.4, 0.6))
+S['fire_machete'] = whoosh(0.22, 800, 5000, 1.0)
+S['fire_sniper'] = mix(gunshot(body=1.3, crack=1.5, tail=1.0, low=65, bright=9000, dist=3.5), at(lowpass(noise(1.2), 600) * np.exp(-t_(1.2) * 3) * 0.4, 0.05))
+S['fire_rocket'] = mix(gunshot(body=1.0, crack=0.4, tail=0.3, low=50), lowpass(noise(0.9), 1500) * np.minimum(t_(0.9) / 0.05, 1) * np.exp(-t_(0.9) * 3) * 0.8)
+S['fire_sheriff'] = mix(gunshot(body=1.5, crack=1.6, tail=1.2, low=60, dist=4), at(inst_bell(hz(midi('E6')), 1.0, 0.8), 0.02))
+S['fire_minigun'] = gunshot(body=0.5, crack=0.8, tail=0.08, low=110)
+S['fire_bouncer'] = mix(sweep(300, 900, 0.15, 'square') * np.exp(-t_(0.15) * 15) * 0.5, gunshot(body=0.6, crack=0.3, tail=0.15, low=150))
+S['fire_railgun'] = mix(sweep(3000, 200, 0.5, 'saw', 0.3) * np.exp(-t_(0.5) * 6) * 0.5, gunshot(body=0.8, crack=1.0, tail=0.4, low=60, bright=12000),
+                        sweep(150, 2000, 0.4, 'sine') * np.exp(-t_(0.4) * 5) * 0.3)
+S['fire_flamer'] = bandpass(noise(0.3), 200, 3000) * np.sin(np.pi * t_(0.3) / 0.3) * (1 + 0.3 * np.sin(2 * np.pi * 23 * t_(0.3)))
+S['fire_pan'] = whoosh(0.25, 500, 3500, 1.0)
+S['dry_fire'] = clicky(3000, 0.04)
+S['reload'] = mix(clicky(2200, 0.05), at(clicky(1500, 0.06), 0.25), at(mix(clicky(3500, 0.05), inst_metal(hz(midi('C5')), 0.08, 0.3)), 0.55))
+S['explosion'] = np.tanh((lowpass(noise(1.6), 900) * np.exp(-t_(1.6) * 2.5) * 1.5
+                          + np.sin(2 * np.pi * np.cumsum(30 + 80 * np.exp(-t_(1.6) * 8)) / SR) * np.exp(-t_(1.6) * 3) * 1.5
+                          + bandpass(noise(1.6), 1000, 6000) * np.exp(-t_(1.6) * 12) * 0.8) * 2.5)
+# ---- movement ----
+for i in range(4):
+    S[f'footstep_{i}'] = mix(lowpass(R.normal(0, 1, int(0.09 * SR)), 900 + 200 * i) * np.exp(-t_(0.09) * 45),
+                             clicky(2500 + 400 * i, 0.03) * 0.3) * 0.9
+S['jump'] = mix(whoosh(0.15, 300, 1500, 0.5), lowpass(noise(0.05), 600) * np.exp(-t_(0.05) * 60) * 0.6)
+S['land'] = mix(lowpass(noise(0.15), 500) * np.exp(-t_(0.15) * 25) * 1.2, clicky(1800, 0.05) * 0.4)
+S['slide'] = bandpass(noise(0.5), 400, 3000) * np.minimum(t_(0.5) / 0.03, 1) * np.exp(-t_(0.5) * 4) * 0.7
+S['melee'] = mix(whoosh(0.2, 600, 4000, 0.9), at(lowpass(noise(0.1), 700) * np.exp(-t_(0.1) * 40), 0.12))
+# ---- combat feedback ----
+S['hit_marker'] = inst_fm(hz(midi('E6')), 0.06, 1.0, ratio=3.0, index=1.0, decay=40, gain=0.6)
+S['kill_confirm'] = blip(['B5', 'E6'], 0.06, inst_fm, ratio=2.0, index=0.8, decay=12, gain=0.5)
+S['damage_taken'] = mix(lowpass(noise(0.2), 400) * np.exp(-t_(0.2) * 20) * 1.2, sweep(220, 90, 0.2) * np.exp(-t_(0.2) * 12) * 0.6)
+S['death'] = sweep(500, 60, 0.8, 'square', 0.6) * np.exp(-t_(0.8) * 3) * 0.35
+S['spawn'] = mix(sweep(200, 1200, 0.4, 'sine', 2) * np.sin(np.pi * t_(0.4) / 0.4) * 0.4, at(inst_glass(hz(midi('E6')), 0.5, 0.8), 0.3))
+S['weapon_pickup'] = mix(clicky(2000, 0.04), at(clicky(3000, 0.05), 0.08), at(inst_metal(hz(midi('G5')), 0.1, 0.25), 0.08))
+S['powerup'] = blip(['C5', 'E5', 'G5', 'C6', 'E6', 'G6'], 0.05, inst_pulse, duty=0.25)
+S['medal'] = blip(['G5', 'C6', 'E6', 'G6'], 0.08, inst_bell)
+S['match_start'] = mix(blip(['E4', 'E4', 'E4'], 0.5, inst_brass), at(inst_brass(hz(midi('B4')), 0.8, 1.2), 1.5), at(inst_brass(hz(midi('E5')), 0.8, 1.2), 1.5))
+S['match_over'] = blip(['E5', 'D5', 'B4', 'G4', 'E4'], 0.15, inst_brass)
+S['ui_click'] = inst_fm(hz(midi('A5')), 0.03, 1.0, ratio=2.0, index=0.6, decay=60, gain=0.5)
+S['ui_back'] = inst_fm(hz(midi('E5')), 0.03, 1.0, ratio=2.0, index=0.6, decay=60, gain=0.5)
+
+
+def write_mono(path, x, peak=0.85):
+    x = x / (np.max(np.abs(x)) + 1e-9) * peak
+    fade = min(len(x), int(0.005 * SR))
+    x[-fade:] *= np.linspace(1, 0, fade)
+    data = (x * 32767).astype('<i2')
+    with wave.open(path, 'wb') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes(data.tobytes())
+
+
+if __name__ == '__main__':
+    out = sys.argv[1]
+    os.makedirs(out, exist_ok=True)
+    for k, v in S.items():
+        write_mono(f'{out}/{k}.wav', np.asarray(v, dtype=float))
+    print(len(S), 'sounds')

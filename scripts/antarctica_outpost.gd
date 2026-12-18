@@ -349,6 +349,33 @@ func _freeze(delta: float) -> void:
 			p.server_take_damage(COLD_DPS * delta, p.peer_id, {"w": "cold"})
 
 
+## For bots: outdoor ground during a whiteout, as 6 m squares that miss every
+## shelter and heater, so bots head indoors (or to a heater) and stay there.
+var _outdoor_cells: Array = []
+
+func bot_danger_zones() -> Array:
+	if not phase_danger(["wind", "whiteout"]):
+		return []
+	if _outdoor_cells.is_empty():
+		var cell := 6.0
+		var x := -42.0
+		while x < 42.0:
+			var z := -42.0
+			while z < 42.0:
+				var a := AABB(Vector3(x, -CREV_D - 1.0, z), Vector3(cell, CREV_D + 4.0, cell))
+				var safe := false
+				for s in shelters:
+					if s.intersects(a):
+						safe = true
+				for hp in heaters:
+					if Vector2(clampf(hp.x, x, x + cell) - hp.x, clampf(hp.z, z, z + cell) - hp.z).length() < HEAT_R:
+						safe = true
+				if not safe:
+					_outdoor_cells.append(a)
+				z += cell
+			x += cell
+	return _outdoor_cells
+
 # ---------------------------------------------------------------- pickups and spawns
 
 func _pickups() -> void:

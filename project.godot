@@ -13,6 +13,7 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 [autoload]
 
 Net="*res://scripts/net.gd"
+Audio="*res://scripts/audio.gd"
 
 [display]
 
