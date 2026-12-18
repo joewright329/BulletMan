@@ -358,7 +358,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _kills_to_win() -> int:
 	var net := get_node_or_null("/root/Net")
-	return int(net.kills_to_win()) if net else 15
+	return int(net.kills_to_win()) if net else 10
 
 
 func _load_character_list() -> void:

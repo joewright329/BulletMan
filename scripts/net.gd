@@ -29,7 +29,7 @@ signal pinged(position: Vector3, peer_id: int)   # a marker appeared (yours or a
 
 const PORT := 24680
 const MAX_PLAYERS := 6  # the free Tailscale plan allows 6 people
-const KILLS_TO_WIN := 15  # default only: use kills_to_win()
+const KILLS_TO_WIN := 10  # default only: use kills_to_win()
 const RESTART_DELAY := 15.0  # long enough to read the post-match stats
 ## Kill feed wording when nobody else gets the kill, by cause "w" (map hazards use these).
 const SELF_DEATHS := {"fall": "fell to their death", "drown": "drowned", "molten": "fell in the molten steel",
@@ -41,10 +41,13 @@ const Loadout := preload("res://scripts/loadout.gd")
 ## Custom game settings. The host sets these (menu or command line) before hosting;
 ## everyone gets a copy when they join. Read them with Net.settings["..."].
 ## Game modes. Kill and time limits apply to all of them; teams are Red and Blue.
+## "kills" and "time" are each mode's default kill limit (a team's total in team modes)
+## and time limit in minutes, picked from bot playtests (Dec 2026): about 3 to 5 minutes
+## a match with 4 players, and the time limit stops a slow map dragging on.
 const MODES := {
-	"deathmatch": {"label": "Free for All"},
-	"team_deathmatch": {"label": "Team Deathmatch"},
-	"ctf": {"label": "Capture the Flag"},
+	"deathmatch": {"label": "Free for All", "kills": 10, "time": 10},
+	"team_deathmatch": {"label": "Team Deathmatch", "kills": 25, "time": 10},
+	"ctf": {"label": "Capture the Flag", "kills": 25, "time": 10},
 }
 const TEAM_NAMES := ["Red", "Blue"]
 const BOT_NAMES := ["Bot Biscuit", "Bot Noodle", "Bot Pickles", "Bot Waffles", "Bot Gravy", "Bot Muffin"]
@@ -52,9 +55,9 @@ const CHAR_IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", 
 const TEAM_COLORS := [Color(0.95, 0.25, 0.2), Color(0.25, 0.5, 1.0)]
 const DEFAULT_SETTINGS := {
 	"mode": "deathmatch",
-	"kills_to_win": 15,       # 0 = no kill limit (a team's total in Team Deathmatch)
+	"kills_to_win": 10,       # 0 = no kill limit (a team's total in Team Deathmatch). Per mode: MODES
 	"captures_to_win": 3,     # Capture the Flag
-	"time_limit": 0,          # minutes, 0 = none (most kills when time runs out wins)
+	"time_limit": 10,         # minutes, 0 = none (most kills when time runs out wins)
 	"respawn_time": 3.0,      # seconds
 	"powerups": true,         # Overshield, Camo, Speed, Damage on the map
 	"grenade_pickups": true,  # grenade pickups on the map
@@ -78,6 +81,8 @@ var match_running := true
 var slots: Dictionary = {}         # peer id -> colour slot 0..3, in join order
 var bot := false                   # set by --bot: a playtest bot drives the local player
 var test_loadout := ""             # --loadout=random (or a weapon id): testing, spawn with that
+var test_port := PORT              # --port=N: testing, host on another port (parallel bot runs)
+var test_fill_to := MAX_PLAYERS    # --fill-to=N: testing, bots fill to N players instead of 6
 var _match_gen := 0                # stops an old restart timer touching a newer match
 var stats: Node                    # match_stats.gd: per-player stats and medals
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
@@ -186,7 +191,7 @@ func server_fill_bots() -> Array:
 		return added
 	var used_names := player_names.values()
 	var next_id := -1
-	while player_names.size() < MAX_PLAYERS:
+	while player_names.size() < mini(test_fill_to, MAX_PLAYERS):
 		while player_names.has(next_id):
 			next_id -= 1
 		var bot_name: String = BOT_NAMES[0]
@@ -305,12 +310,28 @@ func _reset_team_scores() -> void:
 
 
 func apply_settings(s: Dictionary) -> void:
+	s = with_mode_defaults(s)
 	for k in s.keys():
 		settings[k] = s[k]
 	_apply_map_pack()
 	if multiplayer.multiplayer_peer and multiplayer.is_server():
 		_sync_settings.rpc(settings)
 		_server_assign_teams()
+
+
+## Changing mode moves the kill and time limits to the new mode's defaults, unless
+## the host had already picked their own (or picks them in the same change).
+func with_mode_defaults(s: Dictionary) -> Dictionary:
+	if not s.has("mode") or not MODES.has(str(s["mode"])) or str(s["mode"]) == mode():
+		return s
+	var old: Dictionary = MODES[mode()]
+	var new: Dictionary = MODES[str(s["mode"])]
+	var out := s.duplicate()
+	if not out.has("kills_to_win") and int(settings.get("kills_to_win", 0)) == int(old["kills"]):
+		out["kills_to_win"] = int(new["kills"])
+	if not out.has("time_limit") and int(settings.get("time_limit", 0)) == int(old["time"]):
+		out["time_limit"] = int(new["time"])
+	return out
 
 
 func _apply_map_pack() -> void:
@@ -492,6 +513,9 @@ func server_report_kill(killer: int, victim: int, cause: Dictionary = {}, assist
 		text = "%s killed %s" % [name_of(killer), name_of(victim)]
 		if match_running:
 			kills[killer] = int(kills.get(killer, 0)) + 1
+	if bot and match_running:  # playtest bots: one line per kill, for balance runs
+		print("KILLLOG %.1f %d %d %s %s" % [Time.get_ticks_msec() / 1000.0, killer, victim,
+			str(cause.get("w", "?")), "head" if cause.get("head", false) else "body"])
 	if match_running:
 		deaths[victim] = int(deaths.get(victim, 0)) + 1
 		stats.server_on_kill(killer, victim, cause, assists)
@@ -518,6 +542,8 @@ func _server_end_match(winner: String) -> void:
 
 ## Timed matches: everyone counts down; the host decides when it ends.
 func _start_clock() -> void:
+	if bot and multiplayer.is_server():
+		print("MATCHSTART %.1f" % (Time.get_ticks_msec() / 1000.0))
 	time_left = float(settings.get("time_limit", 0)) * 60.0
 	if multiplayer.is_server():
 		_sync_clock.rpc(time_left)

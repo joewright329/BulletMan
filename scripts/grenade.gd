@@ -16,7 +16,7 @@ const KINDS := {
 	"sticky": {"fuse": 2.0, "damage": 150.0, "radius": 5.0, "color": Color(0.3, 0.6, 1.0)},
 	"prox": {"fuse": 60.0, "damage": 130.0, "radius": 4.0, "color": Color(1.0, 0.3, 0.2)},
 	"remote": {"fuse": 90.0, "damage": 140.0, "radius": 5.0, "color": Color(1.0, 0.85, 0.2)},
-	"bouncer": {"fuse": 3.0, "damage": 120.0, "radius": 4.5, "color": Color(0.35, 0.45, 0.2)},
+	"bouncer": {"fuse": 2.0, "damage": 120.0, "radius": 4.5, "color": Color(0.35, 0.45, 0.2)},
 }
 const PROX_RANGE := 3.0
 const PROX_ARM := 1.0
