@@ -322,22 +322,63 @@ static func _skeleton(root: Node3D, acc: Material) -> void:
 
 
 static func _alien(root: Node3D, acc: Material) -> void:
-	var green := _mat("alien", Color.WHITE, _noise_tex(Color("7cb34a"), Color("5f9438"), 1.0, 71))
+	# Glossy black skin: the sheen keeps the shape readable, and pale rims make the
+	# huge black eyes stand out against it.
+	var skin := _mat("alien_blk", Color.WHITE, _noise_tex(Color("1c1c22"), Color("121216"), 1.0, 71))
+	skin.roughness = 0.25
+	skin.metallic_specular = 0.8
+	var belly := _mat("alienbelly_blk", Color("2c2c34"))
+	belly.roughness = 0.3
+	# Cold, glowing blue eyes (Joe).
+	var eye := _mat("aeye_blue", Color("1a6cff"))
+	eye.roughness = 0.05
+	eye.metallic_specular = 1.0
+	eye.emission_enabled = true
+	eye.emission = Color("2a7dff")
+	eye.emission_energy_multiplier = 2.2
 	var r := _rig(root, 0.45, 1.2, 0.42, 0.16, 1.4)
 	# One big round blob body.
-	_ball(r.torso, 0.48, Vector3(0, 0.42, 0), green, Vector3(1.0, 1.0, 0.92), 12)
-	_ball(r.torso, 0.33, Vector3(0, 0.36, -0.2), _mat("alienbelly", Color("b8d88a")), Vector3(1, 1, 0.6), 10)
+	_ball(r.torso, 0.48, Vector3(0, 0.42, 0), skin, Vector3(1.0, 1.0, 0.92), 12)
+	_ball(r.torso, 0.33, Vector3(0, 0.36, -0.2), belly, Vector3(1, 1, 0.6), 10)
 	_cyl(r.torso, 0.49, 0.47, 0.08, Vector3(0, 0.12, 0), acc, Vector3.ZERO, 12)  # belt
-	_arms(r, 0.4, 0.1, green, green, 0.12)
-	_legs(r, 0.45, 0.17, green, _mat("alienfoot", Color("4a7a2a")), 0.28)
-	# Small head on top with huge black eyes and antennae.
-	_ball(r.head, 0.2, Vector3(0, 0.12, 0), green, Vector3(1.1, 0.9, 1.0), 10)
-	for s in [-1, 1]:
-		_ball(r.head, 0.075, Vector3(s * 0.09, 0.15, -0.15), _mat("aeye", Color("0d0d14")), Vector3(1, 1.3, 0.5), 8)
-		_ball(r.head, 0.02, Vector3(s * 0.07, 0.19, -0.19), _mat("glint", Color.WHITE), Vector3.ONE, 4)
-		_cyl(r.head, 0.012, 0.012, 0.25, Vector3(s * 0.1, 0.38, 0), green, Vector3(0, 0, -s * 20), 4)
-		_ball(r.head, 0.045, Vector3(s * 0.145, 0.5, 0), acc, Vector3.ONE, 6)
-	_box(r.head, Vector3(0.12, 0.02, 0.02), Vector3(0, 0.02, -0.2), _mat("amouth", Color("2c3a18")))
+	_arms(r, 0.4, 0.1, skin, skin, 0.12)
+	_legs(r, 0.45, 0.17, skin, _mat("alienfoot_blk", Color("0a0a0c")), 0.28)
+	# Long, swept-back skull with slanted black eyes, back-curving spines and a
+	# too-wide grin full of little teeth: friendly-ish, and very much not.
+	var rim := _mat("aeye_rim_dark", Color("06080e"))
+	var tooth := _mat("atooth", Color("ece6d2"))
+	var gum := _mat("agum", Color("3a0c18"))
+	_ball(r.head, 0.2, Vector3(0, 0.13, 0.04), skin, Vector3(1.05, 0.95, 1.35), 10)
+	_ball(r.head, 0.12, Vector3(0, 0.2, 0.2), skin, Vector3(0.9, 0.8, 1.3), 8)   # back of the skull
+	for side in [-1, 1]:
+		var tilt := Vector3(0, 0, side * 28)
+		var rm := _add(r.head, _eye_mesh(0.08), Vector3(side * 0.095, 0.16, -0.17), rim, tilt)
+		rm.scale = Vector3(1.6, 0.85, 0.6)
+		var e := _add(r.head, _eye_mesh(0.072), Vector3(side * 0.095, 0.16, -0.185), eye, tilt)
+		e.scale = Vector3(1.6, 0.8, 0.6)
+		_ball(r.head, 0.016, Vector3(side * 0.08, 0.18, -0.215), _mat("aglint_ice", Color("d8f0ff")), Vector3.ONE, 4)
+		# Spines sweeping back off the skull, longest at the top.
+		for k in 3:
+			var spine := _cyl(r.head, 0.0, 0.045 - k * 0.008, 0.42 - k * 0.09,
+				Vector3(side * (0.06 + k * 0.06), 0.3 - k * 0.07, 0.2 + k * 0.03), skin,
+				Vector3(-62 + k * 10, 0, -side * (14 + k * 18)), 6)
+			spine.material_override = skin
+	# Grin: dark gums, a row of small pointed teeth top and bottom.
+	_box(r.head, Vector3(0.2, 0.045, 0.02), Vector3(0, 0.035, -0.235), gum)
+	for t in 7:
+		var x := -0.084 + t * 0.028
+		_prism(r.head, Vector3(0.022, 0.03, 0.012), Vector3(x, 0.047, -0.247), tooth, Vector3(0, 0, 180))
+		_prism(r.head, Vector3(0.018, 0.024, 0.012), Vector3(x + 0.014, 0.024, -0.247), tooth)
+
+
+## An almond-shaped eye (a squashed ball), tilted by the caller.
+static func _eye_mesh(r: float) -> Mesh:
+	var m := SphereMesh.new()
+	m.radius = r
+	m.height = r * 1.1
+	m.radial_segments = 10
+	m.rings = 5
+	return m
 
 
 static func _chicken(root: Node3D, acc: Material) -> void:
