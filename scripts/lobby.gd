@@ -1,0 +1,222 @@
+extends Node
+## The pre-match lobby. main.gd adds it as "Lobby", so it has the same path on
+## every peer. The host (peer 1) owns the lobby state and sends it to everyone.
+##
+## Flow: the host hosts and sits in the lobby. Friends connect, say hello (with
+## their game version and fighter), and appear in the list. Everyone readies up,
+## the host picks the arena and settings (Net.settings) and starts. When a match
+## ends, everyone comes back here (or plays again, per settings.after_match).
+## Someone joining while a match runs drops straight into it.
+
+signal changed                        # anything in the lobby changed: redraw
+signal welcomed(id: int)              # host: a joiner passed the version check
+signal rejected(reason: String)       # joiner: the host turned us away
+
+const Version := preload("res://scripts/version.gd")
+const PING_EVERY := 1.5
+
+var phase := "lobby"                  # the host's phase: "lobby" or "match"
+var ready_ids: Dictionary = {}        # peer id -> bool (the host counts as ready)
+var pings: Dictionary = {}            # peer id -> round trip in ms (host measures)
+var accepted: Dictionary = {}         # host only: peer ids that passed the hello
+var my_character := "sheriff"
+var _ping_t := 0.0
+
+
+func _ready() -> void:
+	multiplayer.connected_to_server.connect(_on_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_left)
+
+
+func reset() -> void:
+	phase = "lobby"
+	ready_ids.clear()
+	pings.clear()
+	accepted.clear()
+
+
+## Host: just started hosting.
+func host_opened() -> void:
+	reset()
+	accepted[1] = true
+	ready_ids[1] = true
+	Net.characters[1] = my_character
+	_broadcast()
+
+
+func is_host() -> bool:
+	return multiplayer.multiplayer_peer != null and multiplayer.is_server() \
+		and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+
+
+## Players in the lobby, in colour-slot order.
+func member_ids() -> Array:
+	var ids: Array = Net.player_names.keys().filter(func(i) -> bool: return ready_ids.has(i))
+	ids.sort_custom(func(a, b) -> bool: return Net.slot_of(a) < Net.slot_of(b))
+	return ids
+
+
+func is_ready(id: int) -> bool:
+	return bool(ready_ids.get(id, false))
+
+
+## Names of players who haven't readied up yet.
+func waiting_on() -> Array:
+	var out: Array = []
+	for id in member_ids():
+		if not is_ready(id):
+			out.append(Net.name_of(id))
+	return out
+
+
+func set_ready(on: bool) -> void:
+	if is_host():
+		return
+	_set_ready.rpc_id(1, on)
+
+
+func set_character(c: String) -> void:
+	my_character = c
+	if multiplayer.multiplayer_peer == null or multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		return
+	if is_host():
+		Net.characters[1] = c
+		_broadcast()
+	elif multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		_set_character.rpc_id(1, c)
+
+
+## Host: the match is starting (or back to the lobby). Clears ready flags.
+func host_set_phase(p: String) -> void:
+	phase = p
+	for id in ready_ids.keys():
+		ready_ids[id] = id == 1
+	_broadcast()
+
+
+# ---------------------------------------------------------------- handshake
+
+func _on_connected() -> void:
+	_hello.rpc_id(1, Version.BUILD, my_character)
+
+
+@rpc("any_peer", "reliable")
+func _hello(build: String, character: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if build != Version.BUILD:
+		_reject.rpc_id(id, "Your copy of BulletMan doesn't match the host's (yours: %s, host's: %s). " % [build, Version.BUILD]
+			+ "Everyone needs the same, latest version.")
+		_kick_later(id)
+		return
+	accepted[id] = true
+	ready_ids[id] = false
+	Net.characters[id] = character.substr(0, 24)
+	_broadcast()
+	welcomed.emit(id)
+
+
+func _kick_later(id: int) -> void:
+	await get_tree().create_timer(0.5).timeout
+	if multiplayer.multiplayer_peer and multiplayer.is_server():
+		multiplayer.multiplayer_peer.disconnect_peer(id)
+
+
+@rpc("authority", "reliable")
+func _reject(reason: String) -> void:
+	rejected.emit(reason)
+
+
+@rpc("any_peer", "reliable")
+func _set_ready(on: bool) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if multiplayer.is_server() and accepted.has(id):
+		ready_ids[id] = on
+		_broadcast()
+
+
+@rpc("any_peer", "reliable")
+func _set_character(c: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if multiplayer.is_server() and accepted.has(id):
+		Net.characters[id] = c.substr(0, 24)
+		_broadcast()
+
+
+func _on_peer_left(id: int) -> void:
+	accepted.erase(id)
+	ready_ids.erase(id)
+	pings.erase(id)
+	Net.characters.erase(id)
+	if is_host():
+		_broadcast.call_deferred()  # not while ENet is still dropping the peer
+	changed.emit()
+
+
+# ---------------------------------------------------------------- sync
+
+func _broadcast() -> void:
+	if is_host():
+		_sync.rpc(phase, ready_ids, Net.characters, pings)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync(p: String, r: Dictionary, c: Dictionary, pg: Dictionary) -> void:
+	phase = p
+	ready_ids = r
+	Net.characters = c
+	pings = pg
+	changed.emit()
+
+
+@rpc("authority", "call_local", "unreliable_ordered")
+func _sync_pings(pg: Dictionary) -> void:
+	pings = pg
+	changed.emit()
+
+
+func _process(delta: float) -> void:
+	if not is_host():
+		return
+	_ping_t -= delta
+	if _ping_t > 0.0:
+		return
+	_ping_t = PING_EVERY
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet == null:
+		return
+	pings[1] = 0
+	for id in accepted.keys():
+		if id == 1:
+			continue
+		var pp := enet.get_peer(id)
+		if pp:
+			pings[id] = int(pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+	_sync_pings.rpc(pings)
+
+
+# ---------------------------------------------------------------- addresses
+
+## This computer's Tailscale addresses (100.64.0.0 to 100.127.255.255).
+static func tailscale_addresses() -> Array:
+	var out: Array = []
+	for a in IP.get_local_addresses():
+		var parts := String(a).split(".")
+		if parts.size() == 4 and parts[0] == "100" and int(parts[1]) >= 64 and int(parts[1]) <= 127:
+			out.append(a)
+	return out
+
+
+## Home network addresses (for friends on the same Wi-Fi).
+static func lan_addresses() -> Array:
+	var out: Array = []
+	for a in IP.get_local_addresses():
+		var s := String(a)
+		if s.begins_with("192.168.") or s.begins_with("10."):
+			out.append(s)
+		elif s.begins_with("172."):
+			var second := int(s.split(".")[1])
+			if second >= 16 and second <= 31:
+				out.append(s)
+	return out
