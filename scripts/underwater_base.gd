@@ -91,6 +91,7 @@ func _ready() -> void:
 	_ring_tunnels()
 	_pickups()
 	_spawns()
+	bus_stop(Vector3(-20, 0, -20), 45, "Please hold your breath :)")  # Hitari-san's Route 9
 	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
 		_ask_state.rpc_id(1)
 

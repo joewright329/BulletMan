@@ -22,6 +22,7 @@ func _ready() -> void:
 	var out := "/tmp/shots"
 	var mood := "midday"
 	var launch := false
+	var bus := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -29,6 +30,8 @@ func _ready() -> void:
 			mood = a.substr(7)
 		elif a == "--launchers":   # close-ups of the map's jump pads and teleporters
 			launch = true
+		elif a == "--bus":   # the Route 9 bus stop, close and from a distance
+			bus = true
 	DirAccess.make_dir_recursive_absolute(out)
 	var map: Node3D = Maps.build(Maps.chosen())
 	var views: Array = map.get("look_views") if map.get("look_views") != null else VIEWS
@@ -46,6 +49,15 @@ func _ready() -> void:
 			views.append([jp[0] + d.normalized() * 3.0 + side * 2.5 + Vector3(0, 2.2, 0), jp[0].lerp(jp[1], 0.25) + Vector3(0, 0.3, 0)])
 		for t in teles:
 			views.append([t[0] + Vector3(3.2, 2.2, 3.2), t[0] + Vector3(0, 0.8, 0)])
+		map.set("phases", [])
+	if bus:
+		var at: Array = map.get("bus_stop_at") if map.get("bus_stop_at") != null else []
+		if at.is_empty():   # the desert keeps its own (scripts/art/desert_life.gd)
+			at = [Vector3(-37.2, 0, -8), 0.0]
+		var front := Vector3(1, 0, 0).rotated(Vector3.UP, deg_to_rad(at[1]))
+		var back := Vector3(0, 0, 1).rotated(Vector3.UP, deg_to_rad(at[1]))   # the bench side
+		views = [[at[0] + front * 2.2 - back * 0.4 + Vector3(0, 1.75, 0), at[0] + back * 0.3 + Vector3(0, 1.6, 0)],
+			[at[0] + front * 6.5 - back * 2.5 + Vector3(0, 2.4, 0), at[0] + back * 0.8 + Vector3(0, 1.2, 0)]]
 		map.set("phases", [])
 	var cam := Camera3D.new()
 	cam.fov = 80
@@ -68,7 +80,7 @@ func _ready() -> void:
 			for f in 8:
 				await get_tree().process_frame
 			get_viewport().get_texture().get_image().save_png("%s/%s_%s_%d.png" % [out, Maps.chosen(), sh[0], i])
-	if map.has_method("debug_flood"):
+	if map.has_method("debug_flood") and not bus:
 		map.debug_flood()
 		for i in [0, 4]:
 			cam.look_at_from_position(views[i][0], views[i][1])

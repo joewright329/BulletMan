@@ -32,6 +32,7 @@ const BOT_ROUTES := {
 	"dynamite store": [Vector3(0, 0, 12), Vector3(0, 0, 22)],
 	"lift": [Vector3(12, 0, 0), Vector3(22, 0, 0)],
 	"sump": [Vector3(-12, 0, 0), Vector3(-22, 0, 0)],
+	"old workings": [Vector3(0, 0, -21), Vector3(11, 0, -21), Vector3(21, 0, -21), Vector3(21, 0, -10), Vector3(21, 0, 0)],
 }
 
 var look_views := [
@@ -41,6 +42,8 @@ var look_views := [
 	[Vector3(0, 1.7, -14), Vector3(0, 1.5, -24)],          # into the crystal cave
 	[Vector3(0, GY + 1.7, 0), Vector3(15, GY, 0)],         # from the tower along a bridge
 	[Vector3(-11, 1.7, -14.2), Vector3(-15, 1, -15)],         # tunnel (the cart shows when it runs)
+	[Vector3(6.5, 1.7, -20.5), Vector3(21, 1.0, -21.5)],      # old workings from the crystal cave
+	[Vector3(21, 1.7, -7), Vector3(21.5, 1.0, -21)],          # old workings from the lift
 ]
 
 var rock: Material
@@ -66,10 +69,12 @@ func _ready() -> void:
 	_shell()
 	_tower()
 	_chambers()
+	_old_workings()
 	_rails()
 	_cart()
 	_pickups()
 	_spawns()
+	bus_stop(Vector3(-22, 0, 4), 0, "Stand well back from the rails :)")  # Hitari-san's Route 9
 	phases = [["quiet", 16.0], ["bell", 3.0], ["run", 16.0]]
 	start_phases()
 
@@ -176,8 +181,11 @@ func _chambers() -> void:
 		var h := holder(d[0], d[1], d[2])
 		var depth := E - R
 		wall(h, Vector3(-5, 0, -depth), Vector3(5, 0, -depth), 4.0, 0.6, rock)
-		wall(h, Vector3(-5, 0, 0), Vector3(-5, 0, -depth), 4.0, 0.6, rock)
-		wall(h, Vector3(5, 0, 0), Vector3(5, 0, -depth), 4.0, 0.6, rock)
+		# the Crystal cave's east wall and the Lift's north wall open into the old workings
+		var dw := 2.6 if d[0] == "Lift" else 0.0
+		var de := 2.6 if d[0] == "Crystal" else 0.0
+		wall(h, Vector3(-5, 0, 0), Vector3(-5, 0, -depth), 4.0, 0.6, rock, dw, 3.0)
+		wall(h, Vector3(5, 0, 0), Vector3(5, 0, -depth), 4.0, 0.6, rock, de, 3.0)
 		box(h, Vector3(0, 4.25, -depth / 2.0), Vector3(10.6, 0.5, depth), rock)
 		match d[0]:
 			"Crystal":
@@ -214,6 +222,64 @@ func _chambers() -> void:
 				box(h, Vector3(-2.5, 0.5, -5), Vector3(1.6, 1.0, 1.2), iron)  # a sunken pump
 				box(h, Vector3(3, 0.4, -2.5), Vector3(1.2, 0.8, 1.2), rock)
 				_lantern(h, Vector3(0, 3.4, -4), 1.0, 8.0)
+
+
+## Old workings (added for 6 players): a long-abandoned L-shaped tunnel behind
+## the north-east corner, from the crystal cave round to the lift, with a pump
+## room at the bend. A second way between two chambers that skips the rail
+## loop, so it's safe from the cart but easy to get trapped in.
+func _old_workings() -> void:
+	var h := 4.0
+	var t := 0.6
+	# west leg (z -23..-19), pump room (x 17.5..25, z -25..-17.5), south leg (x 19..23)
+	wall(self, Vector3(5, 0, -23), Vector3(17.5, 0, -23), h, t, rock)
+	wall(self, Vector3(5, 0, -19), Vector3(17.5, 0, -19), h, t, rock)
+	wall(self, Vector3(17.5, 0, -25), Vector3(25, 0, -25), h, t, rock)
+	wall(self, Vector3(25, 0, -25), Vector3(25, 0, -5), h, t, rock)
+	wall(self, Vector3(17.5, 0, -25), Vector3(17.5, 0, -23), h, t, rock)
+	wall(self, Vector3(17.5, 0, -19), Vector3(17.5, 0, -17.5), h, t, rock)
+	wall(self, Vector3(17.5, 0, -17.5), Vector3(19, 0, -17.5), h, t, rock)
+	wall(self, Vector3(19, 0, -17.5), Vector3(19, 0, -5), h, t, rock)
+	wall(self, Vector3(23, 0, -17.5), Vector3(23, 0, -5), h, t, rock)
+	box(self, Vector3(11.25, h + 0.25, -21), Vector3(12.5, 0.5, 4.6), rock)
+	box(self, Vector3(21.25, h + 0.25, -21.25), Vector3(8.1, 0.5, 8.1), rock)
+	box(self, Vector3(21, h + 0.25, -11.25), Vector3(4.6, 0.5, 12.5), rock)
+	# sagging timber props and old rails (looks only)
+	for x in [8.0, 12.0, 16.0]:
+		for z in [-22.6, -19.4]:
+			box(self, Vector3(x, h / 2.0, z), Vector3(0.3, h, 0.3), timber, false)
+		var beam := box(self, Vector3(x, h - 0.2, -21), Vector3(0.3, 0.3, 4.0), timber, false)
+		beam.rotation.x = 0.08
+	for z in [-14.0, -9.0]:
+		for x in [19.4, 22.6]:
+			box(self, Vector3(x, h / 2.0, z), Vector3(0.3, h, 0.3), timber, false)
+		box(self, Vector3(21, h - 0.2, z), Vector3(4.0, 0.3, 0.3), timber, false)
+	for o in [-0.6, 0.6]:
+		box(self, Vector3(11.25, 0.05, -21 + o), Vector3(12.0, 0.1, 0.08), iron, false)
+		box(self, Vector3(21 + o, 0.05, -11.5), Vector3(0.08, 0.1, 11.5), iron, false)
+	# rubble and a tipped-over cart (low cover, leaves a clear lane)
+	box(self, Vector3(10.0, 0.45, -22.2), Vector3(2.0, 0.9, 1.2), rock)
+	box(self, Vector3(14.5, 0.4, -19.8), Vector3(1.6, 0.8, 1.0), rock)
+	var tipped := box(self, Vector3(22.0, 0.6, -13.0), Vector3(1.4, 1.1, 2.2), iron)
+	tipped.rotation.z = 0.5
+	box(self, Vector3(20.0, 0.35, -8.5), Vector3(1.2, 0.7, 1.2), plank)
+	# the pump room: a big rusting pump and its pipes, and a puddle that never dries
+	box(self, Vector3(23.4, 1.1, -23.4), Vector3(2.4, 2.2, 2.4), iron)
+	var pipe := CSGCylinder3D.new()
+	pipe.radius = 0.25
+	pipe.height = 6.0
+	pipe.position = Vector3(23.4, 2.5, -20.0)
+	pipe.rotation.x = PI / 2.0
+	pipe.material = iron
+	add_child(pipe)
+	box(self, Vector3(19.2, 0.5, -23.6), Vector3(1.2, 1.0, 1.0), plank)
+	var puddle := StandardMaterial3D.new()
+	puddle.albedo_color = Color(0.12, 0.2, 0.18, 0.8)
+	puddle.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	puddle.roughness = 0.05
+	box(self, Vector3(21.0, 0.02, -20.5), Vector3(3.0, 0.03, 2.4), puddle, false)
+	for p in [Vector3(11.25, 3.3, -21), Vector3(21.25, 3.3, -21.25), Vector3(21, 3.3, -11)]:
+		_lantern(self, p, 0.9, 8.0)
 
 
 # ---------------------------------------------------------------- runaway cart twist
@@ -329,6 +395,7 @@ func _pickups() -> void:
 		["Lift", "heavy", "close", Vector3(R + 4, 0, 0)],
 		["Sump", "standard", "close", Vector3(-R - 5, 0, 2)],
 		["Cavern", "standard", "any", Vector3(-9, 0, 0)],
+		["OldWorkings", "heavy", "close", Vector3(21.0, 0, -21.0)],   # pump room
 	], [
 		["Overshield", "any", Vector3(15, GY, 12)],
 		["Camo", "camo", Vector3(-R - 6, 0, -3)],
@@ -343,5 +410,7 @@ func _spawns() -> void:
 			Vector3(-9, 0.2, -9), Vector3(9, 0.2, 9), Vector3(-15, GY + 0.2, 0), Vector3(15, GY + 0.2, 0)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)
+	for wing in [Vector3(11.0, 0.2, -21.0), Vector3(21.0, 0.2, -11.0)]:   # old workings
+		spawn(wing)
 	for extra in [Vector3(-8.0, 0.2, 8.5), Vector3(10.0, 0.2, -8.0), Vector3(1.0, 0.2, -11.0), Vector3(1.0, 0.2, 11.5)]:
 		spawn(extra)

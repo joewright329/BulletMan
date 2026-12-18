@@ -102,6 +102,17 @@ func holder(name_: String, pos: Vector3, yaw_deg := 0.0) -> Node3D:
 	return h
 
 
+## Hitari-san's Route 9 bus stop (scripts/art/bus_stop.gd), one per map.
+## bus_stop_at keeps [position, yaw] for tools/look_test.tscn -- --bus.
+var bus_stop_at: Array = []
+
+func bus_stop(pos: Vector3, yaw_deg: float, note: String) -> Node3D:
+	var s: Node3D = preload("res://scripts/art/bus_stop.gd").make(pos, yaw_deg, note)
+	add_child(s)
+	bus_stop_at = [pos, yaw_deg]
+	return s
+
+
 func spawn(pos: Vector3) -> void:
 	var m := Marker3D.new()
 	m.position = pos

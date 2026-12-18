@@ -67,6 +67,7 @@ func _ready() -> void:
 		_links(holder("Links", Vector3.ZERO, yaw))
 	_pickups()
 	_spawns()
+	bus_stop(Vector3(36, 0, -8), 180, "Times shown in Earth days :)")  # Hitari-san's Route 9
 	phases = [["day", 55.0], ["dusk", 4.0], ["eclipse", 20.0], ["dawn", 4.0]]
 	start_phases()
 
