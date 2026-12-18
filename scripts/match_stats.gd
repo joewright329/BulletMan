@@ -164,7 +164,8 @@ func _award(id: int, medal: String) -> void:
 	if not medal_counts.has(id):
 		medal_counts[id] = {}
 	medal_counts[id][medal] = int(medal_counts[id].get(medal, 0)) + 1
-	_medal.rpc_id(id, medal)
+	if id > 0:  # bots that fill slots (negative ids) run on the host, no screen
+		_medal.rpc_id(id, medal)
 	if Net.bot:
 		print("medal: %s -> %s" % [Net.name_of(id), medal])
 

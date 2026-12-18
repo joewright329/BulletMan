@@ -57,7 +57,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	visible = post_match or (Input.is_action_pressed("scoreboard") and not Net.bot)
+	visible = Input.is_action_pressed("scoreboard") and not Net.bot  # post-match: hud_postmatch.gd
 
 
 func _rebuild() -> void:
@@ -68,10 +68,17 @@ func _rebuild() -> void:
 	for col in COLUMNS:
 		_grid.add_child(_cell(col[0], 16, Color(0.7, 0.65, 0.6)))
 	var ids := Net.player_names.keys()
-	ids.sort_custom(func(a, b) -> bool: return int(Net.kills.get(a, 0)) > int(Net.kills.get(b, 0)))
+	ids.sort_custom(func(a, b) -> bool:
+		if Net.team_of(a) != Net.team_of(b):
+			return Net.team_of(a) < Net.team_of(b)
+		return int(Net.kills.get(a, 0)) > int(Net.kills.get(b, 0)))
+	if Net.is_team_mode():
+		_title.text += "   Red %d : %d Blue" % [int(Net.team_scores[0]), int(Net.team_scores[1])]
 	for id in ids:
 		var me: bool = id == multiplayer.get_unique_id()
 		var col := Color(1, 0.9, 0.6) if me else Color.WHITE
+		if Net.team_of(id) >= 0:
+			col = Net.team_color(id).lerp(Color.WHITE, 0.45 if me else 0.2)
 		_grid.add_child(_cell(Net.name_of(id), 18, col))
 		for c in COLUMNS:
 			_grid.add_child(_cell(_value(id, c[0], c[1]), 18, col))

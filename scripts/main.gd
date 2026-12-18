@@ -1,13 +1,25 @@
 extends Node
-## Menu (host or join) and the running match: map, players and spawning.
+## Menu, lobby and the running match: map, players and spawning.
+##
+## Hosting opens the lobby (scripts/lobby.gd): friends join, ready up, and the
+## host starts. Everyone then builds the map and the host spawns them. After a
+## match everyone returns to the lobby (or plays again, per settings.after_match).
+## The world node (players + spawner) lives from hosting/joining until leaving;
+## only the map and the players are swapped between matches.
 ##
 ## Command line (after "--"): --name=Joe  --host  --join=100.64.0.1
 ## Playtest bots: add --bot (a bot plays for you) and --bot-time=60 (seconds, then
-## it prints a report and quits). See README.
+## it prints a report and quits). A bot host starts the match from the lobby after
+## --lobby-wait=N seconds (default 0). See README.
 
 const PlayerScript := preload("res://scripts/player.gd")
 const Maps := preload("res://scripts/maps.gd")
 const MenuScript := preload("res://scripts/ui/menu.gd")
+const LobbyScript := preload("res://scripts/lobby.gd")
+const CtfScript := preload("res://scripts/ctf.gd")
+const LaunchersScript := preload("res://scripts/launchers.gd")
+const PREFS := "user://prefs.cfg"
+const JOIN_TIMEOUT := 12.0
 
 var menu: Control
 var name_edit: LineEdit
@@ -19,14 +31,32 @@ var spawner: MultiplayerSpawner
 var buttons: Array[Button] = []
 var bot_time := 0.0
 var map_id: String = Maps.DEFAULT  # the host picks it; joiners are told by the host
+var lobby: Node
+var lobby_wait := 0.0  # bot host: seconds in the lobby before starting
+var _join_gen := 0     # stops an old join timeout firing on a newer attempt
+var _match_no := 0     # host: counts matches started from the lobby
 
 
 func _ready() -> void:
+	lobby = LobbyScript.new()
+	lobby.name = "Lobby"
+	add_child(lobby)
 	_build_menu()
-	multiplayer.peer_connected.connect(_on_peer_connected)
+	_load_prefs()
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
-	multiplayer.connection_failed.connect(func() -> void: leave_match("Could not connect. Check the address and that the host is running."))
-	multiplayer.server_disconnected.connect(func() -> void: leave_match("The host ended the match."))
+	multiplayer.connection_failed.connect(func() -> void: leave_match(_cant_connect_text()))
+	multiplayer.server_disconnected.connect(func() -> void: leave_match("The host left, so the game ended."))
+	lobby.welcomed.connect(_on_welcomed)
+	lobby.rejected.connect(func(reason: String) -> void: leave_match(reason))
+	lobby.changed.connect(_on_lobby_changed)
+	lobby.changed.connect(menu.lobby_screen.refresh)
+	Net.match_over.connect(_on_match_over)
+	if not Net.settings.has("map"):
+		Net.settings["map"] = Maps.chosen()
+	if not Net.settings.has("after_match"):
+		Net.settings["after_match"] = "lobby"
+	if not Net.settings.has("bot_fill"):
+		Net.settings["bot_fill"] = false
 	_handle_cmdline()
 
 
@@ -42,15 +72,26 @@ func _handle_cmdline() -> void:
 			return
 		elif a.begins_with("--loadout="):  # testing: spawn with a random (or given) weapon
 			Net.test_loadout = a.substr(10)
+		elif a.begins_with("--map="):
+			Net.settings["map"] = a.substr(6)
+		elif a.begins_with("--lobby-wait="):
+			lobby_wait = float(a.substr(13))
 		elif a.begins_with("--bot-time="):
 			bot_time = float(a.substr(11))
 		# Custom game (host): --kills=10 --time=5 --respawn=2 --mods=one_hit,big_head
 		# --map-pack=snipers --start-pack=marksman --player-packs --no-powerups --no-grenades
 		# Your own start pack when players pick: --pack=brawler
+		elif a == "--bot-fill":  # bots fill the empty slots (run here, on the host)
+			Net.settings["bot_fill"] = true
+		elif a.begins_with("--mode="):  # deathmatch, team_deathmatch, ctf
+			Net.settings["mode"] = a.substr(7)
+		elif a.begins_with("--captures="):
+			Net.settings["captures_to_win"] = int(a.substr(11))
 		elif a.begins_with("--kills="):
 			Net.settings["kills_to_win"] = int(a.substr(8))
 		elif a.begins_with("--time="):
-			Net.settings["time_limit"] = int(a.substr(7))
+			var tl := a.substr(7)
+			Net.settings["time_limit"] = float(tl) if "." in tl else int(tl)  # 0.5 = 30 s, for tests
 		elif a.begins_with("--respawn="):
 			Net.settings["respawn_time"] = float(a.substr(10))
 		elif a.begins_with("--mods="):
@@ -82,18 +123,21 @@ func _handle_cmdline() -> void:
 
 func _on_host() -> void:
 	Net.local_name = _player_name()
-	menu.show_loading("BUILDING THE ARENA…", 0.3)
-	await get_tree().process_frame  # let the loading screen draw before the map builds
-	await get_tree().process_frame
+	_save_prefs()
 	var err := Net.host()
 	if err != OK:
-		menu.show_title("Could not host (error %d). Is another copy already hosting?" % err)
+		menu.show_title("Couldn't host (error %d). Is another copy of BulletMan already hosting on this computer?" % err)
 		return
-	map_id = menu.picked_map()
-	_start_world()
-	menu.set_loading_progress(1.0)
-	spawner.spawn({"id": 1, "pos": pick_spawn_point()})
+	Net.apply_settings({})  # map pack etc. for this session
+	lobby.my_character = menu.picked_character()
+	lobby.host_opened()
+	_start_world(false)
+	menu.show_lobby()
 	print("Hosting on port %d" % Net.PORT)
+	if Net.bot:  # playtest bot host: wait for joiners, then start
+		await get_tree().create_timer(lobby_wait).timeout
+		if world and lobby.phase == "lobby":
+			start_match()
 
 
 func _on_join() -> void:
@@ -101,9 +145,16 @@ func _on_join() -> void:
 	var addr := addr_edit.text.strip_edges()
 	if addr.is_empty():
 		addr = "127.0.0.1"
-	var err := Net.join(addr)
+	_save_prefs()
+	lobby.reset()
+	lobby.my_character = menu.picked_character()
+	var port := Net.PORT
+	if addr.count(":") == 1:  # "100.1.2.3:24681" picks another port
+		port = int(addr.get_slice(":", 1))
+		addr = addr.get_slice(":", 0)
+	var err := Net.join(addr, port)
 	if err != OK:
-		menu.show_title("Could not start connecting (error %d)." % err)
+		menu.show_title("Couldn't start connecting (error %d). Check the address." % err)
 		return
 	menu.show_loading("CONNECTING TO %s…" % addr, 0.4)
 	# Build the empty world now so the host's players can arrive; the map itself is
@@ -111,13 +162,122 @@ func _on_join() -> void:
 	_start_world(false)
 	_set_buttons(false)
 	print("Joining %s" % addr)
+	_join_gen += 1
+	var gen := _join_gen
+	await get_tree().create_timer(JOIN_TIMEOUT).timeout
+	if gen == _join_gen and world and multiplayer.multiplayer_peer \
+			and multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		leave_match(_cant_connect_text())
 
 
-func _on_peer_connected(id: int) -> void:
+func _cant_connect_text() -> String:
+	return ("Couldn't reach %s. Check that: Tailscale is on (on both computers), the address is right, " % addr_edit.text.strip_edges()
+		+ "and the host has clicked Host a match.")
+
+
+## Host: a joiner passed the version check. Mid-match, they drop straight in.
+func _on_welcomed(id: int) -> void:
+	if world and lobby.phase == "match":
+		_load_map.rpc_id(id, map_id)
+	print("Peer %d joined" % id)
+
+
+## Lobby state changed. A joiner moves to the lobby screen once the host says so.
+func _on_lobby_changed() -> void:
+	if multiplayer.is_server() or world == null:
+		return
+	if lobby.phase == "lobby" and not world.has_node("Map") and not menu.is_showing("lobby") and not menu.is_showing("chars"):
+		_set_buttons(true)
+		menu.show_lobby()
+
+
+## Host: start the match from the lobby. Everyone builds the arena, then spawns.
+func start_match() -> void:
+	if not multiplayer.is_server() or world == null or lobby.phase == "match":
+		return
+	map_id = str(Net.settings.get("map", Maps.DEFAULT))
+	if not Maps.MAPS.has(map_id):
+		map_id = Maps.DEFAULT
+	_save_prefs()
+	_match_no += 1
+	lobby.host_set_phase("match")
+	for id in lobby.accepted.keys():
+		if id != 1:
+			_load_map.rpc_id(id, map_id)
+	menu.set_loading_map(map_id)
+	menu.show_loading("BUILDING THE ARENA…", 0.3)
+	await get_tree().process_frame  # let the loading screen draw before the map builds
+	await get_tree().process_frame
+	if world == null:
+		return
+	Net.begin_match()
+	_add_map()
+	menu.set_loading_progress(1.0)
+	spawner.spawn({"id": 1, "pos": pick_spawn_point(1)})
+	spawn_ai_players(Net.server_fill_bots())
+	print("Match %d started on %s" % [_match_no, map_id])
+
+
+## Host: end the match (or the post-match screen) and take everyone to the lobby.
+func back_to_lobby() -> void:
 	if not multiplayer.is_server() or world == null:
 		return
-	_load_map.rpc_id(id, map_id)  # the joiner builds this map, then calls _map_ready
-	print("Peer %d joined" % id)
+	for id in Net.ai_ids():
+		remove_ai_player(Net.server_remove_bot(id))
+	Net.end_match_to_lobby()
+	lobby.host_set_phase("lobby")
+	_to_lobby.rpc()
+	# Each player is removed once its owner has stopped sending updates for it
+	# (_left_match), so no late update arrives for a player that's gone.
+	await get_tree().create_timer(2.0).timeout
+	if players and lobby.phase == "lobby":
+		for p in players.get_children():
+			p.queue_free()
+	print("Back to the lobby")
+	if Net.bot:  # playtest bot host: go again
+		await get_tree().create_timer(maxf(lobby_wait, 2.0)).timeout
+		start_match()
+
+
+@rpc("authority", "call_local", "reliable")
+func _to_lobby() -> void:
+	if world == null:
+		return
+	for p in players.get_children():
+		if p.is_multiplayer_authority() and p.has_node("Sync"):
+			(p.get_node("Sync") as MultiplayerSynchronizer).public_visibility = false
+	if multiplayer.is_server():
+		_left_match.call_deferred(1)
+	else:
+		_left_match.rpc_id(1)
+	for c in world.get_children():
+		if c != players and c != spawner:
+			world.remove_child(c)
+			c.queue_free()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_set_buttons(true)
+	menu.show()
+	menu.show_lobby()
+
+
+## Host: this player has stopped sending updates, so remove them (the spawner tells everyone).
+@rpc("any_peer", "call_remote", "reliable")
+func _left_match(id: int = 0) -> void:
+	if not multiplayer.is_server() or players == null or lobby.phase != "lobby":
+		return
+	var who := id if id != 0 else multiplayer.get_remote_sender_id()
+	var p := players.get_node_or_null(str(who))
+	if p:
+		p.queue_free()
+
+
+func _on_match_over(_winner: String) -> void:
+	if not multiplayer.is_server() or str(Net.settings.get("after_match", "lobby")) == "again":
+		return
+	var n := _match_no
+	await get_tree().create_timer(Net.RESTART_DELAY - 1.0).timeout  # before Net's own restart
+	if world and n == _match_no and lobby.phase == "match" and not Net.match_running:
+		back_to_lobby()
 
 
 ## Joiner: the host tells us its map. Build it, then tell the host we are ready.
@@ -125,6 +285,7 @@ func _on_peer_connected(id: int) -> void:
 func _load_map(id: String) -> void:
 	if world == null or world.has_node("Map"):
 		return
+	_join_gen += 1  # connected: no join timeout
 	map_id = id if Maps.MAPS.has(id) else Maps.DEFAULT
 	menu.set_loading_map(map_id)
 	menu.show_loading("BUILDING THE ARENA…", 0.7)
@@ -144,7 +305,7 @@ func _map_ready() -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if players.has_node(str(id)):
 		return
-	spawner.spawn({"id": id, "pos": pick_spawn_point()})
+	spawner.spawn({"id": id, "pos": pick_spawn_point(id)})
 	for p in get_tree().get_nodes_in_group("pickups"):
 		p.server_send_state_to(id)
 	for p in get_tree().get_nodes_in_group("powerups"):
@@ -185,7 +346,34 @@ func _add_map() -> void:
 	map.name = "Map"
 	world.add_child(map)
 	world.move_child(map, 0)
-	Net.match_started.emit("deathmatch")
+	var pads = map.get("JUMP_PADS")
+	var teles = map.get("TELEPORTERS")
+	if pads is Array or teles is Array:
+		var l := LaunchersScript.new()
+		l.name = "Launchers"
+		map.add_child(l)
+		l.setup(pads if pads is Array else [], teles if teles is Array else [])
+	if Net.mode() == "ctf":
+		var ctf := CtfScript.new()
+		ctf.name = "CTF"
+		map.add_child(ctf)
+	Net.match_started.emit(Net.mode())
+
+
+## Host: bring in bots that fill empty slots (they run here, on the host).
+func spawn_ai_players(ids: Array) -> void:
+	if spawner == null or players == null:
+		return
+	for id in ids:
+		if players.get_node_or_null(str(id)) == null:
+			spawner.spawn({"id": id, "pos": pick_spawn_point(id)})
+
+
+func remove_ai_player(id: int) -> void:
+	if players and id < 0:
+		var p := players.get_node_or_null(str(id))
+		if p:
+			p.queue_free()
 
 
 func _spawn_player(data: Variant) -> Node:
@@ -198,10 +386,46 @@ func _spawn_player(data: Variant) -> Node:
 
 
 ## Spawn point farthest from living players, picked at random among the best few.
-func pick_spawn_point() -> Vector3:
-	var points := get_tree().get_nodes_in_group("spawn_points")
+## The two team "home" spots: the pair of spawn points farthest apart
+## (Red at the first, Blue at the second). Capture the Flag puts the bases here.
+func team_sides(points: Array = []) -> Array:
+	var map: Node = world.get_node_or_null("Map") if world else null
+	var fixed = map.get("FLAG_BASES") if map else null
+	if fixed is Array and fixed.size() == 2:
+		return fixed
+	if points.is_empty():
+		points = get_tree().get_nodes_in_group("spawn_points")
+	if points.size() < 2:
+		return [Vector3(-10, 0, 0), Vector3(10, 0, 0)]
+	var best := [Vector3.ZERO, Vector3.ZERO]
+	var best_d := -1.0
+	for a in points:
+		for b in points:
+			var d: float = Vector2(a.global_position.x - b.global_position.x, a.global_position.z - b.global_position.z).length()
+			if d > best_d + 0.01:
+				best_d = d
+				best = [a.global_position, b.global_position]
+	# Same answer on every peer: order the pair by x, then z.
+	if best[0].x > best[1].x + 0.01 or (absf(best[0].x - best[1].x) <= 0.01 and best[0].z > best[1].z):
+		best = [best[1], best[0]]
+	return best
+
+
+func pick_spawn_point(id: int = 0) -> Vector3:
+	var points: Array = get_tree().get_nodes_in_group("spawn_points")
 	if points.is_empty():
 		return Vector3(0, 2, 0)
+	# Team modes: spawn on your own team's half of the map.
+	var team := Net.team_of(id)
+	if team >= 0 and points.size() >= 4:
+		var sides := team_sides(points)
+		var mine: Array = []
+		for pt in points:
+			var p3: Vector3 = pt.global_position
+			if (p3.distance_to(sides[team]) < p3.distance_to(sides[1 - team])):
+				mine.append(pt)
+		if not mine.is_empty():
+			points = mine
 	var scored: Array = []
 	for pt in points:
 		var nearest := 1e9
@@ -214,7 +438,10 @@ func pick_spawn_point() -> Vector3:
 
 
 func leave_match(message: String) -> void:
+	print("Back to the title: ", message)
+	_join_gen += 1
 	Net.leave()
+	lobby.reset()
 	if world:
 		world.queue_free()
 		world = null
@@ -262,3 +489,41 @@ func _build_menu() -> void:
 	buttons = menu.buttons
 	menu.host_pressed.connect(_on_host)
 	menu.join_pressed.connect(_on_join)
+	menu.start_pressed.connect(start_match)
+	menu.leave_pressed.connect(func() -> void:
+		leave_match("You closed the lobby." if multiplayer.is_server() else "You left the lobby."))
+	menu.fighter_changed.connect(func(c: String) -> void: lobby.set_character(c))
+
+
+# ---------------------------------------------------------------- saved choices
+
+## Remembers your name, the last address you joined and the host's last settings.
+func _load_prefs() -> void:
+	if "--bot" in OS.get_cmdline_user_args():
+		return  # playtest bots always start from the defaults
+	var cfg := ConfigFile.new()
+	if cfg.load(PREFS) != OK:
+		return
+	name_edit.text = str(cfg.get_value("player", "name", ""))
+	addr_edit.text = str(cfg.get_value("player", "address", ""))
+	var saved = cfg.get_value("host", "settings", {})
+	if saved is Dictionary:
+		for k in saved.keys():
+			if Net.settings.has(k) or k in ["map", "after_match", "bot_fill"]:
+				Net.settings[k] = saved[k]
+	var ch := str(cfg.get_value("player", "character", ""))
+	if ch != "":
+		menu.select_character(ch)
+
+
+func _save_prefs() -> void:
+	if Net.bot:
+		return
+	var cfg := ConfigFile.new()
+	cfg.load(PREFS)
+	cfg.set_value("player", "name", name_edit.text.strip_edges())
+	cfg.set_value("player", "address", addr_edit.text.strip_edges())
+	cfg.set_value("player", "character", menu.picked_character())
+	if multiplayer.multiplayer_peer and multiplayer.is_server() and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		cfg.set_value("host", "settings", Net.settings)
+	cfg.save(PREFS)

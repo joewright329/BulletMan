@@ -25,9 +25,10 @@ signal weapon_picked(peer_id: int, weapon_id: String)
 signal powerup_picked(peer_id: int, kind: String)
 signal match_started(mode: String)
 signal settings_changed
+signal pinged(position: Vector3, peer_id: int)   # a marker appeared (yours or a teammate's)
 
 const PORT := 24680
-const MAX_PLAYERS := 4
+const MAX_PLAYERS := 6  # the free Tailscale plan allows 6 people
 const KILLS_TO_WIN := 15  # default only: use kills_to_win()
 const RESTART_DELAY := 15.0  # long enough to read the post-match stats
 ## Kill feed wording when nobody else gets the kill, by cause "w" (map hazards use these).
@@ -39,9 +40,20 @@ const Packs := preload("res://scripts/packs.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 ## Custom game settings. The host sets these (menu or command line) before hosting;
 ## everyone gets a copy when they join. Read them with Net.settings["..."].
+## Game modes. Kill and time limits apply to all of them; teams are Red and Blue.
+const MODES := {
+	"deathmatch": {"label": "Free for All"},
+	"team_deathmatch": {"label": "Team Deathmatch"},
+	"ctf": {"label": "Capture the Flag"},
+}
+const TEAM_NAMES := ["Red", "Blue"]
+const BOT_NAMES := ["Bot Biscuit", "Bot Noodle", "Bot Pickles", "Bot Waffles", "Bot Gravy", "Bot Muffin"]
+const CHAR_IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken"]
+const TEAM_COLORS := [Color(0.95, 0.25, 0.2), Color(0.25, 0.5, 1.0)]
 const DEFAULT_SETTINGS := {
 	"mode": "deathmatch",
-	"kills_to_win": 15,       # 0 = no kill limit
+	"kills_to_win": 15,       # 0 = no kill limit (a team's total in Team Deathmatch)
+	"captures_to_win": 3,     # Capture the Flag
 	"time_limit": 0,          # minutes, 0 = none (most kills when time runs out wins)
 	"respawn_time": 3.0,      # seconds
 	"powerups": true,         # Overshield, Camo, Speed, Damage on the map
@@ -68,6 +80,9 @@ var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 var player_packs: Dictionary = {}  # peer id -> start pack id (when settings.player_packs)
 var my_pack := "classic"           # the start pack this player picked
 var time_left := 0.0               # seconds left in a timed match (every peer counts down)
+var teams: Dictionary = {}         # peer id -> 0 (Red) or 1 (Blue), in team modes
+var team_scores: Array = [0, 0]    # team kills (Team Deathmatch) or captures (CTF)
+var characters: Dictionary = {}    # peer id -> character id (the lobby fills this)
 
 
 func _ready() -> void:
@@ -90,8 +105,7 @@ func host(port: int = PORT) -> Error:
 	_register(1, local_name)
 	player_packs[1] = my_pack
 	_apply_map_pack()
-	_start_clock()
-	return OK
+	return OK  # the clock starts with begin_match(), when the host starts from the lobby
 
 
 func join(address: String, port: int = PORT) -> Error:
@@ -111,6 +125,37 @@ func leave() -> void:
 	_reset_state()
 
 
+## The fighter a player picked in the menu ("sheriff", ...), or null.
+func character_of(id: int) -> Variant:
+	return characters.get(id)
+
+
+## Host: a match starts (from the lobby). Fresh scores, stats and clock.
+func begin_match() -> void:
+	if not multiplayer.is_server():
+		return
+	_match_gen += 1
+	for id in player_names.keys():
+		kills[id] = 0
+		deaths[id] = 0
+	match_running = true
+	stats.reset()
+	stats.server_send()
+	_sync_roster.rpc(player_names, kills, deaths, slots)
+	_reset_team_scores()
+	_start_clock()
+
+
+## Host: everyone is going back to the lobby. Stops the clock and any pending restart.
+func end_match_to_lobby() -> void:
+	if not multiplayer.is_server():
+		return
+	_match_gen += 1
+	match_running = false
+	time_left = 0.0
+	_sync_clock.rpc(0.0)
+
+
 func kills_to_win() -> int:
 	return int(settings.get("kills_to_win", KILLS_TO_WIN))
 
@@ -120,12 +165,148 @@ func has_mod(m: String) -> bool:
 
 
 ## Host, before hosting: apply settings. Also feeds the map pack to the weapon spots.
+## Bots that fill empty slots run on the host. Their ids are negative.
+func is_ai(id: int) -> bool:
+	return id < 0
+
+
+func ai_ids() -> Array:
+	return player_names.keys().filter(func(i) -> bool: return int(i) < 0)
+
+
+## Host: add bots until there are MAX_PLAYERS (when settings.bot_fill is on).
+## Returns the new bot ids; main.gd spawns them.
+func server_fill_bots() -> Array:
+	var added: Array = []
+	if not multiplayer.is_server() or not bool(settings.get("bot_fill", false)):
+		return added
+	var used_names := player_names.values()
+	var next_id := -1
+	while player_names.size() < MAX_PLAYERS:
+		while player_names.has(next_id):
+			next_id -= 1
+		var bot_name: String = BOT_NAMES[0]
+		for n in BOT_NAMES:
+			if not n in used_names:
+				bot_name = n
+				break
+		used_names.append(bot_name)
+		var taken := characters.values()
+		var free_chars := CHAR_IDS.filter(func(c) -> bool: return not c in taken)
+		characters[next_id] = (free_chars if not free_chars.is_empty() else CHAR_IDS).pick_random()
+		_register(next_id, bot_name)
+		added.append(next_id)
+	if not added.is_empty():
+		var lobby = get_tree().current_scene.get("lobby")
+		if lobby and lobby.has_method("_broadcast"):
+			lobby._broadcast()
+	return added
+
+
+## Host: take a bot out (a person joined, or the match is over). Returns the id or 0.
+func server_remove_bot(id: int = 0) -> int:
+	if id == 0:
+		var ids := ai_ids()
+		if ids.is_empty():
+			return 0
+		id = ids[0]
+	player_names.erase(id)
+	kills.erase(id)
+	deaths.erase(id)
+	slots.erase(id)
+	characters.erase(id)
+	teams.erase(id)
+	stats.forget(id)
+	_sync_roster.rpc(player_names, kills, deaths, slots)
+	_server_assign_teams()
+	return id
+
+
+func mode() -> String:
+	var m := str(settings.get("mode", "deathmatch"))
+	return m if MODES.has(m) else "deathmatch"
+
+
+func is_team_mode() -> bool:
+	return mode() != "deathmatch"
+
+
+## 0 (Red), 1 (Blue), or -1 outside team modes.
+func team_of(id: int) -> int:
+	return int(teams.get(id, -1)) if is_team_mode() else -1
+
+
+func same_team(a: int, b: int) -> bool:
+	return a != b and team_of(a) >= 0 and team_of(a) == team_of(b)
+
+
+func team_color(id: int) -> Color:
+	var t := team_of(id)
+	return TEAM_COLORS[t] if t >= 0 else Color.WHITE
+
+
+## Host: put everyone on a team, keeping teams even (2v2, 2v1...).
+func _server_assign_teams() -> void:
+	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+		return
+	for id in teams.keys():
+		if not player_names.has(id):
+			teams.erase(id)
+	var ids := player_names.keys()
+	ids.sort_custom(func(a, b) -> bool: return slot_of(a) < slot_of(b))
+	var count := [0, 0]
+	for id in ids:
+		if teams.has(id):
+			count[int(teams[id])] += 1
+	for id in ids:
+		if not teams.has(id):
+			var t := 0 if count[0] <= count[1] else 1
+			teams[id] = t
+			count[t] += 1
+	# Rebalance if someone left and it's now 3v1 or worse.
+	while absi(count[0] - count[1]) > 1:
+		var big := 0 if count[0] > count[1] else 1
+		for i in range(ids.size() - 1, -1, -1):
+			if int(teams[ids[i]]) == big:
+				teams[ids[i]] = 1 - big
+				count[big] -= 1
+				count[1 - big] += 1
+				break
+	_sync_teams.rpc(teams, team_scores)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_teams(t: Dictionary, scores: Array) -> void:
+	teams = t
+	team_scores = scores
+	roster_changed.emit()
+
+
+## Host: a team scored (a kill in Team Deathmatch, a capture in CTF).
+func server_team_score(team: int, amount: int = 1) -> void:
+	if not match_running or team < 0:
+		return
+	team_scores[team] = int(team_scores[team]) + amount
+	_sync_teams.rpc(teams, team_scores)
+	var goal := kills_to_win() if mode() == "team_deathmatch" else int(settings.get("captures_to_win", 3))
+	if goal > 0 and int(team_scores[team]) >= goal:
+		_server_end_match("%s team" % TEAM_NAMES[team])
+
+
+func _reset_team_scores() -> void:
+	team_scores = [0, 0]
+	_server_assign_teams()
+	for c in get_tree().get_nodes_in_group("ctf"):
+		c.server_reset()
+
+
 func apply_settings(s: Dictionary) -> void:
 	for k in s.keys():
 		settings[k] = s[k]
 	_apply_map_pack()
 	if multiplayer.multiplayer_peer and multiplayer.is_server():
 		_sync_settings.rpc(settings)
+		_server_assign_teams()
 
 
 func _apply_map_pack() -> void:
@@ -196,6 +377,9 @@ func _reset_state() -> void:
 	deaths.clear()
 	slots.clear()
 	player_packs.clear()
+	characters.clear()
+	teams.clear()
+	team_scores = [0, 0]
 	time_left = 0.0
 	match_running = true
 	_match_gen += 1
@@ -211,6 +395,7 @@ func _on_peer_connected(id: int) -> void:
 	if multiplayer.is_server():
 		_sync_settings.rpc_id(id, settings)
 		_sync_packs.rpc_id(id, player_packs)
+		_sync_teams.rpc_id(id, teams, team_scores)
 		if time_left > 0.0:
 			_sync_clock.rpc_id(id, time_left)
 
@@ -224,6 +409,9 @@ func _on_peer_disconnected(id: int) -> void:
 	deaths.erase(id)
 	slots.erase(id)
 	player_packs.erase(id)
+	teams.erase(id)
+	_server_assign_teams.call_deferred()
+	_server_refill_bots.call_deferred()
 	# Deferred: sending while ENet is still tearing down the leaving peer prints errors.
 	_broadcast_roster.call_deferred()
 
@@ -240,7 +428,23 @@ func _submit_name(n: String) -> void:
 	var clean := n.strip_edges().substr(0, 16)
 	if clean.is_empty():
 		clean = "Player"
-	_register(multiplayer.get_remote_sender_id(), clean)
+	var id := multiplayer.get_remote_sender_id()
+	if not player_names.has(id) and player_names.size() >= MAX_PLAYERS:
+		_server_drop_bot_node(server_remove_bot())  # a person takes a bot's place
+	_register(id, clean)
+
+
+func _server_drop_bot_node(id: int) -> void:
+	var main := get_tree().current_scene
+	if id != 0 and main.has_method("remove_ai_player"):
+		main.remove_ai_player(id)
+
+
+## Host: someone left mid-match, so a bot takes their place (if bots fill slots).
+func _server_refill_bots() -> void:
+	var main := get_tree().current_scene
+	if match_running and main.has_method("spawn_ai_players") and main.get("players") != null:
+		main.spawn_ai_players(server_fill_bots())
 
 
 func _register(id: int, n: String) -> void:
@@ -254,6 +458,7 @@ func _register(id: int, n: String) -> void:
 				slots[id] = i
 				break
 	_sync_roster.rpc(player_names, kills, deaths, slots)
+	_server_assign_teams()
 
 
 @rpc("authority", "call_local", "reliable")
@@ -283,7 +488,10 @@ func server_report_kill(killer: int, victim: int, cause: Dictionary = {}, assist
 		stats.server_on_kill(killer, victim, cause, assists)
 	_announce.rpc(text)
 	_sync_roster.rpc(player_names, kills, deaths, slots)
-	if match_running and killer != victim and kills_to_win() > 0 and int(kills.get(killer, 0)) >= kills_to_win():
+	if match_running and killer != victim and player_names.has(killer) and mode() == "team_deathmatch":
+		server_team_score(team_of(killer))
+	elif match_running and killer != victim and not is_team_mode() and kills_to_win() > 0 \
+			and int(kills.get(killer, 0)) >= kills_to_win():
 		_server_end_match(name_of(killer))
 
 
@@ -315,7 +523,12 @@ func _process(delta: float) -> void:
 	if time_left <= 0.0:
 		return
 	time_left = maxf(time_left - delta, 0.0)
-	if time_left <= 0.0 and multiplayer.multiplayer_peer and multiplayer.is_server() and match_running:
+	if time_left <= 0.0 and multiplayer.multiplayer_peer and multiplayer.is_server() and match_running \
+			and is_team_mode():
+		var a := int(team_scores[0])
+		var b := int(team_scores[1])
+		_server_end_match("Red team" if a > b else ("Blue team" if b > a else "It's a draw: Red and Blue"))
+	elif time_left <= 0.0 and multiplayer.multiplayer_peer and multiplayer.is_server() and match_running:
 		var best := -999
 		var leaders: Array = []
 		for id in kills.keys():
@@ -338,6 +551,7 @@ func _server_restart_match(gen: int) -> void:
 	stats.reset()
 	stats.server_send()
 	_sync_roster.rpc(player_names, kills, deaths, slots)
+	_reset_team_scores()
 	for p in get_tree().get_nodes_in_group("players"):
 		p.server_force_respawn()
 	for group in ["pickups", "powerups"]:
@@ -351,8 +565,18 @@ func _server_restart_match(gen: int) -> void:
 ## "First to 15 kills", "Most kills in 10 minutes", plus any modifiers.
 func match_goal_text() -> String:
 	var parts: Array[String] = []
-	if kills_to_win() > 0:
-		parts.append("First to %d kills" % kills_to_win())
+	match mode():
+		"team_deathmatch":
+			parts.append("Team Deathmatch")
+			if kills_to_win() > 0:
+				parts.append("first team to %d kills" % kills_to_win())
+		"ctf":
+			parts.append("Capture the Flag")
+			if int(settings.get("captures_to_win", 3)) > 0:
+				parts.append("first to %d captures" % int(settings.get("captures_to_win", 3)))
+		_:
+			if kills_to_win() > 0:
+				parts.append("First to %d kills" % kills_to_win())
 	if int(settings.get("time_limit", 0)) > 0:
 		parts.append("%d minute%s" % [int(settings["time_limit"]), "" if int(settings["time_limit"]) == 1 else "s"])
 	var mods: Array[String] = []
@@ -360,6 +584,48 @@ func match_goal_text() -> String:
 		if Packs.MODIFIERS.has(m):
 			mods.append(Packs.MODIFIERS[m]["label"])
 	return ", ".join(parts) + ("  ·  " + ", ".join(mods) if not mods.is_empty() else "")
+
+
+## Ping: mark a spot for your team (in Free for All only you see it).
+const PING_TIME := 6.0
+
+
+@rpc("any_peer", "call_local", "reliable")
+func server_ping(at: Vector3) -> void:
+	if not multiplayer.is_server():
+		return
+	var from := multiplayer.get_remote_sender_id()
+	_send_ping(from, at)
+
+
+func _send_ping(from: int, at: Vector3) -> void:
+	for id in player_names.keys():
+		if id > 0 and (id == from or same_team(id, from)):
+			_show_ping.rpc_id(id, at, from)
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_ping(at: Vector3, from: int) -> void:
+	var main := get_tree().current_scene
+	var world: Node = main.get("world")
+	if world == null:
+		return
+	var mark := Label3D.new()
+	mark.text = "▼\n%s" % name_of(from)
+	mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	mark.no_depth_test = true
+	mark.fixed_size = true
+	mark.pixel_size = 0.0018
+	mark.font_size = 36
+	mark.outline_size = 10
+	mark.modulate = team_color(from) if team_of(from) >= 0 else Color(1, 0.9, 0.3)
+	mark.position = at + Vector3.UP * 0.6
+	world.add_child(mark)
+	var tw := mark.create_tween()
+	tw.tween_interval(PING_TIME - 1.0)
+	tw.tween_property(mark, "modulate:a", 0.0, 1.0)
+	tw.tween_callback(mark.queue_free)
+	pinged.emit(at, from)
 
 
 ## Host only: a line in everyone's kill feed.
@@ -370,7 +636,7 @@ func server_announce(text: String) -> void:
 
 ## Host only: a line in one player's kill feed.
 func server_announce_to(id: int, text: String) -> void:
-	if multiplayer.is_server():
+	if multiplayer.is_server() and id > 0:
 		_announce.rpc_id(id, text)
 
 
@@ -413,6 +679,8 @@ func _setup_input() -> void:
 	_key("crouch", KEY_C)
 	_key("crouch", KEY_CTRL)
 	_key("scoreboard", KEY_TAB)
+	_key("ping", KEY_Z)
+	_mouse("ping", MOUSE_BUTTON_MIDDLE)
 	_mouse("fire", MOUSE_BUTTON_LEFT)
 	_mouse("zoom", MOUSE_BUTTON_RIGHT)
 	_key("pause", KEY_ESCAPE)

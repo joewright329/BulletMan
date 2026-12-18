@@ -22,6 +22,9 @@ const GROUND_ACCEL := 60.0
 const AIR_ACCEL := 14.0
 const JUMP_VELOCITY := 6.8
 const GRAVITY := 16.0
+const MANTLE_MIN := 0.7      # ledges this high (from your feet) up to MANTLE_MAX can be climbed
+const MANTLE_MAX := 2.1
+const MANTLE_REACH := 0.75   # how far in front of you the ledge can be
 const MOUSE_SENS := 0.0022
 const EYE_HEIGHT := 1.6
 const BASE_FOV := 75.0
@@ -61,6 +64,7 @@ const WORLD_AND_PLAYERS := 1 | 2  # physics layers rays can hit
 const COLORS := [
 	Color(0.95, 0.45, 0.15), Color(0.2, 0.75, 0.95),
 	Color(0.55, 0.9, 0.25), Color(0.9, 0.3, 0.75),
+	Color(0.95, 0.85, 0.2), Color(0.6, 0.45, 0.95),
 ]
 
 var peer_id := 1
@@ -143,6 +147,17 @@ var sprinting := false
 var _stamina_wait := 0.0
 var _sprint_locked := false       # after running dry or firing: let go of Shift to sprint again
 var bot: Node = null          # playtest bot driving this player, if any
+var _dbg_last := Vector3.ZERO
+var _mantle_cd := 0.0
+var mantles := 0              # for the bot report
+var launches := 0             # jump pads and teleporters used
+var killed_by := 0            # who killed us last (for the killcam and HUD)
+var killed_with := ""
+var dead_at := 0.0
+var _killcam: Camera3D = null
+var _killcam_hid: Node3D = null  # the killer whose name tag we hid (huge up close)
+var _launch_t := 0.0          # flying off a jump pad: keep its throw until we land
+var ai := false               # a bot filling an empty slot, run by the host
 var shots_fired := 0
 var pickups_taken := 0
 
@@ -150,6 +165,7 @@ var pickups_taken := 0
 ## Builds the node tree. Runs identically on every peer so node paths match.
 func setup(id: int) -> void:
 	peer_id = id
+	ai = id < 0
 	name = str(id)
 	collision_layer = 2
 	collision_mask = WORLD_AND_PLAYERS
@@ -246,7 +262,17 @@ func setup(id: int) -> void:
 	sync.replication_config = cfg
 	add_child(sync)
 
-	set_multiplayer_authority(id)
+	set_multiplayer_authority(1 if ai else id)
+
+
+## True only on the computer of the person playing this character.
+func is_local_human() -> bool:
+	return is_multiplayer_authority() and not ai
+
+
+## Where messages meant for this player's own computer go (the host for bots).
+func owner_peer() -> int:
+	return get_multiplayer_authority()
 
 
 func _ready() -> void:
@@ -261,7 +287,11 @@ func _ready() -> void:
 	Look.attach(self)  # character + gun models (scripts/art)
 	Net.roster_changed.connect(_refresh_name)
 	_refresh_name()
-	if is_multiplayer_authority():
+	if ai and is_multiplayer_authority():
+		bot = BotScript.new()
+		bot.name = "Bot"
+		add_child(bot)
+	elif is_multiplayer_authority():
 		camera.current = true
 		body_mesh.visible = false
 		visor.visible = false
@@ -280,13 +310,13 @@ func _refresh_name() -> void:
 	name_tag.text = Net.name_of(peer_id)
 	var color: Color = COLORS[Net.slot_of(peer_id) % COLORS.size()]
 	body_mesh.material_override = _flat(color)
-	name_tag.modulate = color
+	name_tag.modulate = Net.team_color(peer_id) if Net.team_of(peer_id) >= 0 else color
 
 
 # ---------------------------------------------------------------- owner input
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_multiplayer_authority():
+	if not is_local_human():
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens := MOUSE_SENS * (camera.fov / BASE_FOV)
@@ -342,7 +372,16 @@ func _physics_process(delta: float) -> void:
 	if _spin > 0.0:
 		speed *= float(Weapons.def(weapons[active]).get("move_mult", 1.0))
 	var accel := GROUND_ACCEL if is_on_floor() else AIR_ACCEL
-	if _pull_t > 0.0:
+	_mantle_cd = maxf(_mantle_cd - delta, 0.0)
+	if can_act and not is_on_floor() and input.y < -0.5 and _held("jump") and _mantle_cd <= 0.0:
+		_try_mantle()
+	if _launch_t > 0.0:
+		_launch_t -= delta
+		if is_on_floor() and _launch_t < 0.9:
+			_launch_t = 0.0
+	if _launch_t > 0.0:
+		pass  # in flight: the pad's throw carries us
+	elif _pull_t > 0.0:
 		_pull_t -= delta
 		velocity = _pull_dir * PULL_SPEED + Vector3.UP * 1.5
 	elif _lunge_t > 0.0:
@@ -364,13 +403,109 @@ func _physics_process(delta: float) -> void:
 	_was_on_floor = is_on_floor()
 
 	if global_position.y < -30.0:
+		if OS.has_environment("BOT_DEBUG"):
+			print("FELL %s from %s" % [Net.name_of(peer_id), _dbg_last])
 		server_fell.rpc_id(1)
+	elif is_on_floor():
+		_dbg_last = global_position
 
 	if can_act:
 		_handle_weapons()
 	else:
 		_zoomed = false
 	_update_fov(delta)
+
+
+## Killcam: while you wait to respawn, the camera watches whoever killed you
+## from just behind them (or circles where you fell, if nobody did).
+func _start_killcam() -> void:
+	_end_killcam()
+	_killcam = Camera3D.new()
+	_killcam.name = "KillCam"
+	_killcam.fov = BASE_FOV
+	get_parent().add_child(_killcam)
+	_killcam.global_position = camera.global_position
+	_killcam.current = true
+	if OS.has_environment("KILLCAM_SHOTS"):  # testing: picture of the killcam
+		get_tree().create_timer(1.8).timeout.connect(func() -> void:
+			if not alive:
+				get_viewport().get_texture().get_image().save_png("%s/killcam_%d.png" % [OS.get_environment("KILLCAM_SHOTS"), Time.get_ticks_msec()]))
+
+
+func _end_killcam() -> void:
+	if _killcam_hid and is_instance_valid(_killcam_hid):
+		_killcam_hid.name_tag.visible = true
+	_killcam_hid = null
+	if _killcam and is_instance_valid(_killcam):
+		_killcam.queue_free()
+	_killcam = null
+	camera.current = true
+
+
+func _update_killcam(delta: float) -> void:
+	if _killcam == null or not is_instance_valid(_killcam):
+		return
+	var k: Node3D = Net.player_node(killed_by) if killed_by != peer_id else null
+	var want: Vector3
+	var look_at_pt: Vector3
+	var since := Time.get_ticks_msec() / 1000.0 - dead_at
+	if k and k.alive and since > 0.6:
+		if _killcam_hid != k:
+			k.name_tag.visible = false
+			_killcam_hid = k
+		var back: Vector3 = k.global_transform.basis.z
+		look_at_pt = k.global_position + Vector3.UP * 1.5 - back * 4.0
+		want = k.global_position + Vector3.UP * 2.3 + back * 3.2
+		var hit := _raycast(k.global_position + Vector3.UP * 1.6, want)
+		if not hit.is_empty():
+			want = hit["position"] + (k.global_position + Vector3.UP * 1.6 - want).normalized() * 0.3
+	else:
+		var ang := since * 0.4
+		look_at_pt = global_position + Vector3.UP * 0.5
+		want = global_position + Vector3(cos(ang) * 4.0, 3.5, sin(ang) * 4.0)
+	_killcam.global_position = _killcam.global_position.lerp(want, clampf(delta * 4.0, 0.0, 1.0))
+	if _killcam.global_position.distance_to(look_at_pt) > 0.1:
+		_killcam.look_at(look_at_pt)
+
+
+## A jump pad threw us or a teleporter moved us (launchers.gd).
+func used_launcher(kind: String) -> void:
+	launches += 1
+	if kind == "pad":
+		_launch_t = 1.0
+		_slide_t = 0.0
+	_fx_event.rpc("jump")
+	if bot:
+		bot.on_launched(kind)
+
+
+## Mantle: in the air, holding jump and forward against a ledge you can't quite
+## reach, you pull yourself up onto it. Same for everyone on every map.
+func _try_mantle() -> void:
+	var fwd := -global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var feet := global_position
+	var wall := _raycast(feet + Vector3.UP * 0.6, feet + Vector3.UP * 0.6 + fwd * MANTLE_REACH)
+	if wall.is_empty() or absf((wall["normal"] as Vector3).y) > 0.3:
+		return
+	var probe := feet + fwd * (MANTLE_REACH + 0.25)
+	var top := _raycast(probe + Vector3.UP * (MANTLE_MAX + 0.3), probe + Vector3.UP * 0.3)
+	if top.is_empty() or (top["normal"] as Vector3).y < 0.7:
+		return
+	var rise: float = (top["position"] as Vector3).y - feet.y
+	if rise < MANTLE_MIN or rise > MANTLE_MAX:
+		return
+	# Room to stand up there?
+	var stand: Vector3 = top["position"]
+	if not _raycast(stand + Vector3.UP * 0.1, stand + Vector3.UP * 1.7).is_empty():
+		return
+	if not _raycast(feet + Vector3.UP * (rise + 0.4), feet + Vector3.UP * (rise + 0.4) + fwd * (MANTLE_REACH + 0.3)).is_empty():
+		return
+	velocity = Vector3.UP * sqrt(2.0 * GRAVITY * (rise + 0.35)) + fwd * 2.5
+	_mantle_cd = 0.6
+	mantles += 1
+	_fx_event.rpc("jump")
 
 
 ## Sprint: hold Shift while moving forward. Runs out after STAMINA_MAX seconds,
@@ -434,6 +569,8 @@ func body_height() -> float:
 
 
 func _process(delta: float) -> void:
+	if not alive and _killcam:
+		_update_killcam(delta)
 	# Power-up timers.
 	camo_left = maxf(camo_left - delta, 0.0)
 	speed_left = maxf(speed_left - delta, 0.0)
@@ -608,6 +745,10 @@ func _handle_weapons() -> void:
 	if _just("reload") and not Weapons.is_melee(wid) and int(st["mag"]) < int(d["mag"]):
 		_start_reload(d, st)
 
+	if _just("ping") and not ai:
+		var look := _raycast(camera.global_position, camera.global_position - camera.global_transform.basis.z * 120.0)
+		if not look.is_empty():
+			Net.server_ping.rpc_id(1, look["position"])
 	if _just("melee") and _melee_cd <= 0.0:
 		_melee_cd = MELEE_COOLDOWN
 		_cooldown = maxf(_cooldown, 0.4)
@@ -813,7 +954,7 @@ func _show_gun(wid: String) -> void:
 # ---------------------------------------------------------------- host: actions
 
 func _sender_is_owner() -> bool:
-	return multiplayer.is_server() and multiplayer.get_remote_sender_id() == peer_id
+	return multiplayer.is_server() and multiplayer.get_remote_sender_id() == owner_peer()
 
 
 func _origin_ok(origin: Vector3) -> bool:
@@ -860,7 +1001,7 @@ func server_fire(wid: String, origin: Vector3, dir: Vector3) -> void:
 				if wtype == "flame":
 					target.server_ignite(peer_id, float(d["burn_time"]), float(d["burn_dps"]))
 				if target.server_take_damage(dmg, peer_id, cause) and wtype == "harpoon":
-					target._pulled.rpc_id(target.peer_id, origin)
+					target._pulled.rpc_id(target.owner_peer(), origin)
 					target.server_mark_pulled(peer_id)
 				landed = true
 		if wtype == "flame":
@@ -1010,7 +1151,7 @@ func server_pickup(pickup_name: String, dual: bool = false) -> void:
 	if p == null or not p.available or p.global_position.distance_to(global_position) > 3.0:
 		return
 	p.server_take()
-	_give_weapon.rpc_id(peer_id, p.weapon_id, dual)
+	_give_weapon.rpc_id(owner_peer(), p.weapon_id, dual)
 	_fx_event.rpc("pick", p.weapon_id)
 
 
@@ -1034,6 +1175,8 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 	if not multiplayer.is_server() or not alive:
 		return false
 	var atk: Node = Net.player_node(attacker)
+	if Net.same_team(attacker, peer_id):
+		return false  # no friendly fire in team modes
 	if Net.has_mod("one_hit") and amount > 0.0:
 		amount = 9999.0
 	# Golden Frying Pan in hand: shots (not blasts or melee) from behind bounce off it.
@@ -1057,15 +1200,16 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 		_damagers[attacker] = now
 		Net.stats.add(attacker, "damage", int(round(amount)))
 	var from: Vector3 = cause.get("from", atk.global_position if atk else global_position)
-	_hurt.rpc_id(peer_id, from)
+	_hurt.rpc_id(owner_peer(), from)
 	var killed := health <= 0.0
 	if attacker != peer_id:
-		_hitmarker.rpc_id(attacker, killed)
+		if not Net.is_ai(attacker):
+			_hitmarker.rpc_id(attacker, killed)
 	if killed:
 		health = 0.0
 		alive = false
 		_sync_vitals.rpc(shield, health)
-		_set_dead.rpc()
+		_set_dead.rpc(attacker, str(cause.get("w", "")))
 		var assists: Array = []
 		for id in _damagers.keys():
 			if id != attacker and now - float(_damagers[id]) < ASSIST_WINDOW:
@@ -1117,7 +1261,7 @@ func _sync_burn(seconds: float) -> void:
 ## Host: grenades from a pickup.
 func server_give_grenades(kind: String, n: int) -> void:
 	if multiplayer.is_server() and alive:
-		_add_grenades.rpc_id(peer_id, kind, n)
+		_add_grenades.rpc_id(owner_peer(), kind, n)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -1203,7 +1347,7 @@ func _server_respawn() -> void:
 	damage_left = 0.0
 	_sync_powerups.rpc(0.0, 0.0, 0.0)
 	var main := get_tree().current_scene
-	var pos: Vector3 = main.pick_spawn_point() if main.has_method("pick_spawn_point") else Vector3(0, 2, 0)
+	var pos: Vector3 = main.pick_spawn_point(peer_id) if main.has_method("pick_spawn_point") else Vector3(0, 2, 0)
 	_respawn.rpc(pos)
 	_sync_vitals.rpc(shield, health)
 
@@ -1228,15 +1372,20 @@ func _sync_powerups(camo: float, speed: float, dmg: float) -> void:
 ## Host to the victim: something hurt you from this spot (for the damage arrows).
 @rpc("any_peer", "call_local", "reliable")
 func _hurt(from: Vector3) -> void:
-	if multiplayer.get_remote_sender_id() == 1:
+	if multiplayer.get_remote_sender_id() == 1 and not ai:
 		Net.damage_taken.emit(from)
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _set_dead() -> void:
+func _set_dead(killer: int = 0, how: String = "") -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
 	alive = false
+	killed_by = killer
+	killed_with = how
+	dead_at = Time.get_ticks_msec() / 1000.0
+	if is_local_human():
+		_start_killcam()
 	visible = false
 	collision_layer = 0
 	Net.player_died.emit(peer_id)
@@ -1261,6 +1410,8 @@ func _respawn(pos: Vector3) -> void:
 	visible = true
 	_last_step_pos = pos
 	Net.player_spawned.emit(peer_id)
+	if is_local_human():
+		_end_killcam()
 	if is_multiplayer_authority():
 		velocity = Vector3.ZERO
 		head.rotation.x = 0.0
@@ -1483,7 +1634,7 @@ func _spawn_grenade(kind: String, thing_name: String, pos: Vector3, vel: Vector3
 ## Everyone: the gun jabs forward so a melee is visible.
 @rpc("any_peer", "call_local", "reliable")
 func _fx_melee() -> void:
-	if multiplayer.get_remote_sender_id() != peer_id:
+	if multiplayer.get_remote_sender_id() != owner_peer():
 		return
 	Net.melee_swung.emit(peer_id)
 	if _gun_rest == Vector3.ZERO:
