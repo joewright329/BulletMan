@@ -22,6 +22,9 @@ const HIGH := -0.2       # water at high tide
 const PIER := 0.8
 const PIER_X := -18.0
 const DROWN_DPS := 30.0
+const BREATH := 2.0       # seconds under water before it starts to hurt
+
+var _under: Dictionary = {}  # host: peer id -> seconds with head under water
 
 ## Lagoon floor (deep water at any tide). Island and sandbar sit higher, so stay walkable.
 const BOT_AVOID := [AABB(Vector3(-30, -5.0, -34), Vector3(60, 2.5, 31))]
@@ -341,7 +344,13 @@ func _drown(delta: float) -> void:
 			continue
 		var pos: Vector3 = p.global_position
 		if absf(pos.x) < LX and pos.z < BEACH_Z and pos.y + 1.5 < water_y:
-			p.server_take_damage(DROWN_DPS * delta, p.peer_id, {"w": "drown"})
+			# A breath first: a quick dip is free, a long swim still hurts.
+			var under := float(_under.get(p.peer_id, 0.0)) + delta
+			_under[p.peer_id] = under
+			if under > BREATH:
+				p.server_take_damage(DROWN_DPS * delta, p.peer_id, {"w": "drown"})
+		else:
+			_under.erase(p.peer_id)
 
 
 ## For bots: the lagoon below head height while the tide is up (or about to rise).

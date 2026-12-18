@@ -64,6 +64,10 @@ const DEFAULT_SETTINGS := {
 	"player_packs": false,    # each player picks their own start pack
 	"modifiers": [],          # any of Packs.MODIFIERS: one_hit, melee_only, paintball, big_head
 }
+## Deaths the map deals out (no point lost; the last person to hurt you gets the kill).
+const HAZARD_DEATHS := ["fall", "drown", "molten", "cart", "cold", "laser"]
+const PUSHED_DEATHS := {"fall": "a long drop", "drown": "a watery grave", "molten": "the molten steel",
+	"cart": "the mine cart", "cold": "the deep freeze", "laser": "the lasers"}
 const StatsScript := preload("res://scripts/match_stats.gd")
 
 var player_names: Dictionary = {}  # peer id -> String
@@ -477,8 +481,13 @@ func server_report_kill(killer: int, victim: int, cause: Dictionary = {}, assist
 	var text: String
 	if killer == victim or not player_names.has(killer):
 		text = "%s %s" % [name_of(victim), SELF_DEATHS.get(str(cause.get("w", "")), "died")]
-		if match_running:
+		# Blowing yourself up costs a point; the map killing you only counts as a death.
+		if match_running and not HAZARD_DEATHS.has(str(cause.get("w", ""))):
 			kills[victim] = int(kills.get(victim, 0)) - 1
+	elif cause.get("pushed", false):
+		text = "%s sent %s to %s" % [name_of(killer), name_of(victim), PUSHED_DEATHS.get(str(cause.get("w", "")), "their doom")]
+		if match_running:
+			kills[killer] = int(kills.get(killer, 0)) + 1
 	else:
 		text = "%s killed %s" % [name_of(killer), name_of(victim)]
 		if match_running:
