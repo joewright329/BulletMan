@@ -1,0 +1,466 @@
+extends Control
+## The lobby screen: who's in (fighter, ping, ready), the host's address to share,
+## and the match settings. The host changes settings; everyone else sees them.
+## Reads the lobby state from main.gd's "Lobby" node (scripts/lobby.gd) and Net.
+
+signal start_pressed
+signal leave_pressed
+signal fighter_pressed
+
+const Look := preload("res://scripts/ui/menu_look.gd")
+const Maps := preload("res://scripts/maps.gd")
+const Packs := preload("res://scripts/packs.gd")
+const Chars := preload("res://scripts/art/characters.gd")
+const LobbyScript := preload("res://scripts/lobby.gd")
+
+## Fallback when Net has no MODES list yet: id -> label.
+const DEFAULT_MODES := {"deathmatch": "Free for All"}
+
+var button_hook: Callable  # menu.gd: click and tick sounds for each button
+
+var _rows: Array = []            # player rows: {panel, swatch, name, fighter, ping, state}
+var _settings_box: VBoxContainer
+var _setting_buttons: Dictionary = {}  # key -> Button
+var _address_title: Label
+var _address: Label
+var _address_note: Label
+var _copy: Button
+var _ready_btn: Button
+var _start_btn: Button
+var _status: Label
+var _header_sub: Label
+var _count: Label
+var _my_pack_btn: Button
+var _built := false
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_build()
+	Net.roster_changed.connect(refresh)
+	Net.settings_changed.connect(refresh)
+
+
+func _lobby() -> Node:
+	var main := get_tree().current_scene
+	return main.get_node_or_null("Lobby") if main else null
+
+
+func _host() -> bool:
+	var l := _lobby()
+	return l != null and l.is_host()
+
+
+# ---------------------------------------------------------------- building
+
+func _build() -> void:
+	var head := VBoxContainer.new()
+	head.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	head.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	head.offset_top = 18
+	head.add_theme_constant_override("separation", 2)
+	add_child(head)
+	head.add_child(Look.heading("THE LOBBY", 50))
+	_header_sub = Look.caption("", 15, 6)
+	head.add_child(_header_sub)
+
+	# Left: players, then the address to share.
+	var left := VBoxContainer.new()
+	left.position = Vector2(56, 118)
+	left.size = Vector2(560, 470)
+	left.add_theme_constant_override("separation", 8)
+	add_child(left)
+	_count = Look.caption("PLAYERS", 17, 6, Look.GOLD, Look.serif())
+	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	left.add_child(_count)
+	for i in 4:
+		left.add_child(_player_row(i))
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 6)
+	left.add_child(gap)
+	var share := PanelContainer.new()
+	share.theme_type_variation = "Card"
+	left.add_child(share)
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 4)
+	share.add_child(sv)
+	_address_title = Look.caption("", 14, 3)
+	_address_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	sv.add_child(_address_title)
+	var ar := HBoxContainer.new()
+	ar.add_theme_constant_override("separation", 12)
+	sv.add_child(ar)
+	_address = Look.heading("", 32)
+	_address.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ar.add_child(_address)
+	_copy = _button("COPY", func() -> void:
+		DisplayServer.clipboard_set(_address.text)
+		_copy.text = "COPIED ✓")
+	_copy.custom_minimum_size = Vector2(120, 40)
+	ar.add_child(_copy)
+	_address_note = Look.caption("", 13, 1, Look.BONE)
+	_address_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_address_note.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_address_note.custom_minimum_size = Vector2(520, 0)
+	sv.add_child(_address_note)
+
+	# Right: match settings.
+	var right := PanelContainer.new()
+	right.theme_type_variation = "Card"
+	right.position = Vector2(656, 118)
+	right.size = Vector2(568, 470)
+	add_child(right)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(540, 446)
+	right.add_child(scroll)
+	_settings_box = VBoxContainer.new()
+	_settings_box.add_theme_constant_override("separation", 3)
+	_settings_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_settings_box)
+	var st := Look.caption("MATCH SETTINGS", 17, 6, Look.GOLD, Look.serif())
+	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_settings_box.add_child(st)
+	for spec in _setting_specs():
+		_settings_box.add_child(_setting_row(spec))
+	_my_pack_btn = _setting_row({"key": "_my_pack", "label": "YOUR START WEAPONS"}).get_child(1)
+	_settings_box.add_child(_my_pack_btn.get_parent())
+
+	# Bottom: status and buttons.
+	_status = Look.caption("", 16, 2, Look.EMBER)
+	_status.position = Vector2(56, 596)
+	_status.size = Vector2(1168, 24)
+	add_child(_status)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 16)
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.position = Vector2(56, 628)
+	bar.size = Vector2(1168, 52)
+	add_child(bar)
+	_start_btn = _button("START MATCH ▶", func() -> void: start_pressed.emit())
+	_start_btn.custom_minimum_size = Vector2(360, 50)
+	bar.add_child(_start_btn)
+	_ready_btn = _button("READY UP ✓", func() -> void:
+		var l := _lobby()
+		if l:
+			l.set_ready(not l.is_ready(multiplayer.get_unique_id())))
+	_ready_btn.custom_minimum_size = Vector2(360, 50)
+	bar.add_child(_ready_btn)
+	var f := _button("CHANGE FIGHTER", func() -> void: fighter_pressed.emit())
+	f.custom_minimum_size = Vector2(260, 50)
+	bar.add_child(f)
+	var lv := _button("LEAVE", func() -> void: leave_pressed.emit())
+	lv.custom_minimum_size = Vector2(180, 50)
+	bar.add_child(lv)
+	_built = true
+
+
+## The button to focus first: Start for the host, Ready for everyone else.
+func main_button() -> Button:
+	return _start_btn if _host() else _ready_btn
+
+
+func _player_row(i: int) -> Control:
+	var panel := PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = Look.SOOT
+	box.border_color = Look.IRON
+	box.set_border_width_all(3)
+	box.content_margin_left = 12
+	box.content_margin_right = 12
+	box.content_margin_top = 5
+	box.content_margin_bottom = 5
+	panel.add_theme_stylebox_override("panel", box)
+	panel.custom_minimum_size = Vector2(560, 0)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	panel.add_child(h)
+	var sw := ColorRect.new()
+	sw.custom_minimum_size = Vector2(10, 30)
+	sw.color = Look.PLAYER_COLOURS[i]
+	h.add_child(sw)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(col)
+	var n := Look.heading("", 22)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	n.clip_text = true
+	col.add_child(n)
+	var fighter := Look.caption("", 12, 3)
+	fighter.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	col.add_child(fighter)
+	var ping := Look.caption("", 13, 2)
+	ping.custom_minimum_size = Vector2(80, 0)
+	ping.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(ping)
+	var state := Look.caption("", 15, 3)
+	state.custom_minimum_size = Vector2(130, 0)
+	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(state)
+	_rows.append({"panel": panel, "swatch": sw, "name": n, "fighter": fighter, "ping": ping, "state": state})
+	return panel
+
+
+## One "LABEL     ◀ VALUE ▶" line. Click or → for the next choice, right-click or ← for the one before.
+func _setting_row(spec: Dictionary) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	var l := Look.caption(spec["label"], 13, 2, Look.BONE)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(270, 26)
+	b.add_theme_font_size_override("font_size", 15)
+	b.clip_text = true
+	var key: String = spec["key"]
+	b.pressed.connect(func() -> void: _cycle(key, 1))
+	b.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+			_cycle(key, -1)
+			b.accept_event()
+		elif e.is_action_pressed("ui_right"):
+			_cycle(key, 1)
+			b.accept_event()
+		elif e.is_action_pressed("ui_left"):
+			_cycle(key, -1)
+			b.accept_event())
+	if button_hook.is_valid():
+		button_hook.call(b)
+	h.add_child(b)
+	_setting_buttons[key] = b
+	return h
+
+
+func _button(text: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.pressed.connect(action)
+	if button_hook.is_valid():
+		button_hook.call(b)
+	return b
+
+
+# ---------------------------------------------------------------- settings
+
+## Every setting the host can change: key, label and choices [value, text].
+func _setting_specs() -> Array:
+	var maps: Array = []
+	for id in Maps.MAPS.keys():
+		maps.append([id, Maps.NAMES.get(id, id)])
+	var modes: Array = []
+	var mode_list = Net.get("MODES")
+	if not mode_list is Dictionary or mode_list.is_empty():
+		mode_list = DEFAULT_MODES
+	for id in mode_list.keys():
+		var v = mode_list[id]
+		modes.append([id, str(v.get("label", id)) if v is Dictionary else str(v)])
+	var map_packs: Array = []
+	for id in Packs.MAP_PACKS.keys():
+		map_packs.append([id, Packs.MAP_PACKS[id]["label"]])
+	var start_packs: Array = []
+	for id in Packs.START_PACKS.keys():
+		start_packs.append([id, Packs.START_PACKS[id]["label"]])
+	var on_off := [[true, "On"], [false, "Off"]]
+	var specs := [
+		{"key": "map", "label": "ARENA", "choices": maps},
+		{"key": "mode", "label": "MODE", "choices": modes},
+		{"key": "kills_to_win", "label": "KILLS TO WIN", "choices": [[5, "5"], [10, "10"], [15, "15"], [20, "20"], [25, "25"], [30, "30"], [0, "No limit"]]},
+		{"key": "time_limit", "label": "TIME LIMIT", "choices": [[0, "None"], [3, "3 minutes"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [20, "20 minutes"]]},
+		{"key": "respawn_time", "label": "RESPAWN WAIT", "choices": [[1.0, "1 second"], [3.0, "3 seconds"], [5.0, "5 seconds"], [8.0, "8 seconds"]]},
+		{"key": "bot_fill", "label": "BOTS FILL EMPTY SLOTS", "choices": [[false, "Off"], [true, "On"]]},
+		{"key": "map_pack", "label": "WEAPONS ON THE MAP", "choices": map_packs},
+		{"key": "start_pack", "label": "START WEAPONS", "choices": start_packs},
+		{"key": "player_packs", "label": "PLAYERS PICK START WEAPONS", "choices": [[false, "Off"], [true, "On"]]},
+		{"key": "powerups", "label": "POWER-UPS", "choices": on_off},
+		{"key": "grenades", "label": "GRENADES", "choices": on_off},
+	]
+	for m in Packs.MODIFIERS.keys():
+		specs.append({"key": "mod:" + m, "label": String(Packs.MODIFIERS[m]["label"]).to_upper(), "choices": [[false, "Off"], [true, "On"]]})
+	specs.append({"key": "after_match", "label": "AFTER EACH MATCH", "choices": [["lobby", "Back to the lobby"], ["again", "Rematch, same arena"]]})
+	return specs
+
+
+func _spec(key: String) -> Dictionary:
+	for s in _setting_specs():
+		if s["key"] == key:
+			return s
+	return {}
+
+
+## The current value of a setting row.
+func _value(key: String) -> Variant:
+	if key == "grenades":
+		return bool(Net.settings.get("grenade_pickups", true)) or int(Net.settings.get("start_grenades", 2)) > 0
+	if key.begins_with("mod:"):
+		return key.substr(4) in Net.settings.get("modifiers", [])
+	if key == "_my_pack":
+		return Net.my_pack
+	return Net.settings.get(key, null)
+
+
+func _choices(key: String) -> Array:
+	if key == "_my_pack":
+		var out: Array = []
+		for id in Packs.START_PACKS.keys():
+			out.append([id, Packs.START_PACKS[id]["label"]])
+		return out
+	return _spec(key).get("choices", [])
+
+
+func _cycle(key: String, step: int) -> void:
+	var choices := _choices(key)
+	if choices.is_empty():
+		return
+	if key != "_my_pack" and not _host():
+		return
+	var i := 0
+	var cur = _value(key)
+	for j in choices.size():
+		if _same(choices[j][0], cur):
+			i = j
+	var v = choices[posmod(i + step, choices.size())][0]
+	if key == "_my_pack":
+		Net.submit_pack(str(v))
+		refresh()
+		return
+	var change := {}
+	if key == "grenades":
+		change = {"grenade_pickups": v, "start_grenades": 2 if v else 0}
+	elif key.begins_with("mod:"):
+		var mods: Array = Array(Net.settings.get("modifiers", [])).duplicate()
+		var m := key.substr(4)
+		if v and not m in mods:
+			mods.append(m)
+		elif not v:
+			mods.erase(m)
+		change = {"modifiers": mods}
+	else:
+		change = {key: v}
+	Net.apply_settings(change)
+	refresh()
+
+
+func _same(a: Variant, b: Variant) -> bool:
+	if a is float or b is float:
+		return b != null and is_equal_approx(float(a), float(b))
+	if a is int and b != null:
+		return int(a) == int(b)
+	return a == b
+
+
+func _label_for(key: String) -> String:
+	var cur = _value(key)
+	for c in _choices(key):
+		if _same(c[0], cur):
+			return str(c[1])
+	return str(cur)
+
+
+# ---------------------------------------------------------------- refresh
+
+func refresh() -> void:
+	if not _built or not is_inside_tree():
+		return
+	var l := _lobby()
+	if l == null:
+		return
+	var host := _host()
+	var me := multiplayer.get_unique_id()
+	var ids: Array = l.member_ids()
+	_count.text = "PLAYERS  %d / %d" % [ids.size(), Net.MAX_PLAYERS]
+	var host_name := Net.name_of(1).to_upper()
+	_header_sub.text = ("YOU ARE HOSTING" if host else "HOSTED BY " + host_name) + "  ·  " + _label_for("map").to_upper()
+	var bots: bool = bool(Net.settings.get("bot_fill", false))
+	for i in _rows.size():
+		var r: Dictionary = _rows[i]
+		if i < ids.size():
+			var id: int = ids[i]
+			r["panel"].modulate = Color.WHITE
+			r["swatch"].color = Look.PLAYER_COLOURS[Net.slot_of(id) % Look.PLAYER_COLOURS.size()]
+			r["name"].text = Net.name_of(id).to_upper() + ("  (YOU)" if id == me else "")
+			var ch = Net.character_of(id)
+			r["fighter"].text = str(Chars.NAMES.get(ch, "")).to_upper() if ch != null else ""
+			if id == 1:
+				r["ping"].text = ""
+			else:
+				var ms := int(l.pings.get(id, -1))
+				r["ping"].text = "" if ms < 0 else "%d MS" % ms
+				r["ping"].add_theme_color_override("font_color",
+					Look.DUST if ms < 80 else (Look.GOLD if ms < 150 else Look.EMBER))
+			if id == 1:
+				_state(r, "HOST", Look.GOLD)
+			elif l.is_ready(id):
+				_state(r, "READY ✓", Color("8fd07a"))
+			else:
+				_state(r, "NOT READY", Look.EMBER)
+		else:
+			r["panel"].modulate = Color(1, 1, 1, 0.45)
+			r["swatch"].color = Look.IRON
+			r["name"].text = "BOT" if bots else "OPEN SLOT"
+			r["fighter"].text = "A BOT TAKES THIS SLOT" if bots else "WAITING FOR A FRIEND"
+			r["ping"].text = ""
+			_state(r, "", Look.DUST)
+	_refresh_address(host)
+	for key in _setting_buttons.keys():
+		var b: Button = _setting_buttons[key]
+		var txt := _label_for(key).to_upper()
+		var editable: bool = host or key == "_my_pack"
+		b.text = ("◀  " + txt + "  ▶") if editable else txt
+		b.disabled = not editable
+		b.focus_mode = Control.FOCUS_ALL if editable else Control.FOCUS_NONE
+	_my_pack_btn.get_parent().visible = bool(Net.settings.get("player_packs", false))
+	# Buttons and status line.
+	_start_btn.visible = host
+	_ready_btn.visible = not host
+	var waiting: Array = l.waiting_on()
+	if host:
+		if ids.size() <= 1:
+			_status.text = "SHARE YOUR ADDRESS WITH FRIENDS, OR START NOW TO PLAY" + (" AGAINST BOTS" if bots else " ON YOUR OWN")
+		elif waiting.is_empty():
+			_status.text = "EVERYONE'S READY. START WHEN YOU LIKE."
+		else:
+			_status.text = "WAITING FOR %s TO READY UP (YOU CAN START ANYWAY)" % ", ".join(waiting).to_upper()
+		_start_btn.text = "START MATCH ▶" if waiting.is_empty() else "START ANYWAY ▶"
+	else:
+		var ready: bool = l.is_ready(me)
+		_ready_btn.text = "NOT READY ✗" if ready else "READY UP ✓"
+		_status.text = "WAITING FOR %s TO START THE MATCH" % host_name if ready else "PRESS READY UP WHEN YOU'RE SET"
+
+
+func _state(r: Dictionary, text: String, colour: Color) -> void:
+	r["state"].text = text
+	r["state"].add_theme_color_override("font_color", colour)
+
+
+func _refresh_address(host: bool) -> void:
+	_copy.text = "COPY"
+	if not host:
+		_address_title.text = "YOU'RE CONNECTED TO"
+		var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		var addr := ""
+		if enet and enet.get_peer(1):
+			addr = enet.get_peer(1).get_remote_address()
+		_address.text = addr if addr != "" else Net.name_of(1)
+		var ms := int(_lobby().pings.get(multiplayer.get_unique_id(), -1))
+		_address_note.text = "" if ms < 0 else ("YOUR PING TO THE HOST: %d MS" % ms
+			+ ("  (GOOD)" if ms < 80 else ("  (OK)" if ms < 150 else "  (LAGGY: EXPECT HICCUPS)")))
+		_copy.visible = false
+		return
+	_copy.visible = true
+	var ts: Array = LobbyScript.tailscale_addresses()
+	var lan: Array = LobbyScript.lan_addresses()
+	if not ts.is_empty():
+		_address_title.text = "FRIENDS JOIN WITH YOUR ADDRESS"
+		_address.text = ts[0]
+		_address_note.text = "Send this to your friends. They pick JOIN A MATCH and type it in. (Tailscale must be on for both of you.)"
+	elif not lan.is_empty():
+		_address_title.text = "TAILSCALE ISN'T ON  ·  SAME WI-FI ADDRESS"
+		_address.text = lan[0]
+		_address_note.text = "Friends on your Wi-Fi can join with this. For friends elsewhere, open the Tailscale app, turn it on, then come back."
+	else:
+		_address_title.text = "NO NETWORK FOUND"
+		_address.text = "127.0.0.1"
+		_address_note.text = "Only this computer can join. Turn on Tailscale so friends can join."

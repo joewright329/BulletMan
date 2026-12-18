@@ -1,16 +1,21 @@
 extends Control
 ## Front-end menus in the gritty look Joe picked: title, join, character select,
-## game mode, loading. Built in code (no scene file) like the rest of the game.
-## main.gd owns hosting and joining: it listens to host_pressed / join_pressed and
-## reads name_edit, addr_edit and status.
+## lobby, loading. Built in code (no scene file) like the rest of the game.
+## main.gd owns hosting and joining: it listens to host_pressed / join_pressed /
+## start_pressed / leave_pressed and reads name_edit, addr_edit and status.
+## The lobby screen (arena, mode and match settings) is scripts/ui/lobby_screen.gd.
 
 signal host_pressed
 signal join_pressed
+signal start_pressed                  # host: start the match from the lobby
+signal leave_pressed                  # leave (or close) the lobby
+signal fighter_changed(id: String)    # picked a new fighter from the lobby
 
 const Look := preload("res://scripts/ui/menu_look.gd")
 const Stage := preload("res://scripts/ui/char_stage.gd")
+const LobbyScreen := preload("res://scripts/ui/lobby_screen.gd")
+const Version := preload("res://scripts/version.gd")
 const CHARS_PATH := "res://scripts/art/characters.gd"
-const MAPS_PATH := "res://scripts/maps.gd"
 const FALLBACK_IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken"]
 const FALLBACK_NAMES := ["The Chef", "The Sheriff", "The Fish Person", "The Ape",
 	"The Businessman", "The Skeleton", "Fat Alien", "Dr Chicken"]
@@ -34,8 +39,8 @@ var _loading_bar: ProgressBar
 var _loading_note: Label
 var _map_ids: Array = []
 var _map_names: Array = []
-var _map_pick := 0
-var _map_buttons: Array[Button] = []
+var _from_lobby := false  # picking a new fighter from the lobby
+var lobby_screen: Control
 var _loading_art: Control
 var _click: AudioStreamPlayer
 var _tick: AudioStreamPlayer
@@ -52,7 +57,14 @@ func _ready() -> void:
 	_screens["title"] = _build_title()
 	_screens["join"] = _build_join()
 	_screens["chars"] = _build_chars()
-	_screens["modes"] = _build_modes()
+	lobby_screen = LobbyScreen.new()
+	lobby_screen.start_pressed.connect(func() -> void: start_pressed.emit())
+	lobby_screen.leave_pressed.connect(func() -> void: leave_pressed.emit())
+	lobby_screen.fighter_pressed.connect(func() -> void:
+		_from_lobby = true
+		show_screen("chars"))
+	lobby_screen.button_hook = _wire_sounds
+	_screens["lobby"] = lobby_screen
 	_screens["loading"] = _build_loading()
 	_screens["controls"] = _build_controls()
 	for s in _screens.values():
@@ -66,7 +78,9 @@ func show_screen(which: String) -> void:
 		_screens[k].visible = (k == which)
 	if _big_stage:
 		_big_stage.set_spinning(which == "chars")
-	var first := _first_button(_screens[which])
+	if which == "lobby":
+		lobby_screen.refresh()
+	var first: Button = lobby_screen.main_button() if which == "lobby" else _first_button(_screens[which])
 	if first:
 		first.call_deferred("grab_focus")
 
@@ -88,9 +102,20 @@ func set_loading_progress(progress: float) -> void:
 	_loading_bar.value = progress * 100.0
 
 
-## The map id the host picked ("desert", ...).
-func picked_map() -> String:
-	return _map_ids[_map_pick]
+## The lobby (after hosting or joining).
+func show_lobby() -> void:
+	show_screen("lobby")
+
+
+func is_showing(which: String) -> bool:
+	return visible and _screens.has(which) and _screens[which].visible
+
+
+## Pre-selects a fighter (the one you picked last time).
+func select_character(id: String) -> void:
+	var i := _char_ids.find(id)
+	if i >= 0:
+		_pick(i, false)
 
 
 ## Shows this map's name and art on the loading screen.
@@ -139,7 +164,7 @@ func _build_title() -> Control:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD
 	status.custom_minimum_size = Vector2(700, 0)
 	col.add_child(status)
-	_footer(s, "ENTER SELECT  ·  ESC BACK", "v0.1")
+	_footer(s, "ENTER SELECT  ·  ESC BACK", "BUILD " + Version.BUILD.to_upper())
 	return s
 
 
@@ -227,73 +252,6 @@ func _build_chars() -> Control:
 	return s
 
 
-func _build_modes() -> Control:
-	var s := _screen()
-	_header(s, "CHOOSE YOUR BATTLE", "HOST")
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	row.offset_top = 136
-	row.offset_bottom = 326
-	s.add_child(row)
-	var modes := [
-		["FREE FOR ALL", "First to %d kills wins" % _kills_to_win(), true],
-		["TEAM BATTLE", "Coming soon", false],
-		["TIMED", "Coming soon", false],
-		["CAPTURE THE FLAG", "Coming soon", false],
-	]
-	for m in modes:
-		var b := Button.new()
-		b.theme_type_variation = "ModeCard"
-		b.custom_minimum_size = Vector2(270, 190)
-		b.disabled = not m[2]
-		var inner := VBoxContainer.new()
-		inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		inner.alignment = BoxContainer.ALIGNMENT_CENTER
-		inner.add_theme_constant_override("separation", 10)
-		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(inner)
-		var big := Look.heading(m[0], 26)
-		big.autowrap_mode = TextServer.AUTOWRAP_WORD
-		big.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.add_child(big)
-		var small := Look.caption(m[1].to_upper(), 15, 2, Look.BONE if m[2] else Color("6a5e50"))
-		small.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.add_child(small)
-		if not m[2]:
-			big.modulate = Color(1, 1, 1, 0.35)
-		b.pressed.connect(func() -> void:
-			if not _map_buttons.is_empty():
-				_map_buttons[_map_pick].grab_focus())
-		_wire_sounds(b)
-		row.add_child(b)
-	var map_col := _vbox(s, 10, Vector2(0, 346))
-	map_col.add_child(Look.caption("CHOOSE THE ARENA", 18, 6, Look.GOLD, Look.serif()))
-	var map_row := HBoxContainer.new()
-	map_row.add_theme_constant_override("separation", 16)
-	map_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	map_col.add_child(map_row)
-	for i in _map_ids.size():
-		var mb := Button.new()
-		mb.text = String(_map_names[i]).to_upper()
-		mb.toggle_mode = true
-		mb.theme_type_variation = "MapPick"
-		mb.custom_minimum_size = Vector2(280, 56)
-		var idx := i
-		mb.pressed.connect(func() -> void: _pick_map(idx))
-		_wire_sounds(mb)
-		map_row.add_child(mb)
-		_map_buttons.append(mb)
-	_pick_map(_map_pick)
-	var col := _vbox(s, 12, Vector2(0, 478))
-	col.add_child(Look.caption("MODIFIERS (ONE-HIT, MELEE ONLY, PAINTBALL, BIG HEAD) COMING SOON", 16, 3))
-	_menu_button(col, "FIGHT ▶", _start_host)
-	_menu_button(col, "BACK", func() -> void: show_screen("chars"))
-	_footer(s, "ENTER SELECT  ·  ESC BACK", "")
-	return s
-
-
 func _build_controls() -> Control:
 	var s := _screen()
 	_header(s, "CONTROLS", "UP TO 4 PLAYERS  ·  FIRST TO %d KILLS" % _kills_to_win())
@@ -364,41 +322,34 @@ func _pick(i: int, play_sound := true) -> void:
 		_click.play()
 
 
-func _pick_map(i: int) -> void:
-	_map_pick = i
-	for b in _map_buttons.size():
-		_map_buttons[b].set_pressed_no_signal(b == i)
-
-
 func _lock_in() -> void:
 	var net := get_node_or_null("/root/Net")
 	if net:
 		net.set_meta("character", picked_character())  # gameplay can read this when spawning
-	if _join_after_pick:
+	if _from_lobby:
+		_from_lobby = false
+		fighter_changed.emit(picked_character())
+		show_screen("lobby")
+	elif _join_after_pick:
 		_join_after_pick = false
 		show_loading("CONNECTING…", 0.2)
 		join_pressed.emit()
 	elif _hosting:
-		show_screen("modes")
+		host_pressed.emit()
 	else:
 		show_screen("title")
-
-
-func _start_host() -> void:
-	set_loading_map(picked_map())
-	show_loading("BUILDING THE ARENA…", 0.3)
-	host_pressed.emit()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not event.is_action_pressed("ui_cancel"):
 		return
-	if _screens["join"].visible or _screens["chars"].visible or _screens["controls"].visible:
+	if _screens["chars"].visible and _from_lobby:
+		_from_lobby = false
+		show_screen("lobby")
+		accept_event()
+	elif _screens["join"].visible or _screens["chars"].visible or _screens["controls"].visible:
 		_join_after_pick = false
 		show_screen("title")
-		accept_event()
-	elif _screens["modes"].visible:
-		show_screen("chars")
 		accept_event()
 
 
@@ -406,7 +357,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _kills_to_win() -> int:
 	var net := get_node_or_null("/root/Net")
-	return int(net.KILLS_TO_WIN) if net else 15
+	return int(net.kills_to_win()) if net else 15
 
 
 func _load_character_list() -> void:
@@ -421,15 +372,10 @@ func _load_character_list() -> void:
 
 
 func _load_map_list() -> void:
-	if ResourceLoader.exists(MAPS_PATH):
-		var maps: Script = load(MAPS_PATH)
-		_map_ids = Array(maps.MAPS.keys())
-		for id in _map_ids:
-			_map_names.append(maps.NAMES.get(id, String(id).capitalize()))
-		_map_pick = maxi(0, _map_ids.find(maps.chosen()))
-	else:
-		_map_ids = ["desert"]
-		_map_names = ["Desert"]
+	var maps: Script = load("res://scripts/maps.gd")
+	_map_ids = Array(maps.MAPS.keys())
+	for id in _map_ids:
+		_map_names.append(maps.NAMES.get(id, String(id).capitalize()))
 
 
 func _make_model(i: int) -> Node3D:
@@ -471,7 +417,7 @@ func _footer(s: Control, left: String, right: String) -> void:
 	if right != "":
 		var r := Look.caption(right, 14, 4)
 		r.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-		r.offset_left = -120
+		r.offset_left = -300
 		r.offset_right = -40
 		r.offset_top = -40
 		r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

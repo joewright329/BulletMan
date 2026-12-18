@@ -206,6 +206,12 @@ func _build_pause(root: Control) -> void:
 	var leave := Button.new()
 	leave.text = "Leave match"
 	leave.pressed.connect(func() -> void: get_tree().current_scene.leave_match("You left the match."))
+	if multiplayer.is_server() and get_tree().current_scene.has_method("back_to_lobby"):
+		var lobby := Button.new()  # host only: end the match for everyone
+		lobby.text = "End match: everyone back to lobby"
+		lobby.pressed.connect(func() -> void: get_tree().current_scene.back_to_lobby())
+		box.add_child(lobby)
+		pause_panel.size.y += 36
 	box.add_child(leave)
 	pause_panel.visible = false
 

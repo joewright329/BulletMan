@@ -2,3 +2,4 @@
 export/
 *.tmp
 __pycache__/
+builds/

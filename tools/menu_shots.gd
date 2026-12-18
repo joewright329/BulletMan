@@ -15,7 +15,7 @@ func _initialize() -> void:
 	var menu: Control = MenuScript.new()
 	root.add_child(menu)
 	await process_frame
-	for screen in ["title", "join", "chars", "modes", "controls", "loading"]:
+	for screen in ["title", "join", "chars", "controls", "loading"]:
 		if screen == "loading":
 			menu.set_loading_map("underwater")
 			menu.show_loading("BUILDING THE ARENA…", 0.64)
