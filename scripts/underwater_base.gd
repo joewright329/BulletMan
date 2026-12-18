@@ -91,7 +91,7 @@ func _ready() -> void:
 	_ring_tunnels()
 	_pickups()
 	_spawns()
-	train_stop(Vector3(-22, 0, -27.3), -90, "Please hold your breath :)")  # Hitari-san's Line 9
+	train_stop(Vector3(-22, 0, -27.3), -90)  # Hitari-san's Line 9
 	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
 		_ask_state.rpc_id(1)
 

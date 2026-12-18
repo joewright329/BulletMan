@@ -106,8 +106,8 @@ func holder(name_: String, pos: Vector3, yaw_deg := 0.0) -> Node3D:
 ## train_stop_at keeps [position, yaw] for tools/look_test.tscn -- --train.
 var train_stop_at: Array = []
 
-func train_stop(pos: Vector3, yaw_deg: float, note: String) -> Node3D:
-	var s: Node3D = preload("res://scripts/art/train_stop.gd").make(pos, yaw_deg, note)
+func train_stop(pos: Vector3, yaw_deg: float) -> Node3D:
+	var s: Node3D = preload("res://scripts/art/train_stop.gd").make(pos, yaw_deg)
 	add_child(s)
 	train_stop_at = [pos, yaw_deg]
 	return s

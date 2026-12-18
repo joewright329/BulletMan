@@ -23,6 +23,7 @@ func _ready() -> void:
 	var mood := "midday"
 	var launch := false
 	var train := false
+	var extra_views := []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -30,6 +31,9 @@ func _ready() -> void:
 			mood = a.substr(7)
 		elif a == "--launchers":   # close-ups of the map's jump pads and teleporters
 			launch = true
+		elif a.begins_with("--view="):   # one extra camera: --view=x,y,z,tx,ty,tz (repeatable)
+			var v := a.substr(7).split_floats(",")
+			extra_views.append([Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5])])
 		elif a == "--train":   # the Line 9 train platform, close and from a distance
 			train = true
 	DirAccess.make_dir_recursive_absolute(out)
@@ -58,6 +62,9 @@ func _ready() -> void:
 		var back := Vector3(0, 0, 1).rotated(Vector3.UP, deg_to_rad(at[1]))   # the bench side
 		views = [[at[0] + front * 3.6 + back * 1.0 + Vector3(0, 1.9, 0), at[0] + back * 1.0 + Vector3(0, 1.1, 0)],
 			[at[0] + front * 6.5 - back * 2.5 + Vector3(0, 2.4, 0), at[0] + back * 0.8 + Vector3(0, 1.2, 0)]]
+		map.set("phases", [])
+	if not extra_views.is_empty():
+		views = extra_views
 		map.set("phases", [])
 	var cam := Camera3D.new()
 	cam.fov = 80

@@ -93,7 +93,7 @@ func _ready() -> void:
 	_roof()
 	_pickups()
 	_spawns()
-	train_stop(Vector3(-23, 0, 19), 0, "Last train: 1897 :)")  # Hitari-san's Line 9
+	train_stop(Vector3(-23, 0, 19), 0)  # Hitari-san's Line 9
 	phases = [["calm", 48.0], ["stir", 4.0], ["haunt", 18.0], ["settle", 3.0]]
 	start_phases()
 

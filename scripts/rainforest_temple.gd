@@ -73,7 +73,7 @@ func _ready() -> void:
 	_rain()
 	_pickups()
 	_spawns()
-	train_stop(Vector3(-30, 0, 24), 0, "Please do not feed the train :)")  # Hitari-san's Line 9
+	train_stop(Vector3(-30, 0, 24), 0)  # Hitari-san's Line 9
 	phases = [["clear", 50.0], ["gathering", 5.0], ["downpour", 20.0], ["easing", 5.0]]
 	start_phases()
 
