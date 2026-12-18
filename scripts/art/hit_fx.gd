@@ -112,6 +112,66 @@ static func blood(parent: Node, pos: Vector3, dir: Vector3, amount := 1.0) -> vo
 	_splat_on_world(parent, pos, dir, amount)
 
 
+static var _stain_mat: StandardMaterial3D
+static var _chunk_mat: StandardMaterial3D
+
+
+## A wet blood splat that sticks to a character until they respawn (Joe: blood stays on).
+static func stain() -> MeshInstance3D:
+	if _stain_mat == null:
+		_stain_mat = StandardMaterial3D.new()
+		_stain_mat.albedo_texture = _splat_texture()
+		_stain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		_stain_mat.alpha_scissor_threshold = 0.5
+		_stain_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_stain_mat.roughness = 0.25
+		_stain_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	var q := QuadMesh.new()
+	var sz := randf_range(0.12, 0.22)
+	q.size = Vector2(sz, sz)
+	var m := MeshInstance3D.new()
+	m.mesh = q
+	m.material_override = _stain_mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return m
+
+
+## A kill: a big spray, a few chunks and a pool on the floor that stays for a while.
+static func gore_death(parent: Node, pos: Vector3, dir: Vector3) -> void:
+	_mats()
+	if _chunk_mat == null:
+		_chunk_mat = StandardMaterial3D.new()
+		_chunk_mat.albedo_color = Color(0.45, 0.03, 0.04)
+		_chunk_mat.roughness = 0.3
+		_chunk_mat.vertex_color_use_as_albedo = true
+	var d := dir if dir.length() > 0.1 else Vector3.UP
+	blood(parent, pos, d, 2.5)
+	blood(parent, pos + Vector3(0, 0.4, 0), Vector3.UP, 1.5)
+	var chunk := BoxMesh.new()
+	chunk.size = Vector3.ONE * 0.09
+	_burst(parent, pos, (d + Vector3.UP).normalized(), _chunk_mat, chunk, 10, 5.0, 14.0, 1.1, 70.0, 0.7, 1.5)
+	# Pool on the floor under the body.
+	var world: World3D = parent.get_viewport().world_3d if parent.get_viewport() else null
+	if world == null:
+		return
+	var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.2, pos + Vector3.DOWN * 3.0)
+	q.collision_mask = 1
+	var hit := world.direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return
+	var pool := stain()
+	(pool.mesh as QuadMesh).size = Vector2(1.4, 1.4)
+	parent.add_child(pool)
+	pool.global_position = hit.position + hit.normal * 0.02
+	pool.global_basis = Basis.looking_at(-hit.normal, Vector3.FORWARD if absf(hit.normal.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).rotated(hit.normal, randf() * TAU)
+	pool.scale = Vector3(0.2, 0.2, 1.0)
+	var tw := pool.create_tween()
+	tw.tween_property(pool, "scale", Vector3.ONE, 1.5).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(25.0)
+	tw.tween_property(pool, "scale", Vector3(0.01, 0.01, 1.0), 3.0)
+	tw.tween_callback(pool.queue_free)
+
+
 ## Leaves a splat on whatever is just behind the target (wall) or under it (floor).
 static func _splat_on_world(parent: Node, pos: Vector3, dir: Vector3, amount: float) -> void:
 	var world: World3D = parent.get_viewport().world_3d if parent.get_viewport() else null

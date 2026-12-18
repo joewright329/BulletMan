@@ -322,22 +322,33 @@ static func _skeleton(root: Node3D, acc: Material) -> void:
 
 
 static func _alien(root: Node3D, acc: Material) -> void:
-	var green := _mat("alien", Color.WHITE, _noise_tex(Color("7cb34a"), Color("5f9438"), 1.0, 71))
+	# Glossy black skin: the sheen keeps the shape readable, and pale rims make the
+	# huge black eyes stand out against it.
+	var skin := _mat("alien_blk", Color.WHITE, _noise_tex(Color("1c1c22"), Color("121216"), 1.0, 71))
+	skin.roughness = 0.25
+	skin.metallic_specular = 0.8
+	var belly := _mat("alienbelly_blk", Color("2c2c34"))
+	belly.roughness = 0.3
+	var eye := _mat("aeye_gloss", Color("050507"))
+	eye.roughness = 0.05
+	eye.metallic_specular = 1.0
+	var rim := _mat("aeye_rim", Color("8c86a8"))
 	var r := _rig(root, 0.45, 1.2, 0.42, 0.16, 1.4)
 	# One big round blob body.
-	_ball(r.torso, 0.48, Vector3(0, 0.42, 0), green, Vector3(1.0, 1.0, 0.92), 12)
-	_ball(r.torso, 0.33, Vector3(0, 0.36, -0.2), _mat("alienbelly", Color("b8d88a")), Vector3(1, 1, 0.6), 10)
+	_ball(r.torso, 0.48, Vector3(0, 0.42, 0), skin, Vector3(1.0, 1.0, 0.92), 12)
+	_ball(r.torso, 0.33, Vector3(0, 0.36, -0.2), belly, Vector3(1, 1, 0.6), 10)
 	_cyl(r.torso, 0.49, 0.47, 0.08, Vector3(0, 0.12, 0), acc, Vector3.ZERO, 12)  # belt
-	_arms(r, 0.4, 0.1, green, green, 0.12)
-	_legs(r, 0.45, 0.17, green, _mat("alienfoot", Color("4a7a2a")), 0.28)
+	_arms(r, 0.4, 0.1, skin, skin, 0.12)
+	_legs(r, 0.45, 0.17, skin, _mat("alienfoot_blk", Color("0a0a0c")), 0.28)
 	# Small head on top with huge black eyes and antennae.
-	_ball(r.head, 0.2, Vector3(0, 0.12, 0), green, Vector3(1.1, 0.9, 1.0), 10)
-	for s in [-1, 1]:
-		_ball(r.head, 0.075, Vector3(s * 0.09, 0.15, -0.15), _mat("aeye", Color("0d0d14")), Vector3(1, 1.3, 0.5), 8)
-		_ball(r.head, 0.02, Vector3(s * 0.07, 0.19, -0.19), _mat("glint", Color.WHITE), Vector3.ONE, 4)
-		_cyl(r.head, 0.012, 0.012, 0.25, Vector3(s * 0.1, 0.38, 0), green, Vector3(0, 0, -s * 20), 4)
-		_ball(r.head, 0.045, Vector3(s * 0.145, 0.5, 0), acc, Vector3.ONE, 6)
-	_box(r.head, Vector3(0.12, 0.02, 0.02), Vector3(0, 0.02, -0.2), _mat("amouth", Color("2c3a18")))
+	_ball(r.head, 0.2, Vector3(0, 0.12, 0), skin, Vector3(1.1, 0.9, 1.0), 10)
+	for side in [-1, 1]:
+		_ball(r.head, 0.085, Vector3(side * 0.09, 0.15, -0.145), rim, Vector3(1, 1.3, 0.45), 8)
+		_ball(r.head, 0.075, Vector3(side * 0.09, 0.15, -0.155), eye, Vector3(1, 1.3, 0.5), 8)
+		_ball(r.head, 0.024, Vector3(side * 0.07, 0.19, -0.19), _mat("glint", Color.WHITE), Vector3.ONE, 4)
+		_cyl(r.head, 0.012, 0.012, 0.25, Vector3(side * 0.1, 0.38, 0), skin, Vector3(0, 0, -side * 20), 4)
+		_ball(r.head, 0.045, Vector3(side * 0.145, 0.5, 0), acc, Vector3.ONE, 6)
+	_box(r.head, Vector3(0.12, 0.02, 0.02), Vector3(0, 0.02, -0.2), _mat("amouth_blk", Color("9a96a8")))
 
 
 static func _chicken(root: Node3D, acc: Material) -> void:
