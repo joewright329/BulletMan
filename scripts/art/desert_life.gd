@@ -2,7 +2,7 @@ extends Node3D
 ## Desert pilot (Joe, 2026-12-18): life and story on top of the layout.
 ## Movement: vultures circling, tumbleweeds, drifting dust, flapping cloth.
 ## Story ("happy but unsettling"): a picnic laid for nine with nobody there,
-## a still-warm campfire, a cheerful mural, wanted posters, and a bus stop
+## a still-warm campfire, a cheerful mural, and a bus stop
 ## for Hitari-san's route in the middle of nowhere. Looks only: nothing here
 ## blocks movement or bullets except the small solid props noted.
 
@@ -22,7 +22,7 @@ func _ready() -> void:
 	_campfire(Vector3(-14, 0, -31))
 	_bus_stop(Vector3(-37.2, 0, -8))
 	_mural()
-	_posters()
+
 
 
 ## Called by the desert with its awning and banner nodes so they flap.
@@ -273,16 +273,3 @@ func _mural() -> void:
 		_deco(self, _bx(Vector3(0.14, 0.07, 0.02)), Vector3(ox - 2.5 + cos(a) * 0.62, 1.68 + sin(a) * 0.45, z - 0.02), ink, Vector3(0, 0, a + PI / 2.0))
 	_label("HAVE A NICE DAY", Vector3(ox + 1.6, 1.9, z - 0.02), PI, 0.012, Color("ff5a3a"), Color("fff0c0"))
 	_label("(you will)", Vector3(ox + 1.6, 1.4, z - 0.02), PI, 0.006, Color("ff5a3a"), Color(0, 0, 0, 0))
-
-
-## Wanted posters nailed up around the ruins.
-func _posters() -> void:
-	var paper := _mat(Color("e8dcb8"))
-	var spots := [[Vector3(-26.96, 2.2, -28.6), PI / 2.0], [Vector3(26.96, 2.2, 28.6), -PI / 2.0], [Vector3(-19.16, 2.0, 12.6), PI / 2.0]]
-	var lines := ["WANTED\nfor being\nTOO HAPPY", "LOST\nhave you seen\nmy smile?", "WANTED\nREWARD:\na hug"]
-	for i in spots.size():
-		var p: Vector3 = spots[i][0]
-		var yaw: float = spots[i][1]
-		var mi := _deco(self, _bx(Vector3(0.9, 1.2, 0.03)), p, paper, Vector3(0, yaw, randf_range(-0.08, 0.08)))
-		mi.rotation_order = EULER_ORDER_YXZ
-		_label(lines[i], p + Vector3(0, 0, 0.03).rotated(Vector3.UP, yaw), yaw, 0.007, Color("3a2010"), Color(0, 0, 0, 0)).rotation.z = mi.rotation.z
