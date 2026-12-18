@@ -339,3 +339,119 @@ def bars_to_tokens(bars):
         for note, steps in bar:
             toks += [note] + (['-'] if note != '.' else ['.']) * (steps - 1)
     return ' '.join(toks)
+
+
+# ---------- more instruments for level themes ----------
+NAMES12 = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+
+
+def name_of(m):
+    return f"{NAMES12[m % 12]}{m // 12 - 1}"
+
+
+def inst_fm(f, dur, vel=1.0, ratio=1.0, index=1.5, decay=4.0, idecay=6.0, hold=False, gain=0.3):
+    n = int(max(dur, 0.3) * SR) if not hold else int(dur * SR)
+    n = max(n, int(0.05 * SR))
+    t = np.arange(n) / SR
+    mod = np.sin(2 * np.pi * f * ratio * t) * index * np.exp(-t * idecay)
+    amp = np.exp(-t * decay)
+    if hold:
+        amp = env_adsr(n, 0.01, 0.2, 0.6, 0.0)[:n]
+    rel = np.ones(n)
+    stop = int(dur * SR)
+    if stop < n:
+        rel[stop:] = np.linspace(1, 0, n - stop)
+    a = np.minimum(t / 0.002, 1)
+    return np.sin(2 * np.pi * f * t + mod) * amp * rel * a * vel * gain
+
+
+def inst_marimba(f, dur, vel=1.0):
+    return inst_fm(f, dur, vel, ratio=4.0, index=1.2, decay=7.0, idecay=20.0, gain=0.45)
+
+
+def inst_steeldrum(f, dur, vel=1.0):
+    return inst_fm(f, dur, vel, ratio=2.0, index=1.8, decay=3.5, idecay=5.0, gain=0.35)
+
+
+def inst_rhodes(f, dur, vel=1.0):
+    a = inst_fm(f, dur, vel, ratio=1.0, index=1.0, decay=1.8, idecay=4.0, gain=0.3)
+    b = inst_fm(f, dur, vel, ratio=14.0, index=0.4, decay=12.0, idecay=30.0, gain=0.06)
+    m = min(len(a), len(b)); return a[:m] + b[:m]
+
+
+def inst_glass(f, dur, vel=1.0):
+    return inst_fm(f, dur, vel, ratio=5.04, index=1.4, decay=2.2, idecay=3.0, gain=0.22)
+
+
+def inst_metal(f, dur, vel=1.0):
+    return inst_fm(f, dur, vel, ratio=1.414, index=6.0, decay=6.0, idecay=4.0, gain=0.3)
+
+
+def inst_theremin(f, dur, vel=1.0):
+    n = int(dur * SR)
+    e = env_adsr(n, 0.12, 0.1, 0.9, 0.2)
+    return osc('sine', f, len(e), vib=0.025, vib_rate=6.5) * e * vel * 0.32
+
+
+def inst_erhu(f, dur, vel=1.0):
+    n = int(dur * SR)
+    e = env_adsr(n, 0.07, 0.1, 0.85, 0.1)
+    x = osc('saw', f, len(e), vib=0.012, vib_rate=6.0)
+    return bandpass(x, 300, 3500) * e * vel * 0.3
+
+
+def inst_flute(f, dur, vel=1.0):
+    n = int(dur * SR)
+    e = env_adsr(n, 0.05, 0.1, 0.8, 0.1)
+    x = osc('tri', f, len(e), vib=0.007, vib_rate=5.0)
+    breath = bandpass(np.random.default_rng(7).normal(0, 1, len(e)), f, f * 3) * 0.12
+    return (lowpass(x, 3000) + breath) * e * vel * 0.32
+
+
+def inst_brass(f, dur, vel=1.0):
+    n = int(dur * SR)
+    e = env_adsr(n, 0.025, 0.15, 0.7, 0.08)
+    x = osc('saw', f * 0.997, len(e)) + osc('saw', f * 1.003, len(e))
+    fe = 1 - np.exp(-np.arange(len(e)) / (0.04 * SR))
+    return (lowpass(x, 900) * (1 - fe) * 0.6 + lowpass(x, 2600) * fe) * e * vel * 0.22
+
+
+def inst_chip(f, dur, vel=1.0):
+    x = inst_pulse(f, dur, vel, duty=0.125, vib=0.0)
+    return np.round(x * 12) / 12
+
+
+def inst_supersaw(f, dur, vel=1.0):
+    n = int(dur * SR)
+    e = env_adsr(n, 0.01, 0.15, 0.75, 0.1)
+    x = sum(osc('saw', f * d, len(e), phase=p) for d, p in ((0.99, 0.1), (0.996, 0.7), (1.0, 0.3), (1.004, 0.9), (1.01, 0.5)))
+    return lowpass(x, 4500) * e * vel * 0.1
+
+
+def gong(vel=1.0):
+    n = int(2.5 * SR)
+    t = np.arange(n) / SR
+    x = sum(np.sin(2 * np.pi * f * t + 2 * np.sin(2 * np.pi * f * 1.37 * t) * np.exp(-t * 1.5)) for f in (98, 151, 233))
+    return x / 3 * np.exp(-t * 1.4) * np.minimum(t / 0.02, 1) * vel * 0.5
+
+
+def bubble(vel=1.0):
+    n = int(0.12 * SR)
+    t = np.arange(n) / SR
+    f = 400 + 1600 * (t / t[-1]) ** 2
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 25) * vel * 0.3
+
+
+def clank(vel=1.0):
+    return inst_metal(hz(midi('F4')), 0.6, vel)
+
+
+def coin(vel=1.0):
+    a = inst_fm(hz(midi('B6')), 0.08, vel, ratio=2.0, index=0.5, decay=10, gain=0.25, hold=True)
+    b = inst_fm(hz(midi('E7')), 0.35, vel, ratio=2.0, index=0.5, decay=8, gain=0.25)
+    out = np.zeros(len(a) + len(b)); out[:len(a)] += a; out[len(a):] += b
+    return out
+
+
+def chime(vel=1.0):
+    return inst_glass(hz(midi('E7')), 1.0, vel * 0.7)
