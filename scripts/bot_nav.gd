@@ -8,13 +8,15 @@ static var _map_node: Node3D = null
 static var _region: NavigationRegion3D = null
 static var bake_ms := 0
 static var polygons := 0
+static var _baking := false
 
 
 ## Build (or reuse) the navmesh for this map. Call once when a bot starts.
 static func ensure(map: Node3D) -> void:
-	if map == null or (_map_node == map and is_instance_valid(_region)):
+	if map == null or (_map_node == map and (_baking or is_instance_valid(_region))):
 		return
 	_map_node = map
+	_region = null
 	var t0 := Time.get_ticks_msec()
 	var nm := NavigationMesh.new()
 	nm.agent_radius = 0.45
@@ -35,7 +37,17 @@ static func ensure(map: Node3D) -> void:
 				Vector3(b.position.x, 0, b.position.z), Vector3(b.end.x, 0, b.position.z),
 				Vector3(b.end.x, 0, b.end.z), Vector3(b.position.x, 0, b.end.z)])
 			src.add_projected_obstruction(outline, b.position.y, b.size.y, true)
-	NavigationServer3D.bake_from_source_geometry_data(nm, src)
+	# Bake on a background thread so a big map (Orbital Station) doesn't freeze
+	# the host; bots keep walking their plain routes until it's ready.
+	_baking = true
+	NavigationServer3D.bake_from_source_geometry_data_async(nm, src,
+		func(): _finish.call_deferred(map, nm, t0))
+
+
+static func _finish(map: Node3D, nm: NavigationMesh, t0: int) -> void:
+	_baking = false
+	if not is_instance_valid(map) or map != _map_node or not map.is_inside_tree():
+		return
 	_region = NavigationRegion3D.new()
 	_region.name = "BotNav"
 	_region.navigation_mesh = nm
