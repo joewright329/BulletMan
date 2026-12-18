@@ -78,7 +78,11 @@ func _environment() -> void:
 	env.ssao_intensity = 1.5
 	env.adjustment_enabled = true
 	env.adjustment_saturation = mood.get("saturation", 1.0)
-	env.adjustment_contrast = 1.08
+	env.adjustment_contrast = mood.get("contrast", 1.08)
+	env.tonemap_exposure = mood.get("exposure", 1.0)
+	if mood.has("ambient_color"):
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = mood.ambient_color
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
