@@ -22,6 +22,10 @@ var _color := Color.WHITE
 var _gun_id := ""
 var _walk := 0.0
 var _last_pos := Vector3.ZERO
+var _stains: Array[Node3D] = []   # blood that stays on the character until respawn
+var _was_alive := true
+var _last_hit_dir := Vector3.ZERO
+const MAX_STAINS := 14
 var _meshes: Array[GeometryInstance3D] = []
 var _gun_meshes: Array[GeometryInstance3D] = []
 
@@ -40,7 +44,11 @@ static func hit_fx(player: Node3D, start: Vector3, end: Vector3) -> void:
 	var root: Node = player.get_tree().current_scene
 	for other in player.get_tree().get_nodes_in_group("players"):
 		if _on_body(other, end):
-			Fx.blood(root, end, dir, 1.0)
+			var look: Node = other.get_node_or_null("Look")
+			var col: Color = Fx.blood_color(look.get("_char_id")) if look else Fx.RED
+			Fx.blood(root, end, dir, 1.0, col)
+			if look and look.has_method("add_stain"):
+				look.add_stain(end, dir)
 			return
 	Fx.impact(root, end, -dir)
 
@@ -148,6 +156,7 @@ func _process(delta: float) -> void:
 		if is_instance_valid(m):
 			m.transparency = gt
 	_animate(delta)
+	_track_life()
 
 
 func _animate(delta: float) -> void:
@@ -179,3 +188,46 @@ func _animate(delta: float) -> void:
 	arm_l.rotation = Vector3(-1.3 + aim + swing * 0.05, 0, 0.45)
 	var torso: Node3D = hips.get_node("Torso")
 	torso.rotation.x = aim * 0.25
+
+
+## Blood stuck to the character where a shot landed, on the side facing the shooter.
+func add_stain(at: Vector3, dir: Vector3) -> void:
+	_last_hit_dir = dir
+	if model == null or not is_instance_valid(model):
+		return
+	var torso: Node3D = model.find_child("Torso", true, false)
+	var local := model.to_local(at)
+	var out := model.global_basis.inverse() * -dir
+	var flat := Vector2(out.x, out.z)
+	if flat.length() < 0.01:
+		flat = Vector2(0, -1)
+	flat = flat.normalized()
+	var y := clampf(local.y, 0.25, 1.75)
+	var pos := Vector3(flat.x * 0.25, y, flat.y * 0.17)
+	var normal := Vector3(flat.x, 0, flat.y)
+	var s := Fx.stain(Fx.blood_color(_char_id))
+	var parent: Node3D = torso if torso and y > 0.85 else model
+	parent.add_child(s)
+	s.global_position = model.to_global(pos)
+	s.global_basis = (model.global_basis * Basis.looking_at(-normal, Vector3.UP)).rotated(model.global_basis * normal, randf() * TAU)
+	_stains.append(s)
+	if _stains.size() > MAX_STAINS:
+		var old: Node3D = _stains.pop_front()
+		if is_instance_valid(old):
+			old.queue_free()
+
+
+## Death: a gory burst where they fell. Respawn: a clean character again.
+func _track_life() -> void:
+	var alive_now := bool(p.get("alive")) if p.get("alive") != null else true
+	if alive_now == _was_alive:
+		return
+	_was_alive = alive_now
+	if not alive_now:
+		Fx.gore_death(p.get_tree().current_scene, p.global_position + Vector3.UP * 0.9, _last_hit_dir, Fx.blood_color(_char_id))
+	else:
+		for st in _stains:
+			if is_instance_valid(st):
+				st.queue_free()
+		_stains.clear()
+		_last_hit_dir = Vector3.ZERO
