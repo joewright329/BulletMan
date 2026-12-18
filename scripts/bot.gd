@@ -219,6 +219,9 @@ func _walk(delta: float) -> Vector3:
 				_repath_t = 0.0  # re-plan rather than guess
 			else:
 				_route.push_front(Vector3(pos.x, next.y if absf(next.y - pos.y) < 1.0 else pos.y, pos.z) + side - flat.normalized() * 2.0)
+	# A ledge just ahead and up: jump and hold it to climb up (mantle).
+	if next.y - pos.y > 0.6 and next.y - pos.y < 2.4 and flat.length() < 2.5:
+		_want["jump"] = true
 	if _unstick_t > 0.0:
 		_unstick_t -= delta
 		return (flat.normalized() * 0.3 + Vector3(_unstick_dir.x, 0, _unstick_dir.y)).normalized()
@@ -457,6 +460,7 @@ func print_report() -> void:
 	lines.append("  weapons held: %s; frames firing two guns: %d" % [", ".join(weapons_used.keys()), duals])
 	lines.append("  throwables: %s" % _fmt(thrown_kinds))
 	lines.append("  medals: %s" % (", ".join(medals) if medals else "none"))
+	lines.append("  mantles: %d" % int(p.mantles))
 	if Net.is_team_mode():
 		lines.append("  team: %s, score Red %d : %d Blue, captures %d, flag returns %d" % [Net.TEAM_NAMES[Net.team_of(p.peer_id)],
 			int(Net.team_scores[0]), int(Net.team_scores[1]), Net.stats.get_stat(p.peer_id, "captures"),

@@ -22,6 +22,9 @@ const GROUND_ACCEL := 60.0
 const AIR_ACCEL := 14.0
 const JUMP_VELOCITY := 6.8
 const GRAVITY := 16.0
+const MANTLE_MIN := 0.7      # ledges this high (from your feet) up to MANTLE_MAX can be climbed
+const MANTLE_MAX := 2.1
+const MANTLE_REACH := 0.75   # how far in front of you the ledge can be
 const MOUSE_SENS := 0.0022
 const EYE_HEIGHT := 1.6
 const BASE_FOV := 75.0
@@ -145,6 +148,8 @@ var _stamina_wait := 0.0
 var _sprint_locked := false       # after running dry or firing: let go of Shift to sprint again
 var bot: Node = null          # playtest bot driving this player, if any
 var _dbg_last := Vector3.ZERO
+var _mantle_cd := 0.0
+var mantles := 0              # for the bot report
 var ai := false               # a bot filling an empty slot, run by the host
 var shots_fired := 0
 var pickups_taken := 0
@@ -360,6 +365,9 @@ func _physics_process(delta: float) -> void:
 	if _spin > 0.0:
 		speed *= float(Weapons.def(weapons[active]).get("move_mult", 1.0))
 	var accel := GROUND_ACCEL if is_on_floor() else AIR_ACCEL
+	_mantle_cd = maxf(_mantle_cd - delta, 0.0)
+	if can_act and not is_on_floor() and input.y < -0.5 and _held("jump") and _mantle_cd <= 0.0:
+		_try_mantle()
 	if _pull_t > 0.0:
 		_pull_t -= delta
 		velocity = _pull_dir * PULL_SPEED + Vector3.UP * 1.5
@@ -393,6 +401,35 @@ func _physics_process(delta: float) -> void:
 	else:
 		_zoomed = false
 	_update_fov(delta)
+
+
+## Mantle: in the air, holding jump and forward against a ledge you can't quite
+## reach, you pull yourself up onto it. Same for everyone on every map.
+func _try_mantle() -> void:
+	var fwd := -global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var feet := global_position
+	var wall := _raycast(feet + Vector3.UP * 0.6, feet + Vector3.UP * 0.6 + fwd * MANTLE_REACH)
+	if wall.is_empty() or absf((wall["normal"] as Vector3).y) > 0.3:
+		return
+	var probe := feet + fwd * (MANTLE_REACH + 0.25)
+	var top := _raycast(probe + Vector3.UP * (MANTLE_MAX + 0.3), probe + Vector3.UP * 0.3)
+	if top.is_empty() or (top["normal"] as Vector3).y < 0.7:
+		return
+	var rise: float = (top["position"] as Vector3).y - feet.y
+	if rise < MANTLE_MIN or rise > MANTLE_MAX:
+		return
+	# Room to stand up there?
+	var stand: Vector3 = top["position"]
+	if not _raycast(stand + Vector3.UP * 0.1, stand + Vector3.UP * 1.7).is_empty():
+		return
+	if not _raycast(feet + Vector3.UP * (rise + 0.4), feet + Vector3.UP * (rise + 0.4) + fwd * (MANTLE_REACH + 0.3)).is_empty():
+		return
+	velocity = Vector3.UP * sqrt(2.0 * GRAVITY * (rise + 0.35)) + fwd * 2.5
+	_mantle_cd = 0.6
+	mantles += 1
+	_fx_event.rpc("jump")
 
 
 ## Sprint: hold Shift while moving forward. Runs out after STAMINA_MAX seconds,
