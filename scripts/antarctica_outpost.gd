@@ -1,0 +1,376 @@
+extends "res://scripts/art/map_kit.gd"
+## Antarctica: "Polar Outpost". A red research station on the ice: a two-floor
+## lab in the middle, joined to two huts by enclosed corridors, a garage and a
+## radar tower across a deep ice crevasse to the north, and an open frozen lake
+## to the south.
+## Identity: inside vs outside. Warm, tight corridors through the middle; wide
+## open snow and lake around it for long shots; the crevasse is a sunken lane
+## under two ice bridges.
+## Twist (movement never changes): a blizzard every ~80 s. During the 22 s
+## whiteout you can barely see, and anyone caught in the open slowly freezes
+## (damage) unless they're indoors, down in the crevasse or next to a burning
+## barrel. Everyone piles into the station, then spills out again.
+
+const Loadout := preload("res://scripts/loadout.gd")
+
+const CREV_Z := -20.0   # crevasse centre line (runs east-west)
+const CREV_W := 4.0
+const CREV_D := 2.5
+const LAB_X := 7.0      # lab half sizes
+const LAB_Z := 5.0
+const LAB_H := 7.0
+const UP := 3.5         # lab upper floor
+const HUT_X := 22.0
+const COLD_DPS := 6.0
+const HEAT_R := 3.5
+
+const BOT_ROUTES := {
+	"lab": [Vector3(0, 0, 9), Vector3(0, 0, 0), Vector3(0, 0, -9)],
+	"west corridor": [Vector3(-4, 0, 0), Vector3(-22, 0, 0), Vector3(-22, 0, 7)],
+	"east corridor": [Vector3(4, 0, 0), Vector3(22, 0, 0), Vector3(22, 0, -7)],
+	"lab upstairs": [Vector3(4.5, 0, -3), Vector3(-1.5, UP, -3), Vector3(-5, UP, 2)],
+	"crevasse": [Vector3(-26, 0, CREV_Z), Vector3(-20, -CREV_D, CREV_Z), Vector3(20, -CREV_D, CREV_Z), Vector3(26, 0, CREV_Z)],
+	"north bridge": [Vector3(10, 0, -12), Vector3(10, 0, -28), Vector3(4, 0, -32)],
+	"radar": [Vector3(24, 0, -26), Vector3(24, 0, -38), Vector3(24, 5, -34)],
+	"lake": [Vector3(-20, 0, 26), Vector3(20, 0, 26)],
+}
+
+var look_views := [
+	[Vector3(-16, 1.7, 22), Vector3(0, 3, 0)],              # station from the lake
+	[Vector3(-12, 1.7, 0.2), Vector3(-30, 1.5, 0)],         # west corridor
+	[Vector3(-26, -CREV_D + 1.7, CREV_Z), Vector3(20, -1, CREV_Z)],  # down the crevasse
+	[Vector3(24, 6.7, -32), Vector3(0, 2, 0)],              # from the radar tower
+	[Vector3(5, UP + 1.7, -3.5), Vector3(-6, 1, 3)],        # lab upstairs
+	[Vector3(35, 40, 45), Vector3(0, 0, -5)],               # overview
+]
+
+var snow: Material
+var ice: Material
+var hut: Material
+var hut_dark: Material
+var floor_m: Material
+var trim: Material
+var sun: DirectionalLight3D
+var env: Environment
+var flakes: CPUParticles3D
+var heaters: Array[Vector3] = []
+var shelters: Array[AABB] = []
+var _cold := 0.0
+
+
+func _ready() -> void:
+	snow = PT.material(PT.sand([Color("e8eef4"), Color("f2f6fa"), Color("dce4ec"), Color("cfd8e2")], 71), 3.0)
+	ice = PT.material(PT.plaster([Color("9ac4dc"), Color("a8d0e4"), Color("b8dcec")], Color("6a9ab8"), 72), 3.0)
+	hut = PT.material(PT.metal([Color("b8402a"), Color("c44a30"), Color("cc5636")], Color("6a2418"), 73), 2.0)
+	hut_dark = PT.material(PT.metal([Color("4a4e54"), Color("54585e"), Color("5e6268")], Color("2a2c30"), 74), 2.0)
+	floor_m = PT.material(PT.planks([Color("6a5a48"), Color("74624e"), Color("7e6c56")], Color("3a3026"), 75), 1.5)
+	trim = PT.material(PT.hazard(), 1.0)
+	_environment()
+	_ground()
+	_lab()
+	for s in [1.0, -1.0]:
+		_corridor(s)
+		_hut(s)
+	_north()
+	_lake()
+	_heaters()
+	_snowfall()
+	_pickups()
+	_spawns()
+	phases = [["clear", 50.0], ["wind", 6.0], ["whiteout", 22.0], ["easing", 5.0]]
+	start_phases()
+
+
+# ---------------------------------------------------------------- look
+
+func _environment() -> void:
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color("4a78b0")
+	sm.sky_horizon_color = Color("c8d8e8")
+	sm.ground_bottom_color = Color("c8d4e0")
+	sm.ground_horizon_color = Color("d8e4f0")
+	sky.sky_material = sm
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.75, 0.82, 0.95)
+	env.ambient_light_energy = 0.45
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.82, 0.88, 0.95)
+	env.fog_density = 0.006
+	env.fog_sky_affect = 0.5
+	env.glow_enabled = true
+	env.glow_intensity = 0.4
+	env.ssao_enabled = true
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	sun = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-22, 140, 0)  # low polar sun, long shadows
+	sun.light_color = Color(1.0, 0.94, 0.85)
+	sun.light_energy = 1.2
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 100.0
+	add_child(sun)
+
+
+## Snow ground with the crevasse cut through it, and ice cliffs around the edge.
+func _ground() -> void:
+	var z0 := CREV_Z - CREV_W / 2.0
+	var z1 := CREV_Z + CREV_W / 2.0
+	box(self, Vector3(0, -1.5, (z1 + 46) / 2.0), Vector3(92, 3, 46 - z1), snow)
+	box(self, Vector3(0, -1.5, (z0 - 46) / 2.0), Vector3(92, 3, z0 + 46), snow)
+	for s in [1.0, -1.0]:  # the crevasse ends 30 m out each side
+		box(self, Vector3(s * 38, -1.5, CREV_Z), Vector3(16, 3, CREV_W), snow)
+		# ramps out of each end of the crevasse
+		wedge(self, Vector3(s * 22, -CREV_D, CREV_Z), Vector3(s * 29.9, 0, CREV_Z), CREV_W, ice)
+	box(self, Vector3(0, -CREV_D - 0.5, CREV_Z), Vector3(60, 1, CREV_W), ice)
+	shelters.append(AABB(Vector3(-30, -CREV_D - 1, z0), Vector3(60, CREV_D, CREV_W)))
+	# ice chunks down in the crevasse (cover)
+	for x in [-12.0, 3.0, 16.0]:
+		box(self, Vector3(x, -CREV_D + 0.5, CREV_Z + (0.8 if int(x) % 2 else -0.8)), Vector3(1.6, 1.0, 1.4), ice)
+	# Edge: low snow banks and pressure ridges with an invisible wall behind,
+	# then the ice sheet runs off to far mountains.
+	box(self, Vector3(0, -1.52, 0), Vector3(320, 3, 320), snow, false)
+	edge_line(41.0, 41.0, snow, 1.0, 2.2, 51, 3.0)
+	barrier_ring(41.0, 41.0)
+	for s in [1.0, -1.0]:
+		box(self, Vector3(s * 39, 1.2, s * 12), Vector3(4, 2.4, 14), snow)  # drifts
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 52
+	for p in ring_points(41.0, 41.0, 4.0, 22.0, 18, 53):  # ice blocks out on the sheet
+		var k := rng.randf_range(1.5, 4.0)
+		box(self, p + Vector3(0, k * 0.4, 0), Vector3(k * 1.4, k, k), ice, false).rotation.y = rng.randf() * TAU
+	var peak := PT.material(PT.plaster([Color("dfe8f2"), Color("c8d4e2"), Color("eef4fa")], Color("9aa8b8"), 54), 6.0)
+	for i in 11:
+		var ang := TAU * i / 11.0 + rng.randf_range(-0.15, 0.15)
+		var dist := rng.randf_range(110, 160)
+		far_shape(Vector3(cos(ang) * dist, 0, sin(ang) * dist), rng.randf_range(22, 40), rng.randf_range(30, 60), peak).rotation.y = rng.randf()
+
+
+func _lab() -> void:
+	var h := holder("Lab", Vector3.ZERO)
+	box(h, Vector3(0, 0.05, 0), Vector3(LAB_X * 2, 0.1, LAB_Z * 2), floor_m)
+	wall(h, Vector3(-LAB_X, 0, -LAB_Z), Vector3(LAB_X, 0, -LAB_Z), LAB_H, 0.4, hut, 2.4, 3.0, 0.25)
+	wall(h, Vector3(-LAB_X, 0, LAB_Z), Vector3(LAB_X, 0, LAB_Z), LAB_H, 0.4, hut, 2.4, 3.0, 0.75)
+	wall(h, Vector3(-LAB_X, 0, -LAB_Z), Vector3(-LAB_X, 0, LAB_Z), LAB_H, 0.4, hut, 2.6, 3.0, 0.5)
+	wall(h, Vector3(LAB_X, 0, -LAB_Z), Vector3(LAB_X, 0, LAB_Z), LAB_H, 0.4, hut, 2.6, 3.0, 0.5)
+	box(h, Vector3(0, LAB_H + 0.2, 0), Vector3(LAB_X * 2 + 0.8, 0.4, LAB_Z * 2 + 0.8), hut_dark)
+	# upper floor over the west half, a ramp up along the north wall
+	box(h, Vector3(-3.2, UP - 0.15, 0.6), Vector3(7.2, 0.3, 8.8), floor_m)
+	wedge(h, Vector3(5.6, 0, -3.6), Vector3(-0.4, UP, -3.6), 2.2, floor_m)
+	box(h, Vector3(0.45, UP + 0.5, 1.6), Vector3(0.12, 1.0, 6.8), hut_dark)  # railing
+	# benches, a big freezer and a computer desk (cover)
+	box(h, Vector3(3.5, 0.55, 2.5), Vector3(3, 1.1, 1.2), hut_dark)
+	box(h, Vector3(-5.6, 1.2, -3.6), Vector3(2, 2.4, 1.4), PT.material(PT.metal([Color("d8dcde"), Color("e0e4e6")], Color("8a8e90"), 76), 1.0))
+	box(h, Vector3(-3.5, UP + 0.45, 3.8), Vector3(3, 0.9, 1), hut_dark)
+	box(h, Vector3(-3.5, UP + 1.1, 4.1), Vector3(1.2, 0.7, 0.1), glow(Color(0.3, 0.9, 1.0), 1.5), false)
+	lamp(h, Vector3(3, 3.0, 0), Color(1.0, 0.9, 0.75), 1.4, 10.0, true)
+	lamp(h, Vector3(-3, UP + 2.8, 0), Color(1.0, 0.9, 0.75), 1.0, 8.0)
+	# stripes over the doors
+	for z in [-LAB_Z - 0.25, LAB_Z + 0.25]:
+		box(h, Vector3(0, 3.3, z), Vector3(LAB_X * 2, 0.25, 0.1), trim, false)
+	shelters.append(AABB(Vector3(-LAB_X, -1, -LAB_Z), Vector3(LAB_X * 2, LAB_H + 2, LAB_Z * 2)))
+
+
+## Enclosed corridor from the lab's side door to a hut (s = +1 east, -1 west).
+func _corridor(s: float) -> void:
+	var x0 := s * LAB_X
+	var x1 := s * (HUT_X - 5.0)
+	var mid := (x0 + x1) / 2.0
+	var length := absf(x1 - x0)
+	for z in [-1.7, 1.7]:
+		box(self, Vector3(mid, 1.6, z), Vector3(length, 3.2, 0.3), hut_dark)
+	box(self, Vector3(mid, 3.35, 0), Vector3(length, 0.3, 3.7), hut)
+	box(self, Vector3(mid, 0.05, 0), Vector3(length, 0.1, 3.1), floor_m)
+	lamp(self, Vector3(mid, 2.8, 0), Color(1.0, 0.85, 0.6), 1.0, 7.0)
+	box(self, Vector3(mid + s * 2.0, 0.5, 0.9), Vector3(1.2, 1.0, 0.9), hut_dark)  # crate in the corridor
+	shelters.append(AABB(Vector3(minf(x0, x1), -1, -1.7), Vector3(length, 4.5, 3.4)))
+
+
+func _hut(s: float) -> void:
+	var h := holder("Hut", Vector3(s * HUT_X, 0, 0))
+	var hx := 5.0
+	var hz := 4.0
+	box(h, Vector3(0, 0.05, 0), Vector3(hx * 2, 0.1, hz * 2), floor_m)
+	wall(h, Vector3(-hx, 0, -hz), Vector3(hx, 0, -hz), 4.0, 0.35, hut, 2.2, 2.8, 0.5)
+	wall(h, Vector3(-hx, 0, hz), Vector3(hx, 0, hz), 4.0, 0.35, hut, 2.2, 2.8, 0.5)
+	wall(h, Vector3(-hx, 0, -hz), Vector3(-hx, 0, hz), 4.0, 0.35, hut, 3.0 if s > 0 else 0.0, 3.0, 0.5)
+	wall(h, Vector3(hx, 0, -hz), Vector3(hx, 0, hz), 4.0, 0.35, hut, 3.0 if s < 0 else 0.0, 3.0, 0.5)
+	box(h, Vector3(0, 4.15, 0), Vector3(hx * 2 + 0.6, 0.3, hz * 2 + 0.6), hut_dark)
+	box(h, Vector3(s * 2.5, 0.6, -2.6), Vector3(2.4, 1.2, 1.2), hut_dark)
+	box(h, Vector3(-s * 1.0, 0.45, 2.4), Vector3(1.4, 0.9, 1.0), floor_m)
+	lamp(h, Vector3(0, 3.3, 0), Color(1.0, 0.85, 0.6), 1.2, 8.0)
+	# fuel tank outside
+	var t := CSGCylinder3D.new()
+	t.radius = 1.0
+	t.height = 4.0
+	t.rotation_degrees.z = 90
+	t.position = Vector3(s * (hx + 2.0), 1.0, 2.5)
+	t.material = PT.material(PT.metal([Color("c8c8b8"), Color("d4d4c4")], Color("7a7a6a"), 77), 1.0)
+	t.use_collision = true
+	h.add_child(t)
+	shelters.append(AABB(Vector3(s * HUT_X - hx, -1, -hz), Vector3(hx * 2, 5, hz * 2)))
+
+
+## North of the crevasse: two ice bridges, the garage with a snowcat, the radar tower.
+func _north() -> void:
+	for x in [-10.0, 10.0]:
+		box(self, Vector3(x, -0.25, CREV_Z), Vector3(3.2, 0.5, CREV_W + 1.0), ice)
+	var g := holder("Garage", Vector3(-6, 0, -33))
+	box(g, Vector3(0, 0.05, 0), Vector3(14, 0.1, 8), floor_m)
+	wall(g, Vector3(-7, 0, -4), Vector3(7, 0, -4), 5.0, 0.4, hut_dark)
+	wall(g, Vector3(-7, 0, -4), Vector3(-7, 0, 4), 5.0, 0.4, hut_dark)
+	wall(g, Vector3(7, 0, -4), Vector3(7, 0, 4), 5.0, 0.4, hut_dark, 2.4, 3.0, 0.5)
+	wall(g, Vector3(-7, 0, 4), Vector3(7, 0, 4), 5.0, 0.4, hut_dark, 7.0, 4.0, 0.45)  # big open door
+	box(g, Vector3(0, 5.2, 0), Vector3(14.8, 0.4, 8.8), hut)
+	# snowcat: body, cab and tracks (cover)
+	box(g, Vector3(-1, 1.0, -0.5), Vector3(5, 1.4, 2.6), hut)
+	box(g, Vector3(-2.2, 2.2, -0.5), Vector3(2.2, 1.0, 2.4), hut)
+	box(g, Vector3(-2.2, 2.2, -0.5), Vector3(2.3, 0.6, 2.2), glass_mat(Color(0.6, 0.8, 1.0, 0.4)), false)
+	for z in [-1.9, 0.9]:
+		box(g, Vector3(-1, 0.4, z), Vector3(5.4, 0.8, 0.7), hut_dark)
+	lamp(g, Vector3(0, 4.4, 0), Color(1.0, 0.85, 0.6), 1.0, 9.0)
+	shelters.append(AABB(Vector3(-13, -1, -37), Vector3(14, 6, 8)))
+	# radar tower: platform on legs, a ramp up, the dome on top
+	var r := holder("Radar", Vector3(24, 0, -34))
+	for px in [-2.6, 2.6]:
+		for pz in [-2.6, 2.6]:
+			box(r, Vector3(px, 2.5, pz), Vector3(0.4, 5, 0.4), hut_dark)
+	box(r, Vector3(0, 4.85, 0), Vector3(6.4, 0.3, 6.4), floor_m)
+	wedge(r, Vector3(0, 0, 9.5), Vector3(0, 5.0, 3.2), 2.2, floor_m)
+	var dome := CSGSphere3D.new()
+	dome.radius = 1.5
+	dome.position = Vector3(1.6, 6.0, -1.6)
+	dome.material = PT.material(PT.plaster([Color("e8ecee"), Color("f0f2f4")], Color("b8bcc0"), 78), 1.0)
+	dome.use_collision = true
+	r.add_child(dome)
+	box(r, Vector3(-2.2, 5.5, 3.1), Vector3(1.8, 1.0, 0.15), hut_dark)  # low wall at the ramp top
+	var beacon := glow(Color(1.0, 0.2, 0.1), 3.0)
+	box(r, Vector3(1.6, 7.7, -1.6), Vector3(0.25, 0.25, 0.25), beacon, false)
+
+
+func _lake() -> void:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.55, 0.75, 0.88)
+	m.roughness = 0.05
+	m.metallic_specular = 1.0
+	box(self, Vector3(0, 0.02, 28), Vector3(54, 0.04, 20), m, false)
+	# ice blocks and a half-buried supply crate on the lake (sparse cover)
+	for p in [Vector3(-14, 0, 24), Vector3(9, 0, 31), Vector3(22, 0, 22), Vector3(-4, 0, 35)]:
+		box(self, p + Vector3(0, 0.6, 0), Vector3(2.2, 1.2, 1.6), ice)
+	box(self, Vector3(-24, 0.5, 33), Vector3(2, 1.0, 2), hut_dark)
+	# snow mounds around the station
+	for p in [Vector3(-12, 0, 10), Vector3(12, 0, -10), Vector3(-30, 0, -9), Vector3(31, 0, 9), Vector3(-30, 0, -30), Vector3(10, 0, -40)]:
+		box(self, p + Vector3(0, 0.6, 0), Vector3(3.2, 1.2, 2.2), snow)
+
+
+## Burning barrels: safe from the cold within HEAT_R metres.
+func _heaters() -> void:
+	var drum := PT.material(PT.metal([Color("3a3c40"), Color("44464a")], Color("6a3a20"), 79), 1.0)
+	var fire := glow(Color(1.0, 0.5, 0.15), 4.0)
+	for p in [Vector3(0, 0, 14), Vector3(-30, 0, 18), Vector3(30, 0, -14), Vector3(-22, 0, -27), Vector3(16, 0, 34)]:
+		var c := CSGCylinder3D.new()
+		c.radius = 0.45
+		c.height = 1.0
+		c.position = p + Vector3(0, 0.5, 0)
+		c.material = drum
+		c.use_collision = true
+		add_child(c)
+		box(self, p + Vector3(0, 1.1, 0), Vector3(0.5, 0.35, 0.5), fire, false)
+		lamp(self, p + Vector3(0, 1.6, 0), Color(1.0, 0.55, 0.2), 1.6, 7.0)
+		heaters.append(p)
+
+
+# ---------------------------------------------------------------- blizzard twist
+
+func _snowfall() -> void:
+	flakes = CPUParticles3D.new()
+	flakes.amount = 2500
+	flakes.lifetime = 2.0
+	flakes.emitting = false
+	flakes.local_coords = false
+	flakes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	flakes.emission_box_extents = Vector3(44, 8, 44)
+	flakes.position = Vector3(0, 10, 0)
+	flakes.direction = Vector3(1, -0.35, 0.3)
+	flakes.spread = 15.0
+	flakes.initial_velocity_min = 14.0
+	flakes.initial_velocity_max = 20.0
+	flakes.gravity = Vector3.ZERO
+	var q := QuadMesh.new()
+	q.size = Vector2(0.08, 0.08)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1, 1, 1, 0.85)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	q.material = m
+	flakes.mesh = q
+	flakes.visibility_aabb = AABB(Vector3(-50, -10, -50), Vector3(100, 30, 100))
+	add_child(flakes)
+
+
+func _on_phase(state: String, frac: float, delta: float) -> void:
+	var storm := 0.0
+	match state:
+		"clear": storm = 0.0
+		"wind": storm = frac * 0.6
+		"whiteout": storm = 1.0
+		"easing": storm = 1.0 - frac
+	flakes.emitting = storm > 0.15
+	env.fog_density = lerpf(0.006, 0.09, storm * storm)
+	env.fog_light_color = Color(0.82, 0.88, 0.95).lerp(Color(0.9, 0.93, 0.97), storm)
+	sun.light_energy = lerpf(1.2, 0.25, storm)
+	env.ambient_light_energy = lerpf(0.45, 0.7, storm)
+	if state == "whiteout" and multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		_freeze(delta)
+
+
+func is_sheltered(pos: Vector3) -> bool:
+	for a in shelters:
+		if a.has_point(pos + Vector3(0, 0.5, 0)):
+			return true
+	for hp in heaters:
+		if Vector2(pos.x - hp.x, pos.z - hp.z).length() < HEAT_R:
+			return true
+	return false
+
+
+## Host only: anyone out in the open during the whiteout slowly freezes.
+func _freeze(delta: float) -> void:
+	for p in get_tree().get_nodes_in_group("players"):
+		if not (p is Node3D) or not p.get("alive"):
+			continue
+		if not is_sheltered(p.global_position):
+			p.server_take_damage(COLD_DPS * delta, p.peer_id, {"w": "cold"})
+
+
+# ---------------------------------------------------------------- pickups and spawns
+
+func _pickups() -> void:
+	Loadout.place(self, [
+		["RadarPower", "power", "long", Vector3(22.5, 5.0, -33)],
+		["CrevassePower", "power", "close", Vector3(0, -CREV_D, CREV_Z)],
+		["LabUpstairs", "standard", "long", Vector3(-5, UP, -1)],
+		["LabFloor", "heavy", "close", Vector3(3.5, 0, -2)],
+		["WestHut", "standard", "close", Vector3(-HUT_X, 0, -1)],
+		["EastHut", "standard", "close", Vector3(HUT_X, 0, 1)],
+		["Garage", "heavy", "any", Vector3(-1, 0, -30)],
+		["Lake", "heavy", "long", Vector3(0, 0, 30)],
+	], [
+		["Overshield", "any", Vector3(-24, 0, 33)],
+		["Camo", "camo", Vector3(-20, -CREV_D, CREV_Z)],
+		["SpeedBoost", "any", Vector3(30, 0, 30)],
+		["DamageBoost", "any", Vector3(-9, 0, -38)],
+		["Grenades", "nade", Vector3(-HUT_X + 3, 0, 2.5)],
+	])
+
+
+func _spawns() -> void:
+	for p in [Vector3(-HUT_X, 0.2, 2), Vector3(HUT_X, 0.2, -2), Vector3(-34, 0.2, 30), Vector3(34, 0.2, 30),
+			Vector3(-34, 0.2, -34), Vector3(36, 0.2, -36), Vector3(0, 0.2, 38), Vector3(-6, 0.2, -31)]:
+		spawn(p)

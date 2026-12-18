@@ -38,6 +38,19 @@ func _ready() -> void:
 		for f in 12:
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png("%s/%s_%s_%d.png" % [out, Maps.chosen(), mood, i])
+	if map.get("phases") and not map.phases.is_empty() and not map.has_method("debug_flood"):
+		# a map can list the phases worth a picture in look_phases ([[phase, view index], ...])
+		var shots: Array = map.get("look_phases") if map.get("look_phases") != null else []
+		if shots.is_empty():
+			var alt: String = map.phases[2][0] if map.phases.size() > 2 else map.phases[-1][0]
+			shots = [[alt, 0], [alt, 2]]
+		for sh in shots:
+			map.debug_phase(sh[0])
+			var i: int = sh[1]
+			cam.look_at_from_position(views[i][0], views[i][1])
+			for f in 8:
+				await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png("%s/%s_%s_%d.png" % [out, Maps.chosen(), sh[0], i])
 	if map.has_method("debug_flood"):
 		map.debug_flood()
 		for i in [0, 4]:

@@ -107,3 +107,177 @@ func spawn(pos: Vector3) -> void:
 	m.position = pos
 	m.add_to_group("spawn_points")
 	add_child(m)
+
+
+# ---------------------------------------------------------------- timed map events
+## A map with a timed twist sets `phases` (list of [state name, seconds]) and
+## overrides _on_phase(state, frac, delta), called every frame on every computer.
+## The host decides when phases change and tells everyone, so all players agree;
+## anyone who joins late asks the host for the current phase.
+
+var phases: Array = []
+var _ph := 0
+var _ph_t := 0.0
+
+
+func start_phases() -> void:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		_kit_ask_phase.rpc_id(1)
+
+
+func _physics_process(delta: float) -> void:
+	if phases.is_empty():
+		return
+	_ph_t += delta
+	var online := multiplayer.has_multiplayer_peer()
+	if _ph_t >= phases[_ph][1] and (not online or multiplayer.is_server()):
+		if online:
+			_kit_set_phase.rpc((_ph + 1) % phases.size(), 0.0)
+		else:
+			_kit_set_phase((_ph + 1) % phases.size(), 0.0)
+	_on_phase(phases[_ph][0], clampf(_ph_t / phases[_ph][1], 0.0, 1.0), delta)
+
+
+func _on_phase(_state: String, _frac: float, _delta: float) -> void:
+	pass
+
+
+func phase_name() -> String:
+	return phases[_ph][0] if not phases.is_empty() else ""
+
+
+## Dev helper (screenshots): jump to a named phase.
+func debug_phase(state: String) -> void:
+	for i in phases.size():
+		if phases[i][0] == state:
+			_kit_set_phase(i, phases[i][1] * 0.5)
+			_on_phase(state, 0.5, 0.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _kit_set_phase(i: int, t: float) -> void:
+	_ph = i
+	_ph_t = t
+
+
+@rpc("any_peer", "reliable")
+func _kit_ask_phase() -> void:
+	if multiplayer.is_server():
+		_kit_set_phase.rpc_id(multiplayer.get_remote_sender_id(), _ph, _ph_t)
+
+
+func glow(col: Color, energy := 2.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = energy
+	return m
+
+
+func glass_mat(tint := Color(0.6, 0.8, 0.9, 0.15)) -> StandardMaterial3D:
+	var g := StandardMaterial3D.new()
+	g.albedo_color = tint
+	g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	g.metallic = 0.3
+	g.roughness = 0.05
+	g.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return g
+
+
+# ---------------------------------------------------------------- soft map edges
+## An invisible wall: you can see past it but can't walk (or jump) through it.
+## Used behind low, natural-looking edges so maps don't need giant walls.
+func barrier(center: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = size
+	shape.shape = b
+	body.add_child(shape)
+	body.position = center
+	add_child(body)
+	return body
+
+
+## Invisible walls on all four sides of a rectangle (half sizes hx, hz), tall
+## enough that nobody can jump over them from the highest point on any map.
+func barrier_ring(hx: float, hz: float, height := 40.0, cx := 0.0, cz := 0.0) -> void:
+	barrier(Vector3(cx, height / 2.0 - 2.0, cz - hz - 0.5), Vector3(hx * 2 + 2, height, 1))
+	barrier(Vector3(cx, height / 2.0 - 2.0, cz + hz + 0.5), Vector3(hx * 2 + 2, height, 1))
+	barrier(Vector3(cx - hx - 0.5, height / 2.0 - 2.0, cz), Vector3(1, height, hz * 2 + 2))
+	barrier(Vector3(cx + hx + 0.5, height / 2.0 - 2.0, cz), Vector3(1, height, hz * 2 + 2))
+
+
+## Points spread round the outside of a rectangle, for scattering scenery.
+func ring_points(hx: float, hz: float, out_min: float, out_max: float, count: int, seed_ := 1) -> Array[Vector3]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var pts: Array[Vector3] = []
+	for i in count:
+		var side := i % 4
+		var d := rng.randf_range(out_min, out_max)
+		var along := rng.randf_range(-1.15, 1.15)
+		match side:
+			0: pts.append(Vector3(along * hx, 0, -hz - d))
+			1: pts.append(Vector3(along * hx, 0, hz + d))
+			2: pts.append(Vector3(-hx - d, 0, along * hz))
+			3: pts.append(Vector3(hx + d, 0, along * hz))
+	return pts
+
+
+## A low, broken line of blocks (rocks, banks, ruined wall) round a rectangle,
+## waist to head height with dips, so the edge reads as natural ground.
+func edge_line(hx: float, hz: float, mat: Material, hmin := 1.0, hmax := 2.6, seed_ := 3, depth := 2.0, cx := 0.0, cz := 0.0) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	for side in 4:
+		var half := hx if side < 2 else hz
+		var along := -half - depth
+		while along < half + depth:
+			var seg := rng.randf_range(2.5, 6.0)
+			var hgt := rng.randf_range(hmin, hmax)
+			if rng.randf() < 0.2:
+				hgt = hmin * 0.5
+			var mid := along + seg / 2.0
+			var d := depth * rng.randf_range(0.7, 1.3)
+			var c: Vector3
+			var size: Vector3
+			if side < 2:
+				c = Vector3(cx + mid, hgt / 2.0, cz + (-hz - d / 2.0 + 0.4 if side == 0 else hz + d / 2.0 - 0.4))
+				size = Vector3(seg, hgt, d)
+			else:
+				c = Vector3(cx + (-hx - d / 2.0 + 0.4 if side == 2 else hx + d / 2.0 - 0.4), hgt / 2.0, cz + mid)
+				size = Vector3(d, hgt, seg)
+			var b := box(self, c, size, mat)
+			b.rotation.y = rng.randf_range(-0.08, 0.08)
+			along += seg * rng.randf_range(0.8, 1.0)
+
+
+## A far-off hill, peak or tower (looks only): a many-sided cone or column.
+func far_shape(pos: Vector3, radius: float, height: float, mat: Material, cone := true, sides := 7) -> CSGCylinder3D:
+	var c := CSGCylinder3D.new()
+	c.radius = radius
+	c.height = height
+	c.sides = sides
+	c.cone = cone
+	c.material = mat
+	c.position = pos + Vector3(0, height / 2.0 - 0.5, 0)
+	add_child(c)
+	return c
+
+
+## See-through mesh or railings for fences (holes are cut out of the texture).
+func wire_mat(col: Color, metres_per_tile := 0.6) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = PT.grate([col.darkened(0.15), col, col.lightened(0.1)], Color(0, 0, 0, 0), 77)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / metres_per_tile
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
