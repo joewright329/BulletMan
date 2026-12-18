@@ -55,6 +55,7 @@ const SLIDE_COOLDOWN := 0.9
 const SPEED_BOOST := 1.35
 const DAMAGE_BOOST := 1.5
 const ASSIST_WINDOW := 8.0        # damage this recent counts as an assist
+const HAZARD_CREDIT := 6.0        # hurt this recently, then killed by the map: the kill is theirs
 const STEP_LENGTH := 2.4          # metres per footstep sound
 const WORLD_AND_PLAYERS := 1 | 2  # physics layers rays can hit
 
@@ -1066,6 +1067,16 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 		alive = false
 		_sync_vitals.rpc(shield, health)
 		_set_dead.rpc()
+		# Killed by the map (water, molten steel, a cart...) soon after someone hurt
+		# us: the kill goes to whoever hit us last, as if they knocked us in.
+		if attacker == peer_id and Net.HAZARD_DEATHS.has(str(cause.get("w", ""))):
+			var latest := now - HAZARD_CREDIT
+			for id in _damagers.keys():
+				if float(_damagers[id]) > latest and Net.player_names.has(id):
+					latest = float(_damagers[id])
+					attacker = id
+			if attacker != peer_id:
+				cause["pushed"] = true
 		var assists: Array = []
 		for id in _damagers.keys():
 			if id != attacker and now - float(_damagers[id]) < ASSIST_WINDOW:
@@ -1188,6 +1199,15 @@ func server_send_state_to(id: int) -> void:
 	_show_gun.rpc_id(id, weapons[active])
 	if not alive:
 		_set_dead.rpc_id(id)
+	# Grenades and mines of ours already out in the world (a late joiner would
+	# otherwise never see a mine that can still kill them).
+	for g in get_tree().get_nodes_in_group("grenades"):
+		if g.thrower != peer_id or g._done:
+			continue
+		_spawn_grenade.rpc_id(id, g.kind, String(g.name), g.global_position, g.linear_velocity)
+		if g._fixed:
+			var ride_id: int = g._ride.peer_id if g._ride and is_instance_valid(g._ride) else 0
+			g._stick.rpc_id(id, ride_id, g._offset, g.global_position)
 
 
 func _server_respawn() -> void:
