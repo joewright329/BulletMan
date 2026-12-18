@@ -44,8 +44,9 @@ static func hit_fx(player: Node3D, start: Vector3, end: Vector3) -> void:
 	var root: Node = player.get_tree().current_scene
 	for other in player.get_tree().get_nodes_in_group("players"):
 		if _on_body(other, end):
-			Fx.blood(root, end, dir, 1.0)
 			var look: Node = other.get_node_or_null("Look")
+			var col: Color = Fx.blood_color(look.get("_char_id")) if look else Fx.RED
+			Fx.blood(root, end, dir, 1.0, col)
 			if look and look.has_method("add_stain"):
 				look.add_stain(end, dir)
 			return
@@ -204,7 +205,7 @@ func add_stain(at: Vector3, dir: Vector3) -> void:
 	var y := clampf(local.y, 0.25, 1.75)
 	var pos := Vector3(flat.x * 0.25, y, flat.y * 0.17)
 	var normal := Vector3(flat.x, 0, flat.y)
-	var s := Fx.stain()
+	var s := Fx.stain(Fx.blood_color(_char_id))
 	var parent: Node3D = torso if torso and y > 0.85 else model
 	parent.add_child(s)
 	s.global_position = model.to_global(pos)
@@ -223,7 +224,7 @@ func _track_life() -> void:
 		return
 	_was_alive = alive_now
 	if not alive_now:
-		Fx.gore_death(p.get_tree().current_scene, p.global_position + Vector3.UP * 0.9, _last_hit_dir)
+		Fx.gore_death(p.get_tree().current_scene, p.global_position + Vector3.UP * 0.9, _last_hit_dir, Fx.blood_color(_char_id))
 	else:
 		for st in _stains:
 			if is_instance_valid(st):

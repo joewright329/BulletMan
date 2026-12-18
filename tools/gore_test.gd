@@ -44,7 +44,7 @@ func _ready() -> void:
 	floor_body.add_child(fm)
 	add_child(floor_body)
 	var base := Vector3.ZERO
-	var ids := ["sheriff", "chef", "hitari"]
+	var ids := ["sheriff", "alien", "fish"]
 	for i in ids.size():
 		var m: Node3D = Chars.build(ids[i], Color("3a6fd6"))
 		add_child(m)
@@ -52,6 +52,7 @@ func _ready() -> void:
 		m.rotation_degrees.y = 180
 		var look = LookScript.new()
 		look.model = m
+		look._char_id = ids[i]
 		for k in 6 + i * 3:
 			var at := m.global_position + Vector3(randf_range(-0.2, 0.2), randf_range(0.6, 1.6), 0.3)
 			look.add_stain(at, Vector3(randf_range(-0.3, 0.3), 0, -1).normalized())
@@ -62,8 +63,9 @@ func _ready() -> void:
 	for f in 20:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(out + "/stains.png")
-	Fx.gore_death(self, base + Vector3(5.5, 0.9, 0), Vector3(0, 0, -1))
-	cam.look_at_from_position(base + Vector3(5.5, 2.2, 3.5), base + Vector3(5.5, 0.6, 0))
+	Fx.gore_death(self, base + Vector3(5.0, 0.9, 0), Vector3(0, 0, -1), Fx.blood_color("alien"))
+	Fx.gore_death(self, base + Vector3(6.6, 0.9, 0.4), Vector3(0, 0, -1), Fx.blood_color("fish"))
+	cam.look_at_from_position(base + Vector3(5.8, 2.4, 3.8), base + Vector3(5.8, 0.4, 0))
 	for f in 9:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(out + "/death_burst.png")
