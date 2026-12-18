@@ -686,6 +686,10 @@ func _handle_weapons() -> void:
 	if _just("reload") and not Weapons.is_melee(wid) and int(st["mag"]) < int(d["mag"]):
 		_start_reload(d, st)
 
+	if _just("ping") and not ai:
+		var look := _raycast(camera.global_position, camera.global_position - camera.global_transform.basis.z * 120.0)
+		if not look.is_empty():
+			Net.server_ping.rpc_id(1, look["position"])
 	if _just("melee") and _melee_cd <= 0.0:
 		_melee_cd = MELEE_COOLDOWN
 		_cooldown = maxf(_cooldown, 0.4)

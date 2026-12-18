@@ -25,6 +25,7 @@ signal weapon_picked(peer_id: int, weapon_id: String)
 signal powerup_picked(peer_id: int, kind: String)
 signal match_started(mode: String)
 signal settings_changed
+signal pinged(position: Vector3, peer_id: int)   # a marker appeared (yours or a teammate's)
 
 const PORT := 24680
 const MAX_PLAYERS := 6  # the free Tailscale plan allows 6 people
@@ -585,6 +586,48 @@ func match_goal_text() -> String:
 	return ", ".join(parts) + ("  ·  " + ", ".join(mods) if not mods.is_empty() else "")
 
 
+## Ping: mark a spot for your team (in Free for All only you see it).
+const PING_TIME := 6.0
+
+
+@rpc("any_peer", "call_local", "reliable")
+func server_ping(at: Vector3) -> void:
+	if not multiplayer.is_server():
+		return
+	var from := multiplayer.get_remote_sender_id()
+	_send_ping(from, at)
+
+
+func _send_ping(from: int, at: Vector3) -> void:
+	for id in player_names.keys():
+		if id > 0 and (id == from or same_team(id, from)):
+			_show_ping.rpc_id(id, at, from)
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_ping(at: Vector3, from: int) -> void:
+	var main := get_tree().current_scene
+	var world: Node = main.get("world")
+	if world == null:
+		return
+	var mark := Label3D.new()
+	mark.text = "▼\n%s" % name_of(from)
+	mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	mark.no_depth_test = true
+	mark.fixed_size = true
+	mark.pixel_size = 0.0018
+	mark.font_size = 36
+	mark.outline_size = 10
+	mark.modulate = team_color(from) if team_of(from) >= 0 else Color(1, 0.9, 0.3)
+	mark.position = at + Vector3.UP * 0.6
+	world.add_child(mark)
+	var tw := mark.create_tween()
+	tw.tween_interval(PING_TIME - 1.0)
+	tw.tween_property(mark, "modulate:a", 0.0, 1.0)
+	tw.tween_callback(mark.queue_free)
+	pinged.emit(at, from)
+
+
 ## Host only: a line in everyone's kill feed.
 func server_announce(text: String) -> void:
 	if multiplayer.is_server():
@@ -636,6 +679,8 @@ func _setup_input() -> void:
 	_key("crouch", KEY_C)
 	_key("crouch", KEY_CTRL)
 	_key("scoreboard", KEY_TAB)
+	_key("ping", KEY_Z)
+	_mouse("ping", MOUSE_BUTTON_MIDDLE)
 	_mouse("fire", MOUSE_BUTTON_LEFT)
 	_mouse("zoom", MOUSE_BUTTON_RIGHT)
 	_key("pause", KEY_ESCAPE)

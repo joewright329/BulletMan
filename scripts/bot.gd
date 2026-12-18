@@ -38,6 +38,7 @@ var _was_alive := true
 var reached: Dictionary = {}
 var failed: Dictionary = {}
 var launched := 0
+var pings_seen := 0
 var stuck_events := 0
 var max_height := 0.0
 var hits := 0
@@ -80,6 +81,7 @@ func _ready() -> void:
 				Nav.ensure(map))
 	_rng.randomize()
 	Net.hit_confirmed.connect(func() -> void: hits += 1)
+	Net.pinged.connect(func(_at: Vector3, _id: int) -> void: pings_seen += 1)
 	Net.powerup_picked.connect(func(id: int, kind: String) -> void:
 		if id == p.peer_id:
 			powerups.append(kind))
@@ -123,7 +125,11 @@ func think(delta: float) -> void:
 	_scan_t -= delta
 	if _scan_t <= 0.0:
 		_scan_t = 0.15
+		var had := _target
 		_target = _find_target()
+		# Spotted someone new in a team game: ping them now and then, like a person might.
+		if _target and _target != had and Net.is_team_mode() and _rng.randf() < 0.3:
+			_want["ping"] = true
 
 	var walk_dir := _walk(delta)
 	_close_in = false
@@ -468,7 +474,7 @@ func print_report() -> void:
 	lines.append("  weapons held: %s; frames firing two guns: %d" % [", ".join(weapons_used.keys()), duals])
 	lines.append("  throwables: %s" % _fmt(thrown_kinds))
 	lines.append("  medals: %s" % (", ".join(medals) if medals else "none"))
-	lines.append("  mantles: %d, jump pads / teleporters: %d" % [int(p.mantles), launched])
+	lines.append("  mantles: %d, jump pads / teleporters: %d, ping markers seen: %d" % [int(p.mantles), launched, pings_seen])
 	if Net.is_team_mode():
 		lines.append("  team: %s, score Red %d : %d Blue, captures %d, flag returns %d" % [Net.TEAM_NAMES[Net.team_of(p.peer_id)],
 			int(Net.team_scores[0]), int(Net.team_scores[1]), Net.stats.get_stat(p.peer_id, "captures"),
