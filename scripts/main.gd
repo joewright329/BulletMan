@@ -6,7 +6,8 @@ extends Node
 ## it prints a report and quits). See README.
 
 const PlayerScript := preload("res://scripts/player.gd")
-const MapScript := preload("res://scripts/desert_greybox.gd")
+const Maps := preload("res://scripts/maps.gd")
+const MenuScript := preload("res://scripts/ui/menu.gd")
 
 var menu: Control
 var name_edit: LineEdit
@@ -17,6 +18,7 @@ var players: Node3D
 var spawner: MultiplayerSpawner
 var buttons: Array[Button] = []
 var bot_time := 0.0
+var map_id: String = Maps.DEFAULT  # the host picks it; joiners are told by the host
 
 
 func _ready() -> void:
@@ -35,6 +37,11 @@ func _handle_cmdline() -> void:
 			name_edit.text = a.substr(7)
 		elif a == "--bot":
 			Net.bot = true
+		elif a == "--weapon-test":  # testing: the weapon test range (tools/weapon_test.gd)
+			add_child(load("res://tools/weapon_test.gd").new())
+			return
+		elif a.begins_with("--loadout="):  # testing: spawn with a random (or given) weapon
+			Net.test_loadout = a.substr(10)
 		elif a.begins_with("--bot-time="):
 			bot_time = float(a.substr(11))
 		elif a.begins_with("--shots="):  # dev helper: save screenshots to this folder
@@ -51,11 +58,16 @@ func _handle_cmdline() -> void:
 
 func _on_host() -> void:
 	Net.local_name = _player_name()
+	menu.show_loading("BUILDING THE ARENA…", 0.3)
+	await get_tree().process_frame  # let the loading screen draw before the map builds
+	await get_tree().process_frame
 	var err := Net.host()
 	if err != OK:
-		status.text = "Could not host (error %d). Is another copy already hosting?" % err
+		menu.show_title("Could not host (error %d). Is another copy already hosting?" % err)
 		return
+	map_id = menu.picked_map()
 	_start_world()
+	menu.set_loading_progress(1.0)
 	spawner.spawn({"id": 1, "pos": pick_spawn_point()})
 	print("Hosting on port %d" % Net.PORT)
 
@@ -67,24 +79,56 @@ func _on_join() -> void:
 		addr = "127.0.0.1"
 	var err := Net.join(addr)
 	if err != OK:
-		status.text = "Could not start connecting (error %d)." % err
+		menu.show_title("Could not start connecting (error %d)." % err)
 		return
-	_start_world()
+	menu.show_loading("CONNECTING TO %s…" % addr, 0.4)
+	# Build the empty world now so the host's players can arrive; the map itself is
+	# added when the host says which one it is playing (_load_map).
+	_start_world(false)
 	_set_buttons(false)
-	status.text = "Connecting to %s..." % addr
 	print("Joining %s" % addr)
 
 
 func _on_peer_connected(id: int) -> void:
 	if not multiplayer.is_server() or world == null:
 		return
+	_load_map.rpc_id(id, map_id)  # the joiner builds this map, then calls _map_ready
+	print("Peer %d joined" % id)
+
+
+## Joiner: the host tells us its map. Build it, then tell the host we are ready.
+@rpc("authority", "call_remote", "reliable")
+func _load_map(id: String) -> void:
+	if world == null or world.has_node("Map"):
+		return
+	map_id = id if Maps.MAPS.has(id) else Maps.DEFAULT
+	menu.set_loading_map(map_id)
+	menu.show_loading("BUILDING THE ARENA…", 0.7)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if world == null:
+		return
+	_add_map()
+	_map_ready.rpc_id(1)
+
+
+## Host: a joiner has built the map, so spawn them and send them the match state.
+@rpc("any_peer", "call_remote", "reliable")
+func _map_ready() -> void:
+	if not multiplayer.is_server() or world == null:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if players.has_node(str(id)):
+		return
 	spawner.spawn({"id": id, "pos": pick_spawn_point()})
 	for p in get_tree().get_nodes_in_group("pickups"):
-		p.set_available.rpc_id(id, p.available)
+		p.server_send_state_to(id)
+	for p in get_tree().get_nodes_in_group("powerups"):
+		p.server_send_state_to(id)
 	for pl in get_tree().get_nodes_in_group("players"):
 		if pl.peer_id != id:
 			pl.server_send_state_to(id)
-	print("Peer %d joined" % id)
+	print("Peer %d ready on %s" % [id, map_id])
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -95,13 +139,11 @@ func _on_peer_disconnected(id: int) -> void:
 	print("Peer %d left" % id)
 
 
-func _start_world() -> void:
+## Builds the world: map (unless a joiner is still waiting to hear which), players, spawner.
+func _start_world(with_map := true) -> void:
 	world = Node3D.new()
 	world.name = "World"
 	add_child(world)
-	var map := MapScript.new()
-	map.name = "Map"
-	world.add_child(map)
 	players = Node3D.new()
 	players.name = "Players"
 	world.add_child(players)
@@ -110,6 +152,16 @@ func _start_world() -> void:
 	spawner.spawn_path = NodePath("../Players")
 	spawner.spawn_function = _spawn_player
 	world.add_child(spawner)
+	if with_map:
+		_add_map()
+
+
+func _add_map() -> void:
+	var map := Maps.build(map_id)
+	map.name = "Map"
+	world.add_child(map)
+	world.move_child(map, 0)
+	Net.match_started.emit("deathmatch")
 
 
 func _spawn_player(data: Variant) -> Node:
@@ -147,7 +199,7 @@ func leave_match(message: String) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_set_buttons(true)
 	menu.show()
-	status.text = message
+	menu.show_title(message)
 
 
 func _take_shots(folder: String) -> void:
@@ -178,58 +230,11 @@ func _player_name() -> String:
 
 
 func _build_menu() -> void:
-	menu = PanelContainer.new()
-	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.12, 0.09, 0.07)
-	menu.add_theme_stylebox_override("panel", bg)
+	menu = MenuScript.new()
 	add_child(menu)
-	var center := CenterContainer.new()
-	menu.add_child(center)
-	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(420, 0)
-	box.add_theme_constant_override("separation", 10)
-	center.add_child(box)
-
-	var title := Label.new()
-	title.text = "BULLETMAN"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 48)
-	title.add_theme_color_override("font_color", Color(0.95, 0.75, 0.45))
-	box.add_child(title)
-	var sub := Label.new()
-	sub.text = "Prototype: Desert grey-box, deathmatch"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(sub)
-
-	name_edit = LineEdit.new()
-	name_edit.placeholder_text = "Your name"
-	name_edit.max_length = 16
-	box.add_child(name_edit)
-
-	var host := Button.new()
-	host.text = "Host a match"
-	host.pressed.connect(_on_host)
-	box.add_child(host)
-	buttons.append(host)
-
-	addr_edit = LineEdit.new()
-	addr_edit.placeholder_text = "Host's address (Tailscale IP, e.g. 100.101.102.103)"
-	box.add_child(addr_edit)
-
-	var join := Button.new()
-	join.text = "Join a match"
-	join.pressed.connect(_on_join)
-	box.add_child(join)
-	buttons.append(join)
-
-	status = Label.new()
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD
-	status.add_theme_color_override("font_color", Color(1, 0.6, 0.5))
-	box.add_child(status)
-
-	var help := Label.new()
-	help.text = "WASD or arrow keys move · Space jump · Shift sprint · Mouse aim and fire · Hold right mouse to zoom\nQ swap weapon · R reload · V or F melee · G grenade · E pick up\nEsc pause · Up to 4 players · First to %d kills" % Net.KILLS_TO_WIN
-	help.add_theme_font_size_override("font_size", 14)
-	help.add_theme_color_override("font_color", Color(0.75, 0.7, 0.65))
-	box.add_child(help)
+	name_edit = menu.name_edit
+	addr_edit = menu.addr_edit
+	status = menu.status
+	buttons = menu.buttons
+	menu.host_pressed.connect(_on_host)
+	menu.join_pressed.connect(_on_join)

@@ -1,0 +1,32 @@
+extends RefCounted
+## The map list. Pick one with --map=<id> on the command line (every player must
+## use the same map until the menu offers a map choice).
+
+const MAPS := {
+	"desert": preload("res://scripts/desert_greybox.gd"),
+	"underwater": preload("res://scripts/underwater_base.gd"),
+	"space": preload("res://scripts/space_station.gd"),
+	"rainforest": preload("res://scripts/rainforest_temple.gd"),
+	"antarctica": preload("res://scripts/antarctica_outpost.gd"),
+	"steel_mill": preload("res://scripts/steel_mill.gd"),
+	"data_centre": preload("res://scripts/data_centre.gd"),
+	"mine": preload("res://scripts/mine.gd"),
+	"wet_market": preload("res://scripts/wet_market.gd"),
+	"haunted_house": preload("res://scripts/haunted_house.gd"),
+	"office": preload("res://scripts/office.gd"),
+	"beach": preload("res://scripts/beach_lagoon.gd"),
+	"casino": preload("res://scripts/casino.gd"),
+}
+const NAMES := {"desert": "Desert Ruins", "underwater": "Sunken Base", "space": "Orbital Station", "rainforest": "Jungle Temple", "antarctica": "Polar Outpost", "steel_mill": "Foundry", "data_centre": "Server Farm", "mine": "Deep Shaft", "wet_market": "Lantern Market", "haunted_house": "Hollow Manor", "office": "Head Office", "beach": "Sunny Lagoon", "casino": "High Roller"}
+const DEFAULT := "desert"
+
+
+static func chosen() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--map=") and MAPS.has(a.substr(6)):
+			return a.substr(6)
+	return DEFAULT
+
+
+static func build(id: String) -> Node3D:
+	return (MAPS.get(id, MAPS[DEFAULT]) as GDScript).new()

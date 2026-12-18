@@ -11,7 +11,14 @@ What works now:
 
 - Movement, mouse look, jump, sprint with stamina
 - Shield (70) over health (45). Shields recharge 4 s after the last hit, then health refills.
-- Assault rifle and pistol at spawn. Press Q to swap. Shotgun and sniper are map pickups (press E).
+- Assault rifle and pistol at spawn. Press Q to swap. Everything else is a map pickup (press E).
+- 20 weapons (stats in `scripts/weapons.gd`). Everyday: Shotgun, Burst Rifle, Buzzsaw SMG, Hornet Machine Pistol, Six-Shooter, Longhorn Marksman, Twin Barrel, Pin Cushion Crossbow (bolts stick, then pop), Fish Hook Harpoon (drags people to you), Machete. Power: Sniper, Rocket Launcher, Sheriff's Delight (one bullet, kills anyone), Lawnmower Minigun, Bouncer Grenade Launcher (fire again to pop), Zapper Railgun (hold to charge, goes through people), Hot Plate Flamethrower (sets people on fire), Golden Frying Pan (one-hit melee, blocks shots from behind).
+- Weapon spots hold a pool: each time a spot comes back it picks a different weapon from its pool. Power spots come back every 2 minutes, with a countdown under the shield bar that names what's coming. A used-up power weapon is thrown away.
+- Throwables: Frag, Sticky, Prox Mine and Remote Mine. G throws, X picks the next kind you carry. With remote mines out, G sets them off. Grenade pickups are walk-through.
+- Power-ups (walk through to take): Overshield (east tower), Camo, Speed Boost, Damage Boost. Camo, speed and damage last 20 s.
+- Crouch (hold C or Ctrl). Crouch while sprinting to slide; jump out of a slide to keep its speed.
+- Hit markers (red X on a kill), red arrows showing where damage came from
+- Medals top-right (Double Kill, Headshot, Smackdown, Revenge, Hot Potato and more), Tab scoreboard, post-match stats screen with awards
 - Headshots: the pistol does 3x once shields are down; the sniper always does 3x
 - Melee (V or F), grenades (G, 2 per life)
 - Online host and join for up to 4 players. The host decides hits and damage.
@@ -56,8 +63,11 @@ No router setup is needed. The game uses UDP port 24680.
 | Swap weapon | Q |
 | Reload | R |
 | Melee | V or F |
-| Grenade | G |
+| Grenade / set off remote mines | G |
+| Next grenade kind | X |
+| Crouch / slide (while sprinting) | C or Ctrl |
 | Pick up weapon | E |
+| Scoreboard | Hold Tab |
 | Pause | Esc |
 
 ## Code map
@@ -68,8 +78,11 @@ No router setup is needed. The game uses UDP port 24680.
 | `scripts/net.gd` | Autoload `Net`: connections, names, scores, input bindings |
 | `scripts/player.gd` | Player movement, weapons, damage, shields, death and respawn |
 | `scripts/weapons.gd` | Weapon stats (edit to tune) |
+| `scripts/match_stats.gd` | Match stats and medals (under `Net.stats`) |
+| `scripts/powerup.gd` / `scripts/projectile.gd` / `scripts/explosion.gd` | Power-ups and grenade pickups, rockets and crossbow bolts, shared blast damage |
+| `scripts/hud_*.gd` | Hit markers and damage arrows, medals, power timers, scoreboard |
 | `scripts/hud.gd` | HUD and pause menu |
-| `scripts/grenade.gd` / `scripts/pickup.gd` | Grenades and weapon pickups |
+| `scripts/grenade.gd` / `scripts/pickup.gd` | Grenades, mines, launcher rounds; weapon pickups (pools, power timers) |
 | `scripts/desert_greybox.gd` | The grey-box Desert map |
 
 ## Playtest bots
@@ -83,6 +96,15 @@ godot --headless --path . -- --name=Solo --host --bot --bot-time=120
 # Together: a host bot plus guest bots (run each line in its own terminal)
 godot --headless --path . -- --name=Ana --host --bot --bot-time=180
 godot --headless --path . -- --name=Ben --join=127.0.0.1 --bot --bot-time=170
+```
+
+Add `--loadout=random` (or a weapon id such as `--loadout=railgun`) to make bots spawn with that weapon and every kind of grenade.
+Each map lists its own bot routes in `BOT_ROUTES`.
+
+Weapon test range (checks every weapon and grenade does damage, the harpoon pulls, the flamethrower burns and the pan blocks shots from behind):
+
+```
+godot --headless --path . -- --weapon-test
 ```
 
 Add `BOT_DEBUG=1` in front of a command to print every spot where a bot gets stuck.

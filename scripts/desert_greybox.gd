@@ -1,23 +1,53 @@
 extends Node3D
 ## Grey-box Desert map, built in code so it is easy to tweak.
-## Layout: a raised central ruin (sniper spawns on top), two sniper towers in
+## Layout: a raised central ruin (power weapon on top, another in the tunnel), two sniper towers in
 ## opposite corners, two ruined rooms holding shotguns, and scattered cover.
 
 const SIZE := 80.0
 
-var sand: StandardMaterial3D
-var stone: StandardMaterial3D
-var dark: StandardMaterial3D
-var accent: StandardMaterial3D
+## Playtest bot routes (see scripts/bot.gd): name -> points to walk through in order.
+const BOT_ROUTES := {
+	"centre platform (north ramp)": [Vector3(0, 0, -18), Vector3(0, 3, -5), Vector3(2.5, 3, -2), Vector3(1.5, 3, 2.5)],
+	"centre platform (south ramp)": [Vector3(0, 0, 18), Vector3(0, 3, 5), Vector3(0, 3, 3)],
+	"west sniper tower": [Vector3(-30, 0, -10), Vector3(-30, 7, -28), Vector3(-30, 7, -31)],
+	"east sniper tower": [Vector3(30, 0, 10), Vector3(30, 7, 28), Vector3(30, 7, 31)],
+	"west room": [Vector3(-24, 0, 23), Vector3(-24, 0, 16)],
+	"east room": [Vector3(24, 0, -10), Vector3(24, 0, -16)],
+	"north-west dune": [Vector3(-20, 0, 25), Vector3(-20, 1, 32)],
+	"south-east dune": [Vector3(20, 0, -25), Vector3(20, 1, -32)],
+	"tunnel (west end)": [Vector3(-10, 0, 0), Vector3(0, 0, 0)],
+	"tunnel (east end)": [Vector3(10, 0, 0), Vector3(0, 0, 0)],
+	"west roof": [Vector3(-30, 0, 7), Vector3(-30, 4.4, 18), Vector3(-26, 4.4, 18), Vector3(-24, 4.4, 14)],
+	"east roof": [Vector3(32, 0, -22), Vector3(22, 4.4, -22), Vector3(22, 4.4, -19), Vector3(24, 4.4, -18)],
+	"west bridge": [Vector3(0, 0, 18), Vector3(0, 3, 5), Vector3(-5, 3, 5), Vector3(-21, 4.6, 11.5), Vector3(-24, 4.4, 14)],
+	"east bridge": [Vector3(0, 0, -18), Vector3(0, 3, -5), Vector3(5, 3, -5), Vector3(19.5, 4.6, -15.8), Vector3(24, 4.4, -18)],
+}
+## Ruined rooms (centre): bots leave them through the front door first.
+const BOT_ROOMS := [Vector3(-24, 0, 16), Vector3(24, 0, -16)]
+
+const PT := preload("res://scripts/art/pixel_tex.gd")
+const Moods := preload("res://scripts/art/desert_moods.gd")
+
+var mood: Dictionary
+var sand: Material
+var stone: Material
+var dark: Material
+var accent: Material
+var cloth: Material
 
 
 func _ready() -> void:
-	sand = _mat(Color(0.86, 0.72, 0.5))
-	stone = _mat(Color(0.74, 0.6, 0.44))
-	dark = _mat(Color(0.55, 0.43, 0.32))
-	accent = _mat(Color(0.75, 0.35, 0.2))
+	mood = Moods.get_mood()
+	sand = PT.material(PT.sand(mood.sand, 11), 3.0)
+	stone = PT.material(PT.blocks(mood.stone, mood.mortar, 12), 2.0)
+	dark = PT.material(PT.plaster(mood.dark, mood.mortar, 13), 2.5)
+	var acc_ramp := [mood.accent.darkened(0.3), mood.accent.darkened(0.15), mood.accent, mood.accent.lightened(0.15)]
+	accent = PT.material(PT.blocks(acc_ramp, mood.mortar, 14), 1.5)
+	var cloth_ramp := [mood.cloth.darkened(0.3), mood.cloth, mood.cloth.lightened(0.1)]
+	cloth = PT.material(PT.planks(cloth_ramp, mood.cloth.darkened(0.45), 15), 1.0)
 	_environment()
 	_layout()
+	_dressing()
 	_pickups()
 	_spawns()
 
@@ -27,46 +57,65 @@ func _environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.32, 0.52, 0.82)
-	sky_mat.sky_horizon_color = Color(0.95, 0.8, 0.6)
-	sky_mat.ground_horizon_color = Color(0.9, 0.75, 0.55)
-	sky_mat.ground_bottom_color = Color(0.6, 0.48, 0.35)
+	sky_mat.sky_top_color = mood.sky_top
+	sky_mat.sky_horizon_color = mood.sky_horizon
+	sky_mat.ground_horizon_color = mood.ground_horizon
+	sky_mat.ground_bottom_color = mood.ground_bottom
+	sky_mat.sun_angle_max = 8.0
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.45
+	env.ambient_light_energy = mood.ambient
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.93, 0.8, 0.62)
-	env.fog_density = 0.004
-	env.glow_enabled = true
-	env.glow_intensity = 0.25
 	env.tonemap_white = 1.6
+	env.fog_enabled = true
+	env.fog_light_color = mood.fog_color
+	env.fog_density = mood.fog_density
+	env.fog_sky_affect = 0.35
+	env.glow_enabled = true
+	env.glow_intensity = 0.3
 	env.ssao_enabled = true
+	env.ssao_intensity = 1.5
+	env.adjustment_enabled = true
+	env.adjustment_saturation = mood.get("saturation", 1.0)
+	env.adjustment_contrast = 1.08
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50, 35, 0)
-	sun.light_color = Color(1.0, 0.92, 0.8)
-	sun.light_energy = 1.0
+	sun.rotation_degrees = mood.sun_rot
+	sun.light_color = mood.sun_color
+	sun.light_energy = mood.sun_energy
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 120.0
 	add_child(sun)
 
 
 func _layout() -> void:
 	var h := SIZE / 2.0
-	# Ground and boundary walls.
+	# Ground runs on past the play area so the desert looks open.
 	_box(Vector3(0, -1, 0), Vector3(SIZE, 2, SIZE), sand)
-	# 14 m tall so nobody can jump out from the 7 m sniper towers.
-	_box(Vector3(0, 7, -h), Vector3(SIZE, 14, 1), dark)
-	_box(Vector3(0, 7, h), Vector3(SIZE, 14, 1), dark)
-	_box(Vector3(-h, 7, 0), Vector3(1, 14, SIZE), dark)
-	_box(Vector3(h, 7, 0), Vector3(1, 14, SIZE), dark)
+	_deco_box(Vector3(0, -1.02, 0), Vector3(400, 2, 400), sand)
+	# The edge is an invisible wall (40 m, out of reach from the 7 m towers);
+	# what players see there is a low, broken outer wall and dunes beyond.
+	for z in [-h, h]:
+		_barrier(Vector3(0, 20, z), Vector3(SIZE + 2, 40, 1))
+		_barrier(Vector3(z, 20, 0), Vector3(1, 40, SIZE + 2))
+	_edge_ruins(h)
 
 	# Central ruin: platform 3 m up, ramps north and south, low parapets.
-	_box(Vector3(0, 1.5, 0), Vector3(12, 3, 12), stone)
+	# A tunnel runs east-west underneath (3.5 m wide, 2.4 m high).
+	_box(Vector3(0, 1.5, -3.875), Vector3(12, 3, 4.25), stone)
+	_box(Vector3(0, 1.5, 3.875), Vector3(12, 3, 4.25), stone)
+	_box(Vector3(0, 2.7, 0), Vector3(12, 0.6, 3.5), dark)
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(0, 2.0, 0)
+	lamp.light_color = Color(1.0, 0.7, 0.4)
+	lamp.light_energy = 1.2
+	lamp.omni_range = 7.0
+	add_child(lamp)
+	_deco_box(Vector3(0, 2.32, 0), Vector3(0.3, 0.15, 0.3), accent)  # lamp fitting
 	_ramp(Vector3(0, -0.05, -15.3), Vector3(0, 3, -6), 3.5, stone)
 	_ramp(Vector3(0, -0.05, 15.3), Vector3(0, 3, 6), 3.5, stone)
 	_box(Vector3(-5.5, 3.6, 0), Vector3(1, 1.2, 6), dark)
@@ -81,9 +130,16 @@ func _layout() -> void:
 	_ramp(Vector3(30, -0.05, 12.7), Vector3(30, 7, 27), 3, stone)
 	_box(Vector3(27.3, 7.6, 30.5), Vector3(0.6, 1.2, 5), dark)
 
-	# Two ruined rooms (shotguns inside), each with two doorways.
+	# Two ruined rooms (shotguns inside), each with two doorways and a roof you can stand on.
 	_room(Vector3(-24, 0, 16))
-	_room(Vector3(24, 0, -16))
+	_room(Vector3(24, 0, -16), true)
+
+	# Rope-bridge style walkways from the central ruin up to each room's roof.
+	_ramp(Vector3(-5.6, 3.0, 5.6), Vector3(-22.0, 4.6, 11.8), 2.2, dark)
+	_ramp(Vector3(5.6, 3.0, -5.6), Vector3(19.8, 4.6, -16.0), 2.2, dark)
+	# Support posts under the middle of each bridge.
+	for m in [Vector3(-13.8, 0, 8.7), Vector3(12.7, 0, -10.8)]:
+		_box(m + Vector3(0, 1.8, 0), Vector3(0.5, 3.6, 0.5), stone)
 
 	# Pillars and low walls for cover.
 	for p in [Vector3(-12, 0, -8), Vector3(12, 0, 8), Vector3(-14, 0, 24), Vector3(14, 0, -24),
@@ -100,7 +156,142 @@ func _layout() -> void:
 	_dune(Vector3(20, 0, -32))
 
 
-func _room(origin: Vector3) -> void:
+## Looks only: no collision, outside or along the play space.
+func _dressing() -> void:
+	var h := SIZE / 2.0
+	# Distant mesas beyond the walls give the horizon a shape.
+	var mesa_mat := PT.material(PT.plaster([mood.mesa.darkened(0.2), mood.mesa, mood.mesa.lightened(0.1)], mood.mesa.darkened(0.4), 21), 8.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 9:
+		var ang := TAU * i / 9.0 + rng.randf_range(-0.2, 0.2)
+		var dist := rng.randf_range(90, 135)
+		var m := CSGCylinder3D.new()
+		m.radius = rng.randf_range(14, 26)
+		m.height = rng.randf_range(18, 34)
+		m.sides = 7
+		m.cone = false
+		m.material = mesa_mat
+		m.position = Vector3(cos(ang) * dist, m.height / 2.0 - 1.0, sin(ang) * dist)
+		m.rotation_degrees.y = rng.randf_range(0, 60)
+		add_child(m)
+	# Faded cloth awnings on the ruined rooms and the central ruin.
+	for o in [Vector3(-24, 0, 16), Vector3(24, 0, -16)]:
+		var a := _deco_box(o + Vector3(2.2, 3.4, 4.9), Vector3(3.2, 0.12, 1.8), cloth)
+		a.rotation_degrees.x = -14
+	# Banners hanging off the sniper towers.
+	_deco_box(Vector3(-27.0, 5.0, -30), Vector3(0.1, 3.6, 1.6), cloth)
+	_deco_box(Vector3(27.0, 5.0, 30), Vector3(0.1, 3.6, 1.6), cloth)
+	# Low-poly cacti and rocks in corners where they don't block lines of fire.
+	var cactus := PT.material(PT.planks([Color("3d6b3a"), Color("4f8746"), Color("63a055")], Color("2b4d2a"), 22), 1.0)
+	for p in [Vector3(-37, 0, -20), Vector3(37, 0, 20), Vector3(-20, 0, -37), Vector3(20, 0, 37), Vector3(-37, 0, 26), Vector3(37, 0, -26)]:
+		_cactus(p, cactus)
+	for p in [Vector3(-36, 0, 12), Vector3(36, 0, -12), Vector3(10, 0, 37), Vector3(-10, 0, -37), Vector3(-28, 0, 36), Vector3(28, 0, -36)]:
+		var r := CSGSphere3D.new()
+		r.radius = 1.0
+		r.radial_segments = 6
+		r.rings = 3
+		r.scale = Vector3(rng.randf_range(1.2, 2.0), rng.randf_range(0.7, 1.2), rng.randf_range(1.0, 1.8))
+		r.material = stone
+		r.position = p
+		r.use_collision = true
+		r.collision_layer = 1
+		r.collision_mask = 0
+		add_child(r)
+
+
+## Invisible solid wall: stops players, bullets and grenades at the map edge.
+func _barrier(center: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.position = center
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	add_child(body)
+
+
+## A crumbling outer wall along the edge: waist to head height with gaps,
+## so players see open desert past it instead of a tall fortress wall.
+func _edge_ruins(h: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	for side in 4:
+		var along := -h + 2.0
+		while along < h - 2.0:
+			var seg := rng.randf_range(3.0, 7.0)
+			var hgt := rng.randf_range(1.1, 2.6)
+			if rng.randf() < 0.22:
+				hgt = 0.5   # a collapsed stretch
+			var mid := along + seg / 2.0
+			var c: Vector3
+			var size: Vector3
+			if side < 2:
+				c = Vector3(mid, hgt / 2.0, -h + 0.6 if side == 0 else h - 0.6)
+				size = Vector3(seg, hgt, 1.2)
+			else:
+				c = Vector3(-h + 0.6 if side == 2 else h - 0.6, hgt / 2.0, mid)
+				size = Vector3(1.2, hgt, seg)
+			_box(c, size, dark if rng.randf() < 0.5 else stone)
+			along += seg + (rng.randf_range(0.6, 2.0) if rng.randf() < 0.35 else 0.0)
+	# Dunes and rocks outside the edge, then the mesas further out.
+	for i in 22:
+		var ang := TAU * i / 22.0 + rng.randf_range(-0.1, 0.1)
+		var dist := rng.randf_range(50, 66)
+		var p := Vector3(cos(ang) * dist, 0, sin(ang) * dist)
+		var d := CSGSphere3D.new()
+		d.radius = 1.0
+		d.radial_segments = 12
+		d.rings = 6
+		d.scale = Vector3(rng.randf_range(8, 16), rng.randf_range(2.5, 6), rng.randf_range(7, 13))
+		d.rotation_degrees.y = rng.randf_range(0, 180)
+		d.material = sand
+		d.position = p + Vector3(0, -1.5, 0)
+		add_child(d)
+
+
+func _cactus(p: Vector3, mat: Material) -> void:
+	var trunk := CSGCylinder3D.new()
+	trunk.radius = 0.35
+	trunk.height = 3.2
+	trunk.sides = 6
+	trunk.material = mat
+	trunk.position = p + Vector3(0, 1.6, 0)
+	trunk.use_collision = true
+	trunk.collision_layer = 1
+	trunk.collision_mask = 0
+	add_child(trunk)
+	for side in [-1.0, 1.0]:
+		var arm := CSGCylinder3D.new()
+		arm.radius = 0.22
+		arm.height = 1.2
+		arm.sides = 6
+		arm.material = mat
+		arm.position = p + Vector3(side * 0.7, 1.9 + side * 0.3, 0)
+		add_child(arm)
+		var link := CSGCylinder3D.new()
+		link.radius = 0.2
+		link.height = 0.5
+		link.sides = 6
+		link.material = mat
+		link.rotation_degrees.z = 90
+		link.position = p + Vector3(side * 0.45, 1.4 + side * 0.3, 0)
+		add_child(link)
+
+
+func _deco_box(center: Vector3, size: Vector3, mat: Material) -> CSGBox3D:
+	var b := CSGBox3D.new()
+	b.size = size
+	b.position = center
+	b.material = mat
+	add_child(b)
+	return b
+
+
+func _room(origin: Vector3, ramp_on_back := false) -> void:
 	var w := 9.0
 	var hgt := 4.0
 	var t := 0.6
@@ -112,21 +303,63 @@ func _room(origin: Vector3) -> void:
 	_box(origin + Vector3(2.75, hgt / 2, half), Vector3(3.5, hgt, t), stone)
 	_box(origin + Vector3(half, hgt / 2, -2.75), Vector3(t, hgt, 3.5), stone)
 	_box(origin + Vector3(half, hgt / 2, 2.75), Vector3(t, hgt, 3.5), stone)
-	# Half-collapsed roof.
-	_box(origin + Vector3(-1.5, hgt + 0.2, -1.5), Vector3(6, 0.4, 6), dark)
+	# Walkable roof with a collapsed corner over the doorways (drop in or jump out).
+	var top := hgt + 0.2
+	_box(origin + Vector3(0, top, -1.65), Vector3(w + 0.6, 0.4, 6.3 + 0.3), dark)
+	_box(origin + Vector3(-1.65, top, 3.15), Vector3(6.3 + 0.3, 0.4, 3.3), dark)
+	# Low parapets on the two sides facing the middle of the map.
+	_box(origin + Vector3(-1.6, top + 0.6, half + 0.05), Vector3(6.4, 0.8, 0.4), stone)
+	_box(origin + Vector3(half + 0.05, top + 0.6, -0.25), Vector3(0.4, 0.8, 3.5), stone)
+	# Outside ramp up to the roof: along the left wall, or along the back wall.
+	if ramp_on_back:
+		_wedge(origin + Vector3(7.0, 0, -6.0), origin + Vector3(-2.0, top + 0.2, -6.0), 2.5, stone)
+	else:
+		_wedge(origin + Vector3(-6.0, 0, -7.0), origin + Vector3(-6.0, top + 0.2, 2.0), 2.5, stone)
+		_box(origin + Vector3(-5.3, top, 3.4), Vector3(1.2, 0.4, 2.8), dark)  # landing joins ramp to roof
 
 
 func _pickups() -> void:
 	var holder := Node3D.new()
 	holder.name = "Pickups"
 	add_child(holder)
-	for spec in [["Sniper", "sniper", Vector3(0, 3, 2.5), 45.0],
-			["ShotgunWest", "shotgun", Vector3(-24, 0, 16), 25.0],
-			["ShotgunEast", "shotgun", Vector3(24, 0, -16), 25.0]]:
+	# Weapon spots: [node name, weapon id or pool, spot, respawn seconds]. A spot with a
+	# pool picks a different weapon from it each time it comes back. Power spots
+	# respawn every 2 minutes with a countdown on everyone's HUD.
+	var power_long := ["rocket", "sniper", "railgun", "sheriff", "minigun", "bouncer"]
+	var power_close := ["pan", "flamer", "minigun", "bouncer"]
+	var close := ["shotgun", "twinbarrel", "machete"]
+	var precise := ["longhorn", "burst", "crossbow", "revolver"]
+	var fast := ["smg", "hornet", "burst", "revolver", "harpoon"]
+	for spec in [["PowerCentre", power_long, Vector3(0, 3, 2.5), 120.0],
+			["PowerTower", ["sniper", "railgun", "sheriff"], Vector3(-30, 7, -31.5), 120.0],
+			["PowerTunnel", power_close, Vector3(0, 0, 0), 120.0],
+			["RoomWest", close, Vector3(-24, 0, 16), 30.0],
+			["RoomEast", close, Vector3(24, 0, -16), 30.0],
+			["RoofWest", precise, Vector3(-24, 4.4, 14), 30.0],
+			["RoofEast", precise, Vector3(24, 4.4, -18), 30.0],
+			["FieldNorth", fast, Vector3(-20, 0, -24), 30.0],
+			["FieldSouth", fast, Vector3(20, 0, 24), 30.0]]:
 		var p := preload("res://scripts/pickup.gd").new()
 		p.setup(spec[0], spec[1], spec[3])
 		holder.add_child(p)
 		p.position = spec[2]
+	# Power-ups and grenades: [node name, kind, spot, respawn seconds]. Walk through to take.
+	for spec in [["Overshield", "overshield", Vector3(30, 7, 31.5), 120.0],
+			["Camo", "camo", Vector3(0, 0, -25), 120.0],
+			["SpeedBoost", "speed", Vector3(0, 0, 25), 90.0],
+			["DamageBoost", "damage", Vector3(-9, 0, -11), 90.0],
+			["StickyWest", "nade_sticky", Vector3(-20, 0, 0), 30.0],
+			["StickyEast", "nade_sticky", Vector3(20, 0, 0), 30.0],
+			["ProxNorth", "nade_prox", Vector3(12, 0, -26), 45.0],
+			["ProxSouth", "nade_prox", Vector3(-12, 0, 26), 45.0],
+			["RemoteWest", "nade_remote", Vector3(-30, 0, 24), 45.0],
+			["RemoteEast", "nade_remote", Vector3(32, 0, -27), 45.0],
+			["FragNorthWest", "nade_frag", Vector3(-34, 0, -20), 30.0],
+			["FragSouthEast", "nade_frag", Vector3(34, 0, 20), 30.0]]:
+		var u := preload("res://scripts/powerup.gd").new()
+		u.setup(spec[0], spec[1], spec[3])
+		holder.add_child(u)
+		u.position = spec[2]
 
 
 func _spawns() -> void:
@@ -165,6 +398,23 @@ func _ramp(a: Vector3, b: Vector3, width: float, mat: Material) -> void:
 	add_child(r)
 
 
+## A solid ramp (nothing to get stuck under): rises from `low` (on the ground) to `high`.
+func _wedge(low: Vector3, high: Vector3, width: float, mat: Material) -> void:
+	var flat := Vector3(high.x - low.x, 0, high.z - low.z)
+	var length := flat.length()
+	var x := flat / length
+	var z := x.cross(Vector3.UP)
+	var w := CSGPolygon3D.new()
+	w.polygon = PackedVector2Array([Vector2(0, -0.05), Vector2(length, -0.05), Vector2(length, high.y - low.y)])
+	w.depth = width
+	w.material = mat
+	w.use_collision = true
+	w.collision_layer = 1
+	w.collision_mask = 0
+	w.transform = Transform3D(Basis(x, Vector3.UP, z), low + z * (width / 2.0))
+	add_child(w)
+
+
 ## A squashed low-poly sphere sunk into the ground: about 1 m high, gentle edges.
 func _dune(center: Vector3) -> void:
 	var c := CSGCombiner3D.new()
@@ -181,9 +431,3 @@ func _dune(center: Vector3) -> void:
 	c.add_child(sphere)
 	add_child(c)
 
-
-static func _mat(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 1.0
-	return m
