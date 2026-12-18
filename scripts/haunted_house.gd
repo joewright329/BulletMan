@@ -23,6 +23,8 @@ const GZ1 := 26.0
 
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(22, 0.2, 22), Vector3(-22, 0.2, -18)]
+## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
+const TELEPORTERS := [[Vector3(-24, 0, 16), Vector3(24, 0, -18)]]
 
 const BOT_ROUTES := {
 	"front yard": [Vector3(-18, 0, 16), Vector3(18, 0, 16)],

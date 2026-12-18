@@ -18,6 +18,8 @@ const DECK := 6.0    # treehouse deck height
 
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(-34, 0.2, -10), Vector3(36, 0.2, 14)]
+## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
+const JUMP_PADS := [[Vector3(-12, 0, 14), Vector3(-20, 6, 20)], [Vector3(32, 0, -20), Vector3(22, 6, -20)]]
 
 const BOT_ROUTES := {
 	"north stairs": [Vector3(0, 0, -20), Vector3(0, T2, -3)],

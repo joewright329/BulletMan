@@ -25,6 +25,8 @@ const SHUT_H := 3.4
 
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(-27, 0.2, -17), Vector3(28, 0.2, 18)]
+## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
+const TELEPORTERS := [[Vector3(-24, 0, 18), Vector3(28, 0, -14)]]
 
 const BOT_ROUTES := {
 	"main aisle": [Vector3(-17, 0, 0), Vector3(17, 0, 0)],

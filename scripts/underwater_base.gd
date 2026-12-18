@@ -25,6 +25,9 @@ const CYCLE := [["drained", 40.0], ["warning", 6.0], ["filling", 6.0], ["flooded
 ## Simple bot routes for this map (lists of points), for the playtest bots.
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(23.5, 0.2, -23.5), Vector3(-23.5, 0.2, 23.5)]
+## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
+const JUMP_PADS := [[Vector3(0, -3, 4), Vector3(6, 0, -4)]]
+const TELEPORTERS := [[Vector3(-20, 0, -24), Vector3(26, 0, 20)]]
 
 const BOT_ROUTES := {
 	"north pod": [Vector3(0, 0, -14), Vector3(0, 0, -23)],

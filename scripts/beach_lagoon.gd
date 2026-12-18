@@ -28,6 +28,8 @@ const BOT_AVOID := [AABB(Vector3(-30, -5.0, -34), Vector3(60, 2.5, 31))]
 
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(-38, 0.2, 28), Vector3(38, 0.2, 28)]
+## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
+const JUMP_PADS := [[Vector3(-8, -4, 2), Vector3(-8, 3, 12)], [Vector3(32, 0, -26), Vector3(40, 6.8, -20)]]
 
 const BOT_ROUTES := {
 	"beach": [Vector3(-26, 0, 14), Vector3(26, 0, 14)],

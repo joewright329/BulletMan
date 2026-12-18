@@ -26,6 +26,8 @@ const HEAT_R := 3.5
 
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(-34, 0.2, 30), Vector3(36, 0.2, -36)]
+## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
+const JUMP_PADS := [[Vector3(-28, -2.5, -20), Vector3(-30, 1.2, -10)], [Vector3(22, -2.5, -20), Vector3(30, 1, -14)]]
 
 const BOT_ROUTES := {
 	"lab": [Vector3(0, 0, 9), Vector3(0, 0, 0), Vector3(0, 0, -9)],

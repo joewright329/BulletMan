@@ -17,6 +17,9 @@ const WING_X := 32.0     # wing centre
 
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(30, 0.2, -7), Vector3(-30, 0.2, 7)]
+## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
+const JUMP_PADS := [[Vector3(4, 0, -6), Vector3(12, 5, 0)], [Vector3(-6, 0, 8), Vector3(-12, 5, 0)]]
+const TELEPORTERS := [[Vector3(-38, 0, -8), Vector3(38, 0, 4)]]
 
 const BOT_ROUTES := {
 	"east wing": [Vector3(14, 0, 0), Vector3(30, 0, 0)],

@@ -27,6 +27,9 @@ const LASER_DPS := 45.0
 
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(20, 0.2, 18), Vector3(-22.5, 0.2, -15)]
+## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
+const JUMP_PADS := [[Vector3(-12, 0, 12), Vector3(-20, 4.5, 18)]]
+const TELEPORTERS := [[Vector3(-24, 0, 16), Vector3(24, 0, -6)]]
 
 const BOT_ROUTES := {
 	"main floor": [Vector3(-12, 0, 0), Vector3(12, 0, 0)],
