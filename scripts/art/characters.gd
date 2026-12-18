@@ -10,8 +10,8 @@ extends RefCounted
 
 const IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken", "hitari"]
 const NAMES := {
-	"chef": "The Chef", "sheriff": "The Sheriff", "fish": "The Fish Person", "ape": "The Ape",
-	"businessman": "The Businessman", "skeleton": "The Skeleton", "alien": "Fat Alien",
+	"chef": "Chef", "sheriff": "Sheriff", "fish": "Fish Person", "ape": "Ape",
+	"businessman": "Businessman", "skeleton": "Skeleton", "alien": "Fat Alien",
 	"chicken": "Dr Chicken", "hitari": "Hitari-san",
 }
 
