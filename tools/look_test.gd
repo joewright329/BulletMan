@@ -21,15 +21,32 @@ const VIEWS := [
 func _ready() -> void:
 	var out := "/tmp/shots"
 	var mood := "midday"
+	var launch := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
 		elif a.begins_with("--mood="):
 			mood = a.substr(7)
+		elif a == "--launchers":   # close-ups of the map's jump pads and teleporters
+			launch = true
 	DirAccess.make_dir_recursive_absolute(out)
 	var map: Node3D = Maps.build(Maps.chosen())
 	var views: Array = map.get("look_views") if map.get("look_views") != null else VIEWS
 	add_child(map)
+	if launch:
+		var pads: Array = map.get("JUMP_PADS") if map.get("JUMP_PADS") != null else []
+		var teles: Array = map.get("TELEPORTERS") if map.get("TELEPORTERS") != null else []
+		var l: Node3D = preload("res://scripts/launchers.gd").new()
+		map.add_child(l)
+		l.setup(pads, teles)
+		views = []
+		for jp in pads:
+			var d: Vector3 = (jp[0] - jp[1]) * Vector3(1, 0, 1)
+			var side := d.normalized().cross(Vector3.UP)
+			views.append([jp[0] + d.normalized() * 3.0 + side * 2.5 + Vector3(0, 2.2, 0), jp[0].lerp(jp[1], 0.25) + Vector3(0, 0.3, 0)])
+		for t in teles:
+			views.append([t[0] + Vector3(3.2, 2.2, 3.2), t[0] + Vector3(0, 0.8, 0)])
+		map.set("phases", [])
 	var cam := Camera3D.new()
 	cam.fov = 80
 	add_child(cam)

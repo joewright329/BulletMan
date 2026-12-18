@@ -62,28 +62,90 @@ func _mat(c: Color) -> StandardMaterial3D:
 	return m
 
 
+func _metal() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.32, 0.34, 0.38)
+	m.metallic = 0.6
+	m.roughness = 0.45
+	return m
+
+
+func _sparks(at: Vector3, c: Color, r: float, speed: float) -> void:
+	var ps := CPUParticles3D.new()
+	ps.amount = 18
+	ps.lifetime = 1.0
+	ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	ps.emission_ring_axis = Vector3.UP
+	ps.emission_ring_radius = r
+	ps.emission_ring_inner_radius = r * 0.6
+	ps.emission_ring_height = 0.0
+	ps.direction = Vector3.UP
+	ps.spread = 5.0
+	ps.gravity = Vector3.ZERO
+	ps.initial_velocity_min = speed * 0.7
+	ps.initial_velocity_max = speed
+	ps.scale_amount_min = 0.6
+	ps.scale_amount_max = 1.0
+	var q := QuadMesh.new()
+	q.size = Vector2(0.08, 0.08)
+	var m := _mat(c)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	q.material = m
+	ps.mesh = q
+	ps.position = at + Vector3.UP * 0.2
+	add_child(ps)
+
+
+var _spin: Array = []    # nodes that turn slowly
+var _pulse: Array = []   # [material, base energy]
+var _t := 0.0
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	for n in _spin:
+		n.rotation.y += delta * 1.5
+	for p in _pulse:
+		(p[0] as StandardMaterial3D).emission_energy_multiplier = p[1] * (0.75 + 0.25 * sin(_t * 4.0))
+
+
 func _build_pad(at: Vector3, to: Vector3) -> void:
-	var disc := MeshInstance3D.new()
+	# A squat metal housing with a glowing launch plate and chevrons pointing the way.
+	var base := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = PAD_RADIUS
-	cyl.bottom_radius = PAD_RADIUS + 0.1
-	cyl.height = 0.15
-	disc.mesh = cyl
-	disc.material_override = _mat(Color(0.2, 1.0, 0.5))
-	disc.position = at + Vector3.UP * 0.075
-	add_child(disc)
-	# An arrow pointing where it throws you.
-	var arrow := MeshInstance3D.new()
-	var pm := PrismMesh.new()
-	pm.size = Vector3(0.7, 0.6, 0.05)
-	arrow.mesh = pm
-	arrow.material_override = _mat(Color(1, 1, 1))
-	arrow.position = at + Vector3.UP * 0.2
-	arrow.rotation.x = -PI / 2.0
+	cyl.top_radius = PAD_RADIUS + 0.15
+	cyl.bottom_radius = PAD_RADIUS + 0.3
+	cyl.height = 0.18
+	cyl.radial_segments = 16
+	base.mesh = cyl
+	base.material_override = _metal()
+	base.position = at + Vector3.UP * 0.09
+	add_child(base)
+	var plate := MeshInstance3D.new()
+	var pc := CylinderMesh.new()
+	pc.top_radius = PAD_RADIUS - 0.05
+	pc.bottom_radius = PAD_RADIUS - 0.05
+	pc.height = 0.04
+	pc.radial_segments = 16
+	plate.mesh = pc
+	var pm_plate := _mat(Color(0.2, 1.0, 0.5))
+	plate.material_override = pm_plate
+	_pulse.append([pm_plate, 2.0])
+	plate.position = at + Vector3.UP * 0.19
+	add_child(plate)
 	var flat := Vector3(to.x - at.x, 0, to.z - at.z)
-	if flat.length() > 0.1:
-		arrow.rotation.y = atan2(-flat.x, -flat.z)
-	add_child(arrow)
+	var yaw := atan2(-flat.x, -flat.z) if flat.length() > 0.1 else 0.0
+	for i in 3:
+		var arrow := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(0.6, 0.3, 0.04)
+		arrow.mesh = pm
+		arrow.material_override = _mat(Color(1, 1, 0.85))
+		arrow.rotation = Vector3(-PI / 2.0, yaw, 0)
+		arrow.position = at + Vector3.UP * 0.23 + Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.35 - i * 0.35)
+		add_child(arrow)
+	_sparks(at, Color(0.5, 1.0, 0.7), PAD_RADIUS * 0.8, 2.5)
 	var light := OmniLight3D.new()
 	light.light_color = Color(0.2, 1.0, 0.5)
 	light.omni_range = 3.0
@@ -92,27 +154,60 @@ func _build_pad(at: Vector3, to: Vector3) -> void:
 
 
 func _build_tele(at: Vector3, c: Color) -> void:
+	# A metal plinth, a glowing ring that slowly turns, a soft light column and drifting motes.
+	var base := MeshInstance3D.new()
+	var cyl0 := CylinderMesh.new()
+	cyl0.top_radius = TELE_RADIUS + 0.25
+	cyl0.bottom_radius = TELE_RADIUS + 0.4
+	cyl0.height = 0.15
+	cyl0.radial_segments = 20
+	base.mesh = cyl0
+	base.material_override = _metal()
+	base.position = at + Vector3.UP * 0.075
+	add_child(base)
+	var spinner := Node3D.new()
+	spinner.position = at + Vector3.UP * 0.18
+	add_child(spinner)
+	_spin.append(spinner)
 	var ring := MeshInstance3D.new()
 	var torus := TorusMesh.new()
 	torus.inner_radius = TELE_RADIUS
-	torus.outer_radius = TELE_RADIUS + 0.15
+	torus.outer_radius = TELE_RADIUS + 0.12
 	ring.mesh = torus
-	ring.material_override = _mat(c)
-	ring.position = at + Vector3.UP * 0.1
-	add_child(ring)
+	var rm := _mat(c)
+	ring.material_override = rm
+	_pulse.append([rm, 2.0])
+	spinner.add_child(ring)
+	for i in 4:   # little studs on the ring so you can see it turn
+		var stud := MeshInstance3D.new()
+		var bx := BoxMesh.new()
+		bx.size = Vector3(0.12, 0.1, 0.25)
+		stud.mesh = bx
+		stud.material_override = _mat(Color(1, 0.9, 1))
+		var ang := i * PI / 2.0
+		stud.position = Vector3(sin(ang), 0.05, cos(ang)) * (TELE_RADIUS + 0.06)
+		stud.rotation.y = ang
+		spinner.add_child(stud)
 	var glow := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = TELE_RADIUS
+	cyl.top_radius = TELE_RADIUS * 0.8
 	cyl.bottom_radius = TELE_RADIUS
 	cyl.height = 2.2
 	glow.mesh = cyl
 	var m := _mat(c)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(c, 0.18)
+	m.albedo_color = Color(c, 0.14)
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	glow.material_override = m
-	glow.position = at + Vector3.UP * 1.1
+	glow.position = at + Vector3.UP * 1.25
 	add_child(glow)
+	_sparks(at, c.lightened(0.4), TELE_RADIUS * 0.9, 1.2)
+	var light := OmniLight3D.new()
+	light.light_color = c
+	light.omni_range = 3.5
+	light.position = at + Vector3.UP * 1.0
+	add_child(light)
 
 
 ## Each computer moves its own players (and the host its bots), so each checks its own.
