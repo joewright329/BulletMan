@@ -395,6 +395,15 @@ func refresh() -> void:
 				r["ping"].text = "" if ms < 0 else "%d MS" % ms
 				r["ping"].add_theme_color_override("font_color",
 					Look.DUST if ms < 80 else (Look.GOLD if ms < 150 else Look.EMBER))
+			# Team games: the swatch shows the team (Net.team_of, when the game has teams).
+			if str(Net.settings.get("mode", "deathmatch")) != "deathmatch" and Net.has_method("team_of"):
+				var t := int(Net.team_of(id))
+				var tc = Net.get("TEAM_COLORS")
+				var tn = Net.get("TEAM_NAMES")
+				if tc is Array and t >= 0 and t < tc.size():
+					r["swatch"].color = tc[t]
+				if tn is Array and t >= 0 and t < tn.size():
+					r["fighter"].text = str(tn[t]).to_upper() + " TEAM  ·  " + r["fighter"].text
 			if id == 1:
 				_state(r, "HOST", Look.GOLD)
 			elif l.is_ready(id):
