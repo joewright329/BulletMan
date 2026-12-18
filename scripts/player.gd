@@ -278,6 +278,8 @@ func _ready() -> void:
 
 func _refresh_name() -> void:
 	name_tag.text = Net.name_of(peer_id)
+	name_tag.modulate = Net.team_color(peer_id) if Net.team_of(peer_id) >= 0 \
+		else COLORS[Net.slot_of(peer_id) % COLORS.size()]
 	var color: Color = COLORS[Net.slot_of(peer_id) % COLORS.size()]
 	body_mesh.material_override = _flat(color)
 	name_tag.modulate = color
@@ -1034,6 +1036,8 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 	if not multiplayer.is_server() or not alive:
 		return false
 	var atk: Node = Net.player_node(attacker)
+	if Net.same_team(attacker, peer_id):
+		return false  # no friendly fire in team modes
 	if Net.has_mod("one_hit") and amount > 0.0:
 		amount = 9999.0
 	# Golden Frying Pan in hand: shots (not blasts or melee) from behind bounce off it.
@@ -1203,7 +1207,7 @@ func _server_respawn() -> void:
 	damage_left = 0.0
 	_sync_powerups.rpc(0.0, 0.0, 0.0)
 	var main := get_tree().current_scene
-	var pos: Vector3 = main.pick_spawn_point() if main.has_method("pick_spawn_point") else Vector3(0, 2, 0)
+	var pos: Vector3 = main.pick_spawn_point(peer_id) if main.has_method("pick_spawn_point") else Vector3(0, 2, 0)
 	_respawn.rpc(pos)
 	_sync_vitals.rpc(shield, health)
 

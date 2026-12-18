@@ -67,7 +67,7 @@ func _ready() -> void:
 	score_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	score_label.position = Vector2(-320, 20)
-	score_label.size = Vector2(300, 160)
+	score_label.size = Vector2(300, 300)
 	root.add_child(score_label)
 
 	center_label = _label("", 34)
@@ -150,11 +150,22 @@ func _process(delta: float) -> void:
 	var ids := Net.kills.keys()
 	ids.sort_custom(func(a, b) -> bool: return int(Net.kills[a]) > int(Net.kills[b]))
 	var head := "First to %d" % Net.kills_to_win() if Net.kills_to_win() > 0 else "Most kills"
+	if Net.mode() == "ctf":
+		head = "First to %d captures" % int(Net.settings.get("captures_to_win", 3))
 	if Net.time_left > 0.0:
 		head += "   %d:%02d" % [int(Net.time_left) / 60, int(Net.time_left) % 60]
 	var lines: Array[String] = [head]
+	if Net.is_team_mode():
+		var mine := Net.team_of(multiplayer.get_unique_id())
+		for t in 2:
+			lines.append("%s%s  %d" % [Net.TEAM_NAMES[t], " (you)" if t == mine else "", int(Net.team_scores[t])])
+		for c in get_tree().get_nodes_in_group("ctf"):
+			for t in 2:
+				lines.append(c.status_text(t))
+		lines.append("")
 	for id in ids:
-		lines.append("%s  %d" % [Net.name_of(id), int(Net.kills[id])])
+		lines.append("%s%s  %d" % ["[%s] " % Net.TEAM_NAMES[Net.team_of(id)] if Net.team_of(id) >= 0 else "",
+			Net.name_of(id), int(Net.kills[id])])
 	score_label.text = "\n".join(lines)
 
 	_center_timer -= delta

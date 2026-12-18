@@ -39,9 +39,18 @@ const Packs := preload("res://scripts/packs.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 ## Custom game settings. The host sets these (menu or command line) before hosting;
 ## everyone gets a copy when they join. Read them with Net.settings["..."].
+## Game modes. Kill and time limits apply to all of them; teams are Red and Blue.
+const MODES := {
+	"deathmatch": {"label": "Free for All"},
+	"team_deathmatch": {"label": "Team Deathmatch"},
+	"ctf": {"label": "Capture the Flag"},
+}
+const TEAM_NAMES := ["Red", "Blue"]
+const TEAM_COLORS := [Color(0.95, 0.25, 0.2), Color(0.25, 0.5, 1.0)]
 const DEFAULT_SETTINGS := {
 	"mode": "deathmatch",
-	"kills_to_win": 15,       # 0 = no kill limit
+	"kills_to_win": 15,       # 0 = no kill limit (a team's total in Team Deathmatch)
+	"captures_to_win": 3,     # Capture the Flag
 	"time_limit": 0,          # minutes, 0 = none (most kills when time runs out wins)
 	"respawn_time": 3.0,      # seconds
 	"powerups": true,         # Overshield, Camo, Speed, Damage on the map
@@ -68,6 +77,8 @@ var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 var player_packs: Dictionary = {}  # peer id -> start pack id (when settings.player_packs)
 var my_pack := "classic"           # the start pack this player picked
 var time_left := 0.0               # seconds left in a timed match (every peer counts down)
+var teams: Dictionary = {}         # peer id -> 0 (Red) or 1 (Blue), in team modes
+var team_scores: Array = [0, 0]    # team kills (Team Deathmatch) or captures (CTF)
 var characters: Dictionary = {}    # peer id -> character id (the lobby fills this)
 
 
@@ -128,6 +139,7 @@ func begin_match() -> void:
 	stats.reset()
 	stats.server_send()
 	_sync_roster.rpc(player_names, kills, deaths, slots)
+	_reset_team_scores()
 	_start_clock()
 
 
@@ -150,12 +162,91 @@ func has_mod(m: String) -> bool:
 
 
 ## Host, before hosting: apply settings. Also feeds the map pack to the weapon spots.
+func mode() -> String:
+	var m := str(settings.get("mode", "deathmatch"))
+	return m if MODES.has(m) else "deathmatch"
+
+
+func is_team_mode() -> bool:
+	return mode() != "deathmatch"
+
+
+## 0 (Red), 1 (Blue), or -1 outside team modes.
+func team_of(id: int) -> int:
+	return int(teams.get(id, -1)) if is_team_mode() else -1
+
+
+func same_team(a: int, b: int) -> bool:
+	return a != b and team_of(a) >= 0 and team_of(a) == team_of(b)
+
+
+func team_color(id: int) -> Color:
+	var t := team_of(id)
+	return TEAM_COLORS[t] if t >= 0 else Color.WHITE
+
+
+## Host: put everyone on a team, keeping teams even (2v2, 2v1...).
+func _server_assign_teams() -> void:
+	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+		return
+	for id in teams.keys():
+		if not player_names.has(id):
+			teams.erase(id)
+	var ids := player_names.keys()
+	ids.sort_custom(func(a, b) -> bool: return slot_of(a) < slot_of(b))
+	var count := [0, 0]
+	for id in ids:
+		if teams.has(id):
+			count[int(teams[id])] += 1
+	for id in ids:
+		if not teams.has(id):
+			var t := 0 if count[0] <= count[1] else 1
+			teams[id] = t
+			count[t] += 1
+	# Rebalance if someone left and it's now 3v1 or worse.
+	while absi(count[0] - count[1]) > 1:
+		var big := 0 if count[0] > count[1] else 1
+		for i in range(ids.size() - 1, -1, -1):
+			if int(teams[ids[i]]) == big:
+				teams[ids[i]] = 1 - big
+				count[big] -= 1
+				count[1 - big] += 1
+				break
+	_sync_teams.rpc(teams, team_scores)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_teams(t: Dictionary, scores: Array) -> void:
+	teams = t
+	team_scores = scores
+	roster_changed.emit()
+
+
+## Host: a team scored (a kill in Team Deathmatch, a capture in CTF).
+func server_team_score(team: int, amount: int = 1) -> void:
+	if not match_running or team < 0:
+		return
+	team_scores[team] = int(team_scores[team]) + amount
+	_sync_teams.rpc(teams, team_scores)
+	var goal := kills_to_win() if mode() == "team_deathmatch" else int(settings.get("captures_to_win", 3))
+	if goal > 0 and int(team_scores[team]) >= goal:
+		_server_end_match("%s team" % TEAM_NAMES[team])
+
+
+func _reset_team_scores() -> void:
+	team_scores = [0, 0]
+	_server_assign_teams()
+	for c in get_tree().get_nodes_in_group("ctf"):
+		c.server_reset()
+
+
 func apply_settings(s: Dictionary) -> void:
 	for k in s.keys():
 		settings[k] = s[k]
 	_apply_map_pack()
 	if multiplayer.multiplayer_peer and multiplayer.is_server():
 		_sync_settings.rpc(settings)
+		_server_assign_teams()
 
 
 func _apply_map_pack() -> void:
@@ -227,6 +318,8 @@ func _reset_state() -> void:
 	slots.clear()
 	player_packs.clear()
 	characters.clear()
+	teams.clear()
+	team_scores = [0, 0]
 	time_left = 0.0
 	match_running = true
 	_match_gen += 1
@@ -242,6 +335,7 @@ func _on_peer_connected(id: int) -> void:
 	if multiplayer.is_server():
 		_sync_settings.rpc_id(id, settings)
 		_sync_packs.rpc_id(id, player_packs)
+		_sync_teams.rpc_id(id, teams, team_scores)
 		if time_left > 0.0:
 			_sync_clock.rpc_id(id, time_left)
 
@@ -255,6 +349,8 @@ func _on_peer_disconnected(id: int) -> void:
 	deaths.erase(id)
 	slots.erase(id)
 	player_packs.erase(id)
+	teams.erase(id)
+	_server_assign_teams.call_deferred()
 	# Deferred: sending while ENet is still tearing down the leaving peer prints errors.
 	_broadcast_roster.call_deferred()
 
@@ -285,6 +381,7 @@ func _register(id: int, n: String) -> void:
 				slots[id] = i
 				break
 	_sync_roster.rpc(player_names, kills, deaths, slots)
+	_server_assign_teams()
 
 
 @rpc("authority", "call_local", "reliable")
@@ -314,7 +411,10 @@ func server_report_kill(killer: int, victim: int, cause: Dictionary = {}, assist
 		stats.server_on_kill(killer, victim, cause, assists)
 	_announce.rpc(text)
 	_sync_roster.rpc(player_names, kills, deaths, slots)
-	if match_running and killer != victim and kills_to_win() > 0 and int(kills.get(killer, 0)) >= kills_to_win():
+	if match_running and killer != victim and player_names.has(killer) and mode() == "team_deathmatch":
+		server_team_score(team_of(killer))
+	elif match_running and killer != victim and not is_team_mode() and kills_to_win() > 0 \
+			and int(kills.get(killer, 0)) >= kills_to_win():
 		_server_end_match(name_of(killer))
 
 
@@ -346,7 +446,12 @@ func _process(delta: float) -> void:
 	if time_left <= 0.0:
 		return
 	time_left = maxf(time_left - delta, 0.0)
-	if time_left <= 0.0 and multiplayer.multiplayer_peer and multiplayer.is_server() and match_running:
+	if time_left <= 0.0 and multiplayer.multiplayer_peer and multiplayer.is_server() and match_running \
+			and is_team_mode():
+		var a := int(team_scores[0])
+		var b := int(team_scores[1])
+		_server_end_match("Red team" if a > b else ("Blue team" if b > a else "It's a draw: Red and Blue"))
+	elif time_left <= 0.0 and multiplayer.multiplayer_peer and multiplayer.is_server() and match_running:
 		var best := -999
 		var leaders: Array = []
 		for id in kills.keys():
@@ -369,6 +474,7 @@ func _server_restart_match(gen: int) -> void:
 	stats.reset()
 	stats.server_send()
 	_sync_roster.rpc(player_names, kills, deaths, slots)
+	_reset_team_scores()
 	for p in get_tree().get_nodes_in_group("players"):
 		p.server_force_respawn()
 	for group in ["pickups", "powerups"]:
@@ -382,8 +488,18 @@ func _server_restart_match(gen: int) -> void:
 ## "First to 15 kills", "Most kills in 10 minutes", plus any modifiers.
 func match_goal_text() -> String:
 	var parts: Array[String] = []
-	if kills_to_win() > 0:
-		parts.append("First to %d kills" % kills_to_win())
+	match mode():
+		"team_deathmatch":
+			parts.append("Team Deathmatch")
+			if kills_to_win() > 0:
+				parts.append("first team to %d kills" % kills_to_win())
+		"ctf":
+			parts.append("Capture the Flag")
+			if int(settings.get("captures_to_win", 3)) > 0:
+				parts.append("first to %d captures" % int(settings.get("captures_to_win", 3)))
+		_:
+			if kills_to_win() > 0:
+				parts.append("First to %d kills" % kills_to_win())
 	if int(settings.get("time_limit", 0)) > 0:
 		parts.append("%d minute%s" % [int(settings["time_limit"]), "" if int(settings["time_limit"]) == 1 else "s"])
 	var mods: Array[String] = []

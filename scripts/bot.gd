@@ -148,6 +148,9 @@ func think(delta: float) -> void:
 
 func _walk(delta: float) -> Vector3:
 	_goal_t += delta
+	if _goal.begins_with("flag:") and _goal_t > 3.0:
+		_new_goal()  # flags move: look again
+		return Vector3.ZERO
 	if _goal_t > GOAL_TIMEOUT:
 		failed[_goal] = int(failed.get(_goal, 0)) + 1
 		_new_goal()
@@ -239,6 +242,8 @@ func _zone_at(zones: Array, at: Vector3) -> Variant:
 func _new_goal() -> void:
 	_goal_t = 0.0
 	_stuck_t = 0.0
+	if _ctf_goal():
+		return
 	# Head for a power weapon when one is free and we do not have it.
 	for pick in p.get_tree().get_nodes_in_group("pickups"):
 		if pick.available and pick.weapon_id not in p.weapons and _rng.randf() < 0.35:
@@ -258,6 +263,37 @@ func _new_goal() -> void:
 	_goal = names[_rng.randi() % names.size()]
 	_route = (ROUTES[_goal] as Array).duplicate()
 	_leave_room_first()
+
+
+## Capture the Flag: carry it home, chase the enemy flag, or bring ours back.
+func _ctf_goal() -> bool:
+	var ctf: Node = null
+	for c in p.get_tree().get_nodes_in_group("ctf"):
+		ctf = c
+	var team := Net.team_of(p.peer_id)
+	if ctf == null or team < 0 or not ctf._ready_done:
+		return false
+	var enemy := 1 - team
+	var target := Vector3.INF
+	if ctf.state[enemy] == "carried" and ctf.carrier[enemy] == p.peer_id:
+		_goal = "flag: carry home"
+		target = ctf.bases[team]
+	elif ctf.state[team] == "dropped" and _rng.randf() < 0.8:
+		_goal = "flag: return ours"
+		target = ctf.pos[team]
+	elif ctf.state[enemy] != "carried" and _rng.randf() < 0.75:
+		_goal = "flag: grab theirs"
+		target = ctf.pos[enemy]
+	elif ctf.state[team] == "carried" and _rng.randf() < 0.7:
+		_goal = "flag: chase carrier"
+		target = ctf.pos[team]
+	elif ctf.state[enemy] == "carried" and _rng.randf() < 0.5:
+		_goal = "flag: escort"
+		target = ctf.pos[enemy]
+	if target == Vector3.INF:
+		return false
+	_route = [target]
+	return true
 
 
 ## If we are inside a ruined room, walk out of its front door before anything else.
@@ -288,7 +324,7 @@ func _find_target() -> Node3D:
 	var best_d := SIGHT
 	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
 	for other in p.get_tree().get_nodes_in_group("players"):
-		if other == p or not other.alive or not other.visible:
+		if other == p or not other.alive or not other.visible or Net.same_team(other.peer_id, p.peer_id):
 			continue
 		var chest: Vector3 = other.global_position + Vector3.UP * (other.body_height() - 0.7)
 		var d: float = p.head.global_position.distance_to(chest)
@@ -421,6 +457,10 @@ func print_report() -> void:
 	lines.append("  weapons held: %s; frames firing two guns: %d" % [", ".join(weapons_used.keys()), duals])
 	lines.append("  throwables: %s" % _fmt(thrown_kinds))
 	lines.append("  medals: %s" % (", ".join(medals) if medals else "none"))
+	if Net.is_team_mode():
+		lines.append("  team: %s, score Red %d : %d Blue, captures %d, flag returns %d" % [Net.TEAM_NAMES[Net.team_of(p.peer_id)],
+			int(Net.team_scores[0]), int(Net.team_scores[1]), Net.stats.get_stat(p.peer_id, "captures"),
+			Net.stats.get_stat(p.peer_id, "flag_returns")])
 	var st: Dictionary = Net.stats.table.get(id, {})
 	lines.append("  host stats: %s" % str(st))
 	print("\n".join(lines))
