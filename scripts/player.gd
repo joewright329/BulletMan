@@ -151,6 +151,11 @@ var _dbg_last := Vector3.ZERO
 var _mantle_cd := 0.0
 var mantles := 0              # for the bot report
 var launches := 0             # jump pads and teleporters used
+var killed_by := 0            # who killed us last (for the killcam and HUD)
+var killed_with := ""
+var dead_at := 0.0
+var _killcam: Camera3D = null
+var _killcam_hid: Node3D = null  # the killer whose name tag we hid (huge up close)
 var _launch_t := 0.0          # flying off a jump pad: keep its throw until we land
 var ai := false               # a bot filling an empty slot, run by the host
 var shots_fired := 0
@@ -411,6 +416,58 @@ func _physics_process(delta: float) -> void:
 	_update_fov(delta)
 
 
+## Killcam: while you wait to respawn, the camera watches whoever killed you
+## from just behind them (or circles where you fell, if nobody did).
+func _start_killcam() -> void:
+	_end_killcam()
+	_killcam = Camera3D.new()
+	_killcam.name = "KillCam"
+	_killcam.fov = BASE_FOV
+	get_parent().add_child(_killcam)
+	_killcam.global_position = camera.global_position
+	_killcam.current = true
+	if OS.has_environment("KILLCAM_SHOTS"):  # testing: picture of the killcam
+		get_tree().create_timer(1.8).timeout.connect(func() -> void:
+			if not alive:
+				get_viewport().get_texture().get_image().save_png("%s/killcam_%d.png" % [OS.get_environment("KILLCAM_SHOTS"), Time.get_ticks_msec()]))
+
+
+func _end_killcam() -> void:
+	if _killcam_hid and is_instance_valid(_killcam_hid):
+		_killcam_hid.name_tag.visible = true
+	_killcam_hid = null
+	if _killcam and is_instance_valid(_killcam):
+		_killcam.queue_free()
+	_killcam = null
+	camera.current = true
+
+
+func _update_killcam(delta: float) -> void:
+	if _killcam == null or not is_instance_valid(_killcam):
+		return
+	var k: Node3D = Net.player_node(killed_by) if killed_by != peer_id else null
+	var want: Vector3
+	var look_at_pt: Vector3
+	var since := Time.get_ticks_msec() / 1000.0 - dead_at
+	if k and k.alive and since > 0.6:
+		if _killcam_hid != k:
+			k.name_tag.visible = false
+			_killcam_hid = k
+		var back: Vector3 = k.global_transform.basis.z
+		look_at_pt = k.global_position + Vector3.UP * 1.5 - back * 4.0
+		want = k.global_position + Vector3.UP * 2.3 + back * 3.2
+		var hit := _raycast(k.global_position + Vector3.UP * 1.6, want)
+		if not hit.is_empty():
+			want = hit["position"] + (k.global_position + Vector3.UP * 1.6 - want).normalized() * 0.3
+	else:
+		var ang := since * 0.4
+		look_at_pt = global_position + Vector3.UP * 0.5
+		want = global_position + Vector3(cos(ang) * 4.0, 3.5, sin(ang) * 4.0)
+	_killcam.global_position = _killcam.global_position.lerp(want, clampf(delta * 4.0, 0.0, 1.0))
+	if _killcam.global_position.distance_to(look_at_pt) > 0.1:
+		_killcam.look_at(look_at_pt)
+
+
 ## A jump pad threw us or a teleporter moved us (launchers.gd).
 func used_launcher(kind: String) -> void:
 	launches += 1
@@ -512,6 +569,8 @@ func body_height() -> float:
 
 
 func _process(delta: float) -> void:
+	if not alive and _killcam:
+		_update_killcam(delta)
 	# Power-up timers.
 	camo_left = maxf(camo_left - delta, 0.0)
 	speed_left = maxf(speed_left - delta, 0.0)
@@ -1150,7 +1209,7 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 		health = 0.0
 		alive = false
 		_sync_vitals.rpc(shield, health)
-		_set_dead.rpc()
+		_set_dead.rpc(attacker, str(cause.get("w", "")))
 		var assists: Array = []
 		for id in _damagers.keys():
 			if id != attacker and now - float(_damagers[id]) < ASSIST_WINDOW:
@@ -1318,10 +1377,15 @@ func _hurt(from: Vector3) -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _set_dead() -> void:
+func _set_dead(killer: int = 0, how: String = "") -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
 	alive = false
+	killed_by = killer
+	killed_with = how
+	dead_at = Time.get_ticks_msec() / 1000.0
+	if is_local_human():
+		_start_killcam()
 	visible = false
 	collision_layer = 0
 	Net.player_died.emit(peer_id)
@@ -1346,6 +1410,8 @@ func _respawn(pos: Vector3) -> void:
 	visible = true
 	_last_step_pos = pos
 	Net.player_spawned.emit(peer_id)
+	if is_local_human():
+		_end_killcam()
 	if is_multiplayer_authority():
 		velocity = Vector3.ZERO
 		head.rotation.x = 0.0
