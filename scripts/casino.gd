@@ -424,6 +424,12 @@ func _zap(delta: float) -> void:
 				break
 
 
+## For bots: the middle of the floor while the lasers sweep (or are about to).
+func bot_danger_zones() -> Array:
+	if phase_danger(["security"]):
+		return [AABB(Vector3(-LASER_X, -0.5, -16), Vector3(LASER_X * 2, 3.0, 32))]
+	return []
+
 # ---------------------------------------------------------------- pickups and spawns
 
 func _pickups() -> void:

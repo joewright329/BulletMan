@@ -281,3 +281,14 @@ func wire_mat(col: Color, metres_per_tile := 0.6) -> StandardMaterial3D:
 	m.uv1_scale = Vector3.ONE / metres_per_tile
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m
+
+
+## For bot_danger_zones(): true if the twist is in one of these states now,
+## or the next state is one of them and it starts within `lead` seconds.
+func phase_danger(states: Array, lead := 3.0) -> bool:
+	if phases.is_empty():
+		return false
+	if phases[_ph][0] in states:
+		return true
+	var next: String = phases[(_ph + 1) % phases.size()][0]
+	return next in states and phases[_ph][1] - _ph_t <= lead

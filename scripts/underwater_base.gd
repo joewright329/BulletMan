@@ -467,3 +467,12 @@ func _spawns() -> void:
 		spawn(c * CORNER + Vector3(0, 0.2, 0))
 	for d in [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)]:
 		spawn(d * (POD_DIST - 2.0) + Vector3(0, 0.2, 0))
+
+
+## For bots: the pit while it floods, is flooded or drains (and 3 s before).
+func bot_danger_zones() -> Array:
+	var state: String = CYCLE[_phase][0]
+	var soon: bool = state == "warning" or (state == "drained" and CYCLE[_phase][1] - _phase_t <= 3.0)
+	if soon or state in ["filling", "flooded", "draining"]:
+		return [AABB(Vector3(-PIT, PIT_FLOOR - 1.0, -PIT), Vector3(PIT * 2, 2.6, PIT * 2))]
+	return []
