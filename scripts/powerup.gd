@@ -26,6 +26,9 @@ var ready_at := 0.0
 var _gen := 0
 var _orb: MeshInstance3D
 var _label: Label3D
+## Floating name over the pickup. Off: Joe wants no words on the maps (2026-12-18);
+## the HUD still shows the pick-up prompt and power weapon countdowns.
+const SHOW_NAME := false
 var _t := 0.0
 
 
@@ -74,6 +77,7 @@ func setup(id: String, k: String, respawn_time: float) -> void:
 	_label.font_size = 40
 	_label.modulate = c
 	add_child(_label)
+	_label.visible = SHOW_NAME
 
 
 func is_grenades() -> bool:
@@ -136,4 +140,4 @@ func set_available(v: bool, wait: float) -> void:
 	available = v
 	ready_at = Time.get_ticks_msec() / 1000.0 + wait
 	_orb.visible = v
-	_label.visible = v
+	_label.visible = v and SHOW_NAME

@@ -15,6 +15,9 @@ var ready_at := 0.0     # seconds (Time.get_ticks_msec / 1000) when it comes bac
 var _gen := 0           # stops an old respawn timer after a match restart
 var _mesh: MeshInstance3D
 var _label: Label3D
+## Floating name over the pickup. Off: Joe wants no words on the maps (2026-12-18);
+## the HUD still shows the pick-up prompt and power weapon countdowns.
+const SHOW_NAME := false
 
 
 func setup(id: String, weapon_or_pool: Variant, respawn_time: float) -> void:
@@ -47,6 +50,7 @@ func setup(id: String, weapon_or_pool: Variant, respawn_time: float) -> void:
 	_label.pixel_size = 0.004
 	_label.font_size = 40
 	add_child(_label)
+	_label.visible = SHOW_NAME
 	_show_weapon()
 
 
@@ -77,7 +81,7 @@ func _pick_next() -> String:
 
 func _process(delta: float) -> void:
 	_mesh.rotate_y(delta * 1.5)
-	if not available and is_power():
+	if SHOW_NAME and not available and is_power():
 		_label.visible = true
 		_label.text = "%s  %d" % [Weapons.def(weapon_id)["name"], ceili(seconds_left())]
 
@@ -131,4 +135,4 @@ func set_available(v: bool, wait: float, wid: String) -> void:
 	available = v
 	ready_at = Time.get_ticks_msec() / 1000.0 + wait
 	_mesh.visible = v
-	_label.visible = v
+	_label.visible = v and SHOW_NAME

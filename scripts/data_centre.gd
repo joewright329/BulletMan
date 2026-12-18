@@ -76,7 +76,7 @@ func _ready() -> void:
 	_shutters()
 	_pickups()
 	_spawns()
-	bus_stop(Vector3(-28.5, 0, 6), 0, "Timetable updating... 99% :)")  # Hitari-san's Route 9
+	train_stop(Vector3(-28.5, 0, 6), 0)  # Hitari-san's Line 9
 	phases = [["open", 50.0], ["alarm", 4.0], ["closing", 1.2], ["locked", 18.0], ["opening", 1.5]]
 	start_phases()
 

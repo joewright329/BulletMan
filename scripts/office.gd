@@ -81,7 +81,7 @@ func _ready() -> void:
 	_skyline()
 	_pickups()
 	_spawns()
-	bus_stop(Vector3(-4.5, 0.1, 13.8), 90, "Please don't be late for work :)")  # Hitari-san's Route 9
+	train_stop(Vector3(-4.5, 0.1, 13.8), 90)  # Hitari-san's Line 9
 	phases = [["open", 40.0], ["lowering", 3.0], ["closed", 25.0], ["raising", 3.0]]
 	start_phases()
 
