@@ -11,6 +11,11 @@ const KINDS := {
 	"camo": {"name": "Camo", "color": Color(0.75, 0.75, 1.0), "time": 20.0},
 	"speed": {"name": "Speed Boost", "color": Color(1.0, 0.85, 0.2), "time": 20.0},
 	"damage": {"name": "Damage Boost", "color": Color(1.0, 0.3, 0.25), "time": 20.0},
+	# Grenade pickups: walk through to get 2 of that kind.
+	"nade_frag": {"name": "Frag Grenades", "color": Color(0.45, 0.6, 0.35), "time": 0.0},
+	"nade_sticky": {"name": "Sticky Grenades", "color": Color(0.3, 0.6, 1.0), "time": 0.0},
+	"nade_prox": {"name": "Prox Mines", "color": Color(1.0, 0.35, 0.25), "time": 0.0},
+	"nade_remote": {"name": "Remote Mines", "color": Color(1.0, 0.85, 0.2), "time": 0.0},
 }
 const TOUCH_RANGE := 1.4
 
@@ -48,6 +53,9 @@ func setup(id: String, k: String, respawn_time: float) -> void:
 	sm.height = 0.7
 	sm.radial_segments = 8
 	sm.rings = 4
+	if k.begins_with("nade_"):
+		sm.radius = 0.2
+		sm.height = 0.4
 	_orb.mesh = sm
 	_orb.position.y = 1.0
 	var m := StandardMaterial3D.new()
@@ -66,6 +74,10 @@ func setup(id: String, k: String, respawn_time: float) -> void:
 	_label.font_size = 40
 	_label.modulate = c
 	add_child(_label)
+
+
+func is_grenades() -> bool:
+	return kind.begins_with("nade_")
 
 
 func display_name() -> String:
@@ -87,7 +99,10 @@ func _physics_process(_delta: float) -> void:
 		return
 	for p in get_tree().get_nodes_in_group("players"):
 		if p.alive and p.global_position.distance_to(global_position) < TOUCH_RANGE:
-			p.server_give_powerup(kind)
+			if is_grenades():
+				p.server_give_grenades(kind.substr(5), 2)
+			else:
+				p.server_give_powerup(kind)
 			set_available.rpc(false, respawn)
 			var gen := _gen
 			get_tree().create_timer(respawn).timeout.connect(func() -> void:

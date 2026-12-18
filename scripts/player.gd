@@ -8,8 +8,9 @@ const HudScript := preload("res://scripts/hud.gd")
 const Look := preload("res://scripts/art/player_look.gd")
 const BotScript := preload("res://scripts/bot.gd")
 const GrenadeScript := preload("res://scripts/grenade.gd")
-const RocketScript := preload("res://scripts/rocket.gd")
+const ProjectileScript := preload("res://scripts/projectile.gd")
 const PowerupScript := preload("res://scripts/powerup.gd")
+const Explosion := preload("res://scripts/explosion.gd")
 
 const WALK_SPEED := 7.0
 const SPRINT_SPEED := 10.5
@@ -37,7 +38,9 @@ const LUNGE_RANGE := 5.0          # melee pulls you toward an enemy this close i
 const LUNGE_SPEED := 13.0
 const MELEE_COOLDOWN := 0.9
 const GRENADE_COOLDOWN := 0.8
-const START_GRENADES := 2
+const PULL_SPEED := 15.0           # harpoon drag
+const PULL_TIME := 0.35
+const BACK_BLOCK := -0.3          # pan: shots from behind (dot with facing below this) are blocked
 const RESPAWN_TIME := 3.0
 const HEAD_ZONE := 0.38           # hits this close to the top of the body count as headshots
 const STAND_HEIGHT := 1.8
@@ -94,6 +97,12 @@ var _last_step_pos := Vector3.ZERO
 var _since_damage := 99.0
 var _damagers: Dictionary = {}   # attacker id -> time (s) of their last hit on us
 var _last_cause: Dictionary = {}
+var _burn_by := 0
+var _pulled_by := 0
+var _pulled_at := -100.0
+var _burn_dps := 0.0
+var _burn_acc := 0.0
+var _next_thing := 0             # names for grenades and projectiles (same on every peer)
 var _vitals_dirty := false
 var _vitals_timer := 0.0
 
@@ -101,7 +110,17 @@ var _vitals_timer := 0.0
 var weapons: Array[String] = ["rifle", "pistol"]
 var active := 0
 var ammo: Dictionary = {}  # weapon id -> {"mag": int, "reserve": int}
-var grenades := START_GRENADES
+var grenades: Dictionary = {}    # grenade kind -> count (see Weapons.GRENADES)
+var grenade_kind := "frag"       # the kind G throws; X picks the next one you have
+var charge := 0.0                # railgun: seconds held
+var _spin := 0.0                 # minigun: seconds spun up
+var _burst_left := 0
+var _burst_t := 0.0
+var _burst_wid := ""
+var _pull_t := 0.0
+var _pull_dir := Vector3.ZERO
+var burn_left := 0.0             # on fire (flamethrower): every peer, for looks
+var _flame: MeshInstance3D
 var _cooldown := 0.0
 var _reload_left := 0.0
 var _melee_cd := 0.0
@@ -165,6 +184,20 @@ func setup(id: int) -> void:
 	name_tag.modulate = color
 	add_child(name_tag)
 
+	_flame = MeshInstance3D.new()   # shown while burning
+	var fm := SphereMesh.new()
+	fm.radius = 0.45
+	fm.height = 1.4
+	fm.radial_segments = 6
+	fm.rings = 3
+	_flame.mesh = fm
+	_flame.position.y = 1.0
+	var fmat := _flat(Color(1.0, 0.45, 0.1, 0.55), true)
+	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_flame.material_override = fmat
+	_flame.visible = false
+	add_child(_flame)
+
 	head = Node3D.new()
 	head.name = "Head"
 	head.position.y = EYE_HEIGHT
@@ -201,6 +234,9 @@ func _ready() -> void:
 	for id in Weapons.DATA.keys():
 		var d := Weapons.def(id)
 		ammo[id] = {"mag": int(d["mag"]), "reserve": int(d["reserve"])}
+	_reset_grenades()
+	if is_multiplayer_authority():
+		_apply_test_loadout()
 	_update_gun_look()
 	Look.attach(self)  # character + gun models (scripts/art)
 	Net.roster_changed.connect(_refresh_name)
@@ -283,8 +319,13 @@ func _physics_process(delta: float) -> void:
 		speed = CROUCH_SPEED
 	if speed_left > 0.0:
 		speed *= SPEED_BOOST
+	if _spin > 0.0:
+		speed *= float(Weapons.def(weapons[active]).get("move_mult", 1.0))
 	var accel := GROUND_ACCEL if is_on_floor() else AIR_ACCEL
-	if _lunge_t > 0.0:
+	if _pull_t > 0.0:
+		_pull_t -= delta
+		velocity = _pull_dir * PULL_SPEED + Vector3.UP * 1.5
+	elif _lunge_t > 0.0:
 		_lunge_t -= delta
 		velocity.x = _lunge_dir.x * LUNGE_SPEED
 		velocity.z = _lunge_dir.z * LUNGE_SPEED
@@ -378,6 +419,10 @@ func _process(delta: float) -> void:
 	speed_left = maxf(speed_left - delta, 0.0)
 	damage_left = maxf(damage_left - delta, 0.0)
 	_reveal_t = maxf(_reveal_t - delta, 0.0)
+	burn_left = maxf(burn_left - delta, 0.0)
+	_flame.visible = burn_left > 0.0 and alive
+	if _flame.visible:
+		_flame.scale = Vector3.ONE * (0.8 + 0.3 * sin(Time.get_ticks_msec() * 0.03))
 	if not is_multiplayer_authority():
 		_apply_crouch_shape()
 	# Crouch looks: lower the eyes, squash the body.
@@ -458,14 +503,11 @@ func _handle_weapons() -> void:
 	var wid := weapons[active]
 	var d := Weapons.def(wid)
 	var st: Dictionary = ammo[wid]
+	var wtype := Weapons.type_of(wid)
+	var dt := get_physics_process_delta_time()
 
 	if _just("swap_weapon"):
-		active = 1 - active
-		_reload_left = 0.0
-		_cooldown = 0.35
-		_set_zoom(false)
-		_update_gun_look()
-		_show_gun.rpc(weapons[active])
+		_switch_to(1 - active)
 		return
 
 	# Zoom while the right mouse button is held.
@@ -475,33 +517,128 @@ func _handle_weapons() -> void:
 		sprinting = false        # firing ends a sprint
 		_sprint_locked = true
 
-	var wants: bool = _held("fire") if bool(d["auto"]) else _just("fire")
-	if wants and _cooldown <= 0.0 and _reload_left <= 0.0:
-		if int(st["mag"]) > 0:
-			st["mag"] = int(st["mag"]) - 1
-			_cooldown = 1.0 / float(d["rate"])
-			shots_fired += 1
-			server_fire.rpc_id(1, wid, camera.global_position, -camera.global_transform.basis.z)
-		else:
-			_start_reload(d, st)
+	# Burst rifle: the rest of the burst follows on its own.
+	if _burst_left > 0:
+		_burst_t -= dt
+		if _burst_t <= 0.0 and _burst_wid == wid and int(st["mag"]) > 0 and alive:
+			_burst_left -= 1
+			_burst_t = 0.07
+			_shoot(wid, st)
+		elif _burst_wid != wid or int(st["mag"]) <= 0:
+			_burst_left = 0
 
-	if _just("reload") and int(st["mag"]) < int(d["mag"]):
+	# Minigun: spins up while fire is held, slows you down.
+	if d.has("spin_up"):
+		_spin = minf(_spin + dt, float(d["spin_up"])) if _held("fire") and int(st["mag"]) > 0 else maxf(_spin - dt * 2.0, 0.0)
+	else:
+		_spin = 0.0
+
+	if wtype == "melee":
+		if _just("fire") and _melee_cd <= 0.0 and (Weapons.unlimited(wid) or int(st["mag"]) > 0):
+			_melee_cd = 1.0 / float(d["rate"])
+			if not Weapons.unlimited(wid):
+				st["mag"] = int(st["mag"]) - 1
+			_start_melee(wid)
+	elif wtype == "rail":
+		# Hold to charge, let go to fire once charged.
+		if _held("fire") and _cooldown <= 0.0 and _reload_left <= 0.0 and int(st["mag"]) > 0:
+			charge += dt
+		elif charge > 0.0:
+			if charge >= float(d["charge"]):
+				_shoot(wid, st)
+				_cooldown = 1.0 / float(d["rate"])
+			charge = 0.0
+		elif _just("fire") and int(st["mag"]) == 0:
+			_start_reload(d, st)
+	else:
+		var wants: bool = _held("fire") if bool(d["auto"]) else _just("fire")
+		if wants and wtype == "bouncer" and _own_live("bouncer"):
+			server_detonate.rpc_id(1, "bouncer")  # fire again: pop the one in the air
+			_cooldown = 0.3
+		elif wants and _cooldown <= 0.0 and _reload_left <= 0.0 and _spin >= float(d.get("spin_up", 0.0)):
+			if int(st["mag"]) > 0:
+				_cooldown = 1.0 / float(d["rate"])
+				_shoot(wid, st)
+				if d.has("burst"):
+					_burst_left = int(d["burst"]) - 1
+					_burst_t = 0.07
+					_burst_wid = wid
+			else:
+				_start_reload(d, st)
+
+	if _just("reload") and not Weapons.is_melee(wid) and int(st["mag"]) < int(d["mag"]):
 		_start_reload(d, st)
 
 	if _just("melee") and _melee_cd <= 0.0:
 		_melee_cd = MELEE_COOLDOWN
 		_cooldown = maxf(_cooldown, 0.4)
-		_start_melee()
+		_start_melee(wid if wtype == "melee" else "")
 
-	if _just("grenade") and grenades > 0 and _grenade_cd <= 0.0:
-		grenades -= 1
-		_grenade_cd = GRENADE_COOLDOWN
-		server_throw.rpc_id(1, camera.global_position, -camera.global_transform.basis.z)
+	if _just("grenade_switch"):
+		_next_grenade_kind()
+
+	if _just("grenade") and _grenade_cd <= 0.0:
+		if grenade_kind == "remote" and _own_live("remote"):
+			server_detonate.rpc_id(1, "remote")  # G again sets off your remote mines
+			_grenade_cd = 0.3
+		elif int(grenades.get(grenade_kind, 0)) > 0:
+			grenades[grenade_kind] = int(grenades[grenade_kind]) - 1
+			_grenade_cd = GRENADE_COOLDOWN
+			server_throw.rpc_id(1, grenade_kind, camera.global_position, -camera.global_transform.basis.z)
+			if int(grenades[grenade_kind]) == 0 and grenade_kind != "remote":
+				_next_grenade_kind()
+
+	# A power weapon that is completely used up is thrown away.
+	if Weapons.is_power(wid) and int(st["mag"]) + int(st["reserve"]) <= 0 and _cooldown <= 0.0 \
+			and _burst_left == 0 and not (wtype == "bouncer" and _own_live("bouncer")):
+		var spare := "pistol" if weapons[1 - active] != "pistol" else "rifle"
+		weapons[active] = spare
+		var sd := Weapons.def(spare)
+		ammo[spare] = {"mag": int(sd["mag"]), "reserve": int(sd["reserve"])}
+		_set_zoom(false)
+		_update_gun_look()
+		_show_gun.rpc(spare)
 
 	if _just("interact"):
 		var p := nearby_pickup()
 		if p:
 			server_pickup.rpc_id(1, String(p.name))
+
+
+func _shoot(wid: String, st: Dictionary) -> void:
+	st["mag"] = int(st["mag"]) - 1
+	shots_fired += 1
+	server_fire.rpc_id(1, wid, camera.global_position, -camera.global_transform.basis.z)
+
+
+func _switch_to(slot: int) -> void:
+	active = slot
+	_reload_left = 0.0
+	_cooldown = 0.35
+	_burst_left = 0
+	charge = 0.0
+	_spin = 0.0
+	_set_zoom(false)
+	_update_gun_look()
+	_show_gun.rpc(weapons[active])
+
+
+func _next_grenade_kind() -> void:
+	var kinds := Weapons.GRENADES.keys()
+	var i := kinds.find(grenade_kind)
+	for n in range(1, kinds.size() + 1):
+		var k: String = kinds[(i + n) % kinds.size()]
+		if int(grenades.get(k, 0)) > 0 or (k == "remote" and _own_live("remote")):
+			grenade_kind = k
+			return
+
+
+## True if one of my own grenades of this kind is out in the world (on this peer).
+func _own_live(kind: String) -> bool:
+	for g in get_tree().get_nodes_in_group("grenades"):
+		if g.thrower == peer_id and g.kind == kind and not g.is_queued_for_deletion():
+			return true
+	return false
 
 
 func _start_reload(d: Dictionary, st: Dictionary) -> void:
@@ -566,12 +703,20 @@ func server_fire(wid: String, origin: Vector3, dir: Vector3) -> void:
 	if not _sender_is_owner() or not alive or not Weapons.has(wid) or not _origin_ok(origin):
 		return
 	var d := Weapons.def(wid)
+	var wtype := Weapons.type_of(wid)
 	dir = dir.normalized()
 	Net.stats.add(peer_id, "shots", 1)
 	_fx_fired.rpc(wid)
-	if d.get("projectile", false):
-		_spawn_rocket.rpc(wid, origin + dir * 0.8, dir * float(d["speed"]))
-		return
+	match wtype:
+		"rocket", "bolt":
+			_spawn_projectile.rpc(wid, _new_thing_name(), origin + dir * 0.8, dir * float(d["speed"]))
+			return
+		"bouncer":
+			_spawn_grenade.rpc("bouncer", _new_thing_name(), origin + dir * 0.7, dir * float(d["speed"]) + Vector3.UP * 2.0)
+			return
+		"rail":
+			_server_rail(wid, d, origin, dir)
+			return
 	var landed := false
 	for i in int(d["pellets"]):
 		var spread := float(d["spread"])
@@ -588,20 +733,63 @@ func server_fire(wid: String, origin: Vector3, dir: Vector3) -> void:
 				var bonus: bool = headshot and (bool(d["head_always"]) or target.shield <= 0.0) and float(d["head_mult"]) > 1.0
 				if bonus:
 					dmg *= float(d["head_mult"])
-				target.server_take_damage(dmg, peer_id, {"w": wid, "head": bonus, "from": origin,
-					"dist": origin.distance_to(end)})
+				var cause := {"w": wid, "head": bonus, "from": origin, "dist": origin.distance_to(end)}
+				if wtype == "flame":
+					target.server_ignite(peer_id, float(d["burn_time"]), float(d["burn_dps"]))
+				if target.server_take_damage(dmg, peer_id, cause) and wtype == "harpoon":
+					target._pulled.rpc_id(target.peer_id, origin)
+					target.server_mark_pulled(peer_id)
 				landed = true
-		_fx_shot.rpc(end, hit.size() > 0)
+		if wtype == "flame":
+			_fx_flame.rpc(end)
+		else:
+			_fx_shot.rpc(end, hit.size() > 0)
 	if landed:
 		Net.stats.add(peer_id, "hits", 1)
 
 
+## Host: railgun beam. Goes through every player in line, stops at a wall.
+func _server_rail(wid: String, d: Dictionary, origin: Vector3, dir: Vector3) -> void:
+	var exclude: Array[RID] = [get_rid()]
+	var from := origin
+	var to := origin + dir * float(d["range"])
+	var end := to
+	var blast := Explosion.new_blast_id()
+	var landed := false
+	for i in 6:
+		var q := PhysicsRayQueryParameters3D.create(from, to, WORLD_AND_PLAYERS, exclude)
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if hit.is_empty():
+			break
+		end = hit["position"]
+		var target = hit["collider"]
+		if not target.has_method("server_take_damage"):
+			break
+		target.server_take_damage(float(d["damage"]), peer_id, {"w": wid, "from": origin,
+			"dist": origin.distance_to(end), "blast": blast})
+		landed = true
+		exclude.append(target.get_rid())
+		from = end
+	if landed:
+		Net.stats.add(peer_id, "hits", 1)
+	_fx_beam.rpc(end)
+
+
+func _new_thing_name() -> String:
+	_next_thing += 1
+	return "T%d_%d" % [peer_id, _next_thing]
+
+
 ## Owner: swing, lunge at an enemy close in front, then ask the host to land the hit.
-func _start_melee() -> void:
+## wid "" is the plain melee (gun butt); "machete" or "pan" use that weapon.
+func _start_melee(wid: String) -> void:
+	var lunge_range := LUNGE_RANGE
+	if wid != "":
+		lunge_range = float(Weapons.def(wid)["lunge"])
 	var fwd := -camera.global_transform.basis.z
 	var flat := Vector3(fwd.x, 0, fwd.z).normalized()
 	var lunge_to: Node3D = null
-	var best := LUNGE_RANGE
+	var best := lunge_range
 	for other in get_tree().get_nodes_in_group("players"):
 		if other == self or not other.alive:
 			continue
@@ -614,26 +802,36 @@ func _start_melee() -> void:
 	if lunge_to and best > 1.4:
 		var to: Vector3 = lunge_to.global_position - global_position
 		_lunge_dir = Vector3(to.x, 0, to.z).normalized()
-		_lunge_t = minf(0.2, (best - 1.2) / LUNGE_SPEED)
+		_lunge_t = minf(0.3, (best - 1.2) / LUNGE_SPEED)
 		delay = _lunge_t + 0.02
 	_fx_melee.rpc()
 	get_tree().create_timer(delay).timeout.connect(func() -> void:
 		if alive:
-			server_melee.rpc_id(1, camera.global_position, -camera.global_transform.basis.z))
+			server_melee.rpc_id(1, camera.global_position, -camera.global_transform.basis.z, wid))
 
 
 @rpc("any_peer", "call_local", "reliable")
-func server_melee(origin: Vector3, dir: Vector3) -> void:
+func server_melee(origin: Vector3, dir: Vector3, wid: String = "") -> void:
 	if not _sender_is_owner() or not alive or not _origin_ok(origin):
 		return
+	if wid != "" and not (Weapons.has(wid) and Weapons.is_melee(wid)):
+		return
+	var damage := MELEE_DAMAGE
+	var reach := MELEE_RANGE
+	var back_mult := 1.0
+	if wid != "":
+		var d := Weapons.def(wid)
+		damage = float(d["damage"])
+		reach = float(d["range"])
+		back_mult = float(d.get("back_mult", 1.0))
 	dir = dir.normalized()
 	# Forgiving: any enemy close in front of you, with nothing solid in between.
 	var best: Node3D = null
-	var best_d := MELEE_RANGE
+	var best_d := reach
 	for other in get_tree().get_nodes_in_group("players"):
 		if other == self or not other.alive:
 			continue
-		var chest: Vector3 = other.global_position + Vector3.UP * 1.1
+		var chest: Vector3 = other.global_position + Vector3.UP * (other.body_height() - 0.7)
 		var to := chest - origin
 		var d := to.length()
 		if d < best_d and to.normalized().dot(dir) > MELEE_CONE:
@@ -647,21 +845,35 @@ func server_melee(origin: Vector3, dir: Vector3) -> void:
 		var their_fwd: Vector3 = -best.global_transform.basis.z
 		var from_them: Vector3 = (global_position - best.global_position)
 		var back := Vector3(from_them.x, 0, from_them.z).normalized().dot(their_fwd) < -0.3
-		best.server_take_damage(MELEE_DAMAGE, peer_id, {"w": "melee", "back": back, "from": origin, "dist": best_d})
+		if back:
+			damage *= back_mult
+		best.server_take_damage(damage, peer_id, {"w": wid if wid != "" else "melee", "back": back,
+			"from": origin, "dist": best_d, "melee": true})
 		_fx_shot.rpc(best.global_position + Vector3.UP * 1.1, true)
 	else:
-		var hit := _raycast(origin, origin + dir * MELEE_RANGE)
+		var hit := _raycast(origin, origin + dir * reach)
 		if hit:
 			_fx_impact.rpc(hit["position"])
 
 
 @rpc("any_peer", "call_local", "reliable")
-func server_throw(origin: Vector3, dir: Vector3) -> void:
-	if not _sender_is_owner() or not alive or not _origin_ok(origin):
+func server_throw(kind: String, origin: Vector3, dir: Vector3) -> void:
+	if not _sender_is_owner() or not alive or not _origin_ok(origin) or not Weapons.GRENADES.has(kind):
 		return
 	dir = dir.normalized()
-	_spawn_grenade.rpc(origin + dir * 0.7, dir * 15.0 + Vector3.UP * 3.0)
+	var speed := 15.0 if kind in ["frag", "sticky"] else 9.0  # mines are lobbed short
+	_spawn_grenade.rpc(kind, _new_thing_name(), origin + dir * 0.7, dir * speed + Vector3.UP * 3.0)
 	Net.stats.add(peer_id, "grenades", 1)
+
+
+## Host: set off this player's own bouncer rounds or remote mines.
+@rpc("any_peer", "call_local", "reliable")
+func server_detonate(kind: String) -> void:
+	if not _sender_is_owner() or kind not in ["bouncer", "remote"]:
+		return
+	for g in get_tree().get_nodes_in_group("grenades"):
+		if g.thrower == peer_id and g.kind == kind:
+			g.server_detonate()
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -695,10 +907,18 @@ func _raycast(from: Vector3, to: Vector3) -> Dictionary:
 ## cause: what hurt us. Keys: "w" weapon id (or "melee", "grenade", "fall"),
 ## "head" headshot bonus, "back" melee from behind, "from" where it came from,
 ## "dist" metres from the attacker, "blast" explosion id.
-func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) -> void:
+func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) -> bool:
 	if not multiplayer.is_server() or not alive:
-		return
+		return false
 	var atk: Node = Net.player_node(attacker)
+	# Golden Frying Pan in hand: shots (not blasts or melee) from behind bounce off it.
+	if weapons[active] == "pan" and attacker != peer_id and not cause.has("blast") \
+			and not cause.get("melee", false) and cause.has("from"):
+		var from_v: Vector3 = cause["from"] - global_position
+		var facing := -global_transform.basis.z
+		if Vector3(from_v.x, 0, from_v.z).normalized().dot(facing) < BACK_BLOCK:
+			_fx_impact.rpc(global_position + Vector3.UP * 1.2 - facing * 0.4)
+			return false
 	if atk and atk != self and atk.damage_left > 0.0:
 		amount *= DAMAGE_BOOST
 	_since_damage = 0.0
@@ -726,8 +946,63 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 			if id != attacker and now - float(_damagers[id]) < ASSIST_WINDOW:
 				assists.append(id)
 		_damagers.clear()
+		if _pulled_by != 0 and now - _pulled_at < 2.5 and attacker == _pulled_by:
+			cause["reeled"] = true
+		_burn(0.0, 0, 0.0)
 		Net.server_report_kill(attacker, peer_id, cause, assists)
 		get_tree().create_timer(RESPAWN_TIME).timeout.connect(_server_respawn)
+	return true
+
+
+## Host: set on fire (flamethrower). Burning hurts a little every quarter second.
+func server_ignite(attacker: int, seconds: float, dps: float) -> void:
+	if alive and multiplayer.is_server():
+		_burn(seconds, attacker, dps)
+
+
+func _burn(seconds: float, by: int, dps: float) -> void:
+	_burn_by = by
+	_burn_dps = dps
+	if seconds == 0.0 or seconds - burn_left > 0.5:  # do not resend for every flame tick
+		_sync_burn.rpc(seconds)
+
+
+## Host: remember who harpooned us (for the "Reeled In" medal).
+func server_mark_pulled(by: int) -> void:
+	_pulled_by = by
+	_pulled_at = Time.get_ticks_msec() / 1000.0
+
+
+## Host to owner: you were harpooned; get dragged toward the shooter.
+@rpc("any_peer", "call_local", "reliable")
+func _pulled(toward: Vector3) -> void:
+	if multiplayer.get_remote_sender_id() != 1 or not is_multiplayer_authority():
+		return
+	var to := toward - global_position
+	_pull_dir = Vector3(to.x, 0, to.z).normalized()
+	_pull_t = minf(PULL_TIME, maxf(0.0, Vector3(to.x, 0, to.z).length() - 2.0) / PULL_SPEED)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _sync_burn(seconds: float) -> void:
+	if multiplayer.get_remote_sender_id() == 1:
+		burn_left = seconds
+
+
+## Host: grenades from a pickup.
+func server_give_grenades(kind: String, n: int) -> void:
+	if multiplayer.is_server() and alive:
+		_add_grenades.rpc_id(peer_id, kind, n)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _add_grenades(kind: String, n: int) -> void:
+	if multiplayer.get_remote_sender_id() != 1 or not Weapons.GRENADES.has(kind):
+		return
+	var had := int(grenades.get(kind, 0))
+	grenades[kind] = mini(had + n, int(Weapons.GRENADES[kind]["max"]))
+	if had == 0 and int(grenades.get(grenade_kind, 0)) == 0:
+		grenade_kind = kind
 
 
 ## Host: a power-up was walked through.
@@ -751,6 +1026,12 @@ func server_give_powerup(kind: String) -> void:
 
 
 func _server_tick(delta: float) -> void:
+	if alive and burn_left > 0.0:
+		_burn_acc += delta
+		if _burn_acc >= 0.25:
+			server_take_damage(_burn_dps * _burn_acc, _burn_by, {"w": "flamer", "burn": true,
+				"from": global_position})
+			_burn_acc = 0.0
 	if alive:
 		_since_damage += delta
 		if _since_damage > SHIELD_DELAY:
@@ -838,6 +1119,10 @@ func _set_dead() -> void:
 		_set_zoom(false)
 		crouching = false
 		_slide_t = 0.0
+		_pull_t = 0.0
+		_burst_left = 0
+		charge = 0.0
+		_spin = 0.0
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -856,7 +1141,8 @@ func _respawn(pos: Vector3) -> void:
 		weapons = ["rifle", "pistol"]
 		active = 0
 		_reload_left = 0.0
-		grenades = START_GRENADES
+		_reset_grenades()
+		_apply_test_loadout()
 		stamina = STAMINA_MAX
 		for id in Weapons.DATA.keys():
 			var d := Weapons.def(id)
@@ -918,19 +1204,84 @@ func _fx_event(kind: String, arg: String = "") -> void:
 		"powerup": Net.powerup_picked.emit(peer_id, arg)
 
 
+## Testing only (--loadout=random or a weapon id): spawn with that weapon and some of every grenade.
+func _apply_test_loadout() -> void:
+	if Net.test_loadout == "":
+		return
+	var pick := Net.test_loadout
+	if not Weapons.has(pick):
+		pick = str(Weapons.DATA.keys().filter(func(w) -> bool: return w not in ["rifle", "pistol"]).pick_random())
+	weapons = [pick, "rifle"]
+	active = 0
+	for k in Weapons.GRENADES.keys():
+		grenades[k] = 2
+	_update_gun_look()
+
+
+func _reset_grenades() -> void:
+	for k in Weapons.GRENADES.keys():
+		grenades[k] = int(Weapons.GRENADES[k]["start"])
+	grenade_kind = "frag"
+
+
+## Everyone: a rocket or crossbow bolt. thing_name is the same on every peer.
 @rpc("any_peer", "call_local", "reliable")
-func _spawn_rocket(wid: String, pos: Vector3, vel: Vector3) -> void:
+func _spawn_projectile(wid: String, thing_name: String, pos: Vector3, vel: Vector3) -> void:
 	if multiplayer.get_remote_sender_id() != 1 or not Weapons.has(wid):
 		return
-	var d := Weapons.def(wid)
-	var r := RocketScript.new()
+	var r := ProjectileScript.new()
+	r.name = thing_name
+	r.wid = wid
 	r.shooter = peer_id
 	r.shooter_rid = get_rid()
 	r.velocity = vel
-	r.blast_damage = float(d["blast_damage"])
-	r.blast_radius = float(d["blast_radius"])
 	r.position = pos
 	_fx_root().add_child(r)
+
+
+## Everyone: railgun beam from the gun to where it stopped.
+@rpc("any_peer", "call_local", "reliable")
+func _fx_beam(end: Vector3) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	var start := head.global_transform * Vector3(0.26, -0.2, -0.75)
+	var length := start.distance_to(end)
+	if length < 0.1:
+		return
+	var beam := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.08, 0.08, length)
+	beam.mesh = bm
+	beam.material_override = _flat(Color(0.4, 0.85, 1.0), true)
+	_fx_root().add_child(beam)
+	beam.global_transform = Transform3D(Basis.looking_at((end - start).normalized(), Vector3.UP), (start + end) * 0.5)
+	var tw := beam.create_tween()
+	tw.tween_property(beam, "scale", Vector3(0.1, 0.1, 1.0), 0.35)
+	tw.tween_callback(beam.queue_free)
+
+
+## Everyone: a puff of flame along a flamethrower shot.
+@rpc("any_peer", "call_local", "unreliable")
+func _fx_flame(end: Vector3) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	var start := head.global_transform * Vector3(0.26, -0.2, -0.9)
+	var blob := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.25
+	sm.height = 0.5
+	sm.radial_segments = 6
+	sm.rings = 3
+	blob.mesh = sm
+	var m := _flat(Color(1.0, 0.5, 0.1, 0.7), true)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	blob.material_override = m
+	_fx_root().add_child(blob)
+	blob.global_position = start
+	var tw := blob.create_tween()
+	tw.tween_property(blob, "global_position", end, 0.25)
+	tw.parallel().tween_property(blob, "scale", Vector3.ONE * 3.0, 0.25)
+	tw.tween_callback(blob.queue_free)
 
 
 @rpc("any_peer", "call_local", "unreliable")
@@ -954,10 +1305,12 @@ func _fx_shot(end: Vector3, impact: bool) -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _spawn_grenade(pos: Vector3, vel: Vector3) -> void:
-	if multiplayer.get_remote_sender_id() != 1:
+func _spawn_grenade(kind: String, thing_name: String, pos: Vector3, vel: Vector3) -> void:
+	if multiplayer.get_remote_sender_id() != 1 or not GrenadeScript.KINDS.has(kind):
 		return
 	var g := GrenadeScript.new()
+	g.name = thing_name
+	g.kind = kind
 	g.thrower = peer_id
 	g.thrown_from = pos
 	_fx_root().add_child(g)
