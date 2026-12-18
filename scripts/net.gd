@@ -68,6 +68,7 @@ var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 var player_packs: Dictionary = {}  # peer id -> start pack id (when settings.player_packs)
 var my_pack := "classic"           # the start pack this player picked
 var time_left := 0.0               # seconds left in a timed match (every peer counts down)
+var characters: Dictionary = {}    # peer id -> character id (the lobby fills this)
 
 
 func _ready() -> void:
@@ -90,8 +91,7 @@ func host(port: int = PORT) -> Error:
 	_register(1, local_name)
 	player_packs[1] = my_pack
 	_apply_map_pack()
-	_start_clock()
-	return OK
+	return OK  # the clock starts with begin_match(), when the host starts from the lobby
 
 
 func join(address: String, port: int = PORT) -> Error:
@@ -109,6 +109,36 @@ func leave() -> void:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	_reset_state()
+
+
+## The fighter a player picked in the menu ("sheriff", ...), or null.
+func character_of(id: int) -> Variant:
+	return characters.get(id)
+
+
+## Host: a match starts (from the lobby). Fresh scores, stats and clock.
+func begin_match() -> void:
+	if not multiplayer.is_server():
+		return
+	_match_gen += 1
+	for id in player_names.keys():
+		kills[id] = 0
+		deaths[id] = 0
+	match_running = true
+	stats.reset()
+	stats.server_send()
+	_sync_roster.rpc(player_names, kills, deaths, slots)
+	_start_clock()
+
+
+## Host: everyone is going back to the lobby. Stops the clock and any pending restart.
+func end_match_to_lobby() -> void:
+	if not multiplayer.is_server():
+		return
+	_match_gen += 1
+	match_running = false
+	time_left = 0.0
+	_sync_clock.rpc(0.0)
 
 
 func kills_to_win() -> int:
@@ -196,6 +226,7 @@ func _reset_state() -> void:
 	deaths.clear()
 	slots.clear()
 	player_packs.clear()
+	characters.clear()
 	time_left = 0.0
 	match_running = true
 	_match_gen += 1
