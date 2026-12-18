@@ -26,6 +26,9 @@ const YARD_Z := 33.0
 ## The two molten channels.
 const BOT_AVOID := [AABB(Vector3(-9.75, -1.5, -15), Vector3(3.5, 1.2, 30)), AABB(Vector3(6.25, -1.5, -15), Vector3(3.5, 1.2, 30))]
 
+## Team bases (Capture the Flag; team sides split around these).
+const FLAG_BASES := [Vector3(-20, 0.2, -12), Vector3(24, 0.2, 26)]
+
 const BOT_ROUTES := {
 	"hall west": [Vector3(-20, 0, 8), Vector3(-14, 0, -8)],
 	"hall east": [Vector3(20, 0, -8), Vector3(14, 0, 8)],
@@ -331,6 +334,8 @@ func _burn(delta: float) -> void:
 
 func _pickups() -> void:
 	Loadout.place(self, [
+		["Extra1", "standard", "any", Vector3(-26.0, 0.0, 17.5)],  # 6-player spot
+		["Extra2", "standard", "any", Vector3(23.5, 0.0, -14.0)],  # 6-player spot
 		["PulpitPower", "power", "long", Vector3(0, CW, 6.5)],
 		["FurnacePower", "power", "close", Vector3(-HX + 4, 0, 0)],
 		["NorthCatwalk", "standard", "long", Vector3(-10, CW, -HZ + 1.35)],
@@ -353,3 +358,6 @@ func _spawns() -> void:
 	for p in [Vector3(-20, 0.2, -12), Vector3(20, 0.2, -12), Vector3(-20, 0.2, 2), Vector3(21, 0.2, 10),
 			Vector3(-24, 0.2, 22), Vector3(24, 0.2, 26), Vector3(0, 0.2, 31), Vector3(-2, 0.2, -2)]:
 		spawn(p)
+	# extra spawns for 6 players (tools/spawn_finder)
+	for extra in [Vector3(1.0, 0.2, 14.5), Vector3(-12.5, 0.2, 14.5), Vector3(13.0, 0.2, 32.5), Vector3(-17.0, 0.2, 32.5)]:
+		spawn(extra)

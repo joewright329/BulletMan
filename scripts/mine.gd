@@ -19,6 +19,9 @@ const TOP := 10.0    # cave ceiling
 const LOOP := 15.0   # rail loop runs on this square
 const CART_HIT := 150.0
 
+## Team bases (Capture the Flag; team sides split around these).
+const FLAG_BASES := [Vector3(23, 0.2, 2), Vector3(-22, 0.2, -2)]
+
 const BOT_ROUTES := {
 	"cavern": [Vector3(-8, 0, -8), Vector3(8, 0, 8)],
 	"north ramp": [Vector3(11.5, 0, -11.8), Vector3(4, GY, -11.8), Vector3(0, GY, -15)],
@@ -316,6 +319,8 @@ func bot_danger_zones() -> Array:
 
 func _pickups() -> void:
 	Loadout.place(self, [
+		["Extra1", "standard", "any", Vector3(-3.5, 0.0, -11.0)],  # 6-player spot
+		["Extra2", "standard", "any", Vector3(5.5, 0.0, 11.5)],  # 6-player spot
 		["TowerPower", "power", "any", Vector3(0, GY, 0)],
 		["CrystalPower", "power", "close", Vector3(0, 0, -R - 6)],
 		["GalleryN", "standard", "long", Vector3(8, GY, -15)],
@@ -337,3 +342,6 @@ func _spawns() -> void:
 	for p in [Vector3(0, 0.2, -R - 5), Vector3(0, 0.2, R + 6), Vector3(R + 6, 0.2, 2), Vector3(-R - 5, 0.2, -2),
 			Vector3(-9, 0.2, -9), Vector3(9, 0.2, 9), Vector3(-15, GY + 0.2, 0), Vector3(15, GY + 0.2, 0)]:
 		spawn(p)
+	# extra spawns for 6 players (tools/spawn_finder)
+	for extra in [Vector3(-8.0, 0.2, 8.5), Vector3(10.0, 0.2, -8.0), Vector3(1.0, 0.2, -11.0), Vector3(1.0, 0.2, 11.5)]:
+		spawn(extra)

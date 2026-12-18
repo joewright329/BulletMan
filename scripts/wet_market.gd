@@ -20,6 +20,9 @@ const HALL_H := 6.0
 const SHOP_H := 4.0
 const SHUT_H := 3.6
 
+## Team bases (Capture the Flag; team sides split around these).
+const FLAG_BASES := [Vector3(-25, 0.2, -10), Vector3(25, 0.2, 10)]
+
 const BOT_ROUTES := {
 	"north square": [Vector3(-12, 0, -18), Vector3(12, 0, -18)],
 	"south square": [Vector3(12, 0, 18), Vector3(-12, 0, 18)],
@@ -398,6 +401,8 @@ func _on_phase(state: String, frac: float, _delta: float) -> void:
 
 func _pickups() -> void:
 	Loadout.place(self, [
+		["Extra1", "standard", "any", Vector3(28.0, 0.0, 23.5)],  # 6-player spot
+		["Extra2", "standard", "any", Vector3(13.0, 0.0, 23.5)],  # 6-player spot
 		["HallPower", "power", "close", Vector3(0, 0, 2.0)],
 		["RoofPower", "power", "long", Vector3(21, SHOP_H, -18)],
 		["NWRoof", "standard", "long", Vector3(-21, SHOP_H, -18)],
@@ -420,3 +425,6 @@ func _spawns() -> void:
 	for p in [Vector3(-25, 0.2, -10), Vector3(25, 0.2, 10), Vector3(-25, 0.2, 10), Vector3(25, 0.2, -10),
 			Vector3(-6, 0.2, -23), Vector3(6, 0.2, 23), Vector3(-13, 0.2, 6), Vector3(13, 0.2, -6)]:
 		spawn(p)
+	# extra spawns for 6 players (tools/spawn_finder)
+	for extra in [Vector3(13.0, 0.2, -24.5), Vector3(-12.5, 0.2, 23.5), Vector3(28.0, 0.2, -24.5), Vector3(-11.0, 0.2, -8.0)]:
+		spawn(extra)

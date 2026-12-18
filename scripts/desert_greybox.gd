@@ -6,6 +6,9 @@ extends Node3D
 const SIZE := 80.0
 
 ## Playtest bot routes (see scripts/bot.gd): name -> points to walk through in order.
+## Team bases (Capture the Flag; team sides split around these).
+const FLAG_BASES := [Vector3(-34, 0.2, -34), Vector3(34, 0.2, 34)]
+
 const BOT_ROUTES := {
 	"centre platform (north ramp)": [Vector3(0, 0, -18), Vector3(0, 3, -5), Vector3(2.5, 3, -2), Vector3(1.5, 3, 2.5)],
 	"centre platform (south ramp)": [Vector3(0, 0, 18), Vector3(0, 3, 5), Vector3(0, 3, 3)],
@@ -398,6 +401,12 @@ func _spawns() -> void:
 		m.position = pos
 		m.add_to_group("spawn_points")
 		add_child(m)
+	# extra spawns for 6 players (tools/spawn_finder)
+	for pos in [Vector3(7.0, 0.2, 7.0), Vector3(-15.5, 0.2, -15.5), Vector3(16.0, 0.2, -15.5), Vector3(-15.5, 0.2, 16.0)]:
+		var m2 := Marker3D.new()
+		m2.position = pos
+		m2.add_to_group("spawn_points")
+		add_child(m2)
 
 
 func _box(center: Vector3, size: Vector3, mat: Material) -> CSGBox3D:

@@ -25,6 +25,9 @@ const STAGE_H := 0.8
 const LASER_X := 12.0
 const LASER_DPS := 45.0
 
+## Team bases (Capture the Flag; team sides split around these).
+const FLAG_BASES := [Vector3(20, 0.2, 18), Vector3(-22.5, 0.2, -15)]
+
 const BOT_ROUTES := {
 	"main floor": [Vector3(-12, 0, 0), Vector3(12, 0, 0)],
 	"roulette stage": [Vector3(0, 0, 10), Vector3(0, STAGE_H, 4), Vector3(0, STAGE_H, -4), Vector3(0, 0, -10)],
@@ -434,6 +437,8 @@ func bot_danger_zones() -> Array:
 
 func _pickups() -> void:
 	Loadout.place(self, [
+		["Extra1", "standard", "any", Vector3(23.5, 0.0, 16.0)],  # 6-player spot
+		["Extra2", "standard", "any", Vector3(-20.0, 0.0, -18.5)],  # 6-player spot
 		["VaultPower", "power", "close", Vector3(20, 0, -16)],
 		["VIPPower", "power", "long", Vector3(-21.5, VIP, -6)],
 		["Roulette", "heavy", "any", Vector3(0, STAGE_H, 3.0)],
@@ -455,3 +460,6 @@ func _spawns() -> void:
 	for p in [Vector3(-20, 0.2, 18), Vector3(20, 0.2, 18), Vector3(-22.5, 0.2, -15), Vector3(10, 0.2, -17),
 			Vector3(-8, 0.2, 16), Vector3(8, 0.2, 2), Vector3(-22, VIP + 0.2, -2), Vector3(-8, 0.2, -4)]:
 		spawn(p)
+	# extra spawns for 6 players (tools/spawn_finder)
+	for extra in [Vector3(23.5, 0.2, 7.0), Vector3(10.0, 0.2, 19.0), Vector3(-14.0, 0.2, -18.5), Vector3(-18.5, 0.2, -9.5)]:
+		spawn(extra)
