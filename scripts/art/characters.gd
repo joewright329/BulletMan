@@ -329,9 +329,13 @@ static func _alien(root: Node3D, acc: Material) -> void:
 	skin.metallic_specular = 0.8
 	var belly := _mat("alienbelly_blk", Color("2c2c34"))
 	belly.roughness = 0.3
-	var eye := _mat("aeye_gloss", Color("050507"))
+	# Cold, glowing blue eyes (Joe).
+	var eye := _mat("aeye_blue", Color("1a6cff"))
 	eye.roughness = 0.05
 	eye.metallic_specular = 1.0
+	eye.emission_enabled = true
+	eye.emission = Color("2a7dff")
+	eye.emission_energy_multiplier = 2.2
 	var r := _rig(root, 0.45, 1.2, 0.42, 0.16, 1.4)
 	# One big round blob body.
 	_ball(r.torso, 0.48, Vector3(0, 0.42, 0), skin, Vector3(1.0, 1.0, 0.92), 12)
@@ -341,7 +345,7 @@ static func _alien(root: Node3D, acc: Material) -> void:
 	_legs(r, 0.45, 0.17, skin, _mat("alienfoot_blk", Color("0a0a0c")), 0.28)
 	# Long, swept-back skull with slanted black eyes, back-curving spines and a
 	# too-wide grin full of little teeth: friendly-ish, and very much not.
-	var rim := _mat("aeye_rim_evil", Color("4a0a1c"))
+	var rim := _mat("aeye_rim_dark", Color("06080e"))
 	var tooth := _mat("atooth", Color("ece6d2"))
 	var gum := _mat("agum", Color("3a0c18"))
 	_ball(r.head, 0.2, Vector3(0, 0.13, 0.04), skin, Vector3(1.05, 0.95, 1.35), 10)
@@ -352,7 +356,7 @@ static func _alien(root: Node3D, acc: Material) -> void:
 		rm.scale = Vector3(1.6, 0.85, 0.6)
 		var e := _add(r.head, _eye_mesh(0.072), Vector3(side * 0.095, 0.16, -0.185), eye, tilt)
 		e.scale = Vector3(1.6, 0.8, 0.6)
-		_ball(r.head, 0.016, Vector3(side * 0.08, 0.18, -0.215), _mat("aglint_red", Color("ff4a4a")), Vector3.ONE, 4)
+		_ball(r.head, 0.016, Vector3(side * 0.08, 0.18, -0.215), _mat("aglint_ice", Color("d8f0ff")), Vector3.ONE, 4)
 		# Spines sweeping back off the skull, longest at the top.
 		for k in 3:
 			var spine := _cyl(r.head, 0.0, 0.045 - k * 0.008, 0.42 - k * 0.09,
