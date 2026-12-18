@@ -1,5 +1,5 @@
 extends RefCounted
-## BulletMan's 9 playable characters, built from low-poly shapes and tiny pixel
+## BulletMan's 10 playable characters, built from low-poly shapes and tiny pixel
 ## textures drawn in code (all original). Each model stands on its feet at the
 ## origin, faces -Z, is about 1.8 m tall, and has named parts for animation:
 ## Hips, Torso, Head, ArmL, ArmR (pivot at shoulder), LegL, LegR (pivot at hip).
@@ -8,11 +8,11 @@ extends RefCounted
 ##   var Chars = preload("res://scripts/art/characters.gd")
 ##   add_child(Chars.build("sheriff", Color.RED))
 
-const IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken", "hitari"]
+const IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken", "hitari", "wizard"]
 const NAMES := {
 	"chef": "Chef", "sheriff": "Sheriff", "fish": "Fish Person", "ape": "Ape",
 	"businessman": "Businessman", "skeleton": "Skeleton", "alien": "Fat Alien",
-	"chicken": "Dr Chicken", "hitari": "Hitari-san",
+	"chicken": "Dr Chicken", "hitari": "Hitari-san", "wizard": "Wizard",
 }
 
 # ---------------------------------------------------------------- materials
@@ -182,6 +182,7 @@ static func build(id: String, accent: Color) -> Node3D:
 		"alien": _alien(root, acc)
 		"chicken": _chicken(root, acc)
 		"hitari": _hitari(root, acc)
+		"wizard": _wizard(root, acc)
 		_: _businessman(root, acc)
 	return root
 
@@ -453,3 +454,66 @@ static func _hitari(root: Node3D, acc: Material) -> void:
 	_cyl(r.head, 0.158, 0.158, 0.05, Vector3(0, 0.31, -0.04), acc, Vector3.ZERO, 10)
 	_box(r.head, Vector3(0.24, 0.02, 0.12), Vector3(0, 0.29, -0.22), _mat("peak", Color("101010")), Vector3(-12, 0, 0))
 	_box(r.head, Vector3(0.05, 0.04, 0.02), Vector3(0, 0.38, -0.2), brass)
+
+
+## Wizard: tall, thin and very old. Long purple robe with gold stars and moons,
+## wide sleeves, a tall crooked hat (band in the player's colour), a long white
+## beard tucked into a rope belt, curly-toed shoes, a glowing staff on his back,
+## and eyes that glow just a little too bright.
+static func _wizard(root: Node3D, acc: Material) -> void:
+	var skin := Color("d8b294")
+	var robe_tex := _tex(16, func(x, y):
+		var base := Color("3b2266") if (x + y) % 7 != 0 else Color("34205c")
+		if (x == 3 and y == 4) or (x == 11 and y == 10) or (x == 7 and y == 13):
+			return Color("e6c44a")   # stars
+		if (x == 12 and y == 3) or (x == 13 and y == 3) or (x == 12 and y == 4):
+			return Color("d8dcec")   # little moon
+		return base)
+	var robe := _mat("wizrobe", Color.WHITE, robe_tex)
+	var beard := _mat("wizbeard", Color.WHITE, _noise_tex(Color("eeece6"), Color("cfccc2"), 1.0, 101))
+	var wood := _mat("wizwood", Color.WHITE, _noise_tex(Color("6a4a2a"), Color("4e3620"), 1.0, 102))
+	var r := _rig(root, 0.95, 1.46, 0.24, 0.1, 1.54)
+	# Robe: chest, then a long flared skirt to the ankles.
+	_box(r.torso, Vector3(0.4, 0.56, 0.24), Vector3(0, 0.26, 0), robe)
+	_cyl(r.hips, 0.24, 0.36, 0.82, Vector3(0, -0.43, 0), robe, Vector3.ZERO, 10)
+	_cyl(r.torso, 0.215, 0.215, 0.05, Vector3(0, 0.0, 0), _mat("rope", Color("b89a5a")), Vector3.ZERO, 10)  # rope belt
+	# Wide bell sleeves and thin old hands.
+	for side in ["arm_l", "arm_r"]:
+		var arm: Node3D = r[side]
+		_box(arm, Vector3(0.1, 0.34, 0.1), Vector3(0, -0.17, 0), robe)
+		_cyl(arm, 0.07, 0.13, 0.22, Vector3(0, -0.44, 0), robe, Vector3.ZERO, 8)
+		_box(arm, Vector3(0.08, 0.1, 0.08), Vector3(0, -0.6, 0), _mat("skin_wiz", skin))
+	# Only the curly-toed shoes peek out under the robe.
+	for side in ["leg_l", "leg_r"]:
+		var leg: Node3D = r[side]
+		_box(leg, Vector3(0.12, 0.08, 0.26), Vector3(0, -0.91, -0.05), _mat("wizshoe", Color("5a2e6e")))
+		_ball(leg, 0.04, Vector3(0, -0.86, -0.19), _mat("wizshoe", Color("5a2e6e")), Vector3.ONE, 6)
+	# Face: long nose, glowing eyes, a twinkly grin that's a bit too pleased.
+	_box(r.head, Vector3(0.25, 0.3, 0.26), Vector3(0, 0.15, 0), _mat("skin_wiz", skin))
+	_decal(r.head, Vector2(0.25, 0.3), Vector3(0, 0.15, -0.132), _face(skin, [
+		[3, 4, 4, 1, Color("eeece6")], [9, 4, 4, 1, Color("eeece6")],          # bushy white brows
+		[4, 6, 2, 2, Color("ffe46a")], [10, 6, 2, 2, Color("ffe46a")],         # eyes, too bright
+		[4, 11, 1, 1, Color("5a2a22")], [5, 12, 6, 1, Color("5a2a22")], [11, 11, 1, 1, Color("5a2a22")]]))
+	var glow := _mat("wizglow", Color("ffe46a"))
+	glow.emission_enabled = true
+	glow.emission = Color("ffd84a")
+	glow.emission_energy_multiplier = 1.6
+	for sx in [-0.0625, 0.0625]:
+		_box(r.head, Vector3(0.03, 0.03, 0.01), Vector3(sx, 0.2, -0.138), glow)
+	_prism(r.head, Vector3(0.05, 0.09, 0.07), Vector3(0, 0.14, -0.16), _mat("skin_wiz", skin), Vector3(-90, 0, 0))  # nose
+	# Long beard from the chin down past the belt.
+	_prism(r.head, Vector3(0.24, 0.5, 0.08), Vector3(0, -0.2, -0.14), beard, Vector3(0, 0, 180))
+	_box(r.head, Vector3(0.27, 0.06, 0.2), Vector3(0, 0.26, 0.04), beard)  # hair at the sides
+	# Tall crooked hat: brim, team band, cone, and a tip that flops sideways.
+	_cyl(r.head, 0.26, 0.26, 0.025, Vector3(0, 0.31, 0), robe, Vector3.ZERO, 12)
+	_cyl(r.head, 0.155, 0.16, 0.06, Vector3(0, 0.35, 0), acc, Vector3.ZERO, 10)
+	_cyl(r.head, 0.06, 0.15, 0.4, Vector3(0, 0.58, 0.01), robe, Vector3(-6, 0, 0), 10)
+	_cyl(r.head, 0.0, 0.06, 0.24, Vector3(0.07, 0.83, 0.04), robe, Vector3(0, 0, -40), 8)
+	_ball(r.head, 0.025, Vector3(0.15, 0.91, 0.04), _mat("gold", Color("d8b040")), Vector3.ONE, 6)
+	# Gnarled staff with a glowing orb, slung across his back.
+	_cyl(r.torso, 0.025, 0.03, 1.5, Vector3(0.05, 0.3, 0.16), wood, Vector3(0, 0, 16), 6)
+	var orb := _mat("wizorb", Color("9ad6ff"))
+	orb.emission_enabled = true
+	orb.emission = Color("6ab8ff")
+	orb.emission_energy_multiplier = 2.0
+	_ball(r.torso, 0.06, Vector3(-0.16, 1.03, 0.16), orb, Vector3.ONE, 8)

@@ -16,9 +16,9 @@ const Stage := preload("res://scripts/ui/char_stage.gd")
 const LobbyScreen := preload("res://scripts/ui/lobby_screen.gd")
 const Version := preload("res://scripts/version.gd")
 const CHARS_PATH := "res://scripts/art/characters.gd"
-const FALLBACK_IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken", "hitari"]
+const FALLBACK_IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken", "hitari", "wizard"]
 const FALLBACK_NAMES := ["Chef", "Sheriff", "Fish Person", "Ape",
-	"Businessman", "Skeleton", "Fat Alien", "Dr Chicken", "Hitari-san"]
+	"Businessman", "Skeleton", "Fat Alien", "Dr Chicken", "Hitari-san", "Wizard"]
 
 var name_edit: LineEdit
 var addr_edit: LineEdit
@@ -206,7 +206,7 @@ func _build_chars() -> Control:
 		cell.add_theme_constant_override("separation", 6)
 		grid.add_child(cell)
 		var tile := Button.new()
-		var tsz := 128 if _char_ids.size() <= 8 else 116   # 9 tiles still fit a 1280-wide window
+		var tsz := 128 if _char_ids.size() <= 8 else (116 if _char_ids.size() == 9 else 104)   # all tiles fit a 1280-wide window
 		tile.custom_minimum_size = Vector2(tsz, tsz)
 		tile.toggle_mode = true
 		tile.theme_type_variation = "Tile"
