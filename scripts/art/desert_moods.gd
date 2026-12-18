@@ -30,6 +30,21 @@ const MOODS := {
 		"mortar": Color("5a4030"), "accent": Color("b0442a"), "cloth": Color("3f8a86"),
 		"mesa": Color("9c5434"),
 	},
+	"real": {
+		# Map upgrade (Joe 2026-12-18, "Halo levels, realistic and gritty"): the bright
+		# midday kept, but a deeper hazy sky, a hard sun and dust in the air.
+		"sky_top": Color("1f4f9c"), "sky_horizon": Color("b9c8d2"),
+		"ground_horizon": Color(0.7, 0.58, 0.45), "ground_bottom": Color(0.4, 0.32, 0.24),
+		"sun_rot": Vector3(-42, -35, 0), "sun_color": Color(1.0, 0.9, 0.76), "sun_energy": 1.75,
+		"ambient": 0.5, "ambient_color": Color(0.62, 0.66, 0.74), "exposure": 0.86, "contrast": 1.1,
+		"fog_color": Color(0.82, 0.78, 0.72), "fog_density": 0.0028, "fog_sky": 0.15,
+		"saturation": 1.0, "aces": true,
+		"sand": [Color("a8784c"), Color("bb8a5a"), Color("cb9c6a"), Color("d8ad7c")],
+		"stone": [Color("8a5a3c"), Color("a06a46"), Color("b47e56"), Color("c4926a")],
+		"dark": [Color("5e4434"), Color("6e523e"), Color("80614a"), Color("8e6e55")],
+		"mortar": Color("5a4030"), "accent": Color("b0442a"), "cloth": Color("3f8a86"),
+		"mesa": Color("9c5434"),
+	},
 	"sunset": {
 		"sky_top": Color(0.22, 0.16, 0.42), "sky_horizon": Color(1.0, 0.55, 0.3),
 		"ground_horizon": Color(0.85, 0.48, 0.3), "ground_bottom": Color(0.3, 0.2, 0.22),
@@ -55,7 +70,7 @@ const MOODS := {
 }
 
 
-const DEFAULT := "bright"
+const DEFAULT := "real"   # map upgrade 2026-12-18 (was "bright")
 
 
 static func get_mood() -> Dictionary:
