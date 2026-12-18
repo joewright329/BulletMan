@@ -1,5 +1,5 @@
 extends RefCounted
-## BulletMan's 8 playable characters, built from low-poly shapes and tiny pixel
+## BulletMan's 9 playable characters, built from low-poly shapes and tiny pixel
 ## textures drawn in code (all original). Each model stands on its feet at the
 ## origin, faces -Z, is about 1.8 m tall, and has named parts for animation:
 ## Hips, Torso, Head, ArmL, ArmR (pivot at shoulder), LegL, LegR (pivot at hip).
@@ -8,11 +8,11 @@ extends RefCounted
 ##   var Chars = preload("res://scripts/art/characters.gd")
 ##   add_child(Chars.build("sheriff", Color.RED))
 
-const IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken"]
+const IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken", "hitari"]
 const NAMES := {
 	"chef": "The Chef", "sheriff": "The Sheriff", "fish": "The Fish Person", "ape": "The Ape",
 	"businessman": "The Businessman", "skeleton": "The Skeleton", "alien": "Fat Alien",
-	"chicken": "Dr Chicken",
+	"chicken": "Dr Chicken", "hitari": "Hitari-san",
 }
 
 # ---------------------------------------------------------------- materials
@@ -181,6 +181,7 @@ static func build(id: String, accent: Color) -> Node3D:
 		"skeleton": _skeleton(root, acc)
 		"alien": _alien(root, acc)
 		"chicken": _chicken(root, acc)
+		"hitari": _hitari(root, acc)
 		_: _businessman(root, acc)
 	return root
 
@@ -371,3 +372,43 @@ static func _chicken(root: Node3D, acc: Material) -> void:
 	for s in [-1, 1]:
 		_cyl(r.head, 0.05, 0.05, 0.015, Vector3(s * 0.07, 0.22, -0.18), _mat("glassrim", Color("2a2a2a")), Vector3(90, 0, 0), 8)
 		_ball(r.head, 0.022, Vector3(s * 0.07, 0.22, -0.18), _mat("pupil", Color.BLACK), Vector3.ONE, 6)
+
+
+## Hitari-san: an old bus driver. Wiry and a little stooped, crisp navy uniform
+## with brass buttons, peaked cap (band in the player's colour), white gloves,
+## round glasses, white moustache and a calm, polite smile that lasts too long.
+static func _hitari(root: Node3D, acc: Material) -> void:
+	var skin := Color("d6a982")
+	var navy := _mat("busnavy", Color.WHITE, _noise_tex(Color("1f2a48"), Color("182038"), 1.0, 91))
+	var brass := _mat("brass", Color("c9a040"))
+	var glove := _mat("glove", Color("eeeee6"))
+	var r := _rig(root, 0.9, 1.4, 0.25, 0.1, 1.47)
+	# Jacket, slightly stooped: the upper chest sits a little forward.
+	_box(r.torso, Vector3(0.42, 0.3, 0.25), Vector3(0, 0.12, 0), navy)
+	_box(r.torso, Vector3(0.43, 0.3, 0.26), Vector3(0, 0.4, -0.04), navy, Vector3(-8, 0, 0))
+	_box(r.hips, Vector3(0.43, 0.14, 0.26), Vector3(0, -0.04, 0), navy)  # jacket skirt
+	for i in 4:
+		_box(r.torso, Vector3(0.035, 0.035, 0.02), Vector3(0.06, 0.48 - i * 0.12, -0.17 + i * 0.012), brass)
+	_box(r.torso, Vector3(0.2, 0.05, 0.02), Vector3(0, 0.58, -0.17), _mat("collar", Color("f0f0ea")))
+	_box(r.torso, Vector3(0.09, 0.03, 0.02), Vector3(-0.12, 0.46, -0.17), brass)  # name badge
+	# Ticket punch on a chain at the hip.
+	_box(r.hips, Vector3(0.05, 0.1, 0.1), Vector3(0.27, -0.08, -0.04), _mat("steel", Color("b0b4b8")))
+	_box(r.hips, Vector3(0.015, 0.12, 0.015), Vector3(0.25, 0.02, -0.06), brass)
+	_arms(r, 0.54, 0.11, navy, glove, 0.1)
+	for side in ["arm_l", "arm_r"]:   # brass cuff stripes
+		_box(r[side], Vector3(0.115, 0.025, 0.115), Vector3(0, -0.47, 0), brass)
+	_legs(r, 0.9, 0.14, navy, _mat("shoe_blk", Color("1e1e1e")))
+	# Head a touch forward, as if leaning in to check your ticket.
+	_box(r.head, Vector3(0.26, 0.29, 0.27), Vector3(0, 0.15, -0.04), _mat("skin_hitari", skin))
+	_box(r.head, Vector3(0.275, 0.08, 0.2), Vector3(0, 0.2, -0.02), _mat("whitehair", Color("e8e6e0")))  # short white sides
+	_decal(r.head, Vector2(0.26, 0.29), Vector3(0, 0.15, -0.177), _face(skin, [
+		[2, 5, 5, 4, Color("2a2a2a")], [9, 5, 5, 4, Color("2a2a2a")], [7, 6, 2, 1, Color("2a2a2a")],  # round glasses
+		[3, 6, 3, 2, Color("dfe6ea")], [10, 6, 3, 2, Color("dfe6ea")],   # glare: you never quite see his eyes
+		[3, 4, 3, 1, Color("e8e6e0")], [10, 4, 3, 1, Color("e8e6e0")],   # white brows
+		[3, 10, 10, 2, Color("c8c6c0")], [3, 11, 2, 1, Color("c8c6c0")], [11, 11, 2, 1, Color("c8c6c0")],  # trim white moustache
+		[4, 12, 1, 1, Color("6a3a2a")], [5, 13, 6, 1, Color("6a3a2a")], [11, 12, 1, 1, Color("6a3a2a")]]))  # serene smile
+	# Peaked driver's cap: navy crown, the player's colour on the band, black peak, brass badge.
+	_cyl(r.head, 0.18, 0.15, 0.09, Vector3(0, 0.375, -0.04), navy, Vector3.ZERO, 10)
+	_cyl(r.head, 0.158, 0.158, 0.05, Vector3(0, 0.31, -0.04), acc, Vector3.ZERO, 10)
+	_box(r.head, Vector3(0.24, 0.02, 0.12), Vector3(0, 0.29, -0.22), _mat("peak", Color("101010")), Vector3(-12, 0, 0))
+	_box(r.head, Vector3(0.05, 0.04, 0.02), Vector3(0, 0.38, -0.2), brass)
