@@ -302,6 +302,16 @@ func _run_over(at: Vector3) -> void:
 			pl.server_take_damage(CART_HIT, pl.peer_id, {"w": "cart"})
 
 
+## For bots: the rail loop (tunnel floor) when the cart is about to run or running.
+func bot_danger_zones() -> Array:
+	if not phase_danger(["bell", "run"]):
+		return []
+	var w := 1.6
+	return [AABB(Vector3(-LOOP - w, -0.5, -LOOP - w), Vector3(LOOP * 2 + w * 2, 2.5, w * 2)),
+		AABB(Vector3(-LOOP - w, -0.5, LOOP - w), Vector3(LOOP * 2 + w * 2, 2.5, w * 2)),
+		AABB(Vector3(-LOOP - w, -0.5, -LOOP - w), Vector3(w * 2, 2.5, LOOP * 2 + w * 2)),
+		AABB(Vector3(LOOP - w, -0.5, -LOOP - w), Vector3(w * 2, 2.5, LOOP * 2 + w * 2))]
+
 # ---------------------------------------------------------------- pickups and spawns
 
 func _pickups() -> void:

@@ -342,6 +342,12 @@ func _drown(delta: float) -> void:
 			p.server_take_damage(DROWN_DPS * delta, p.peer_id, {"w": "drown"})
 
 
+## For bots: the lagoon below head height while the tide is up (or about to rise).
+func bot_danger_zones() -> Array:
+	if phase_danger(["rising", "high", "falling"]):
+		return [AABB(Vector3(-LX, -5.0, -34), Vector3(LX * 2, 3.4, 34 + BEACH_Z))]
+	return []
+
 # ---------------------------------------------------------------- pickups and spawns
 
 func _pickups() -> void:
