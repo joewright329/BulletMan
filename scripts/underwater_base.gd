@@ -23,6 +23,12 @@ const DROWN_DPS := 30.0
 const CYCLE := [["drained", 40.0], ["warning", 6.0], ["filling", 6.0], ["flooded", 22.0], ["draining", 6.0]]
 
 ## Simple bot routes for this map (lists of points), for the playtest bots.
+## Team bases (Capture the Flag; team sides split around these).
+const FLAG_BASES := [Vector3(23.5, 0.2, -23.5), Vector3(-23.5, 0.2, 23.5)]
+## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
+const JUMP_PADS := [[Vector3(0, -3, 4), Vector3(6, 0, -4)]]
+const TELEPORTERS := [[Vector3(-20, 0, -24), Vector3(26, 0, 20)]]
+
 const BOT_ROUTES := {
 	"north pod": [Vector3(0, 0, -14), Vector3(0, 0, -23)],
 	"south pod": [Vector3(0, 0, 14), Vector3(0, 0, 23)],
@@ -447,6 +453,8 @@ func _ask_state() -> void:
 ## The power spot in the pit can only be reached while the water is out.
 func _pickups() -> void:
 	Loadout.place(self, [
+		["Extra1", "standard", "any", Vector3(1.0, 0.0, -17.0)],  # 6-player spot
+		["Extra2", "standard", "any", Vector3(1.0, 0.0, 16.0)],  # 6-player spot
 		["PitPower", "power", "close", Vector3(3, PIT_FLOOR, -3.6)],
 		["NorthLedge", "power", "long", Vector3(0, 3.5, -POD_DIST - 4.0)],
 		["EastPod", "heavy", "close", Vector3(POD_DIST, 0, 0)],
@@ -467,6 +475,9 @@ func _spawns() -> void:
 		spawn(c * CORNER + Vector3(0, 0.2, 0))
 	for d in [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)]:
 		spawn(d * (POD_DIST - 2.0) + Vector3(0, 0.2, 0))
+	# extra spawns for 6 players (tools/spawn_finder)
+	for extra in [Vector3(1.0, 0.2, -9.5), Vector3(1.0, 0.2, 10.0), Vector3(11.5, 0.2, -23.0), Vector3(-12.5, 0.2, 22.0)]:
+		spawn(extra)
 
 
 ## For bots: the pit while it floods, is flooded or drains (and 3 s before).

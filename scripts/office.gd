@@ -21,6 +21,9 @@ const AZ := 5.0
 const SILL := 1.2    # solid lower part of glass partitions
 const HEAD := 2.2    # solid head rail starts here (doors are full height)
 
+## Team bases (Capture the Flag; team sides split around these).
+const FLAG_BASES := [Vector3(-14, 0.2, 12), Vector3(17.5, 0.2, -8)]
+
 const BOT_ROUTES := {
 	"lobby": [Vector3(-10, 0, 11), Vector3(10, 0, 11)],
 	"atrium stair": [Vector3(-5.5, 0, 3.8), Vector3(6.4, UP, 3.8), Vector3(10, UP, 0)],
@@ -295,6 +298,8 @@ func _on_phase(state: String, frac: float, _delta: float) -> void:
 
 func _pickups() -> void:
 	Loadout.place(self, [
+		["Extra1", "standard", "any", Vector3(7.0, 0.1, 13.0)],  # 6-player spot
+		["Extra2", "standard", "any", Vector3(4.0, 0.1, -9.5)],  # 6-player spot
 		["CornerOffice", "power", "any", Vector3(12.0, UP, 13.6)],
 		["ServerRoom", "power", "close", Vector3(-11.0, 0, -12.2)],
 		["AtriumNorth", "standard", "long", Vector3(0, UP, -7.0)],
@@ -316,3 +321,6 @@ func _spawns() -> void:
 	for p in [Vector3(-14, 0.2, 12), Vector3(14, 0.2, 12), Vector3(-17.5, 0.2, -6), Vector3(17.5, 0.2, -8),
 			Vector3(-14, UP + 0.2, -9), Vector3(14, UP + 0.2, 9), Vector3(-3, UP + 0.2, -8), Vector3(3, UP + 0.2, 8.5)]:
 		spawn(p)
+	# extra spawns for 6 players (tools/spawn_finder)
+	for extra in [Vector3(1.0, 0.3, -14.0), Vector3(1.0, 0.3, 13.0), Vector3(11.5, 4.7, -6.5), Vector3(11.5, 0.3, 1.0)]:
+		spawn(extra)

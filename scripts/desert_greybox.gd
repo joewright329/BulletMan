@@ -9,6 +9,9 @@ const TELEPORTERS := [[Vector3(-20, 0, -20), Vector3(20, 0, 20)]]
 const SIZE := 80.0
 
 ## Playtest bot routes (see scripts/bot.gd): name -> points to walk through in order.
+## Team bases (Capture the Flag; team sides split around these).
+const FLAG_BASES := [Vector3(-34, 0.2, -34), Vector3(34, 0.2, 34)]
+
 const BOT_ROUTES := {
 	"centre platform (north ramp)": [Vector3(0, 0, -18), Vector3(0, 3, -5), Vector3(2.5, 3, -2), Vector3(1.5, 3, 2.5)],
 	"centre platform (south ramp)": [Vector3(0, 0, 18), Vector3(0, 3, 5), Vector3(0, 3, 3)],
@@ -29,9 +32,22 @@ const BOT_ROUTES := {
 const BOT_ROOMS := [Vector3(-24, 0, 16), Vector3(24, 0, -16)]
 
 const PT := preload("res://scripts/art/pixel_tex.gd")
+const DesertLife := preload("res://scripts/art/desert_life.gd")
 const Moods := preload("res://scripts/art/desert_moods.gd")
 
 var mood: Dictionary
+## Screenshot spots for tools/look_test (the general views, then story close-ups).
+var look_views := [
+	[Vector3(-34, 1.7, 0), Vector3(0, 3, 0)],
+	[Vector3(-30, 8.7, -30), Vector3(10, 0, 10)],
+	[Vector3(-10, 1.7, 32), Vector3(-24, 2, 16)],
+	[Vector3(0, 4.7, 4), Vector3(30, 7, 30)],
+	[Vector3(30.0, 1.7, -2.5), Vector3(33, 0.2, -6)],      # the picnic for nine
+	[Vector3(-11.5, 1.6, -28.5), Vector3(-14, 0.4, -31)],  # the warm campfire
+	[Vector3(-33.5, 1.8, -6.5), Vector3(-37.2, 1.8, -8)],  # Route 9 bus stop
+	[Vector3(-24, 1.8, 4.5), Vector3(-24, 1.8, 11.2)],       # the mural
+	[Vector3(-22, 2.2, -27), Vector3(-27, 3.5, -29.5)],     # tower, banner and poster
+]
 var sand: Material
 var stone: Material
 var dark: Material
@@ -183,12 +199,24 @@ func _dressing() -> void:
 		m.rotation_degrees.y = rng.randf_range(0, 60)
 		add_child(m)
 	# Faded cloth awnings on the ruined rooms and the central ruin.
+	var life: Node3D = DesertLife.new()
+	add_child(life)
 	for o in [Vector3(-24, 0, 16), Vector3(24, 0, -16)]:
 		var a := _deco_box(o + Vector3(2.2, 3.4, 4.9), Vector3(3.2, 0.12, 1.8), cloth)
 		a.rotation_degrees.x = -14
-	# Banners hanging off the sniper towers.
-	_deco_box(Vector3(-27.0, 5.0, -30), Vector3(0.1, 3.6, 1.6), cloth)
-	_deco_box(Vector3(27.0, 5.0, 30), Vector3(0.1, 3.6, 1.6), cloth)
+		life.add_sway(a, 1.8)
+	# Banners hanging off the sniper towers (they flap from the top edge).
+	for b in [[Vector3(-27.0, 6.8, -30), 1.0], [Vector3(27.0, 6.8, 30), -1.0]]:
+		var pivot := Node3D.new()
+		pivot.position = b[0]
+		pivot.rotation.y = PI / 2.0
+		add_child(pivot)
+		var flag := CSGBox3D.new()
+		flag.size = Vector3(1.6, 3.6, 0.1)
+		flag.position = Vector3(0, -1.8, 0)
+		flag.material = cloth
+		pivot.add_child(flag)
+		life.add_sway(pivot, 1.3)
 	# Low-poly cacti and rocks in corners where they don't block lines of fire.
 	var cactus := PT.material(PT.planks([Color("3d6b3a"), Color("4f8746"), Color("63a055")], Color("2b4d2a"), 22), 1.0)
 	for p in [Vector3(-37, 0, -20), Vector3(37, 0, 20), Vector3(-20, 0, -37), Vector3(20, 0, 37), Vector3(-37, 0, 26), Vector3(37, 0, -26)]:
@@ -376,6 +404,12 @@ func _spawns() -> void:
 		m.position = pos
 		m.add_to_group("spawn_points")
 		add_child(m)
+	# extra spawns for 6 players (tools/spawn_finder)
+	for pos in [Vector3(7.0, 0.2, 7.0), Vector3(-15.5, 0.2, -15.5), Vector3(16.0, 0.2, -15.5), Vector3(-15.5, 0.2, 16.0)]:
+		var m2 := Marker3D.new()
+		m2.position = pos
+		m2.add_to_group("spawn_points")
+		add_child(m2)
 
 
 func _box(center: Vector3, size: Vector3, mat: Material) -> CSGBox3D:

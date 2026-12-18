@@ -16,6 +16,11 @@ const T2 := 5.5      # temple top height
 const TREE := 22.0   # giant trees sit at (±TREE, ±TREE)
 const DECK := 6.0    # treehouse deck height
 
+## Team bases (Capture the Flag; team sides split around these).
+const FLAG_BASES := [Vector3(-34, 0.2, -10), Vector3(36, 0.2, 14)]
+## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
+const JUMP_PADS := [[Vector3(-12, 0, 14), Vector3(-20, 6, 20)], [Vector3(32, 0, -20), Vector3(22, 6, -20)]]
+
 const BOT_ROUTES := {
 	"north stairs": [Vector3(0, 0, -20), Vector3(0, T2, -3)],
 	"south stairs": [Vector3(0, 0, 20), Vector3(0, T2, 3)],
@@ -336,6 +341,8 @@ func _on_phase(state: String, frac: float, delta: float) -> void:
 
 func _pickups() -> void:
 	Loadout.place(self, [
+		["Extra1", "standard", "any", Vector3(-33.5, 0.0, -38.0)],  # 6-player spot
+		["Extra2", "standard", "any", Vector3(4.0, 0.0, -38.0)],  # 6-player spot
 		["ShrinePower", "power", "any", Vector3(0, T2, 1.2)],
 		["TunnelPower", "power", "close", Vector3(0, 0, 0)],
 		["NWDeck", "standard", "long", Vector3(-TREE + 3.5, DECK, -TREE + 3.5)],
@@ -358,3 +365,6 @@ func _spawns() -> void:
 	for p in [Vector3(-34, 0.2, -10), Vector3(-34, 0.2, 12), Vector3(36, 0.2, -12), Vector3(36, 0.2, 14),
 			Vector3(-10, 0.2, -34), Vector3(12, 0.2, -34), Vector3(-12, 0.2, 34), Vector3(10, 0.2, 34)]:
 		spawn(p)
+	# extra spawns for 6 players (tools/spawn_finder)
+	for extra in [Vector3(10.0, 0.2, 1.0), Vector3(-38.0, 0.2, -38.0), Vector3(-38.0, 0.2, 38.5), Vector3(38.5, 0.2, -38.0)]:
+		spawn(extra)

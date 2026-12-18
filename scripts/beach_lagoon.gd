@@ -29,6 +29,11 @@ var _under: Dictionary = {}  # host: peer id -> seconds with head under water
 ## Lagoon floor (deep water at any tide). Island and sandbar sit higher, so stay walkable.
 const BOT_AVOID := [AABB(Vector3(-30, -5.0, -34), Vector3(60, 2.5, 31))]
 
+## Team bases (Capture the Flag; team sides split around these).
+const FLAG_BASES := [Vector3(-38, 0.2, 28), Vector3(38, 0.2, 28)]
+## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
+const JUMP_PADS := [[Vector3(-8, -4, 2), Vector3(-8, 3, 12)], [Vector3(32, 0, -26), Vector3(40, 6.8, -20)]]
+
 const BOT_ROUTES := {
 	"beach": [Vector3(-26, 0, 14), Vector3(26, 0, 14)],
 	"sandbar": [Vector3(0, 0, 6), Vector3(0, BAR, -2), Vector3(0, ISLE, -12)],
@@ -363,6 +368,8 @@ func bot_danger_zones() -> Array:
 
 func _pickups() -> void:
 	Loadout.place(self, [
+		["Extra1", "standard", "any", Vector3(31.0, 0.0, -32.0)],  # 6-player spot
+		["Extra2", "standard", "any", Vector3(43.0, 0.0, -8.0)],  # 6-player spot
 		["TreasurePower", "power", "any", Vector3(0, ISLE, -12.5)],
 		["LighthousePower", "power", "long", Vector3(36, 6.0, -18)],
 		["PierEnd", "heavy", "long", Vector3(PIER_X, PIER, -19.5)],
@@ -384,3 +391,6 @@ func _spawns() -> void:
 	for p in [Vector3(-38, 0.2, 28), Vector3(38, 0.2, 28), Vector3(-38, 0.2, -12), Vector3(36, 0.2, -2),
 			Vector3(-10, 0.2, 30), Vector3(10, 0.2, 30), Vector3(-24, 0.2, 6), Vector3(26, 0.2, 6)]:
 		spawn(p)
+	# extra spawns for 6 players (tools/spawn_finder)
+	for extra in [Vector3(41.5, 0.2, -32.0), Vector3(-0.5, 0.2, 10.0), Vector3(-44.0, 0.2, 7.0), Vector3(31.0, 0.2, -18.5)]:
+		spawn(extra)

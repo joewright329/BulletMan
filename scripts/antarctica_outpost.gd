@@ -24,6 +24,11 @@ const HUT_X := 22.0
 const COLD_DPS := 6.0
 const HEAT_R := 3.5
 
+## Team bases (Capture the Flag; team sides split around these).
+const FLAG_BASES := [Vector3(-34, 0.2, 30), Vector3(36, 0.2, -36)]
+## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
+const JUMP_PADS := [[Vector3(-28, -2.5, -20), Vector3(-30, 1.2, -10)], [Vector3(22, -2.5, -20), Vector3(30, 1, -14)]]
+
 const BOT_ROUTES := {
 	"lab": [Vector3(0, 0, 9), Vector3(0, 0, 0), Vector3(0, 0, -9)],
 	"west corridor": [Vector3(-4, 0, 0), Vector3(-22, 0, 0), Vector3(-22, 0, 7)],
@@ -380,6 +385,8 @@ func bot_danger_zones() -> Array:
 
 func _pickups() -> void:
 	Loadout.place(self, [
+		["Extra1", "standard", "any", Vector3(-39.5, 0.0, -39.5)],  # 6-player spot
+		["Extra2", "standard", "any", Vector3(40.0, 0.0, -23.0)],  # 6-player spot
 		["RadarPower", "power", "long", Vector3(22.5, 5.0, -33)],
 		["CrevassePower", "power", "close", Vector3(0, -CREV_D, CREV_Z)],
 		["LabUpstairs", "standard", "long", Vector3(-5, UP, -1)],
@@ -401,3 +408,6 @@ func _spawns() -> void:
 	for p in [Vector3(-HUT_X, 0.2, 2), Vector3(HUT_X, 0.2, -2), Vector3(-34, 0.2, 30), Vector3(34, 0.2, 30),
 			Vector3(-34, 0.2, -34), Vector3(36, 0.2, -36), Vector3(0, 0.2, 38), Vector3(-6, 0.2, -31)]:
 		spawn(p)
+	# extra spawns for 6 players (tools/spawn_finder)
+	for extra in [Vector3(1.0, 0.2, 13.0), Vector3(16.0, 0.2, -24.5), Vector3(-0.5, 0.2, -9.5), Vector3(40.0, 0.2, -14.0)]:
+		spawn(extra)

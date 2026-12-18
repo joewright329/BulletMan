@@ -23,6 +23,11 @@ const GAPS := [[-6.5, -4.0], [4.0, 6.5]]   # cross aisles through the rows
 const NOC_Y := 4.0
 const SHUT_H := 3.4
 
+## Team bases (Capture the Flag; team sides split around these).
+const FLAG_BASES := [Vector3(-27, 0.2, -17), Vector3(28, 0.2, 18)]
+## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
+const TELEPORTERS := [[Vector3(-24, 0, 18), Vector3(28, 0, -14)]]
+
 const BOT_ROUTES := {
 	"main aisle": [Vector3(-17, 0, 0), Vector3(17, 0, 0)],
 	"north aisle": [Vector3(-17, 0, -11), Vector3(17, 0, -11)],
@@ -273,6 +278,8 @@ func _on_phase(state: String, frac: float, _delta: float) -> void:
 
 func _pickups() -> void:
 	Loadout.place(self, [
+		["Extra1", "standard", "any", Vector3(17.5, 0.0, -17.0)],  # 6-player spot
+		["Extra2", "standard", "any", Vector3(23.5, 0.0, -2.0)],  # 6-player spot
 		["NOCPower", "power", "long", Vector3(24, NOC_Y, -10)],
 		["CoolingPower", "power", "close", Vector3(-27.5, 1.5, 1.0)],
 		["MainAisle", "standard", "any", Vector3(0, 0, -1.5)],
@@ -294,3 +301,6 @@ func _spawns() -> void:
 	for p in [Vector3(-27, 0.2, -17), Vector3(-27, 0.2, 17), Vector3(28, 0.2, 18), Vector3(23, 0.2, 8),
 			Vector3(-17, 0.2, 3), Vector3(17, 0.2, -3), Vector3(0, 0.2, 18), Vector3(0, 0.2, -18)]:
 		spawn(p)
+	# extra spawns for 6 players (tools/spawn_finder)
+	for extra in [Vector3(22.0, 0.2, -18.5), Vector3(-14.0, 0.2, 19.0), Vector3(11.5, 0.2, 7.0), Vector3(5.5, 0.2, -8.0)]:
+		spawn(extra)
