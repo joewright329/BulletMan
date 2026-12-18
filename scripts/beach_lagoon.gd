@@ -57,7 +57,7 @@ var env: Environment
 
 
 func _ready() -> void:
-	sand = PT.material(PT.sand([Color("d8bc7a"), Color("e0c684"), Color("ceb070"), Color("e6cc8c")], 151), 3.0)
+	sand = PT.material(PT.sand([Color("c9a463"), Color("d4b06e"), Color("bd965a"), Color("dcba7a")], 151), 3.0)
 	wet_sand = PT.material(PT.sand([Color("a88e5a"), Color("b09662"), Color("9e8452")], 152), 3.0)
 	rock = PT.material(PT.plaster([Color("7a6a58"), Color("846e5c"), Color("6e604e")], Color("4a3e30"), 153), 2.5)
 	wood = PT.material(PT.planks([Color("b08a5a"), Color("ba9462"), Color("c49e6a")], Color("6a4e2e"), 154), 1.2)
@@ -97,17 +97,19 @@ func _environment() -> void:
 	sm.sun_angle_max = 20.0
 	sky.sky_material = sm
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.45
-	env.tonemap_exposure = 0.85
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.8, 0.85, 0.9)
+	env.ambient_light_energy = 0.5
+	env.tonemap_exposure = 0.75
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.25
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.75, 0.9, 1.0)
-	env.fog_density = 0.003
+	env.fog_density = 0.0015
+	env.fog_sky_affect = 0.15
 	env.glow_enabled = true
-	env.glow_intensity = 0.4
+	env.glow_intensity = 0.2
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
 	we.environment = env

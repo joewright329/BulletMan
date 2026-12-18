@@ -292,3 +292,23 @@ func phase_danger(states: Array, lead := 3.0) -> bool:
 		return true
 	var next: String = phases[(_ph + 1) % phases.size()][0]
 	return next in states and phases[_ph][1] - _ph_t <= lead
+
+
+# ---------------------------------------------------------------- house style grade
+## Joe's house look (2026-12-18): brighter, richer colour on every map. Applied
+## once the map has built its WorldEnvironment, on top of each map's own mood.
+const HOUSE_SATURATION := 1.18
+const HOUSE_CONTRAST := 1.06
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_READY:
+		for we in find_children("*", "WorldEnvironment", true, false):
+			var env: Environment = we.environment
+			if env == null:
+				continue
+			if not env.adjustment_enabled:
+				env.adjustment_enabled = true
+				env.adjustment_saturation = 1.0
+				env.adjustment_contrast = 1.0
+			env.adjustment_saturation *= HOUSE_SATURATION
+			env.adjustment_contrast *= HOUSE_CONTRAST

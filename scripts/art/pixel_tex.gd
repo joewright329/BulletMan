@@ -8,15 +8,58 @@ const SIZE := 32
 const WorldShader := preload("res://shaders/retro_world.gdshader")
 
 
-## A world material: pixel texture mapped in world space, with an optional tint.
+## House style: true = rich (smooth, bump-mapped, Joe's pick 2026-12-18),
+## false = the original crisp pixel look.
+const RICH := true
+const RichShader := preload("res://shaders/rich_world.gdshader")
+static var _rich_cache := {}
+
+
+## A world material: texture mapped in world space, with an optional tint.
 static func material(tex: Texture2D, metres_per_tile := 2.0, tint := Color.WHITE, rim := 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = WorldShader
-	m.set_shader_parameter("albedo_tex", tex)
+	if RICH:
+		var pair := rich(tex)
+		m.shader = RichShader
+		m.set_shader_parameter("albedo_tex", pair[0])
+		m.set_shader_parameter("normal_tex", pair[1])
+	else:
+		m.shader = WorldShader
+		m.set_shader_parameter("albedo_tex", tex)
 	m.set_shader_parameter("metres_per_tile", metres_per_tile)
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("rim_strength", rim)
 	return m
+
+
+## The rich version of a small texture: upscaled smoothly, with fine grain
+## added, plus a bump (normal) map made from it. Cached per texture.
+static func rich(tex: Texture2D) -> Array:
+	var key := tex.get_instance_id()
+	if _rich_cache.has(key):
+		return _rich_cache[key]
+	var img: Image = tex.get_image().duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.clear_mipmaps()
+	img.convert(Image.FORMAT_RGBA8)
+	var w: int = img.get_width() * 4
+	var h: int = img.get_height() * 4
+	img.resize(w, h, Image.INTERPOLATE_CUBIC)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = key
+	for y in h:
+		for x in w:
+			var c: Color = img.get_pixel(x, y)
+			var g := rng.randf_range(-0.035, 0.035)
+			img.set_pixel(x, y, Color(c.r + g, c.g + g, c.b + g, c.a))
+	var nimg: Image = img.duplicate()
+	nimg.bump_map_to_normal_map(5.0)
+	nimg.generate_mipmaps()
+	img.generate_mipmaps()
+	var pair := [ImageTexture.create_from_image(img), ImageTexture.create_from_image(nimg)]
+	_rich_cache[key] = pair
+	return pair
 
 
 static func _finish(img: Image) -> ImageTexture:
