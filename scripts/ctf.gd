@@ -122,9 +122,10 @@ func _server_tick(delta: float) -> void:
 					_set_flag.rpc(t, "home", 0, bases[t])
 					Net.server_announce("The %s flag went home" % Net.TEAM_NAMES[t])
 				else:
+					var who := Net.name_of(carrier[t])
 					_drop_t[t] = 0.0
 					_set_flag.rpc(t, "dropped", 0, _floor_below(at))
-					Net.server_announce("%s dropped the %s flag" % [Net.name_of(carrier[t]) if c else "Someone", Net.TEAM_NAMES[t]])
+					Net.server_announce("%s dropped the %s flag" % [who, Net.TEAM_NAMES[t]])
 		elif state[t] == "dropped":
 			_drop_t[t] += delta
 			if _drop_t[t] >= RETURN_TIME:

@@ -90,7 +90,8 @@ func _handle_cmdline() -> void:
 		elif a.begins_with("--kills="):
 			Net.settings["kills_to_win"] = int(a.substr(8))
 		elif a.begins_with("--time="):
-			Net.settings["time_limit"] = int(a.substr(7))
+			var tl := a.substr(7)
+			Net.settings["time_limit"] = float(tl) if "." in tl else int(tl)  # 0.5 = 30 s, for tests
 		elif a.begins_with("--respawn="):
 			Net.settings["respawn_time"] = float(a.substr(10))
 		elif a.begins_with("--mods="):

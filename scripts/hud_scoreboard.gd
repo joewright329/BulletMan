@@ -57,7 +57,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	visible = post_match or (Input.is_action_pressed("scoreboard") and not Net.bot)
+	visible = Input.is_action_pressed("scoreboard") and not Net.bot  # post-match: hud_postmatch.gd
 
 
 func _rebuild() -> void:
