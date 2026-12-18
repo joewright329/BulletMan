@@ -37,6 +37,7 @@ var _was_alive := true
 
 var reached: Dictionary = {}
 var failed: Dictionary = {}
+var launched := 0
 var stuck_events := 0
 var max_height := 0.0
 var hits := 0
@@ -88,6 +89,13 @@ func _ready() -> void:
 			slides_done += 1)
 	started = Time.get_ticks_msec() / 1000.0
 	_new_goal()
+
+
+## A jump pad or teleporter moved us: plan the walk again from here.
+func on_launched(_kind: String) -> void:
+	launched += 1
+	_repath_t = 0.0
+	_stuck_t = 0.0
 
 
 func held(action: String) -> bool:
@@ -460,7 +468,7 @@ func print_report() -> void:
 	lines.append("  weapons held: %s; frames firing two guns: %d" % [", ".join(weapons_used.keys()), duals])
 	lines.append("  throwables: %s" % _fmt(thrown_kinds))
 	lines.append("  medals: %s" % (", ".join(medals) if medals else "none"))
-	lines.append("  mantles: %d" % int(p.mantles))
+	lines.append("  mantles: %d, jump pads / teleporters: %d" % [int(p.mantles), launched])
 	if Net.is_team_mode():
 		lines.append("  team: %s, score Red %d : %d Blue, captures %d, flag returns %d" % [Net.TEAM_NAMES[Net.team_of(p.peer_id)],
 			int(Net.team_scores[0]), int(Net.team_scores[1]), Net.stats.get_stat(p.peer_id, "captures"),

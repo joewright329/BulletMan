@@ -17,6 +17,7 @@ const Maps := preload("res://scripts/maps.gd")
 const MenuScript := preload("res://scripts/ui/menu.gd")
 const LobbyScript := preload("res://scripts/lobby.gd")
 const CtfScript := preload("res://scripts/ctf.gd")
+const LaunchersScript := preload("res://scripts/launchers.gd")
 const PREFS := "user://prefs.cfg"
 const JOIN_TIMEOUT := 12.0
 
@@ -344,6 +345,13 @@ func _add_map() -> void:
 	map.name = "Map"
 	world.add_child(map)
 	world.move_child(map, 0)
+	var pads = map.get("JUMP_PADS")
+	var teles = map.get("TELEPORTERS")
+	if pads is Array or teles is Array:
+		var l := LaunchersScript.new()
+		l.name = "Launchers"
+		map.add_child(l)
+		l.setup(pads if pads is Array else [], teles if teles is Array else [])
 	if Net.mode() == "ctf":
 		var ctf := CtfScript.new()
 		ctf.name = "CTF"

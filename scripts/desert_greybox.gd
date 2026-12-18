@@ -3,6 +3,9 @@ extends Node3D
 ## Layout: a raised central ruin (power weapon on top, another in the tunnel), two sniper towers in
 ## opposite corners, two ruined rooms holding shotguns, and scattered cover.
 
+## Jump pads ([from, lands on]) and teleporters ([one end, other end]): launchers.gd.
+const JUMP_PADS := [[Vector3(-22, 0, -24), Vector3(-30, 7, -30)]]  # up to the sniper tower
+const TELEPORTERS := [[Vector3(-20, 0, -20), Vector3(20, 0, 20)]]
 const SIZE := 80.0
 
 ## Playtest bot routes (see scripts/bot.gd): name -> points to walk through in order.

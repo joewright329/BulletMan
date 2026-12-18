@@ -150,6 +150,8 @@ var bot: Node = null          # playtest bot driving this player, if any
 var _dbg_last := Vector3.ZERO
 var _mantle_cd := 0.0
 var mantles := 0              # for the bot report
+var launches := 0             # jump pads and teleporters used
+var _launch_t := 0.0          # flying off a jump pad: keep its throw until we land
 var ai := false               # a bot filling an empty slot, run by the host
 var shots_fired := 0
 var pickups_taken := 0
@@ -368,7 +370,13 @@ func _physics_process(delta: float) -> void:
 	_mantle_cd = maxf(_mantle_cd - delta, 0.0)
 	if can_act and not is_on_floor() and input.y < -0.5 and _held("jump") and _mantle_cd <= 0.0:
 		_try_mantle()
-	if _pull_t > 0.0:
+	if _launch_t > 0.0:
+		_launch_t -= delta
+		if is_on_floor() and _launch_t < 0.9:
+			_launch_t = 0.0
+	if _launch_t > 0.0:
+		pass  # in flight: the pad's throw carries us
+	elif _pull_t > 0.0:
 		_pull_t -= delta
 		velocity = _pull_dir * PULL_SPEED + Vector3.UP * 1.5
 	elif _lunge_t > 0.0:
@@ -401,6 +409,17 @@ func _physics_process(delta: float) -> void:
 	else:
 		_zoomed = false
 	_update_fov(delta)
+
+
+## A jump pad threw us or a teleporter moved us (launchers.gd).
+func used_launcher(kind: String) -> void:
+	launches += 1
+	if kind == "pad":
+		_launch_t = 1.0
+		_slide_t = 0.0
+	_fx_event.rpc("jump")
+	if bot:
+		bot.on_launched(kind)
 
 
 ## Mantle: in the air, holding jump and forward against a ledge you can't quite
