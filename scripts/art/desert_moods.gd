@@ -16,6 +16,20 @@ const MOODS := {
 		"mortar": Color("4e3d30"), "accent": Color("8e3f2a"), "cloth": Color("5d6e6a"),
 		"mesa": Color("8a6148"),
 	},
+	"bright": {
+		# House style (Joe 2026-12-18): bright blue sky, warm sun, richer colour.
+		"sky_top": Color("1c66d0"), "sky_horizon": Color("a6d2f5"),
+		"ground_horizon": Color(0.85, 0.7, 0.5), "ground_bottom": Color(0.45, 0.36, 0.26),
+		"sun_rot": Vector3(-50, -45, 0), "sun_color": Color(1.0, 0.95, 0.86), "sun_energy": 1.3,
+		"ambient": 0.55, "ambient_color": Color(0.85, 0.8, 0.75), "exposure": 0.8, "contrast": 1.15,
+		"fog_color": Color(0.8, 0.84, 0.9), "fog_density": 0.0015,
+		"saturation": 1.18,
+		"sand": [Color("a8784c"), Color("bb8a5a"), Color("cb9c6a"), Color("d8ad7c")],
+		"stone": [Color("8a5a3c"), Color("a06a46"), Color("b47e56"), Color("c4926a")],
+		"dark": [Color("5e4434"), Color("6e523e"), Color("80614a"), Color("8e6e55")],
+		"mortar": Color("5a4030"), "accent": Color("b0442a"), "cloth": Color("3f8a86"),
+		"mesa": Color("9c5434"),
+	},
 	"sunset": {
 		"sky_top": Color(0.22, 0.16, 0.42), "sky_horizon": Color(1.0, 0.55, 0.3),
 		"ground_horizon": Color(0.85, 0.48, 0.3), "ground_bottom": Color(0.3, 0.2, 0.22),
@@ -41,7 +55,7 @@ const MOODS := {
 }
 
 
-const DEFAULT := "midday"
+const DEFAULT := "bright"
 
 
 static func get_mood() -> Dictionary:
