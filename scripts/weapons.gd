@@ -41,8 +41,8 @@ const DATA := {
 		"head_mult": 2.0, "head_always": false, "zoom": 0.55, "color": Color(0.3, 0.35, 0.4),
 	},
 	"smg": {
-		"name": "Buzzsaw SMG", "auto": true, "rate": 14.0, "damage": 5.0, "pellets": 1,
-		"spread": 0.035, "mag": 48, "reserve": 192, "reload": 1.8, "range": 60.0,
+		"name": "Buzzsaw SMG", "auto": true, "rate": 14.0, "damage": 5.5, "pellets": 1,
+		"spread": 0.026, "mag": 48, "reserve": 192, "reload": 1.8, "range": 60.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.25, 0.25, 0.28),
 		"dual": true,
 	},
@@ -80,7 +80,7 @@ const DATA := {
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.2, 0.45, 0.5),
 	},
 	"machete": {
-		"name": "Machete", "type": "melee", "auto": false, "rate": 1.6, "damage": 60.0, "pellets": 1,
+		"name": "Machete", "type": "melee", "auto": false, "rate": 1.6, "damage": 80.0, "pellets": 1,
 		"spread": 0.0, "mag": 0, "reserve": 0, "reload": 0.0, "range": 3.2, "lunge": 6.0, "back_mult": 3.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.6, 0.6, 0.55),
 	},
@@ -95,7 +95,7 @@ const DATA := {
 		"name": "Rocket Launcher", "type": "rocket", "auto": false, "rate": 0.85, "damage": 0.0, "pellets": 1,
 		"spread": 0.0, "mag": 2, "reserve": 4, "reload": 3.0, "range": 200.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 0.6, "color": Color(0.35, 0.45, 0.25),
-		"power": true, "blast_damage": 160.0, "blast_radius": 5.0, "speed": 38.0,
+		"power": true, "blast_damage": 160.0, "blast_radius": 5.0, "speed": 45.0,
 	},
 	"sheriff": {
 		"name": "Sheriff's Delight", "auto": false, "rate": 1.0, "damage": 9999.0, "pellets": 1,
@@ -111,8 +111,8 @@ const DATA := {
 	},
 	"bouncer": {
 		"name": "Bouncer Grenade Launcher", "type": "bouncer", "auto": false, "rate": 1.3, "damage": 0.0, "pellets": 1,
-		"spread": 0.0, "mag": 6, "reserve": 6, "reload": 2.8, "range": 0.0, "speed": 22.0,
-		"blast_damage": 120.0, "blast_radius": 4.5, "fuse": 3.0,
+		"spread": 0.0, "mag": 6, "reserve": 6, "reload": 2.8, "range": 0.0, "speed": 28.0,
+		"blast_damage": 120.0, "blast_radius": 4.5, "fuse": 2.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.3, 0.4, 0.2), "power": true,
 	},
 	"railgun": {

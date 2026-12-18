@@ -1523,6 +1523,8 @@ func _apply_test_loadout() -> void:
 		pick = str(Weapons.DATA.keys().filter(func(w) -> bool: return w not in ["rifle", "pistol"]).pick_random())
 	weapons = [pick, "rifle"]
 	active = 0
+	if Net.bot:
+		print("LOADOUT %.1f %d %s" % [Time.get_ticks_msec() / 1000.0, peer_id, pick])
 	for k in Weapons.GRENADES.keys():
 		grenades[k] = 2
 	_update_gun_look()

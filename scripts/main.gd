@@ -19,6 +19,7 @@ const LobbyScript := preload("res://scripts/lobby.gd")
 const CtfScript := preload("res://scripts/ctf.gd")
 const LaunchersScript := preload("res://scripts/launchers.gd")
 const PREFS := "user://prefs.cfg"
+const BALANCE_VERSION := 2  # bump when default match settings change (see _load_prefs)
 const JOIN_TIMEOUT := 12.0
 
 var menu: Control
@@ -72,6 +73,10 @@ func _handle_cmdline() -> void:
 			return
 		elif a.begins_with("--loadout="):  # testing: spawn with a random (or given) weapon
 			Net.test_loadout = a.substr(10)
+		elif a.begins_with("--port="):  # testing: host on another port
+			Net.test_port = int(a.substr(7))
+		elif a.begins_with("--fill-to="):  # testing: bots fill to this many players
+			Net.test_fill_to = int(a.substr(10))
 		elif a.begins_with("--map="):
 			Net.settings["map"] = a.substr(6)
 		elif a.begins_with("--lobby-wait="):
@@ -84,7 +89,7 @@ func _handle_cmdline() -> void:
 		elif a == "--bot-fill":  # bots fill the empty slots (run here, on the host)
 			Net.settings["bot_fill"] = true
 		elif a.begins_with("--mode="):  # deathmatch, team_deathmatch, ctf
-			Net.settings["mode"] = a.substr(7)
+			Net.settings.merge(Net.with_mode_defaults({"mode": a.substr(7)}), true)
 		elif a.begins_with("--captures="):
 			Net.settings["captures_to_win"] = int(a.substr(11))
 		elif a.begins_with("--kills="):
@@ -124,7 +129,7 @@ func _handle_cmdline() -> void:
 func _on_host() -> void:
 	Net.local_name = _player_name()
 	_save_prefs()
-	var err := Net.host()
+	var err := Net.host(Net.test_port)
 	if err != OK:
 		menu.show_title("Couldn't host (error %d). Is another copy of BulletMan already hosting on this computer?" % err)
 		return
@@ -508,6 +513,12 @@ func _load_prefs() -> void:
 	addr_edit.text = str(cfg.get_value("player", "address", ""))
 	var saved = cfg.get_value("host", "settings", {})
 	if saved is Dictionary:
+		# Settings saved before the Dec 2026 balance pass carry the old first-to-15 with
+		# no time limit: start those from the new defaults instead.
+		if int(cfg.get_value("host", "balance", 1)) < BALANCE_VERSION:
+			var m: Dictionary = Net.MODES.get(str(saved.get("mode", "deathmatch")), Net.MODES["deathmatch"])
+			saved["kills_to_win"] = int(m["kills"])
+			saved["time_limit"] = int(m["time"])
 		for k in saved.keys():
 			if Net.settings.has(k) or k in ["map", "after_match", "bot_fill"]:
 				Net.settings[k] = saved[k]
@@ -526,4 +537,5 @@ func _save_prefs() -> void:
 	cfg.set_value("player", "character", menu.picked_character())
 	if multiplayer.multiplayer_peer and multiplayer.is_server() and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		cfg.set_value("host", "settings", Net.settings)
+		cfg.set_value("host", "balance", BALANCE_VERSION)
 	cfg.save(PREFS)

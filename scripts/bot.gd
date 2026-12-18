@@ -389,7 +389,9 @@ func _fight(delta: float) -> void:
 			_want["fire"] = true
 			melees += 1
 		return
-	if dist < 4.0:
+	# Up close, punch: unless holding a close-range gun with a round ready, which hits harder.
+	var close_gun := wid in ["shotgun", "twinbarrel", "flamer"] and int(st["mag"]) > 0
+	if dist < 4.0 and not close_gun:
 		if not _prev.has("melee"):
 			_want["melee"] = true
 			melees += 1

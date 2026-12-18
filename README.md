@@ -22,7 +22,7 @@ What works now:
 - Headshots: the pistol does 3x once shields are down; the sniper always does 3x
 - Melee (V or F), grenades (G, 2 per life)
 - Online host and join for up to 4 players. The host decides hits and damage.
-- Deathmatch, first to 15 kills, kill feed and scores, 3 s respawn at the safest spawn point
+- Free for All (first to 10 kills), Team Deathmatch (first team to 25) and Capture the Flag (3 captures), each with a 10-minute time limit by default; kill feed and scores, 3 s respawn at the safest spawn point
 - Grey-box Desert map: central ruin, two sniper towers, two ruined rooms, dunes, cover
 - Playtest bots for solo and online test matches (see below)
 
@@ -135,6 +135,12 @@ godot --headless --path . -- --name=Ben --join=127.0.0.1 --bot --bot-time=170
 
 Add `--loadout=random` (or a weapon id such as `--loadout=railgun`) to make bots spawn with that weapon and every kind of grenade.
 Each map lists its own bot routes in `BOT_ROUTES`.
+
+Balance runs: one host fills the match with bots and logs every kill. `--fill-to=4` sets how many players, `--port=24701` lets several runs go side by side. Each kill prints a `KILLLOG time killer victim weapon head|body` line, and with `--loadout=random` each spawn prints `LOADOUT time player weapon`.
+
+```
+godot --headless --path . -- --host --bot --bot-fill --fill-to=4 --map=office --bot-time=240 --lobby-wait=1 --kills=0
+```
 
 Weapon test range (checks every weapon and grenade does damage, the harpoon pulls, the flamethrower burns and the pan blocks shots from behind):
 
