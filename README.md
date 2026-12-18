@@ -68,6 +68,8 @@ No router setup is needed. The game uses UDP port 24680.
 | Crouch / slide (while sprinting) | C or Ctrl |
 | Pick up weapon (tap: swap, hold on a pistol, SMG, Hornet or revolver: dual-wield) | E |
 | Fire the left gun while dual-wielding | Right mouse |
+| Ping (mark a spot for your team) | Z or middle mouse |
+| Climb a ledge (mantle) | Hold jump and forward against it |
 | Scoreboard | Hold Tab |
 | Pause | Esc |
 | Music on / off | F8 |

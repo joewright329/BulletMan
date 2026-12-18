@@ -67,7 +67,7 @@ func _ready() -> void:
 	score_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	score_label.position = Vector2(-320, 20)
-	score_label.size = Vector2(300, 160)
+	score_label.size = Vector2(300, 360)
 	root.add_child(score_label)
 
 	center_label = _label("", 34)
@@ -90,6 +90,7 @@ func _ready() -> void:
 	root.add_child(combat)
 	root.add_child(preload("res://scripts/hud_timers.gd").new())
 	root.add_child(preload("res://scripts/hud_medals.gd").new())
+	root.add_child(preload("res://scripts/hud_postmatch.gd").new())
 	root.add_child(preload("res://scripts/hud_scoreboard.gd").new())
 
 	_build_pause(root)
@@ -150,16 +151,35 @@ func _process(delta: float) -> void:
 	var ids := Net.kills.keys()
 	ids.sort_custom(func(a, b) -> bool: return int(Net.kills[a]) > int(Net.kills[b]))
 	var head := "First to %d" % Net.kills_to_win() if Net.kills_to_win() > 0 else "Most kills"
+	if Net.mode() == "ctf":
+		head = "First to %d captures" % int(Net.settings.get("captures_to_win", 3))
 	if Net.time_left > 0.0:
 		head += "   %d:%02d" % [int(Net.time_left) / 60, int(Net.time_left) % 60]
 	var lines: Array[String] = [head]
+	if Net.is_team_mode():
+		var mine := Net.team_of(multiplayer.get_unique_id())
+		for t in 2:
+			lines.append("%s%s  %d" % [Net.TEAM_NAMES[t], " (you)" if t == mine else "", int(Net.team_scores[t])])
+		for c in get_tree().get_nodes_in_group("ctf"):
+			for t in 2:
+				lines.append(c.status_text(t))
+		lines.append("")
 	for id in ids:
-		lines.append("%s  %d" % [Net.name_of(id), int(Net.kills[id])])
+		lines.append("%s%s  %d" % ["[%s] " % Net.TEAM_NAMES[Net.team_of(id)] if Net.team_of(id) >= 0 else "",
+			Net.name_of(id), int(Net.kills[id])])
 	score_label.text = "\n".join(lines)
 
 	_center_timer -= delta
 	if not player.alive:
-		center_label.text = "Respawning..."
+		var k := int(player.killed_by)
+		var wait := float(Net.settings.get("respawn_time", 3.0)) - (Time.get_ticks_msec() / 1000.0 - float(player.dead_at))
+		var line := "Respawning in %d" % maxi(ceili(wait), 0) if wait > 0.0 else "Respawning..."
+		if k != 0 and k != player.peer_id and Net.player_names.has(k):
+			var how := String(player.killed_with)
+			var wname := str(Weapons.def(how).get("name", "")) if Weapons.has(how) else ""
+			center_label.text = "Killed by %s%s\n%s" % [Net.name_of(k), " (%s)" % wname if wname != "" else "", line]
+		else:
+			center_label.text = line
 	elif _center_timer <= 0.0:
 		center_label.text = ""
 
