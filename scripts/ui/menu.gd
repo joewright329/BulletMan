@@ -16,9 +16,9 @@ const Stage := preload("res://scripts/ui/char_stage.gd")
 const LobbyScreen := preload("res://scripts/ui/lobby_screen.gd")
 const Version := preload("res://scripts/version.gd")
 const CHARS_PATH := "res://scripts/art/characters.gd"
-const FALLBACK_IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken"]
+const FALLBACK_IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken", "hitari"]
 const FALLBACK_NAMES := ["The Chef", "The Sheriff", "The Fish Person", "The Ape",
-	"The Businessman", "The Skeleton", "Fat Alien", "Dr Chicken"]
+	"The Businessman", "The Skeleton", "Fat Alien", "Dr Chicken", "Hitari-san"]
 
 var name_edit: LineEdit
 var addr_edit: LineEdit
@@ -195,7 +195,7 @@ func _build_chars() -> Control:
 	var s := _screen()
 	_header(s, "CHOOSE YOUR SHOOTER", "FREE FOR ALL")
 	var grid := HBoxContainer.new()
-	grid.add_theme_constant_override("separation", 16)
+	grid.add_theme_constant_override("separation", 16 if _char_ids.size() <= 8 else 12)
 	grid.alignment = BoxContainer.ALIGNMENT_CENTER
 	grid.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	grid.offset_top = 140
@@ -206,7 +206,8 @@ func _build_chars() -> Control:
 		cell.add_theme_constant_override("separation", 6)
 		grid.add_child(cell)
 		var tile := Button.new()
-		tile.custom_minimum_size = Vector2(128, 128)
+		var tsz := 128 if _char_ids.size() <= 8 else 116   # 9 tiles still fit a 1280-wide window
+		tile.custom_minimum_size = Vector2(tsz, tsz)
 		tile.toggle_mode = true
 		tile.theme_type_variation = "Tile"
 		tile.tooltip_text = _char_names[i]
@@ -226,7 +227,7 @@ func _build_chars() -> Control:
 		_tiles.append(tile)
 		var lbl := Look.caption(_char_names[i].to_upper(), 13, 1, Look.BONE, Look.serif())
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.custom_minimum_size = Vector2(128, 0)
+		lbl.custom_minimum_size = Vector2(tile.custom_minimum_size.x, 0)
 		cell.add_child(lbl)
 	# Big panel: the picked fighter, slowly turning.
 	var panel := PanelContainer.new()

@@ -1,10 +1,10 @@
 extends SceneTree
-## Dev helper: renders all 8 characters in a row (front and 3/4 views).
+## Dev helper: renders every character in a row (front and 3/4 views).
 ## xvfb-run godot --path . --rendering-driver opengl3 -s tools/lineup.gd -- --out=/tmp/lineup
 
 const Chars := preload("res://scripts/art/characters.gd")
 const COLOURS := [Color("d63a3a"), Color("3a6fd6"), Color("e0b020"), Color("3aa85a"),
-	Color("d63a3a"), Color("3a6fd6"), Color("e0b020"), Color("3aa85a")]
+	Color("d63a3a"), Color("3a6fd6"), Color("e0b020"), Color("3aa85a"), Color("d63a3a")]
 
 
 func _initialize() -> void:
@@ -41,7 +41,7 @@ func _initialize() -> void:
 	var models := []
 	for i in Chars.IDS.size():
 		var c: Node3D = Chars.build(Chars.IDS[i], COLOURS[i])
-		c.position = Vector3((i - 3.5) * 4.0, 0, 0)
+		c.position = Vector3((i - (Chars.IDS.size() - 1) / 2.0) * 4.0, 0, 0)
 		c.rotation_degrees.y = 180  # face the camera (+Z)
 		root.add_child(c)
 		models.append(c)
