@@ -85,6 +85,7 @@ func _ready() -> void:
 	_yard()
 	_pickups()
 	_spawns()
+	bus_stop(Vector3(-23, 0, -13.5), 0, "Please keep away from the orange :)")  # Hitari-san's Route 9
 	phases = [["cold", 45.0], ["warning", 6.0], ["pour", 4.0], ["molten", 14.0], ["cooling", 6.0]]
 	start_phases()
 

@@ -20,6 +20,10 @@ const AX := 6.0      # atrium half size
 const AZ := 5.0
 const SILL := 1.2    # solid lower part of glass partitions
 const HEAD := 2.2    # solid head rail starts here (doors are full height)
+## East wing (6-player update): mail room downstairs, archive upstairs, its own stair.
+const WX := 32.0     # east wing reaches out to here
+const WZ := 7.0      # east wing half depth
+const WING_DOOR_Z := 2.0
 
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(-14, 0.2, 12), Vector3(17.5, 0.2, -8)]
@@ -32,6 +36,7 @@ const BOT_ROUTES := {
 	"east desks": [Vector3(14, 0, 6), Vector3(9, 0, -6)],
 	"upstairs loop": [Vector3(-10, UP, -7), Vector3(10, UP, -7), Vector3(10, UP, 7), Vector3(-10, UP, 7)],
 	"corner office": [Vector3(10, UP, 7), Vector3(10, UP, 9.5), Vector3(16, UP, 12)],
+	"east wing": [Vector3(17, 0, 2), Vector3(23, 0, 2), Vector3(21.8, 0, -5.8), Vector3(30.5, UP, -5.8), Vector3(27, UP, 3), Vector3(17, UP, -2)],
 }
 
 var look_views := [
@@ -41,6 +46,8 @@ var look_views := [
 	[Vector3(-12, UP + 1.7, -7.5), Vector3(-9, UP + 1.0, -12)], # into a meeting room
 	[Vector3(9, UP + 1.7, 9.6), Vector3(17, UP + 1, 13)],    # the corner office
 	[Vector3(14, 1.7, -6), Vector3(-10, 1.2, 4)],            # ground floor cubicles
+	[Vector3(17, 1.7, 3.5), Vector3(30, 1.2, -2)],           # through the door into the mail room
+	[Vector3(21, UP + 1.7, 5.5), Vector3(31, UP + 0.6, -5)],  # east wing archive, stair down
 ]
 
 var carpet: Material
@@ -70,9 +77,11 @@ func _ready() -> void:
 	_atrium()
 	_ground_floor()
 	_upstairs()
+	_east_wing()
 	_skyline()
 	_pickups()
 	_spawns()
+	bus_stop(Vector3(-4.5, 0.1, 13.8), 90, "Please don't be late for work :)")  # Hitari-san's Route 9
 	phases = [["open", 40.0], ["lowering", 3.0], ["closed", 25.0], ["raising", 3.0]]
 	start_phases()
 
@@ -152,10 +161,18 @@ func _shell() -> void:
 	# outer walls with ribbon windows (glow strips outside are the view)
 	for s in [-1.0, 1.0]:
 		box(self, Vector3(0, TOP / 2.0, s * BZ), Vector3(BX * 2 + 0.6, TOP, 0.5), wall_m)
-		box(self, Vector3(s * BX, TOP / 2.0, 0), Vector3(0.5, TOP, BZ * 2 + 0.6), wall_m)
 		for y in [2.2, UP + 2.2]:
 			box(self, Vector3(0, y, s * (BZ - 0.27)), Vector3(BX * 2 - 1, 1.6, 0.04), glow(Color(0.75, 0.85, 1.0), 0.9), false)
-			box(self, Vector3(s * (BX - 0.27), y, 0), Vector3(0.04, 1.6, BZ * 2 - 1), glow(Color(0.75, 0.85, 1.0), 0.9), false)
+	box(self, Vector3(-BX, TOP / 2.0, 0), Vector3(0.5, TOP, BZ * 2 + 0.6), wall_m)
+	for y in [2.2, UP + 2.2]:
+		box(self, Vector3(-(BX - 0.27), y, 0), Vector3(0.04, 1.6, BZ * 2 - 1), glow(Color(0.75, 0.85, 1.0), 0.9), false)
+	# east wall: doors through to the east wing (one downstairs, two upstairs)
+	wall(self, Vector3(BX, 0, -BZ - 0.3), Vector3(BX, 0, BZ + 0.3), UP, 0.5, wall_m, 2.2, 2.7, (BZ + 0.3 + WING_DOOR_Z) / (BZ * 2 + 0.6))
+	wall(self, Vector3(BX, UP, -BZ - 0.3), Vector3(BX, UP, 1.0), TOP - UP, 0.5, wall_m, 1.8, 2.5, (BZ + 0.3 - 2.0) / (BZ + 1.3))
+	wall(self, Vector3(BX, UP, 1.0), Vector3(BX, UP, BZ + 0.3), TOP - UP, 0.5, wall_m, 1.8, 2.5, 3.0 / (BZ - 0.7))
+	for seg in [[2.2, -BZ + 0.5, WING_DOOR_Z - 1.3], [2.2, WING_DOOR_Z + 1.3, BZ - 0.5],
+			[UP + 2.2, -BZ + 0.5, -3.1], [UP + 2.2, -0.9, 2.9], [UP + 2.2, 5.1, BZ - 0.5]]:
+		box(self, Vector3(BX - 0.27, seg[0], (seg[1] + seg[2]) / 2.0), Vector3(0.04, 1.6, seg[2] - seg[1]), glow(Color(0.75, 0.85, 1.0), 0.9), false)
 	# upstairs floor slab with the atrium hole and the fire-stair hole
 	var y := UP - 0.15
 	var slabs := [[Vector3(0, y, -(AZ + BZ) / 2.0), Vector3(BX * 2, 0.3, BZ - AZ)],
@@ -263,6 +280,48 @@ func _upstairs() -> void:
 			_ceiling_light(Vector3(x, TOP - 0.35, z))
 
 
+## East wing (added for 6 players): a mail room downstairs and the archive
+## upstairs, with its own stair along the north wall, so there's a second loop
+## between the floors away from the atrium. Solid walls, no glass: this is the
+## close-quarters side of the building.
+func _east_wing() -> void:
+	var cx := (BX + WX) / 2.0
+	var lx := WX - BX
+	box(self, Vector3(cx, 0.05, 0), Vector3(lx, 0.1, WZ * 2), carpet2)
+	box(self, Vector3(cx, TOP + 0.25, 0), Vector3(lx + 0.5, 0.5, WZ * 2 + 0.5), wall_m)
+	for sz in [-1.0, 1.0]:
+		box(self, Vector3(cx, TOP / 2.0, sz * WZ), Vector3(lx, TOP, 0.5), wall_m)
+	box(self, Vector3(WX, TOP / 2.0, 0), Vector3(0.5, TOP, WZ * 2 + 0.5), wall_m)
+	for y in [2.2, UP + 2.2]:
+		box(self, Vector3(WX - 0.27, y, 0), Vector3(0.04, 1.6, WZ * 2 - 1), glow(Color(0.75, 0.85, 1.0), 0.9), false)
+		box(self, Vector3(cx + 1.0, y, WZ - 0.27), Vector3(lx - 4.0, 1.6, 0.04), glow(Color(0.75, 0.85, 1.0), 0.9), false)
+	# upstairs floor with the stairwell cut out along the north wall
+	var y := UP - 0.15
+	box(self, Vector3(cx, y, (WZ - 4.6) / 2.0), Vector3(lx, 0.3, WZ + 4.6), wall_m)
+	box(self, Vector3(cx, y + 0.155, (WZ - 4.6) / 2.0), Vector3(lx, 0.01, WZ + 4.6), carpet, false)
+	box(self, Vector3(WX - 1.25, y, -5.8), Vector3(2.5, 0.3, 2.4), frame)   # top landing
+	wedge(self, Vector3(22.5, 0, -5.8), Vector3(WX - 2.5, UP, -5.8), 2.2, frame)
+	box(self, Vector3((BX + WX - 2.5) / 2.0, UP + 0.5, -4.55), Vector3(WX - 2.5 - BX, 1.0, 0.1), frame)  # stairwell rail
+	box(self, Vector3(BX + 0.3, UP + 0.5, -5.8), Vector3(0.1, 1.0, 2.4), frame)
+	# mail room: sorting racks and trolleys (cover), pigeonholes on the wall
+	for p in [Vector3(25.5, 0, 0.5), Vector3(29.0, 0, 3.0)]:
+		box(self, p + Vector3(0, 0.9, 0), Vector3(0.8, 1.8, 3.0), desk)
+		for k in 3:
+			box(self, p + Vector3(0.42, 0.45 + k * 0.5, 0), Vector3(0.02, 0.06, 2.8), frame, false)
+	for p in [Vector3(23.0, 0, 4.8), Vector3(30.5, 0, -1.8)]:
+		box(self, p + Vector3(0, 0.5, 0), Vector3(1.2, 1.0, 0.8), frame)          # mail trolley
+		box(self, p + Vector3(0, 1.08, 0), Vector3(1.1, 0.16, 0.7), blind_m, false)  # parcels
+	box(self, Vector3(cx + 1.0, 1.6, WZ - 0.3), Vector3(6.0, 2.0, 0.3), partition, false)  # pigeonholes
+	box(self, Vector3(cx + 1.0, 2.75, WZ - 0.46), Vector3(3.0, 0.3, 0.02), glow(Color(1.0, 0.8, 0.3), 1.2), false)
+	# archive: rows of filing cabinets (cover) and a photocopier that never stops
+	for p in [Vector3(24.5, UP, 2.5), Vector3(28.0, UP, 0.0), Vector3(28.0, UP, 5.0)]:
+		box(self, p + Vector3(0, 0.7, 0), Vector3(2.6, 1.4, 0.7), frame)
+	box(self, Vector3(31.0, UP + 0.6, 5.8), Vector3(1.2, 1.2, 0.9), wall_m)
+	box(self, Vector3(31.0, UP + 1.22, 5.8), Vector3(1.0, 0.04, 0.7), glow(Color(0.4, 1.0, 0.6), 1.5), false)
+	for p in [Vector3(26.0, UP - 0.35, 1.5), Vector3(26.0, TOP - 0.35, 1.5)]:
+		_ceiling_light(p)
+
+
 ## Other office towers outside the windows (looks only).
 func _skyline() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -308,6 +367,8 @@ func _pickups() -> void:
 		["BreakRoom", "heavy", "close", Vector3(15.0, 0, -12.0)],
 		["MeetingNW", "heavy", "long", Vector3(-10.5, UP, -13.8)],
 		["FireStair", "standard", "close", Vector3(-BX + 1.25, UP, -9.0)],
+		["MailRoom", "standard", "close", Vector3(27.0, 0, -2.0)],   # east wing
+		["Archive", "heavy", "any", Vector3(30.0, UP, 2.5)],       # east wing
 	], [
 		["Overshield", "any", Vector3(0, 0, 2.5)],
 		["Camo", "camo", Vector3(-10.5, UP, 13.8)],
@@ -324,3 +385,6 @@ func _spawns() -> void:
 	# extra spawns for 6 players (tools/spawn_finder)
 	for extra in [Vector3(1.0, 0.3, -14.0), Vector3(1.0, 0.3, 13.0), Vector3(11.5, 4.7, -6.5), Vector3(11.5, 0.3, 1.0)]:
 		spawn(extra)
+	# east wing
+	for wing in [Vector3(30.5, 0.3, 5.5), Vector3(23.0, UP + 0.3, 5.5)]:
+		spawn(wing)

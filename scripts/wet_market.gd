@@ -19,6 +19,13 @@ const HALL_Z := 8.0
 const HALL_H := 6.0
 const SHOP_H := 4.0
 const SHUT_H := 3.6
+## East wing (6-player update): the cold store behind the east alley. Two gates,
+## [centre z, width]; each has a shutter in the swap, so one is always open.
+const COLD_GATES := [[-11.8, 2.6], [0.0, 3.0]]
+const CS_X := 40.0   # cold store back wall
+const CS_Z0 := -15.0
+const CS_Z1 := 7.0
+const DOCK := 1.3    # loading platform height
 
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(-25, 0.2, -10), Vector3(25, 0.2, 10)]
@@ -32,6 +39,7 @@ const BOT_ROUTES := {
 	"SE roof": [Vector3(13.5, 0, 24), Vector3(23, SHOP_H, 24), Vector3(21, SHOP_H, 18)],
 	"west alley": [Vector3(-22, 0, -9), Vector3(-22, 0, 9)],
 	"east alley": [Vector3(22, 0, 9), Vector3(22, 0, -9)],
+	"cold store": [Vector3(24, 0, 0), Vector3(31, 0, 0), Vector3(32, 0, -2), Vector3(37.5, DOCK, -2), Vector3(37.5, DOCK, -12), Vector3(31.5, 0, -12), Vector3(24, 0, -11.8)],
 }
 
 var look_views := [
@@ -43,6 +51,8 @@ var look_views := [
 	[Vector3(-12.5, 1.7, 0), Vector3(12, 1.5, 0)],           # hall east-west (doors swap)
 	[Vector3(9.5, 1.9, -11.2), Vector3(9, 0.9, -13.5)],      # close-up: fish on ice
 	[Vector3(-4.2, 1.5, -2.6), Vector3(-6, 1.25, -4.5)],     # close-up: live tank
+	[Vector3(25, 1.7, 0.5), Vector3(38, 1.5, -6)],           # through the gate into the cold store
+	[Vector3(38.5, DOCK + 1.7, 5.5), Vector3(30, 0.8, -12)],  # cold store from the loading dock
 ]
 
 var tiles: Material
@@ -87,9 +97,11 @@ func _ready() -> void:
 		for sz in [-1.0, 1.0]:
 			_shop(sx, sz)
 	_stalls()
+	_cold_store()
 	_lanterns()
 	_pickups()
 	_spawns()
+	bus_stop(Vector3(-27.5, 0, -1), 0, "No fish on the bus, please :)")  # Hitari-san's Route 9
 	phases = [["a_shut", 28.0], ["swap_to_b", 1.5], ["b_shut", 28.0], ["swap_to_a", 1.5]]
 	start_phases()
 
@@ -144,7 +156,19 @@ func _ground() -> void:
 	rng.seed = 1188
 	for s in [-1.0, 1.0]:
 		box(self, Vector3(0, 5, s * (MZ + 0.5)), Vector3(MX * 2 + 2, 10, 1), plaster if s < 0 else plaster2)
-		box(self, Vector3(s * (MX + 0.5), 5, 0), Vector3(1, 10, MZ * 2 + 2), plaster2 if s < 0 else plaster)
+	box(self, Vector3(-(MX + 0.5), 5, 0), Vector3(1, 10, MZ * 2 + 2), plaster2)
+	# east facade: two gates through to the cold store (6-player wing)
+	var z_cuts := [-MZ - 1.0]
+	for g in COLD_GATES:
+		z_cuts.append(g[0] - g[1] / 2.0)
+		z_cuts.append(g[0] + g[1] / 2.0)
+	z_cuts.append(MZ + 1.0)
+	for i in range(0, z_cuts.size(), 2):
+		var za: float = z_cuts[i]
+		var zb: float = z_cuts[i + 1]
+		box(self, Vector3(MX + 0.5, 5, (za + zb) / 2.0), Vector3(1, 10, zb - za), plaster)
+	for g in COLD_GATES:
+		box(self, Vector3(MX + 0.5, (SHUT_H + 10.0) / 2.0, g[0]), Vector3(1, 10.0 - SHUT_H, g[1]), plaster)
 	for i in 14:
 		var col: Color = [Color(1.0, 0.2, 0.3), Color(0.2, 1.0, 0.6), Color(1.0, 0.8, 0.2), Color(0.3, 0.6, 1.0)][i % 4]
 		var m := glow(col, 3.0)
@@ -243,6 +267,48 @@ func _shop(sx: float, sz: float) -> void:
 	# awning over the square-side door and a neon shop sign
 	box(self, Vector3(x0 + sx * -0.9, 3.4, cz), Vector3(1.8, 0.1, 4.0), tarp_b if sx > 0 else tarp_r, false)
 	box(self, Vector3(x0 - sx * 0.25, 3.7, cz + sz * 3.0), Vector3(0.1, 0.6, 2.0), glow([Color(1.0, 0.25, 0.35), Color(0.3, 1.0, 0.6)][int(sx > 0)], 3.0), false)
+
+
+## Cold store (added for 6 players): an ice warehouse behind the east alley.
+## A loading dock runs along the back wall with ramps at both ends, so there's
+## a raised lane inside. Its two gates join the shutter swap: when one is shut
+## the other is open, so the way in moves like the rest of the market.
+func _cold_store() -> void:
+	var x0 := MX + 1.0
+	var cx := (x0 + CS_X) / 2.0
+	var lx := CS_X - x0
+	var cz := (CS_Z0 + CS_Z1) / 2.0
+	var lz := CS_Z1 - CS_Z0
+	var h := 6.0
+	box(self, Vector3(cx, -0.5, cz), Vector3(lx + 1, 1, lz + 1), tiles)
+	box(self, Vector3(cx, h / 2.0, CS_Z0), Vector3(lx + 1, h, 0.5), plaster2)
+	box(self, Vector3(cx, h / 2.0, CS_Z1), Vector3(lx + 1, h, 0.5), plaster2)
+	box(self, Vector3(CS_X, h / 2.0, cz), Vector3(0.5, h, lz), plaster2)
+	box(self, Vector3(cx, h + 0.2, cz), Vector3(lx + 1.5, 0.4, lz + 1.0), steel)
+	for i in COLD_GATES.size():
+		var g: Array = COLD_GATES[i]
+		_shutter("a" if i == 0 else "b", Vector3(MX + 0.5, 0, g[0]), Vector3(0.25, SHUT_H, g[1]))
+	# loading dock along the back wall, ramps up at both ends
+	var dx0 := 36.0
+	box(self, Vector3((dx0 + CS_X) / 2.0, DOCK / 2.0, cz), Vector3(CS_X - dx0, DOCK, lz), wood)
+	box(self, Vector3(dx0 + 0.05, DOCK + 0.05, cz), Vector3(0.1, 0.1, lz), PT.material(PT.hazard(), 1.0), false)
+	for z in [-2.0, -12.0]:
+		wedge(self, Vector3(32.4, 0, z), Vector3(dx0, DOCK, z), 2.4, steel)
+	# ice blocks and fish crates on the dock and floor (cover)
+	for p in [Vector3(38.0, DOCK, -7.0), Vector3(38.5, DOCK, 1.5), Vector3(37.5, DOCK, -13.0)]:
+		box(self, p + Vector3(0, 0.6, 0), Vector3(1.6, 1.2, 1.2), ice)
+	for p in [Vector3(33.0, 0, -6.5), Vector3(32.5, 0, 4.0), Vector3(34.0, 0, -9.5)]:
+		for k in 2:
+			box(self, p + Vector3(0, 0.25 + k * 0.5, 0), Vector3(1.0, 0.48, 0.7), steel)
+	# a row of whole tuna hanging from the roof rail, all looking the same way
+	box(self, Vector3(34.0, h - 0.3, cz), Vector3(0.15, 0.15, lz - 1.0), steel, false)
+	for z in range(int(CS_Z0) + 3, int(CS_Z1) - 1, 2):
+		box(self, Vector3(34.0, h - 0.8, z), Vector3(0.03, 0.9, 0.03), steel, false)
+		var f := _fish(Vector3(34.0, h - 1.8, z), 1.0, Color("4a5a78"), 0.0, null, true)
+		f.rotation.z = PI / 2.0
+	for z in [-9.0, 2.0]:
+		lamp(self, Vector3(cx, h - 0.8, z), Color(0.75, 0.9, 1.0), 1.4, 12.0)
+		box(self, Vector3(cx, h - 0.1, z), Vector3(2.0, 0.08, 0.3), glow(Color(0.8, 0.92, 1.0), 2.0), false)
 
 
 func _stall(p: Vector3, along_x: bool, tarp: Material) -> void:
@@ -412,6 +478,8 @@ func _pickups() -> void:
 		["SouthSquare", "standard", "any", Vector3(0, 0, 16.5)],
 		["WestAlley", "standard", "close", Vector3(-22, 0, -3.5)],
 		["EastAlley", "heavy", "close", Vector3(22, 0, 3.5)],
+		["ColdStore", "heavy", "long", Vector3(38.0, DOCK, -4.0)],   # cold store dock
+		["Dock", "standard", "close", Vector3(31.5, 0, -6.0)],      # cold store floor
 	], [
 		["Overshield", "any", Vector3(-21, SHOP_H, 18)],
 		["Camo", "camo", Vector3(21, 0, -17)],
@@ -426,5 +494,7 @@ func _spawns() -> void:
 			Vector3(-6, 0.2, -23), Vector3(6, 0.2, 23), Vector3(-13, 0.2, 6), Vector3(13, 0.2, -6)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)
+	for wing in [Vector3(32.5, 0.2, -13.0), Vector3(38.5, DOCK + 0.2, 4.5)]:   # cold store
+		spawn(wing)
 	for extra in [Vector3(13.0, 0.2, -24.5), Vector3(-12.5, 0.2, 23.5), Vector3(28.0, 0.2, -24.5), Vector3(-11.0, 0.2, -8.0)]:
 		spawn(extra)
