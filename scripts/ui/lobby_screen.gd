@@ -73,7 +73,7 @@ func _build() -> void:
 	_count = Look.caption("PLAYERS", 17, 6, Look.GOLD, Look.serif())
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	left.add_child(_count)
-	for i in 4:
+	for i in Net.MAX_PLAYERS:
 		left.add_child(_player_row(i))
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 6)
@@ -174,29 +174,28 @@ func _player_row(i: int) -> Control:
 	panel.add_theme_stylebox_override("panel", box)
 	panel.custom_minimum_size = Vector2(560, 0)
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 14)
+	h.add_theme_constant_override("separation", 10)
 	panel.add_child(h)
 	var sw := ColorRect.new()
-	sw.custom_minimum_size = Vector2(10, 30)
-	sw.color = Look.PLAYER_COLOURS[i]
+	sw.custom_minimum_size = Vector2(10, 26)
+	sw.color = Look.PLAYER_COLOURS[i % Look.PLAYER_COLOURS.size()]
 	h.add_child(sw)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 0)
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(col)
-	var n := Look.heading("", 22)
+	var n := Look.heading("", 20 if Net.MAX_PLAYERS > 4 else 22)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	n.clip_text = true
-	col.add_child(n)
+	n.custom_minimum_size = Vector2(170, 0)
+	h.add_child(n)
 	var fighter := Look.caption("", 12, 3)
 	fighter.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	col.add_child(fighter)
+	fighter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fighter.clip_text = true
+	h.add_child(fighter)
 	var ping := Look.caption("", 13, 2)
-	ping.custom_minimum_size = Vector2(80, 0)
+	ping.custom_minimum_size = Vector2(60, 0)
 	ping.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	h.add_child(ping)
-	var state := Look.caption("", 15, 3)
-	state.custom_minimum_size = Vector2(130, 0)
+	var state := Look.caption("", 13, 2)
+	state.custom_minimum_size = Vector2(100, 0)
 	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	h.add_child(state)
 	_rows.append({"panel": panel, "swatch": sw, "name": n, "fighter": fighter, "ping": ping, "state": state})
@@ -267,6 +266,8 @@ func _setting_specs() -> Array:
 	var specs := [
 		{"key": "map", "label": "ARENA", "choices": maps},
 		{"key": "mode", "label": "MODE", "choices": modes},
+		{"key": "captures_to_win", "label": "CAPTURES TO WIN", "only_mode": "ctf", "default": 3,
+			"choices": [[1, "1"], [3, "3"], [5, "5"]]},
 		{"key": "kills_to_win", "label": "KILLS TO WIN", "choices": [[5, "5"], [10, "10"], [15, "15"], [20, "20"], [25, "25"], [30, "30"], [0, "No limit"]]},
 		{"key": "time_limit", "label": "TIME LIMIT", "choices": [[0, "None"], [3, "3 minutes"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [20, "20 minutes"]]},
 		{"key": "respawn_time", "label": "RESPAWN WAIT", "choices": [[1.0, "1 second"], [3.0, "3 seconds"], [5.0, "5 seconds"], [8.0, "8 seconds"]]},
@@ -318,6 +319,8 @@ func _cycle(key: String, step: int) -> void:
 		return
 	var i := 0
 	var cur = _value(key)
+	if cur == null:
+		cur = _spec(key).get("default")
 	for j in choices.size():
 		if _same(choices[j][0], cur):
 			i = j
@@ -353,6 +356,8 @@ func _same(a: Variant, b: Variant) -> bool:
 
 func _label_for(key: String) -> String:
 	var cur = _value(key)
+	if cur == null:
+		cur = _spec(key).get("default")
 	for c in _choices(key):
 		if _same(c[0], cur):
 			return str(c[1])
@@ -400,7 +405,7 @@ func refresh() -> void:
 			r["panel"].modulate = Color(1, 1, 1, 0.45)
 			r["swatch"].color = Look.IRON
 			r["name"].text = "BOT" if bots else "OPEN SLOT"
-			r["fighter"].text = "A BOT TAKES THIS SLOT" if bots else "WAITING FOR A FRIEND"
+			r["fighter"].text = "FILLS THIS SLOT" if bots else "WAITING…"
 			r["ping"].text = ""
 			_state(r, "", Look.DUST)
 	_refresh_address(host)
@@ -412,6 +417,12 @@ func refresh() -> void:
 		b.disabled = not editable
 		b.focus_mode = Control.FOCUS_ALL if editable else Control.FOCUS_NONE
 	_my_pack_btn.get_parent().visible = bool(Net.settings.get("player_packs", false))
+	var mode := str(Net.settings.get("mode", "deathmatch"))
+	for spec in _setting_specs():
+		var row: Control = _setting_buttons[spec["key"]].get_parent()
+		row.visible = not spec.has("only_mode") or spec["only_mode"] == mode
+		if spec["key"] == "kills_to_win":
+			(row.get_child(0) as Label).text = "KILLS TO WIN" if mode == "deathmatch" else "TEAM KILLS TO WIN"
 	# Buttons and status line.
 	_start_btn.visible = host
 	_ready_btn.visible = not host

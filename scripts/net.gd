@@ -27,7 +27,7 @@ signal match_started(mode: String)
 signal settings_changed
 
 const PORT := 24680
-const MAX_PLAYERS := 4
+const MAX_PLAYERS := 6
 const KILLS_TO_WIN := 15  # default only: use kills_to_win()
 const RESTART_DELAY := 15.0  # long enough to read the post-match stats
 ## Kill feed wording when nobody else gets the kill, by cause "w" (map hazards use these).
