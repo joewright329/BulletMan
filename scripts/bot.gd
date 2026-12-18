@@ -46,6 +46,7 @@ var sprints := 0
 var slides := 0
 var slides_done := 0
 var duals := 0
+var hazard_waits := 0
 var crouches := 0
 var _crouch_t := 0.0
 var _path := PackedVector3Array()
@@ -179,6 +180,16 @@ func _walk(delta: float) -> Vector3:
 			next = pt
 			break
 	var flat := Vector3(next.x - pos.x, 0, next.z - pos.z)
+	# Timed hazards (flooding, carts, lasers): keep out while they are active.
+	var zones := _danger_zones()
+	if not zones.is_empty():
+		var here: Variant = _zone_at(zones, pos)
+		if here != null:
+			var out: Vector3 = pos - (here as AABB).get_center()
+			return Vector3(out.x, 0, out.z).normalized()  # get out the shortest way
+		if _zone_at(zones, next + flat.normalized() * 1.0) != null:
+			hazard_waits += 1
+			return Vector3.ZERO  # wait at the edge until it is safe
 
 	# Stuck: barely moved for a while. Jump and sidestep, like a person would.
 	if pos.distance_to(_last_pos) < 1.5 * delta:
@@ -207,6 +218,20 @@ func _walk(delta: float) -> Vector3:
 		_unstick_t -= delta
 		return (flat.normalized() * 0.3 + Vector3(_unstick_dir.x, 0, _unstick_dir.y)).normalized()
 	return flat.normalized()
+
+
+func _danger_zones() -> Array:
+	var map: Node = p.get_tree().current_scene.get("world").get_node_or_null("Map")
+	if map and map.has_method("bot_danger_zones"):
+		return map.bot_danger_zones()
+	return []
+
+
+func _zone_at(zones: Array, at: Vector3) -> Variant:
+	for z in zones:
+		if (z as AABB).grow(0.6).has_point(at):
+			return z
+	return null
 
 
 func _new_goal() -> void:
@@ -388,7 +413,7 @@ func print_report() -> void:
 		100.0 * hits / maxf(1.0, shots), melees, grenades_thrown, p.pickups_taken])
 	lines.append("  reached: %s" % _fmt(reached))
 	lines.append("  gave up on: %s" % _fmt(failed))
-	lines.append("  stuck moments: %d, highest point: %.1f m" % [stuck_events, max_height])
+	lines.append("  stuck moments: %d, highest point: %.1f m, hazard waits: %d" % [stuck_events, max_height, hazard_waits])
 	lines.append("  sprint frames: %d, lowest stamina: %.1f s, slides %d of %d tried, crouches %d" % [sprints, min_stamina, slides_done, slides, crouches])
 	lines.append("  power-ups: %s" % (", ".join(powerups) if powerups else "none"))
 	lines.append("  weapons held: %s; frames firing two guns: %d" % [", ".join(weapons_used.keys()), duals])
