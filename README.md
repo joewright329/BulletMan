@@ -69,6 +69,7 @@ No router setup is needed. The game uses UDP port 24680.
 | Pick up weapon | E |
 | Scoreboard | Hold Tab |
 | Pause | Esc |
+| Music on / off | F8 |
 
 ## Code map
 
@@ -84,6 +85,22 @@ No router setup is needed. The game uses UDP port 24680.
 | `scripts/hud.gd` | HUD and pause menu |
 | `scripts/grenade.gd` / `scripts/pickup.gd` | Grenades, mines, launcher rounds; weapon pickups (pools, power timers) |
 | `scripts/desert_greybox.gd` | The grey-box Desert map |
+| `scripts/audio.gd` | Autoload `Audio`: menu and per-map music, sound effects (hooked to `Net` signals) |
+
+## Music and sound
+
+Every map has its own looping track in `assets/audio/music/` (named by map id, plus `menu.ogg`). They all share one jungle / drum & bass core at 172 BPM; each map changes the key, melody and instruments to fit its setting. Sound effects are in `assets/audio/sfx/` (`fire_<weapon id>.wav` per weapon, footsteps, explosions, medals and so on).
+
+All of it is generated from scratch by the Python scripts in `tools/music/`, so it is original and free to use. To change a track, edit `tools/music/tracks/themes.py` (or `desert.py`) and render it:
+
+```
+pip install numpy scipy
+python3 tools/music/tracks/themes.py /tmp/out casino   # writes /tmp/out/casino.wav
+ffmpeg -i /tmp/out/casino.wav -c:a libvorbis -q:a 3 assets/audio/music/casino.ogg
+python3 tools/music/sfx.py assets/audio/sfx            # all sound effects
+```
+
+Add `--no-music` or `--no-sound` after `--` on the command line to turn them off. Bots in `--headless` runs play no sound.
 
 ## Playtest bots
 
