@@ -167,6 +167,9 @@ func _animate(delta: float) -> void:
 	var grounded: bool = p.is_on_floor() if p.has_method("is_on_floor") else true
 	_walk += delta * clampf(speed, 0.0, 9.0) * 1.6
 	var swing := sin(_walk) * clampf(speed / 6.0, 0.0, 1.0) * (1.0 if grounded else 0.2)
+	if model.has_meta("meshy"):
+		_animate_meshy(delta, speed, grounded)
+		return
 	var hips := model.get_node_or_null("Hips")
 	if hips == null:
 		return
@@ -188,6 +191,67 @@ func _animate(delta: float) -> void:
 	arm_l.rotation = Vector3(-1.3 + aim + swing * 0.05, 0, 0.45)
 	var torso: Node3D = hips.get_node("Torso")
 	torso.rotation.x = aim * 0.25
+
+
+## Meshy models: walk/run clips by speed, then both arms are bent to hold the gun
+## out in front, pitched with the player's aim. Big Heads scales the head bone.
+var _anim_kind := ""
+var _skel_ids := {}
+
+func _animate_meshy(delta: float, speed: float, grounded: bool) -> void:
+	var ap: AnimationPlayer = model.get_meta("anim") if model.has_meta("anim") else null
+	var sk: Skeleton3D = model.get_meta("skeleton") if model.has_meta("skeleton") else null
+	if ap == null or sk == null:
+		return
+	if ap.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
+		ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		_skel_ids.clear()
+		for b in ["LeftArm", "LeftForeArm", "RightArm", "RightForeArm", "Head", "Spine02"]:
+			_skel_ids[b] = sk.find_bone(b)
+	var kind := "m/run" if speed > 5.2 else "m/walk"
+	if kind != _anim_kind and ap.has_animation(kind):
+		_anim_kind = kind
+		ap.play(kind, 0.2)
+	var moving := speed > 0.4 and grounded
+	if moving:
+		ap.speed_scale = clampf(speed / (6.5 if kind == "m/run" else 2.6), 0.5, 1.6)
+	else:
+		# Standing: ease into the clip's first (feet-together) frame.
+		ap.speed_scale = 1.0
+		if ap.current_animation_position > 0.0:
+			ap.seek(0.0, false)
+	ap.advance(delta if moving else 0.0)
+	var aim := 0.0
+	var head: Node3D = p.get("head")
+	if head:
+		aim = head.rotation.x
+	# Directions in skeleton space (the model faces +Z there; its right is -X).
+	var pitch := func(v: Vector3) -> Vector3: return v.normalized().rotated(Vector3.RIGHT, -aim)
+	_point_bone(sk, _skel_ids.get("RightArm", -1), pitch.call(Vector3(-0.12, -0.55, 0.8)))
+	_point_bone(sk, _skel_ids.get("RightForeArm", -1), pitch.call(Vector3(0.3, 0.0, 0.95)))
+	_point_bone(sk, _skel_ids.get("LeftArm", -1), pitch.call(Vector3(0.3, -0.5, 0.8)))
+	_point_bone(sk, _skel_ids.get("LeftForeArm", -1), pitch.call(Vector3(-0.45, 0.05, 0.9)))
+	var hb: int = _skel_ids.get("Head", -1)
+	if hb >= 0:
+		var net := get_node_or_null("/root/Net")
+		var big: bool = net != null and net.has_method("has_mod") and net.has_mod("big_head")
+		sk.set_bone_pose_scale(hb, Vector3.ONE * (2.4 if big else 1.0))
+
+
+## Turns bone b so its length (+Y) points along dir (skeleton space).
+static func _point_bone(sk: Skeleton3D, b: int, dir: Vector3) -> void:
+	if b < 0:
+		return
+	var parent := sk.get_bone_parent(b)
+	var pg: Transform3D = sk.get_bone_global_pose(parent) if parent >= 0 else Transform3D.IDENTITY
+	var g: Basis = pg.basis * Basis(sk.get_bone_pose_rotation(b)).scaled(sk.get_bone_pose_scale(b))
+	var cur := g.y.normalized()
+	if cur.cross(dir).length() < 0.0001 and cur.dot(dir) > 0.0:
+		return
+	var q := Quaternion(cur, dir.normalized())
+	var want := (Basis(q) * g.orthonormalized()).orthonormalized()
+	var local := (pg.basis.orthonormalized().inverse() * want).get_rotation_quaternion()
+	sk.set_bone_pose_rotation(b, local)
 
 
 ## Blood stuck to the character where a shot landed, on the side facing the shooter.
