@@ -20,6 +20,10 @@ const TOP := 7.0     # top of upstairs walls (roof starts here)
 const GX := 26.0     # garden fence
 const GZ0 := -22.0
 const GZ1 := 26.0
+## West wing (6-player update): a glass conservatory with a roof terrace on top.
+const CX0 := -21.5   # conservatory outer wall
+const CZ0 := -7.0
+const CZ1 := 5.0
 
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(22, 0.2, 22), Vector3(-22, 0.2, -18)]
@@ -34,6 +38,8 @@ const BOT_ROUTES := {
 	"east rooms": [Vector3(14, 0, -4), Vector3(7.5, 0, -2), Vector3(1.5, 0, -4)],
 	"back stair": [Vector3(13.3, 0, 7), Vector3(13.3, UP, -3.5), Vector3(8, UP, -5)],
 	"back garden": [Vector3(-18, 0, -14), Vector3(18, 0, -14)],
+	"conservatory": [Vector3(-24, 0, -1), Vector3(-19.8, 0, -1), Vector3(-19.8, 0, -4), Vector3(-13, 0, -4), Vector3(-9, 0, -4)],
+	"terrace": [Vector3(-22.5, 0, -8.2), Vector3(-13.7, UP, -8.2), Vector3(-13.2, UP, -5), Vector3(-16, UP, 2), Vector3(-10, UP, 2)],
 }
 
 var look_views := [
@@ -43,6 +49,8 @@ var look_views := [
 	[Vector3(-10, 1.7, 6.5), Vector3(-6, 1.2, -6)],         # library (bookcase opens when haunted)
 	[Vector3(10, 1.7, -6.5), Vector3(8, 1.2, 6)],           # dining room and the fireplace
 	[Vector3(23, 1.7, -20.5), Vector3(0, 3, -6)],             # back garden
+	[Vector3(-24.5, 1.7, 7), Vector3(-15, 1.2, -3)],         # the conservatory from the side garden
+	[Vector3(-20.5, UP + 1.7, 4), Vector3(-12.5, UP + 0.8, -6)],  # on the terrace, stair top and upstairs door
 ]
 
 var siding: Material
@@ -78,12 +86,14 @@ func _ready() -> void:
 	eyes = glow(Color(1.0, 0.7, 0.25), 3.0)
 	_environment()
 	_garden()
+	_conservatory()
 	_house_shell()
 	_ground_floor()
 	_upstairs()
 	_roof()
 	_pickups()
 	_spawns()
+	bus_stop(Vector3(-23, 0, 19), 0, "Last bus: 1897 :)")  # Hitari-san's Route 9
 	phases = [["calm", 48.0], ["stir", 4.0], ["haunt", 18.0], ["settle", 3.0]]
 	start_phases()
 
@@ -156,10 +166,10 @@ func _garden() -> void:
 		_dead_tree(p, rng, true)
 	box(self, Vector3(0, 0.02, 17), Vector3(2.4, 0.04, 18), stone, false)
 	for p in [Vector3(-10, 0, 18), Vector3(-7, 0, 21), Vector3(-12, 0, 22), Vector3(9, 0, 13), Vector3(12, 0, 16), Vector3(6, 0, 21),
-			Vector3(-21, 0, 3), Vector3(-19, 0, 8), Vector3(21, 0, 3)]:
+			Vector3(-23, 0, 12), Vector3(-19, 0, 8), Vector3(21, 0, 3)]:
 		box(self, p + Vector3(0, 0.6, 0), Vector3(0.9, 1.2 + fmod(absf(p.x), 0.5), 0.25), stone)
 	# hedges (hide you, don't stop bullets) and the old well
-	for h in [[Vector3(-17, 0, 0), Vector3(1.4, 1.6, 6)], [Vector3(17, 0, -1), Vector3(1.4, 1.6, 5)], [Vector3(6, 0, -17), Vector3(7, 1.6, 1.4)]]:
+	for h in [[Vector3(-17, 0, 10), Vector3(1.4, 1.6, 5)], [Vector3(17, 0, -1), Vector3(1.4, 1.6, 5)], [Vector3(6, 0, -17), Vector3(7, 1.6, 1.4)]]:
 		box(self, h[0] + Vector3(0, h[1].y / 2.0, 0), h[1], PT.material(PT.sand([Color("1e2a1a"), Color("26321e"), Color("2e3a24")], 131), 1.0), false)
 	var well := CSGCylinder3D.new()
 	well.radius = 1.2
@@ -177,6 +187,81 @@ func _garden() -> void:
 	box(s, Vector3(0, 2.95, 0), Vector3(6.6, 0.3, 5.6), roof_m)
 	box(s, Vector3(1.5, 0.5, -1.4), Vector3(2, 1.0, 0.8), floor_m)
 	lamp(s, Vector3(0, 2.3, 0), Color(1.0, 0.7, 0.4), 0.7, 5.0)
+
+
+## West wing (added for 6 players): a glass conservatory off the library's
+## French doors, full of dead plants and a tea set laid for two, with a roof
+## terrace on top. An outside stair climbs to the terrace and a new door leads
+## from it into the west bedroom, so the west side gets its own up-down loop.
+## The glass is long gone: you can shoot through the frames but not climb through.
+func _conservatory() -> void:
+	var x1 := -HX - 0.2
+	var cx := (CX0 + x1) / 2.0
+	var cz := (CZ0 + CZ1) / 2.0
+	var lx := x1 - CX0
+	var lz := CZ1 - CZ0
+	var sill := 1.1
+	var head := 2.3
+	box(self, Vector3(cx, 0.05, cz), Vector3(lx, 0.1, lz), stone)
+	var glass := glass_mat(Color(0.6, 0.8, 0.65, 0.1))
+	# [from, to, door centre or NAN]
+	for side in [[Vector3(CX0, 0, CZ0), Vector3(x1, 0, CZ0), NAN], [Vector3(CX0, 0, CZ1), Vector3(x1, 0, CZ1), -17.0],
+			[Vector3(CX0, 0, CZ0), Vector3(CX0, 0, CZ1), -1.0]]:
+		var a: Vector3 = side[0]
+		var b: Vector3 = side[1]
+		var dir := (b - a).normalized()
+		var length := a.distance_to(b)
+		var door: float = side[2]
+		var dm := -1.0
+		if not is_nan(door):
+			dm = (door - a.x) if absf(dir.x) > 0.5 else (door - a.z)
+		var pieces := [[0.0, length]] if dm < 0.0 else [[0.0, dm - 1.4], [dm + 1.4, length]]
+		for pc in pieces:
+			var p0: float = pc[0]
+			var p1: float = pc[1]
+			var mid := a + dir * ((p0 + p1) / 2.0)
+			var lv := _len(dir, p1 - p0)
+			box(self, mid + Vector3(0, sill / 2.0, 0), lv + _thick(dir, 0.3) + Vector3(0, sill, 0), stone)
+			box(self, mid + Vector3(0, (sill + head) / 2.0, 0), lv + _thick(dir, 0.03) + Vector3(0, head - sill, 0), glass, false)
+		box(self, (a + b) / 2.0 + Vector3(0, (head + UP) / 2.0, 0), _len(dir, length) + _thick(dir, 0.3) + Vector3(0, UP - head, 0), siding)
+		# iron mullions every 1.5 m (thin: they don't block much)
+		var n := int(length / 1.5)
+		for i in n + 1:
+			var at := float(i) / n * length
+			if dm >= 0.0 and absf(at - dm) < 1.6:
+				continue
+			box(self, a + dir * at + Vector3(0, (sill + head) / 2.0, 0), Vector3(0.12, head - sill, 0.12), trim)
+	# roof terrace (walkable) with a low railing, open where the stair arrives
+	box(self, Vector3(cx, UP - 0.15, cz), Vector3(lx + 0.3, 0.3, lz + 0.3), floor_m)
+	box(self, Vector3(CX0, UP + 0.5, cz), Vector3(0.12, 1.0, lz), fence)
+	box(self, Vector3(cx, UP + 0.5, CZ1), Vector3(lx, 1.0, 0.12), fence)
+	box(self, Vector3(CX0 + (lx - 3.4) / 2.0, UP + 0.5, CZ0), Vector3(lx - 3.4, 1.0, 0.12), fence)
+	# outside stair along the north side up to a little landing by the house
+	wedge(self, Vector3(CX0 + 0.5, 0, CZ0 - 1.2), Vector3(x1 - 1.0, UP, CZ0 - 1.2), 2.2, dark_wood)
+	box(self, Vector3(x1 - 0.5, UP - 0.15, CZ0 - 1.15), Vector3(1.0, 0.3, 2.3), dark_wood)
+	box(self, Vector3((CX0 + x1) / 2.0 + 0.25, UP + 0.5, CZ0 - 2.3), Vector3(lx - 0.5, 1.0, 0.1), dark_wood)
+	# inside: a dry fountain, dead potted palms, and tea for two that's still warm
+	var f := CSGCylinder3D.new()
+	f.radius = 1.3
+	f.height = 0.7
+	f.position = Vector3(-17, 0.35, -1)
+	f.material = stone
+	f.use_collision = true
+	add_child(f)
+	box(self, Vector3(-17, 1.1, -1), Vector3(0.3, 0.9, 0.3), stone)
+	var pot := PT.material(PT.planks([Color("6a3a22"), Color("743e26")], Color("2a160c"), 132), 1.0)
+	var dead := PT.material(PT.sand([Color("3a3020"), Color("44381e"), Color("4a3e24")], 133), 0.6)
+	for p in [Vector3(-20.6, 0, -6.1), Vector3(-20.6, 0, 4.1), Vector3(-13.2, 0, 4.1), Vector3(-13.2, 0, -6.1)]:
+		box(self, p + Vector3(0, 0.4, 0), Vector3(0.8, 0.8, 0.8), pot)
+		var fr := box(self, p + Vector3(0, 1.6, 0), Vector3(1.4, 1.6, 0.15), dead, false)
+		fr.rotation = Vector3(0.3, p.x, 0.25)
+	box(self, Vector3(-14.2, 0.4, 1.4), Vector3(1.2, 0.8, 1.2), dark_wood)   # tea table
+	for x in [-14.5, -13.9]:
+		var cup := box(self, Vector3(x, 0.86, 1.4), Vector3(0.12, 0.12, 0.12), glow(Color(0.95, 0.93, 0.88), 0.2), false)
+		cup.rotation.y = x
+	for p in [Vector3(-15.3, 0, 1.4), Vector3(-13.1, 0, 1.4)]:
+		box(self, p + Vector3(0, 0.45, 0), Vector3(0.7, 0.9, 0.7), wallpaper)  # two armchairs
+	_light(Vector3(cx, UP - 0.7, cz), 0.9, 9.0)
 
 
 func _dead_tree(p: Vector3, rng: RandomNumberGenerator, solid: bool) -> void:
@@ -204,7 +289,7 @@ func _house_shell() -> void:
 	var up := Vector3(0, UP, 0)
 	wall(self, Vector3(-HX, 0, HZ) + up, Vector3(HX, 0, HZ) + up, TOP - UP, 0.4, siding)
 	wall(self, Vector3(-HX, 0, -HZ) + up, Vector3(HX, 0, -HZ) + up, TOP - UP, 0.4, siding)
-	wall(self, Vector3(-HX, 0, -HZ) + up, Vector3(-HX, 0, HZ) + up, TOP - UP, 0.4, siding)
+	wall(self, Vector3(-HX, 0, -HZ) + up, Vector3(-HX, 0, HZ) + up, TOP - UP, 0.4, siding, 1.6, 2.4, 0.625)  # out to the terrace
 	wall(self, Vector3(HX, 0, -HZ) + up, Vector3(HX, 0, HZ) + up, TOP - UP, 0.4, siding, 1.8, 2.5, 0.19)
 	# glowing windows on the outside walls (looks only)
 	var win := glow(Color(1.0, 0.75, 0.35), 1.2)
@@ -361,6 +446,8 @@ func _pickups() -> void:
 		["Shed", "heavy", "any", Vector3(17, 0, -16)],
 		["FrontYard", "standard", "long", Vector3(-15, 0, 21)],
 		["Balcony", "standard", "long", Vector3(HX + 1.3, UP, -6)],
+		["Conservatory", "standard", "close", Vector3(-19.5, 0, -4.0)],   # west wing
+		["Terrace", "standard", "long", Vector3(-19.5, UP, 3.0)],         # west wing roof
 	], [
 		["Overshield", "any", Vector3(0, 0, 20)],
 		["Camo", "camo", Vector3(-20, 0, -18)],
@@ -375,5 +462,7 @@ func _spawns() -> void:
 			Vector3(-8, 0.2, -6.5), Vector3(8, 0.2, 6.0), Vector3(-9, UP + 0.2, 2.5), Vector3(9, UP + 0.2, -2.5)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)
+	for wing in [Vector3(-19.5, 0.2, 2.0), Vector3(-15.5, UP + 0.2, -4.5)]:   # conservatory and terrace
+		spawn(wing)
 	for extra in [Vector3(5.5, 0.2, -20.0), Vector3(-24.5, 0.2, 2.5), Vector3(-3.5, 0.2, 25.0), Vector3(25.0, 0.2, 5.5)]:
 		spawn(extra)

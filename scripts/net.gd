@@ -51,7 +51,7 @@ const MODES := {
 }
 const TEAM_NAMES := ["Red", "Blue"]
 const BOT_NAMES := ["Bot Biscuit", "Bot Noodle", "Bot Pickles", "Bot Waffles", "Bot Gravy", "Bot Muffin"]
-const CHAR_IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken", "hitari"]
+const CHAR_IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken", "hitari", "wizard"]
 const TEAM_COLORS := [Color(0.95, 0.25, 0.2), Color(0.25, 0.5, 1.0)]
 const DEFAULT_SETTINGS := {
 	"mode": "deathmatch",

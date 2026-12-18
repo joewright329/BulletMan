@@ -82,6 +82,7 @@ func _ready() -> void:
 	_snowfall()
 	_pickups()
 	_spawns()
+	bus_stop(Vector3(-26, 0, 8), 0, "Service may be frozen :)")  # Hitari-san's Route 9
 	phases = [["clear", 50.0], ["wind", 6.0], ["whiteout", 22.0], ["easing", 5.0]]
 	start_phases()
 

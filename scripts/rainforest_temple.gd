@@ -73,6 +73,7 @@ func _ready() -> void:
 	_rain()
 	_pickups()
 	_spawns()
+	bus_stop(Vector3(-30, 0, 24), 0, "Please do not feed the bus :)")  # Hitari-san's Route 9
 	phases = [["clear", 50.0], ["gathering", 5.0], ["downpour", 20.0], ["easing", 5.0]]
 	start_phases()
 

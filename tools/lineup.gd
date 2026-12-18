@@ -4,7 +4,7 @@ extends SceneTree
 
 const Chars := preload("res://scripts/art/characters.gd")
 const COLOURS := [Color("d63a3a"), Color("3a6fd6"), Color("e0b020"), Color("3aa85a"),
-	Color("d63a3a"), Color("3a6fd6"), Color("e0b020"), Color("3aa85a"), Color("d63a3a")]
+	Color("d63a3a"), Color("3a6fd6"), Color("e0b020"), Color("3aa85a"), Color("d63a3a"), Color("3a6fd6")]
 
 
 func _initialize() -> void:
