@@ -380,6 +380,10 @@ func _spawn_player(data: Variant) -> Node:
 ## The two team "home" spots: the pair of spawn points farthest apart
 ## (Red at the first, Blue at the second). Capture the Flag puts the bases here.
 func team_sides(points: Array = []) -> Array:
+	var map: Node = world.get_node_or_null("Map") if world else null
+	var fixed = map.get("FLAG_BASES") if map else null
+	if fixed is Array and fixed.size() == 2:
+		return fixed
 	if points.is_empty():
 		points = get_tree().get_nodes_in_group("spawn_points")
 	if points.size() < 2:
