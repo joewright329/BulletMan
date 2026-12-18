@@ -1,5 +1,5 @@
 extends "res://scripts/art/map_kit.gd"
-## Chinese wet market: "Lantern Market". A covered fish hall in the middle,
+## Chinese wet market: "Lantern Market", a fish market (Joe, 2026-12-18). A covered fish hall in the middle,
 ## open squares packed with stalls to the north and south, narrow stall alleys
 ## east and west, and four corner shops with rooftops you can climb onto.
 ## Strings of red lanterns overhead, wet tiles, fish tanks and crates.
@@ -38,6 +38,8 @@ var look_views := [
 	[Vector3(-22, 1.7, -11), Vector3(-22, 1.5, 11)],         # down the west alley
 	[Vector3(14, 1.7, 23), Vector3(-6, 3, 12)],              # south square at the lanterns
 	[Vector3(-12.5, 1.7, 0), Vector3(12, 1.5, 0)],           # hall east-west (doors swap)
+	[Vector3(9.5, 1.9, -11.2), Vector3(9, 0.9, -13.5)],      # close-up: fish on ice
+	[Vector3(-4.2, 1.5, -2.6), Vector3(-6, 1.25, -4.5)],     # close-up: live tank
 ]
 
 var tiles: Material
@@ -49,6 +51,7 @@ var tarp_b: Material
 var steel: Material
 var shutter_m: Material
 var water: StandardMaterial3D
+var ice: StandardMaterial3D
 var groups := {"a": [], "b": []}   # shutters: [CSGBox3D, top_y, full height]
 var lantern_mats: Array[StandardMaterial3D] = []
 var warn_lights: Array[OmniLight3D] = []
@@ -69,6 +72,11 @@ func _ready() -> void:
 	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	water.emission_enabled = true
 	water.emission = Color(0.1, 0.35, 0.5)
+	ice = StandardMaterial3D.new()
+	ice.albedo_color = Color(0.86, 0.94, 1.0)
+	ice.roughness = 0.15
+	ice.metallic_specular = 0.9
+	seed(1212)
 	_environment()
 	_ground()
 	_hall()
@@ -125,7 +133,8 @@ func _ground() -> void:
 	wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	wet.roughness = 0.02
 	wet.metallic_specular = 1.0
-	for p in [Vector3(-6, 0, -14), Vector3(8, 0, 17), Vector3(-20, 0, 4), Vector3(21, 0, -6), Vector3(3, 0, 11)]:
+	for p in [Vector3(-6, 0, -14), Vector3(8, 0, 17), Vector3(-20, 0, 4), Vector3(21, 0, -6), Vector3(3, 0, 11),
+			Vector3(-3, 0, 3), Vector3(5, 0, -2), Vector3(-14, 0, -19), Vector3(15, 0, 21), Vector3(-23, 0, -9), Vector3(23, 0, 8), Vector3(0, 0, -11)]:
 		box(self, p + Vector3(0, 0.01, 0), Vector3(3.0, 0.02, 2.0), wet, false)
 	# tall building facades all round the edge, with neon signs
 	var rng := RandomNumberGenerator.new()
@@ -165,18 +174,34 @@ func _hall() -> void:
 	for s in [-1.0, 1.0]:
 		_shutter("a", Vector3(0, 0, s * HALL_Z), Vector3(6.0, SHUT_H, 0.25))
 		_shutter("b", Vector3(s * HALL_X, 0, 0), Vector3(0.25, SHUT_H, 6.0))
-	# fish tanks (glass blocks bullets here) and counters in two rows
+	# live fish tanks on steel counters (glass blocks bullets here) in two rows
 	for x in [-6.0, 6.0]:
 		for z in [-4.5, 4.5]:
 			box(h, Vector3(x, 0.45, z), Vector3(4.0, 0.9, 1.4), steel)
-			box(h, Vector3(x, 1.3, z), Vector3(3.8, 0.8, 1.2), water)
-	box(h, Vector3(0, 0.5, 0), Vector3(2.0, 1.0, 2.0), wood)  # chopping block island
+			_tank(Vector3(x, 0.9, z), Vector3(3.8, 0.8, 1.2), 5)
+	# the auction block: a giant tuna on a pallet, with a hook scale over it
+	box(h, Vector3(0, 0.5, 0), Vector3(2.0, 1.0, 2.0), wood)
+	_fish(Vector3(0, 1.2, 0), 1.9, Color("4a5a78"), 0.4)
+	box(h, Vector3(0, HALL_H - 1.6, 0), Vector3(0.4, 0.5, 0.2), steel, false)
+	box(h, Vector3(0, HALL_H - 1.1, 0), Vector3(0.03, 0.6, 0.03), steel, false)
+	# blue plastic tubs and white fish boxes stacked with ice around the hall
+	var tub := glow(Color(0.15, 0.4, 0.85), 0.05)
+	var foam := glow(Color(0.92, 0.94, 0.95), 0.05)
+	for p in [Vector3(-8.5, 0, -1.5), Vector3(8.5, 0, 1.5), Vector3(-2.5, 0, -6.5), Vector3(2.5, 0, 6.5)]:
+		box(h, p + Vector3(0, 0.35, 0), Vector3(1.1, 0.7, 0.8), tub)
+		box(h, p + Vector3(0, 0.72, 0), Vector3(1.0, 0.06, 0.7), ice, false)
+	for p in [Vector3(-8.6, 0, 3.0), Vector3(8.6, 0, -3.0)]:
+		for k in 3:
+			box(h, p + Vector3(0, 0.25 + k * 0.5, 0), Vector3(1.0, 0.48, 0.7), foam)
 	for x in [-6.0, 0.0, 6.0]:
 		lamp(h, Vector3(x, HALL_H - 0.8, 0), Color(0.9, 1.0, 0.95), 1.3, 10.0, x == 0.0)
 		box(h, Vector3(x, HALL_H - 0.6, 0), Vector3(1.6, 0.1, 0.3), glow(Color(0.9, 1.0, 0.95), 2.0), false)
-	# hanging goods along the beams (looks only)
-	for x in range(-8, 9, 2):
-		box(h, Vector3(x, HALL_H - 1.4, -6.5), Vector3(0.3, 0.7, 0.2), PT.material(PT.sand([Color("a85a2a"), Color("b8682e")], 119), 0.5), false)
+	# dried fish and squid hanging from the beams on hooks (looks only)
+	for z in [-6.5, 6.5]:
+		for x in range(-8, 9, 1):
+			box(h, Vector3(x, HALL_H - 0.9, z), Vector3(0.02, 0.5, 0.02), steel, false)
+			var dry := _fish(Vector3(x, HALL_H - 1.5, z), 0.5, Color("a86a3a") if x % 2 else Color("c89a6a"), 0.0, h, true)
+			dry.rotation.z = PI / 2.0
 
 
 ## A corner shop: a single room you can run through (two shuttered doors) with
@@ -220,16 +245,80 @@ func _shop(sx: float, sz: float) -> void:
 func _stall(p: Vector3, along_x: bool, tarp: Material) -> void:
 	var size := Vector3(3.0, 0.9, 1.4) if along_x else Vector3(1.4, 0.9, 3.0)
 	box(self, p + Vector3(0, 0.45, 0), size, wood)
-	# produce on top (looks only)
-	var cols := [Color(0.9, 0.3, 0.2), Color(0.95, 0.75, 0.2), Color(0.4, 0.75, 0.3), Color(0.9, 0.55, 0.2)]
-	for i in 3:
-		var o := (i - 1) * 0.9
-		var off := Vector3(o, 0.98, 0) if along_x else Vector3(0, 0.98, o)
-		box(self, p + off, Vector3(0.7, 0.16, 0.7), glow(cols[(int(p.x + p.z) + i) % 4], 0.15), false)
+	# a bed of crushed ice with fish laid out on it, and a price card (looks only)
+	box(self, p + Vector3(0, 0.95, 0), size - Vector3(0.2, 0.8, 0.2), ice, false)
+	var n := 6
+	for i in n:
+		var o := (float(i) / (n - 1) - 0.5) * (maxf(size.x, size.z) - 0.8)
+		var at := p + (Vector3(o, 1.04, 0) if along_x else Vector3(0, 1.04, o))
+		_fish(at, randf_range(0.6, 0.85), FISH_COLS[randi() % FISH_COLS.size()], (0.0 if along_x else PI / 2.0) + PI / 2.0 + randf_range(-0.3, 0.3))
+	var card := p + (Vector3(0, 1.25, size.z / 2.0 - 0.05) if along_x else Vector3(size.x / 2.0 - 0.05, 1.25, 0))
+	box(self, card, Vector3(0.22, 0.14, 0.02) if along_x else Vector3(0.02, 0.14, 0.22), glow(Color(1.0, 0.95, 0.7), 0.1), false)
 	# tarp roof on poles (looks only, it's above head height)
 	box(self, p + Vector3(0, 2.6, 0), size + Vector3(0.6, -0.8, 0.6), tarp, false)
 	for c in [Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, -1)]:
 		box(self, p + Vector3(c.x * size.x / 2.0, 1.3, c.z * size.z / 2.0), Vector3(0.08, 2.6, 0.08), steel, false)
+
+
+const FISH_COLS := [Color("c8d4dc"), Color("ff7a5a"), Color("8ab0d0"), Color("ffb040"), Color("e8e0c8"), Color("e04a4a"), Color("70c0a0")]
+var swimmers: Array = []   # [Node3D, tank centre, radius, speed, phase]
+
+
+## A fish (looks only): a squashed oval body with a tail fin, lying at `at`.
+func _fish(at: Vector3, length: float, col: Color, yaw: float, parent: Node3D = null, upright := false) -> Node3D:
+	var f := Node3D.new()
+	f.position = at
+	f.rotation.y = yaw
+	if upright:
+		f.rotation.z = 0.0
+	(parent if parent else self).add_child(f)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.metallic = 0.15
+	m.roughness = 0.3
+	var body := CSGSphere3D.new()
+	body.radius = 0.5
+	body.radial_segments = 10
+	body.rings = 6
+	body.scale = Vector3(length, length * 0.32, length * (0.12 if not upright else 0.12))
+	if not upright:
+		body.scale = Vector3(length, length * 0.18, length * 0.36)
+	body.material = m
+	f.add_child(body)
+	var tail := CSGBox3D.new()
+	tail.size = Vector3(length * 0.25, 0.02, length * 0.3) if not upright else Vector3(length * 0.25, length * 0.3, 0.02)
+	tail.position = Vector3(-length * 0.6, 0, 0)
+	tail.rotation.y = 0.0
+	tail.material = m
+	f.add_child(tail)
+	var eye := CSGSphere3D.new()
+	eye.radius = length * 0.04
+	eye.position = Vector3(length * 0.38, length * 0.04 if not upright else length * 0.05, 0)
+	eye.material = glow(Color(0.05, 0.05, 0.05), 0.0)
+	f.add_child(eye)
+	return f
+
+
+## A glass tank of live fish that swim in slow loops.
+func _tank(c: Vector3, size: Vector3, n := 4) -> void:
+	box(self, c + Vector3(0, size.y / 2.0, 0), size, water)
+	box(self, c + Vector3(0, -0.05, 0), Vector3(size.x + 0.1, 0.1, size.z + 0.1), steel, false)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(c.x * 31.0 + c.z * 17.0)
+	for i in n:
+		var f := _fish(Vector3.ZERO, rng.randf_range(0.35, 0.55), FISH_COLS[rng.randi() % FISH_COLS.size()], 0.0, null, true)
+		swimmers.append([f, c + Vector3(0, size.y * rng.randf_range(0.3, 0.7), 0), Vector2(size.x * 0.35, size.z * 0.3), rng.randf_range(0.4, 0.9) * (1.0 if i % 2 else -1.0), rng.randf() * TAU])
+
+
+func _process(_delta: float) -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	for s in swimmers:
+		var a: float = s[4] + t * s[3]
+		var r: Vector2 = s[2]
+		var f: Node3D = s[0]
+		var c: Vector3 = s[1]
+		f.position = c + Vector3(cos(a) * r.x, sin(a * 2.3) * 0.05, sin(a) * r.y)
+		f.rotation.y = -a - (PI / 2.0 if s[3] > 0 else -PI / 2.0)
 
 
 func _stalls() -> void:
@@ -250,6 +339,13 @@ func _stalls() -> void:
 		box(self, Vector3(sx * 22.0, 0.55, sx * 3.0), Vector3(1.4, 1.1, 2.2), wood)  # hand cart
 		for p in [Vector3(sx * 24.0, 0, -10.0), Vector3(sx * 20.5, 0, 10.5)]:
 			box(self, p + Vector3(0, 0.4, 0), Vector3(1.6, 0.8, 1.0), steel)  # polystyrene fish boxes
+		_tank(Vector3(sx * 27.6, 1.2, sx * -9.0), Vector3(0.9, 1.4, 2.4), 3)  # live tanks against the alley walls
+		_tank(Vector3(sx * 27.6, 1.2, sx * 9.5), Vector3(0.9, 1.4, 2.4), 3)
+		for z in [-12.0, 12.0]:  # crates of fish on ice
+			box(self, Vector3(sx * 22.5, 0.3, z), Vector3(1.2, 0.6, 0.8), wood)
+			box(self, Vector3(sx * 22.5, 0.62, z), Vector3(1.1, 0.05, 0.7), ice, false)
+			for k in 3:
+				_fish(Vector3(sx * 22.5 + (k - 1) * 0.3, 0.68, z), 0.5, FISH_COLS[k + 2], PI / 2.0)
 
 
 func _lanterns() -> void:
