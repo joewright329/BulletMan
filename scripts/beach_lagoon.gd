@@ -23,6 +23,9 @@ const PIER := 0.8
 const PIER_X := -18.0
 const DROWN_DPS := 30.0
 
+## Lagoon floor (deep water at any tide). Island and sandbar sit higher, so stay walkable.
+const BOT_AVOID := [AABB(Vector3(-30, -5.0, -34), Vector3(60, 2.5, 31))]
+
 const BOT_ROUTES := {
 	"beach": [Vector3(-26, 0, 14), Vector3(26, 0, 14)],
 	"sandbar": [Vector3(0, 0, 6), Vector3(0, BAR, -2), Vector3(0, ISLE, -12)],

@@ -23,6 +23,9 @@ const MOLTEN_HIGH := -0.15
 const BURN_DPS := 45.0
 const YARD_Z := 33.0
 
+## The two molten channels.
+const BOT_AVOID := [AABB(Vector3(-9.75, -1.5, -15), Vector3(3.5, 1.2, 30)), AABB(Vector3(6.25, -1.5, -15), Vector3(3.5, 1.2, 30))]
+
 const BOT_ROUTES := {
 	"hall west": [Vector3(-20, 0, 8), Vector3(-14, 0, -8)],
 	"hall east": [Vector3(20, 0, -8), Vector3(14, 0, 8)],
