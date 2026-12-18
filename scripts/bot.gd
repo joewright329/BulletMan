@@ -1,6 +1,7 @@
 extends Node
 
 const Weapons := preload("res://scripts/weapons.gd")
+const Nav := preload("res://scripts/bot_nav.gd")
 ## Playtest bot. Plays the local player like a person would, through the same
 ## controls (move, jump, aim, fire, swap, reload, melee, grenade, pick up), and
 ## keeps notes for a report: where it managed to go, where it got stuck, what it hit.
@@ -44,8 +45,13 @@ var melees := 0
 var sprints := 0
 var slides := 0
 var slides_done := 0
+var duals := 0
 var crouches := 0
 var _crouch_t := 0.0
+var _path := PackedVector3Array()
+var _path_i := 0
+var _path_goal := Vector3(INF, INF, INF)
+var _repath_t := 0.0
 var _close_in := false
 var thrown_kinds: Dictionary = {}
 var weapons_used: Dictionary = {}
@@ -65,6 +71,11 @@ func _ready() -> void:
 		ROOMS = rooms if rooms is Array else []
 	if ROUTES.is_empty():
 		ROUTES = {"centre": [Vector3(0, 0, 0)]}
+	if map and not OS.has_environment("BOT_NO_NAV"):
+		# CSG shapes build their geometry a frame or two later: bake after that.
+		p.get_tree().create_timer(0.5).timeout.connect(func() -> void:
+			if is_instance_valid(map):
+				Nav.ensure(map))
 	_rng.randomize()
 	Net.hit_confirmed.connect(func() -> void: hits += 1)
 	Net.powerup_picked.connect(func(id: int, kind: String) -> void:
@@ -144,13 +155,30 @@ func _walk(delta: float) -> Vector3:
 		reached[_goal] = int(reached.get(_goal, 0)) + 1
 		_new_goal()
 		return Vector3.ZERO
-	var next: Vector3 = _route[0]
+	var goal_pt: Vector3 = _route[0]
 	var pos: Vector3 = p.global_position
-	var flat := Vector3(next.x - pos.x, 0, next.z - pos.z)
-	if flat.length() < 1.3 and absf(next.y - pos.y) < 1.6:
+	var gflat := Vector3(goal_pt.x - pos.x, 0, goal_pt.z - pos.z)
+	if gflat.length() < 1.3 and absf(goal_pt.y - pos.y) < 1.6:
 		_route.pop_front()
+		_path = PackedVector3Array()
 		_stuck_here = 0
 		return Vector3.ZERO
+	# Follow a navmesh path to the next route point (re-planned now and then).
+	_repath_t -= delta
+	if _repath_t <= 0.0 or _path_goal.distance_to(goal_pt) > 0.5:
+		_repath_t = 1.5
+		_path_goal = goal_pt
+		_path = Nav.path(pos, goal_pt)
+		_path_i = 1
+	var next := goal_pt
+	while _path_i < _path.size():
+		var pt: Vector3 = _path[_path_i]
+		if Vector2(pt.x - pos.x, pt.z - pos.z).length() < 0.8 and absf(pt.y - pos.y) < 1.6:
+			_path_i += 1
+		else:
+			next = pt
+			break
+	var flat := Vector3(next.x - pos.x, 0, next.z - pos.z)
 
 	# Stuck: barely moved for a while. Jump and sidestep, like a person would.
 	if pos.distance_to(_last_pos) < 1.5 * delta:
@@ -171,7 +199,10 @@ func _walk(delta: float) -> Vector3:
 			# Something is in the way: walk around it via a point off to one side.
 			_stuck_here = 0
 			var side := flat.normalized().cross(Vector3.UP) * (6.0 if _rng.randf() < 0.5 else -6.0)
-			_route.push_front(Vector3(pos.x, next.y if absf(next.y - pos.y) < 1.0 else pos.y, pos.z) + side - flat.normalized() * 2.0)
+			if _path.size() > 1:
+				_repath_t = 0.0  # re-plan rather than guess
+			else:
+				_route.push_front(Vector3(pos.x, next.y if absf(next.y - pos.y) < 1.0 else pos.y, pos.z) + side - flat.normalized() * 2.0)
 	if _unstick_t > 0.0:
 		_unstick_t -= delta
 		return (flat.normalized() * 0.3 + Vector3(_unstick_dir.x, 0, _unstick_dir.y)).normalized()
@@ -190,7 +221,7 @@ func _new_goal() -> void:
 			return
 	# Or a power-up.
 	for pu in p.get_tree().get_nodes_in_group("powerups"):
-		if pu.available and _rng.randf() < 0.25:
+		if pu.available and pu.allowed() and _rng.randf() < 0.25:
 			_goal = "power-up " + str(pu.name)
 			_route = _route_to(pu.global_position)
 			_route.append(pu.global_position)
@@ -304,6 +335,11 @@ func _fight(delta: float) -> void:
 		if on_target and p.charge < float(Weapons.def(wid)["charge"]) + 0.05:
 			_want["fire"] = true
 		return
+	# Dual-wielding: the zoom button fires the left gun.
+	if on_target and p.left_wid != "":
+		duals += 1
+		if bool(Weapons.def(p.left_wid)["auto"]) or not _prev.has("zoom"):
+			_want["zoom"] = true
 	if on_target:
 		if bool(Weapons.def(wid)["auto"]):
 			_want["fire"] = true
@@ -355,7 +391,7 @@ func print_report() -> void:
 	lines.append("  stuck moments: %d, highest point: %.1f m" % [stuck_events, max_height])
 	lines.append("  sprint frames: %d, lowest stamina: %.1f s, slides %d of %d tried, crouches %d" % [sprints, min_stamina, slides_done, slides, crouches])
 	lines.append("  power-ups: %s" % (", ".join(powerups) if powerups else "none"))
-	lines.append("  weapons held: %s" % ", ".join(weapons_used.keys()))
+	lines.append("  weapons held: %s; frames firing two guns: %d" % [", ".join(weapons_used.keys()), duals])
 	lines.append("  throwables: %s" % _fmt(thrown_kinds))
 	lines.append("  medals: %s" % (", ".join(medals) if medals else "none"))
 	var st: Dictionary = Net.stats.table.get(id, {})

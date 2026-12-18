@@ -130,8 +130,13 @@ func _process(delta: float) -> void:
 			nades.push_front("[G] " + label)
 		elif n > 0:
 			nades.append(label)
-	ammo_label.text = "%s  %s%s\n%s   [Q] %s" % [
-		player.current_weapon_name(), count, reload, "  ".join(nades) + ("  [X] next" if nades.size() > 1 else ""), other]
+	var main_line := "%s  %s%s" % [player.current_weapon_name(), count, reload]
+	if player.left_wid != "":
+		var la: Dictionary = player.left_ammo
+		main_line = "%s  %d / %d%s   +   %s  %s%s" % [Weapons.def(player.left_wid)["name"], int(la["mag"]), int(la["reserve"]),
+			"  RELOADING" if player.is_left_reloading() else "", player.current_weapon_name(), count, reload]
+	ammo_label.text = "%s\n%s   [Q] %s" % [
+		main_line, "  ".join(nades) + ("  [X] next" if nades.size() > 1 else ""), other]
 
 	_hit_timer -= delta
 	crosshair.modulate = Color(1, 0.25, 0.2) if _hit_timer > 0.0 else Color(1, 1, 1, 0.85)
@@ -144,7 +149,10 @@ func _process(delta: float) -> void:
 
 	var ids := Net.kills.keys()
 	ids.sort_custom(func(a, b) -> bool: return int(Net.kills[a]) > int(Net.kills[b]))
-	var lines: Array[String] = ["First to %d" % Net.KILLS_TO_WIN]
+	var head := "First to %d" % Net.kills_to_win() if Net.kills_to_win() > 0 else "Most kills"
+	if Net.time_left > 0.0:
+		head += "   %d:%02d" % [int(Net.time_left) / 60, int(Net.time_left) % 60]
+	var lines: Array[String] = [head]
 	for id in ids:
 		lines.append("%s  %d" % [Net.name_of(id), int(Net.kills[id])])
 	score_label.text = "\n".join(lines)
@@ -156,7 +164,11 @@ func _process(delta: float) -> void:
 		center_label.text = ""
 
 	var p: Node3D = player.nearby_pickup() if player.alive else null
-	prompt_label.text = "[E] pick up %s" % Weapons.def(p.weapon_id)["name"] if p else ""
+	prompt_label.text = ""
+	if p:
+		prompt_label.text = "[E] pick up %s" % Weapons.def(p.weapon_id)["name"]
+		if player.can_dual(p.weapon_id):
+			prompt_label.text += "   ·   hold [E] to dual-wield"
 
 	pause_panel.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Net.bot
 
