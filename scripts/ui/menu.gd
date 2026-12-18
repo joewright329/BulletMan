@@ -17,8 +17,8 @@ const LobbyScreen := preload("res://scripts/ui/lobby_screen.gd")
 const Version := preload("res://scripts/version.gd")
 const CHARS_PATH := "res://scripts/art/characters.gd"
 const FALLBACK_IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken", "hitari"]
-const FALLBACK_NAMES := ["The Chef", "The Sheriff", "The Fish Person", "The Ape",
-	"The Businessman", "The Skeleton", "Fat Alien", "Dr Chicken", "Hitari-san"]
+const FALLBACK_NAMES := ["Chef", "Sheriff", "Fish Person", "Ape",
+	"Businessman", "Skeleton", "Fat Alien", "Dr Chicken", "Hitari-san"]
 
 var name_edit: LineEdit
 var addr_edit: LineEdit
