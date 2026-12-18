@@ -113,7 +113,7 @@ func _convert(src: Material) -> Material:
 		line.grow_amount = 0.04
 		t.next_pass = line
 		m = t
-	elif style == "c":
+	elif style == "c" or style == "d":
 		var d := StandardMaterial3D.new()
 		d.albedo_color = Color.WHITE if tex else avg
 		if tex:
@@ -171,6 +171,26 @@ func _environment(map: Node) -> void:
 		if sun:
 			sun.light_energy = 1.25
 			sun.light_color = Color(1.0, 0.97, 0.9)
+	elif style == "d":
+		# B's bright sky and light, C's textures, with colour lifted
+		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		env.tonemap_exposure = 0.82
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.85, 0.8, 0.75)
+		env.ambient_light_energy = 0.55
+		env.fog_enabled = false
+		env.glow_enabled = true
+		env.glow_intensity = 0.3
+		env.adjustment_enabled = true
+		env.adjustment_saturation = 1.3
+		env.adjustment_contrast = 1.12
+		if env.sky and env.sky.sky_material is ProceduralSkyMaterial:
+			env.sky.sky_material.sky_top_color = Color("3a8ae8")
+			env.sky.sky_material.sky_horizon_color = Color("bfe4ff")
+		if sun:
+			sun.rotation_degrees = Vector3(-50, -45, 0)
+			sun.light_energy = 1.3
+			sun.light_color = Color(1.0, 0.96, 0.88)
 	elif style == "c":
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
 		env.tonemap_exposure = 0.72
