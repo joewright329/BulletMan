@@ -169,6 +169,94 @@ static func _legs(r: Dictionary, len: float, thick: float, trouser: Material, sh
 
 
 static func build(id: String, accent: Color) -> Node3D:
+	if ResourceLoader.exists(MESHY_DIR + id + ".glb"):
+		return build_meshy(id, accent)
+	return build_blocky(id, accent)
+
+
+# ---------------------------------------------------------------- Meshy models
+# Sculpted, textured and rigged in Meshy (assets/characters/<id>.glb), with
+# walk/run clips from <id>_walk.glb and <id>_run.glb (skeleton only).
+# Root faces -Z like the blocky models; feet at the origin. The model's
+# AnimationPlayer gets "walk" and "run"; the skeleton is meta "skeleton".
+# The player's colour is a band on the left upper arm.
+
+const MESHY_DIR := "res://assets/characters/"
+static var _anims := {}
+
+
+static func _clip(id: String, kind: String) -> Animation:
+	var key := id + kind
+	if _anims.has(key):
+		return _anims[key]
+	var a: Animation = null
+	var path := MESHY_DIR + "%s_%s.glb" % [id, kind]
+	if ResourceLoader.exists(path):
+		var inst: Node = (load(path) as PackedScene).instantiate()
+		var ap: AnimationPlayer = inst.find_child("AnimationPlayer", true, false)
+		if ap and ap.get_animation_list().size() > 0:
+			a = ap.get_animation(ap.get_animation_list()[0]).duplicate()
+			a.loop_mode = Animation.LOOP_LINEAR
+			# Keep the clip in place: drop sideways/forward drift of the hips.
+			for t in a.get_track_count():
+				if a.track_get_type(t) == Animation.TYPE_POSITION_3D and str(a.track_get_path(t)).ends_with(":Hips"):
+					var first: Vector3 = a.track_get_key_value(t, 0)
+					for k in a.track_get_key_count(t):
+						var v: Vector3 = a.track_get_key_value(t, k)
+						a.track_set_key_value(t, k, Vector3(first.x, v.y, first.z))
+		inst.free()
+	_anims[key] = a
+	return a
+
+
+static func build_meshy(id: String, accent: Color) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Character_" + id
+	var m: Node3D = (load(MESHY_DIR + id + ".glb") as PackedScene).instantiate()
+	m.rotation.y = PI   # Meshy models face +Z
+	root.add_child(m)
+	var sk: Skeleton3D = m.find_child("Skeleton3D", true, false)
+	root.set_meta("skeleton", sk)
+	root.set_meta("meshy", true)
+	# A plain "Head" marker at head height, for menus that frame the face.
+	if sk and sk.find_bone("Head") >= 0:
+		var mark := Node3D.new()
+		mark.name = "Head"
+		var hb := sk.find_bone("Head")
+		var y := (sk.transform * sk.get_bone_global_rest(hb)).origin.y
+		var arm: Node3D = sk.get_parent() as Node3D
+		if arm:
+			y = (arm.transform * sk.transform * sk.get_bone_global_rest(hb)).origin.y
+		mark.position = Vector3(0, y + 0.02, 0)
+		root.add_child(mark)
+	var ap: AnimationPlayer = m.find_child("AnimationPlayer", true, false)
+	if ap:
+		var lib := AnimationLibrary.new()
+		for kind in ["walk", "run"]:
+			var a := _clip(id, kind)
+			if a:
+				lib.add_animation(kind, a)
+		ap.add_animation_library("m", lib)
+		root.set_meta("anim", ap)
+	if sk and sk.find_bone("LeftArm") >= 0:
+		var band := BoneAttachment3D.new()
+		band.bone_name = "LeftArm"
+		sk.add_child(band)
+		var mi := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.065
+		cyl.bottom_radius = 0.065
+		cyl.height = 0.07
+		cyl.radial_segments = 12
+		mi.mesh = cyl
+		mi.position = Vector3(0, 0.12, 0)
+		mi.material_override = _mat("accent", accent)
+		mi.name = "TeamBand"
+		band.add_child(mi)
+	return root
+
+
+static func build_blocky(id: String, accent: Color) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Character_" + id
 	var acc := _mat("accent", accent)

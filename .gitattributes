@@ -7,6 +7,7 @@
 # Audio is stored directly in git (small, and LFS is not reachable from every machine)
 assets/audio/**/*.ogg !filter !diff !merge binary
 assets/audio/**/*.wav !filter !diff !merge binary
+assets/characters/*.glb !filter !diff !merge binary
 # Map art (small, Meshy-made) is stored directly in git too
 assets/models/**/*.glb !filter !diff !merge binary
 assets/textures/**/*.png !filter !diff !merge binary
