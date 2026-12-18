@@ -289,6 +289,7 @@ func server_report_kill(killer: int, victim: int, cause: Dictionary = {}, assist
 
 ## Host: the match is over (kill limit reached or time ran out).
 func _server_end_match(winner: String) -> void:
+	print("Match over, winner: %s" % winner)
 	match_running = false
 	time_left = 0.0
 	_sync_clock.rpc(0.0)

@@ -170,6 +170,8 @@ func _walk(delta: float) -> Vector3:
 		_repath_t = 1.5
 		_path_goal = goal_pt
 		_path = Nav.path(pos, goal_pt)
+		if OS.has_environment("BOT_DEBUG"):
+			print("path [%s] %s -> %s: %d pts, ends %s" % [_goal, pos.snapped(Vector3.ONE * 0.1), goal_pt, _path.size(), _path])
 		_path_i = 1
 	var next := goal_pt
 	while _path_i < _path.size():
