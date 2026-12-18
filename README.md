@@ -66,10 +66,26 @@ No router setup is needed. The game uses UDP port 24680.
 | Grenade / set off remote mines | G |
 | Next grenade kind | X |
 | Crouch / slide (while sprinting) | C or Ctrl |
-| Pick up weapon | E |
+| Pick up weapon (tap: swap, hold on a pistol, SMG, Hornet or revolver: dual-wield) | E |
+| Fire the left gun while dual-wielding | Right mouse |
+| Ping (mark a spot for your team) | Z or middle mouse |
+| Climb a ledge (mantle) | Hold jump and forward against it |
 | Scoreboard | Hold Tab |
 | Pause | Esc |
 | Music on / off | F8 |
+
+## Custom games
+
+The host's settings live in `Net.settings` (set them with `Net.apply_settings({...})`; they sync to everyone). For testing, add these after `--` with `--host`:
+
+| Flag | What it does |
+| --- | --- |
+| `--kills=10` / `--time=5` | Kill limit (0 = none) / time limit in minutes (most kills wins) |
+| `--respawn=2` | Seconds before you respawn |
+| `--mods=one_hit,melee_only,paintball,big_head` | Silly modifiers |
+| `--map-pack=snipers` | What the weapon spots hold (`scripts/packs.gd`: classic, snipers, close, explosives, wild_west, power, melee) |
+| `--start-pack=marksman` / `--player-packs` / `--pack=brawler` | What everyone spawns with / let each player pick / your own pick |
+| `--no-powerups` / `--no-grenades` | Turn power-ups or grenade pickups off |
 
 ## Code map
 
@@ -79,6 +95,8 @@ No router setup is needed. The game uses UDP port 24680.
 | `scripts/net.gd` | Autoload `Net`: connections, names, scores, input bindings |
 | `scripts/player.gd` | Player movement, weapons, damage, shields, death and respawn |
 | `scripts/weapons.gd` | Weapon stats (edit to tune) |
+| `scripts/packs.gd` | Weapon packs and match modifiers for custom games |
+| `scripts/bot_nav.gd` | Bot pathfinding (a navmesh baked when a bot plays) |
 | `scripts/match_stats.gd` | Match stats and medals (under `Net.stats`) |
 | `scripts/powerup.gd` / `scripts/projectile.gd` / `scripts/explosion.gd` | Power-ups and grenade pickups, rockets and crossbow bolts, shared blast damage |
 | `scripts/hud_*.gd` | Hit markers and damage arrows, medals, power timers, scoreboard |

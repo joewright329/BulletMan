@@ -19,13 +19,13 @@ static func ensure(map: Node3D) -> void:
 	_region = null
 	var t0 := Time.get_ticks_msec()
 	var nm := NavigationMesh.new()
-	nm.agent_radius = 0.45
-	nm.agent_height = 1.7
-	nm.agent_max_climb = 0.45
+	nm.agent_radius = 0.3
+	nm.agent_height = 1.6
+	nm.agent_max_climb = 0.5
 	nm.agent_max_slope = 48.0
-	nm.cell_size = 0.25
-	nm.cell_height = 0.25
-	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_BOTH
+	nm.cell_size = 0.3
+	nm.cell_height = 0.1
+	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_collision_mask = 1
 	var src := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(nm, src, map)

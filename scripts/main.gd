@@ -16,6 +16,8 @@ const PlayerScript := preload("res://scripts/player.gd")
 const Maps := preload("res://scripts/maps.gd")
 const MenuScript := preload("res://scripts/ui/menu.gd")
 const LobbyScript := preload("res://scripts/lobby.gd")
+const CtfScript := preload("res://scripts/ctf.gd")
+const LaunchersScript := preload("res://scripts/launchers.gd")
 const PREFS := "user://prefs.cfg"
 const JOIN_TIMEOUT := 12.0
 
@@ -79,10 +81,17 @@ func _handle_cmdline() -> void:
 		# Custom game (host): --kills=10 --time=5 --respawn=2 --mods=one_hit,big_head
 		# --map-pack=snipers --start-pack=marksman --player-packs --no-powerups --no-grenades
 		# Your own start pack when players pick: --pack=brawler
+		elif a == "--bot-fill":  # bots fill the empty slots (run here, on the host)
+			Net.settings["bot_fill"] = true
+		elif a.begins_with("--mode="):  # deathmatch, team_deathmatch, ctf
+			Net.settings["mode"] = a.substr(7)
+		elif a.begins_with("--captures="):
+			Net.settings["captures_to_win"] = int(a.substr(11))
 		elif a.begins_with("--kills="):
 			Net.settings["kills_to_win"] = int(a.substr(8))
 		elif a.begins_with("--time="):
-			Net.settings["time_limit"] = int(a.substr(7))
+			var tl := a.substr(7)
+			Net.settings["time_limit"] = float(tl) if "." in tl else int(tl)  # 0.5 = 30 s, for tests
 		elif a.begins_with("--respawn="):
 			Net.settings["respawn_time"] = float(a.substr(10))
 		elif a.begins_with("--mods="):
@@ -204,7 +213,8 @@ func start_match() -> void:
 	Net.begin_match()
 	_add_map()
 	menu.set_loading_progress(1.0)
-	spawner.spawn({"id": 1, "pos": pick_spawn_point()})
+	spawner.spawn({"id": 1, "pos": pick_spawn_point(1)})
+	spawn_ai_players(Net.server_fill_bots())
 	print("Match %d started on %s" % [_match_no, map_id])
 
 
@@ -212,6 +222,8 @@ func start_match() -> void:
 func back_to_lobby() -> void:
 	if not multiplayer.is_server() or world == null:
 		return
+	for id in Net.ai_ids():
+		remove_ai_player(Net.server_remove_bot(id))
 	Net.end_match_to_lobby()
 	lobby.host_set_phase("lobby")
 	_to_lobby.rpc()
@@ -293,7 +305,7 @@ func _map_ready() -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if players.has_node(str(id)):
 		return
-	spawner.spawn({"id": id, "pos": pick_spawn_point()})
+	spawner.spawn({"id": id, "pos": pick_spawn_point(id)})
 	for p in get_tree().get_nodes_in_group("pickups"):
 		p.server_send_state_to(id)
 	for p in get_tree().get_nodes_in_group("powerups"):
@@ -334,7 +346,34 @@ func _add_map() -> void:
 	map.name = "Map"
 	world.add_child(map)
 	world.move_child(map, 0)
-	Net.match_started.emit("deathmatch")
+	var pads = map.get("JUMP_PADS")
+	var teles = map.get("TELEPORTERS")
+	if pads is Array or teles is Array:
+		var l := LaunchersScript.new()
+		l.name = "Launchers"
+		map.add_child(l)
+		l.setup(pads if pads is Array else [], teles if teles is Array else [])
+	if Net.mode() == "ctf":
+		var ctf := CtfScript.new()
+		ctf.name = "CTF"
+		map.add_child(ctf)
+	Net.match_started.emit(Net.mode())
+
+
+## Host: bring in bots that fill empty slots (they run here, on the host).
+func spawn_ai_players(ids: Array) -> void:
+	if spawner == null or players == null:
+		return
+	for id in ids:
+		if players.get_node_or_null(str(id)) == null:
+			spawner.spawn({"id": id, "pos": pick_spawn_point(id)})
+
+
+func remove_ai_player(id: int) -> void:
+	if players and id < 0:
+		var p := players.get_node_or_null(str(id))
+		if p:
+			p.queue_free()
 
 
 func _spawn_player(data: Variant) -> Node:
@@ -347,10 +386,46 @@ func _spawn_player(data: Variant) -> Node:
 
 
 ## Spawn point farthest from living players, picked at random among the best few.
-func pick_spawn_point() -> Vector3:
-	var points := get_tree().get_nodes_in_group("spawn_points")
+## The two team "home" spots: the pair of spawn points farthest apart
+## (Red at the first, Blue at the second). Capture the Flag puts the bases here.
+func team_sides(points: Array = []) -> Array:
+	var map: Node = world.get_node_or_null("Map") if world else null
+	var fixed = map.get("FLAG_BASES") if map else null
+	if fixed is Array and fixed.size() == 2:
+		return fixed
+	if points.is_empty():
+		points = get_tree().get_nodes_in_group("spawn_points")
+	if points.size() < 2:
+		return [Vector3(-10, 0, 0), Vector3(10, 0, 0)]
+	var best := [Vector3.ZERO, Vector3.ZERO]
+	var best_d := -1.0
+	for a in points:
+		for b in points:
+			var d: float = Vector2(a.global_position.x - b.global_position.x, a.global_position.z - b.global_position.z).length()
+			if d > best_d + 0.01:
+				best_d = d
+				best = [a.global_position, b.global_position]
+	# Same answer on every peer: order the pair by x, then z.
+	if best[0].x > best[1].x + 0.01 or (absf(best[0].x - best[1].x) <= 0.01 and best[0].z > best[1].z):
+		best = [best[1], best[0]]
+	return best
+
+
+func pick_spawn_point(id: int = 0) -> Vector3:
+	var points: Array = get_tree().get_nodes_in_group("spawn_points")
 	if points.is_empty():
 		return Vector3(0, 2, 0)
+	# Team modes: spawn on your own team's half of the map.
+	var team := Net.team_of(id)
+	if team >= 0 and points.size() >= 4:
+		var sides := team_sides(points)
+		var mine: Array = []
+		for pt in points:
+			var p3: Vector3 = pt.global_position
+			if (p3.distance_to(sides[team]) < p3.distance_to(sides[1 - team])):
+				mine.append(pt)
+		if not mine.is_empty():
+			points = mine
 	var scored: Array = []
 	for pt in points:
 		var nearest := 1e9
