@@ -33,7 +33,7 @@ const RESTART_DELAY := 15.0  # long enough to read the post-match stats
 const SELF_DEATHS := {"fall": "fell to their death", "drown": "drowned", "molten": "fell in the molten steel",
 	"cart": "got run over by a mine cart", "cold": "froze", "rocket": "blew themselves up",
 	"grenade": "blew themselves up", "sticky": "blew themselves up", "prox": "stepped on their own mine",
-	"remote": "blew themselves up", "bouncer": "blew themselves up", "crossbow": "pinned themselves"}
+	"remote": "blew themselves up", "bouncer": "blew themselves up", "crossbow": "pinned themselves", "laser": "walked into a laser"}
 const StatsScript := preload("res://scripts/match_stats.gd")
 
 var player_names: Dictionary = {}  # peer id -> String
