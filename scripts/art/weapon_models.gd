@@ -175,6 +175,8 @@ static func build(id: String) -> Node3D:
 
 ## Fraction of the code-built gun's length a model gets (models are chunkier).
 const MODEL_LENGTH := 0.85
+## Extra turn (degrees about Y) for models that came out of Meshy facing the other way.
+const MODEL_TURN := {"pan": 180.0}
 
 
 static func _local_bounds(g: Node3D) -> AABB:
@@ -201,7 +203,7 @@ static func _meshes_in(n: Node, xf: Transform3D, out: Array) -> void:
 ## If a finished model (Meshy GLB: barrel along X, muzzle at -X) exists for this gun,
 ## it replaces the code-built meshes, fitted to their size and spot. The meshes stay
 ## direct children of g (player_look fades those) and the Muzzle marker moves to its tip.
-static func _swap_in_model(g: Node3D, path: String) -> void:
+static func _swap_in_model(g: Node3D, path: String, size_frac := MODEL_LENGTH) -> void:
 	if not ResourceLoader.exists(path):
 		return
 	var scene: Node = (load(path) as PackedScene).instantiate()
@@ -211,12 +213,13 @@ static func _swap_in_model(g: Node3D, path: String) -> void:
 	if found.is_empty() or ref.size == Vector3.ZERO:
 		scene.free()
 		return
-	var turn := Transform3D(Basis(Vector3.UP, deg_to_rad(-90.0)), Vector3.ZERO)
+	var id := path.get_file().get_basename()
+	var turn := Transform3D(Basis(Vector3.UP, deg_to_rad(-90.0 + float(MODEL_TURN.get(id, 0.0)))), Vector3.ZERO)
 	var mb := AABB()
 	for i in found.size():
 		var b: AABB = (turn * found[i][1]) * (found[i][0] as MeshInstance3D).get_aabb()
 		mb = b if i == 0 else mb.merge(b)
-	var k := ref.size.z / mb.size.z * MODEL_LENGTH
+	var k := ref.get_longest_axis_size() / mb.get_longest_axis_size() * size_frac
 	var fit := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * k), ref.get_center() - mb.get_center() * k) * turn
 	for c in g.get_children():
 		if c is MeshInstance3D:
@@ -710,6 +713,7 @@ static func build_grenade(kind: String) -> Node3D:
 		"prox": _prox(g)
 		"remote": _remote(g)
 		_: _frag(g)
+	_swap_in_model(g, "res://assets/weapons/%s.glb" % kind, 1.0)
 	return g
 
 
