@@ -67,7 +67,7 @@ func _ready() -> void:
 	score_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	score_label.position = Vector2(-320, 20)
-	score_label.size = Vector2(300, 300)
+	score_label.size = Vector2(300, 360)
 	root.add_child(score_label)
 
 	center_label = _label("", 34)

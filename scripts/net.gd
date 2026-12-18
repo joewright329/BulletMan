@@ -27,7 +27,7 @@ signal match_started(mode: String)
 signal settings_changed
 
 const PORT := 24680
-const MAX_PLAYERS := 4
+const MAX_PLAYERS := 6  # the free Tailscale plan allows 6 people
 const KILLS_TO_WIN := 15  # default only: use kills_to_win()
 const RESTART_DELAY := 15.0  # long enough to read the post-match stats
 ## Kill feed wording when nobody else gets the kill, by cause "w" (map hazards use these).
@@ -46,6 +46,8 @@ const MODES := {
 	"ctf": {"label": "Capture the Flag"},
 }
 const TEAM_NAMES := ["Red", "Blue"]
+const BOT_NAMES := ["Bot Biscuit", "Bot Noodle", "Bot Pickles", "Bot Waffles", "Bot Gravy", "Bot Muffin"]
+const CHAR_IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken"]
 const TEAM_COLORS := [Color(0.95, 0.25, 0.2), Color(0.25, 0.5, 1.0)]
 const DEFAULT_SETTINGS := {
 	"mode": "deathmatch",
@@ -162,6 +164,63 @@ func has_mod(m: String) -> bool:
 
 
 ## Host, before hosting: apply settings. Also feeds the map pack to the weapon spots.
+## Bots that fill empty slots run on the host. Their ids are negative.
+func is_ai(id: int) -> bool:
+	return id < 0
+
+
+func ai_ids() -> Array:
+	return player_names.keys().filter(func(i) -> bool: return int(i) < 0)
+
+
+## Host: add bots until there are MAX_PLAYERS (when settings.bot_fill is on).
+## Returns the new bot ids; main.gd spawns them.
+func server_fill_bots() -> Array:
+	var added: Array = []
+	if not multiplayer.is_server() or not bool(settings.get("bot_fill", false)):
+		return added
+	var used_names := player_names.values()
+	var next_id := -1
+	while player_names.size() < MAX_PLAYERS:
+		while player_names.has(next_id):
+			next_id -= 1
+		var bot_name: String = BOT_NAMES[0]
+		for n in BOT_NAMES:
+			if not n in used_names:
+				bot_name = n
+				break
+		used_names.append(bot_name)
+		var taken := characters.values()
+		var free_chars := CHAR_IDS.filter(func(c) -> bool: return not c in taken)
+		characters[next_id] = (free_chars if not free_chars.is_empty() else CHAR_IDS).pick_random()
+		_register(next_id, bot_name)
+		added.append(next_id)
+	if not added.is_empty():
+		var lobby = get_tree().current_scene.get("lobby")
+		if lobby and lobby.has_method("_broadcast"):
+			lobby._broadcast()
+	return added
+
+
+## Host: take a bot out (a person joined, or the match is over). Returns the id or 0.
+func server_remove_bot(id: int = 0) -> int:
+	if id == 0:
+		var ids := ai_ids()
+		if ids.is_empty():
+			return 0
+		id = ids[0]
+	player_names.erase(id)
+	kills.erase(id)
+	deaths.erase(id)
+	slots.erase(id)
+	characters.erase(id)
+	teams.erase(id)
+	stats.forget(id)
+	_sync_roster.rpc(player_names, kills, deaths, slots)
+	_server_assign_teams()
+	return id
+
+
 func mode() -> String:
 	var m := str(settings.get("mode", "deathmatch"))
 	return m if MODES.has(m) else "deathmatch"
@@ -351,6 +410,7 @@ func _on_peer_disconnected(id: int) -> void:
 	player_packs.erase(id)
 	teams.erase(id)
 	_server_assign_teams.call_deferred()
+	_server_refill_bots.call_deferred()
 	# Deferred: sending while ENet is still tearing down the leaving peer prints errors.
 	_broadcast_roster.call_deferred()
 
@@ -367,7 +427,23 @@ func _submit_name(n: String) -> void:
 	var clean := n.strip_edges().substr(0, 16)
 	if clean.is_empty():
 		clean = "Player"
-	_register(multiplayer.get_remote_sender_id(), clean)
+	var id := multiplayer.get_remote_sender_id()
+	if not player_names.has(id) and player_names.size() >= MAX_PLAYERS:
+		_server_drop_bot_node(server_remove_bot())  # a person takes a bot's place
+	_register(id, clean)
+
+
+func _server_drop_bot_node(id: int) -> void:
+	var main := get_tree().current_scene
+	if id != 0 and main.has_method("remove_ai_player"):
+		main.remove_ai_player(id)
+
+
+## Host: someone left mid-match, so a bot takes their place (if bots fill slots).
+func _server_refill_bots() -> void:
+	var main := get_tree().current_scene
+	if match_running and main.has_method("spawn_ai_players") and main.get("players") != null:
+		main.spawn_ai_players(server_fill_bots())
 
 
 func _register(id: int, n: String) -> void:
@@ -517,7 +593,7 @@ func server_announce(text: String) -> void:
 
 ## Host only: a line in one player's kill feed.
 func server_announce_to(id: int, text: String) -> void:
-	if multiplayer.is_server():
+	if multiplayer.is_server() and id > 0:
 		_announce.rpc_id(id, text)
 
 

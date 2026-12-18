@@ -61,6 +61,7 @@ const WORLD_AND_PLAYERS := 1 | 2  # physics layers rays can hit
 const COLORS := [
 	Color(0.95, 0.45, 0.15), Color(0.2, 0.75, 0.95),
 	Color(0.55, 0.9, 0.25), Color(0.9, 0.3, 0.75),
+	Color(0.95, 0.85, 0.2), Color(0.6, 0.45, 0.95),
 ]
 
 var peer_id := 1
@@ -143,6 +144,8 @@ var sprinting := false
 var _stamina_wait := 0.0
 var _sprint_locked := false       # after running dry or firing: let go of Shift to sprint again
 var bot: Node = null          # playtest bot driving this player, if any
+var _dbg_last := Vector3.ZERO
+var ai := false               # a bot filling an empty slot, run by the host
 var shots_fired := 0
 var pickups_taken := 0
 
@@ -150,6 +153,7 @@ var pickups_taken := 0
 ## Builds the node tree. Runs identically on every peer so node paths match.
 func setup(id: int) -> void:
 	peer_id = id
+	ai = id < 0
 	name = str(id)
 	collision_layer = 2
 	collision_mask = WORLD_AND_PLAYERS
@@ -246,7 +250,17 @@ func setup(id: int) -> void:
 	sync.replication_config = cfg
 	add_child(sync)
 
-	set_multiplayer_authority(id)
+	set_multiplayer_authority(1 if ai else id)
+
+
+## True only on the computer of the person playing this character.
+func is_local_human() -> bool:
+	return is_multiplayer_authority() and not ai
+
+
+## Where messages meant for this player's own computer go (the host for bots).
+func owner_peer() -> int:
+	return get_multiplayer_authority()
 
 
 func _ready() -> void:
@@ -261,7 +275,11 @@ func _ready() -> void:
 	Look.attach(self)  # character + gun models (scripts/art)
 	Net.roster_changed.connect(_refresh_name)
 	_refresh_name()
-	if is_multiplayer_authority():
+	if ai and is_multiplayer_authority():
+		bot = BotScript.new()
+		bot.name = "Bot"
+		add_child(bot)
+	elif is_multiplayer_authority():
 		camera.current = true
 		body_mesh.visible = false
 		visor.visible = false
@@ -278,17 +296,15 @@ func _ready() -> void:
 
 func _refresh_name() -> void:
 	name_tag.text = Net.name_of(peer_id)
-	name_tag.modulate = Net.team_color(peer_id) if Net.team_of(peer_id) >= 0 \
-		else COLORS[Net.slot_of(peer_id) % COLORS.size()]
 	var color: Color = COLORS[Net.slot_of(peer_id) % COLORS.size()]
 	body_mesh.material_override = _flat(color)
-	name_tag.modulate = color
+	name_tag.modulate = Net.team_color(peer_id) if Net.team_of(peer_id) >= 0 else color
 
 
 # ---------------------------------------------------------------- owner input
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_multiplayer_authority():
+	if not is_local_human():
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens := MOUSE_SENS * (camera.fov / BASE_FOV)
@@ -366,7 +382,11 @@ func _physics_process(delta: float) -> void:
 	_was_on_floor = is_on_floor()
 
 	if global_position.y < -30.0:
+		if OS.has_environment("BOT_DEBUG"):
+			print("FELL %s from %s" % [Net.name_of(peer_id), _dbg_last])
 		server_fell.rpc_id(1)
+	elif is_on_floor():
+		_dbg_last = global_position
 
 	if can_act:
 		_handle_weapons()
@@ -815,7 +835,7 @@ func _show_gun(wid: String) -> void:
 # ---------------------------------------------------------------- host: actions
 
 func _sender_is_owner() -> bool:
-	return multiplayer.is_server() and multiplayer.get_remote_sender_id() == peer_id
+	return multiplayer.is_server() and multiplayer.get_remote_sender_id() == owner_peer()
 
 
 func _origin_ok(origin: Vector3) -> bool:
@@ -862,7 +882,7 @@ func server_fire(wid: String, origin: Vector3, dir: Vector3) -> void:
 				if wtype == "flame":
 					target.server_ignite(peer_id, float(d["burn_time"]), float(d["burn_dps"]))
 				if target.server_take_damage(dmg, peer_id, cause) and wtype == "harpoon":
-					target._pulled.rpc_id(target.peer_id, origin)
+					target._pulled.rpc_id(target.owner_peer(), origin)
 					target.server_mark_pulled(peer_id)
 				landed = true
 		if wtype == "flame":
@@ -1012,7 +1032,7 @@ func server_pickup(pickup_name: String, dual: bool = false) -> void:
 	if p == null or not p.available or p.global_position.distance_to(global_position) > 3.0:
 		return
 	p.server_take()
-	_give_weapon.rpc_id(peer_id, p.weapon_id, dual)
+	_give_weapon.rpc_id(owner_peer(), p.weapon_id, dual)
 	_fx_event.rpc("pick", p.weapon_id)
 
 
@@ -1061,10 +1081,11 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 		_damagers[attacker] = now
 		Net.stats.add(attacker, "damage", int(round(amount)))
 	var from: Vector3 = cause.get("from", atk.global_position if atk else global_position)
-	_hurt.rpc_id(peer_id, from)
+	_hurt.rpc_id(owner_peer(), from)
 	var killed := health <= 0.0
 	if attacker != peer_id:
-		_hitmarker.rpc_id(attacker, killed)
+		if not Net.is_ai(attacker):
+			_hitmarker.rpc_id(attacker, killed)
 	if killed:
 		health = 0.0
 		alive = false
@@ -1121,7 +1142,7 @@ func _sync_burn(seconds: float) -> void:
 ## Host: grenades from a pickup.
 func server_give_grenades(kind: String, n: int) -> void:
 	if multiplayer.is_server() and alive:
-		_add_grenades.rpc_id(peer_id, kind, n)
+		_add_grenades.rpc_id(owner_peer(), kind, n)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -1232,7 +1253,7 @@ func _sync_powerups(camo: float, speed: float, dmg: float) -> void:
 ## Host to the victim: something hurt you from this spot (for the damage arrows).
 @rpc("any_peer", "call_local", "reliable")
 func _hurt(from: Vector3) -> void:
-	if multiplayer.get_remote_sender_id() == 1:
+	if multiplayer.get_remote_sender_id() == 1 and not ai:
 		Net.damage_taken.emit(from)
 
 
@@ -1487,7 +1508,7 @@ func _spawn_grenade(kind: String, thing_name: String, pos: Vector3, vel: Vector3
 ## Everyone: the gun jabs forward so a melee is visible.
 @rpc("any_peer", "call_local", "reliable")
 func _fx_melee() -> void:
-	if multiplayer.get_remote_sender_id() != peer_id:
+	if multiplayer.get_remote_sender_id() != owner_peer():
 		return
 	Net.melee_swung.emit(peer_id)
 	if _gun_rest == Vector3.ZERO:

@@ -80,6 +80,8 @@ func _handle_cmdline() -> void:
 		# Custom game (host): --kills=10 --time=5 --respawn=2 --mods=one_hit,big_head
 		# --map-pack=snipers --start-pack=marksman --player-packs --no-powerups --no-grenades
 		# Your own start pack when players pick: --pack=brawler
+		elif a == "--bot-fill":  # bots fill the empty slots (run here, on the host)
+			Net.settings["bot_fill"] = true
 		elif a.begins_with("--mode="):  # deathmatch, team_deathmatch, ctf
 			Net.settings["mode"] = a.substr(7)
 		elif a.begins_with("--captures="):
@@ -210,6 +212,7 @@ func start_match() -> void:
 	_add_map()
 	menu.set_loading_progress(1.0)
 	spawner.spawn({"id": 1, "pos": pick_spawn_point(1)})
+	spawn_ai_players(Net.server_fill_bots())
 	print("Match %d started on %s" % [_match_no, map_id])
 
 
@@ -217,6 +220,8 @@ func start_match() -> void:
 func back_to_lobby() -> void:
 	if not multiplayer.is_server() or world == null:
 		return
+	for id in Net.ai_ids():
+		remove_ai_player(Net.server_remove_bot(id))
 	Net.end_match_to_lobby()
 	lobby.host_set_phase("lobby")
 	_to_lobby.rpc()
@@ -344,6 +349,22 @@ func _add_map() -> void:
 		ctf.name = "CTF"
 		map.add_child(ctf)
 	Net.match_started.emit(Net.mode())
+
+
+## Host: bring in bots that fill empty slots (they run here, on the host).
+func spawn_ai_players(ids: Array) -> void:
+	if spawner == null or players == null:
+		return
+	for id in ids:
+		if players.get_node_or_null(str(id)) == null:
+			spawner.spawn({"id": id, "pos": pick_spawn_point(id)})
+
+
+func remove_ai_player(id: int) -> void:
+	if players and id < 0:
+		var p := players.get_node_or_null(str(id))
+		if p:
+			p.queue_free()
 
 
 func _spawn_player(data: Variant) -> Node:
