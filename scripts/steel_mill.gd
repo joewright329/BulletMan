@@ -1,0 +1,352 @@
+extends "res://scripts/art/map_kit.gd"
+## Steel mill: "Foundry". A long, dark casting hall with a furnace at one end,
+## catwalks around the walls, a control pulpit hanging in the middle, and a
+## rail yard outside the big south doors.
+## Identity: three floor lanes split by two casting channels, with high
+## catwalks above. Medium range indoors, long range across the yard.
+## Twist (movement never changes): every ~75 s the ladles pour. Alarms
+## sound, then molten steel fills both channels for about 20 s. Anyone in a
+## channel burns, so the hall splits into three and the only way across is
+## up on the catwalks or out through the yard.
+
+const Loadout := preload("res://scripts/loadout.gd")
+
+const HX := 25.0     # hall half length (x)
+const HZ := 15.0     # hall half width (z)
+const HH := 12.0     # hall height
+const CW := 5.0      # catwalk height
+const CH_X := 8.0    # channels at x = ±CH_X
+const CH_W := 3.5
+const CH_FLOOR := -0.8
+const MOLTEN_LOW := -0.75
+const MOLTEN_HIGH := -0.15
+const BURN_DPS := 45.0
+const YARD_Z := 33.0
+
+const BOT_ROUTES := {
+	"hall west": [Vector3(-20, 0, 8), Vector3(-14, 0, -8)],
+	"hall east": [Vector3(20, 0, -8), Vector3(14, 0, 8)],
+	"hall middle": [Vector3(0, 0, -6), Vector3(0, 0, 6)],
+	"west stairs": [Vector3(-10.5, 0, 11.2), Vector3(-19.5, CW, 11.2), Vector3(-19.5, CW, 13.7)],
+	"east stairs": [Vector3(10.5, 0, 11.2), Vector3(19.5, CW, 11.2), Vector3(19.5, CW, 13.7)],
+	"pulpit": [Vector3(-5, 0, 11.2), Vector3(4, CW, 11.2), Vector3(4, CW, 13.7), Vector3(HX - 1.55, CW, 13.7), Vector3(HX - 1.55, CW, -13.7), Vector3(0, CW, -13.7), Vector3(0, CW, 6)],
+	"yard": [Vector3(-15, 0, 20), Vector3(0, 0, 27), Vector3(15, 0, 20)],
+}
+
+var look_views := [
+	[Vector3(-22, 1.7, 2), Vector3(10, 3, -2)],             # down the hall from the furnace end
+	[Vector3(0, CW + 1.7, 7.5), Vector3(-15, 1, -5)],       # from the control pulpit
+	[Vector3(18, CW + 1.7, 13.7), Vector3(-18, 4, 13.7)],   # along the south catwalk
+	[Vector3(-8, 1.7, 13), Vector3(-8, -0.5, -12)],         # down a channel
+	[Vector3(-20, 1.7, 30), Vector3(10, 3, 15)],            # the yard and the south doors
+	[Vector3(35, 35, 45), Vector3(0, 0, 5)],                # overview
+]
+
+var steel: Material
+var dark: Material
+var brick: Material
+var floor_m: Material
+var concrete: Material
+var rust: Material
+var stripe: Material
+var fence_m: Material
+var molten: StandardMaterial3D
+var pools: Array[CSGBox3D] = []
+var streams: Array[CSGBox3D] = []
+var alarms: Array[OmniLight3D] = []
+var hall_glow: Array[OmniLight3D] = []
+var level := MOLTEN_LOW
+var env: Environment
+
+
+func _ready() -> void:
+	steel = PT.material(PT.metal([Color("4a4e52"), Color("54585c"), Color("5e6266")], Color("2a2c2e"), 81), 2.0)
+	dark = PT.material(PT.metal([Color("2a2a2c"), Color("323234"), Color("3a3a3c")], Color("1a1a1c"), 82), 2.0)
+	brick = PT.material(PT.blocks([Color("6a3a2a"), Color("74402e"), Color("7e4832")], Color("2a1a14"), 83), 2.0)
+	floor_m = PT.material(PT.grate([Color("4a4640"), Color("54504a"), Color("5e5a54")], Color("1e1c1a"), 84), 1.0)
+	concrete = PT.material(PT.plaster([Color("6a665e"), Color("747068"), Color("7e7a72")], Color("3a3832"), 85), 3.0)
+	fence_m = wire_mat(Color("8a8a84"))
+	rust = PT.material(PT.hull([Color("6a4a32"), Color("7a5236"), Color("5a3e2a")], Color("8a4a1e"), 86), 2.0)
+	stripe = PT.material(PT.hazard(), 1.0)
+	molten = glow(Color(1.0, 0.45, 0.08), 0.4)
+	molten.albedo_color = Color(0.1, 0.07, 0.06)
+	_environment()
+	_ground()
+	_hall()
+	_catwalks()
+	_furnace()
+	_cover()
+	_yard()
+	_pickups()
+	_spawns()
+	phases = [["cold", 45.0], ["warning", 6.0], ["pour", 4.0], ["molten", 14.0], ["cooling", 6.0]]
+	start_phases()
+
+
+# ---------------------------------------------------------------- look
+
+func _environment() -> void:
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color("5a5a64")
+	sm.sky_horizon_color = Color("b0948a")
+	sm.ground_bottom_color = Color("2a2624")
+	sm.ground_horizon_color = Color("8a7a70")
+	sky.sky_material = sm
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.85, 0.75, 0.65)
+	env.ambient_light_energy = 0.3
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.45, 0.38, 0.32)
+	env.fog_density = 0.012
+	env.glow_enabled = true
+	env.glow_intensity = 0.8
+	env.glow_bloom = 0.1
+	env.ssao_enabled = true
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-35, -30, 0)
+	sun.light_color = Color(1.0, 0.85, 0.7)
+	sun.light_energy = 1.0
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 90.0
+	add_child(sun)
+
+
+## Floor in strips so the two channels can be sunk into it.
+func _ground() -> void:
+	var a := CH_X - CH_W / 2.0
+	var b := CH_X + CH_W / 2.0
+	var strips := [[-HX - 3, -b], [-a, a], [b, HX + 3]]
+	for s in strips:
+		var w: float = s[1] - s[0]
+		box(self, Vector3((s[0] + s[1]) / 2.0, -1.5, 0), Vector3(w, 3, HZ * 2), concrete)
+	for x in [-CH_X, CH_X]:
+		box(self, Vector3(x, CH_FLOOR - 1.0, 0), Vector3(CH_W, 2, HZ * 2), dark)
+		var pool := box(self, Vector3(x, MOLTEN_LOW, 0), Vector3(CH_W, 0.1, HZ * 2 - 0.2), molten, false)
+		pools.append(pool)
+		# hazard stripes along the channel edges
+		for e in [-1.0, 1.0]:
+			box(self, Vector3(x + e * (CH_W / 2.0 + 0.2), 0.01, 0), Vector3(0.4, 0.02, HZ * 2), stripe, false)
+	# outside: north strip behind the hall and the whole yard
+	box(self, Vector3(0, -1.5, -HZ - 2.5), Vector3(HX * 2 + 6, 3, 5), concrete)
+	box(self, Vector3(0, -1.5, (HZ + YARD_Z + 3) / 2.0), Vector3(HX * 2 + 6, 3, YARD_Z + 3 - HZ), concrete)
+	# boundary: a low brick wall with a wire fence on top, an invisible wall
+	# behind it, and the rest of the steelworks going on beyond
+	for s in [1.0, -1.0]:
+		box(self, Vector3(s * (HX + 2.5), 0.6, (HZ + YARD_Z) / 2.0), Vector3(1, 1.2, YARD_Z - HZ + 2), brick)
+		box(self, Vector3(s * (HX + 2.5), 2.0, (HZ + YARD_Z) / 2.0), Vector3(0.08, 1.6, YARD_Z - HZ + 2), fence_m, false)
+	box(self, Vector3(0, 0.6, YARD_Z + 0.5), Vector3(HX * 2 + 6, 1.2, 1), brick)
+	box(self, Vector3(0, 2.0, YARD_Z + 0.5), Vector3(HX * 2 + 6, 1.6, 0.08), fence_m, false)
+	barrier_ring(HX + 2.5, (YARD_Z + HZ + 5.5) / 2.0, 40.0, 0.0, (YARD_Z - HZ - 5.0) / 2.0)
+	box(self, Vector3(0, -1.52, 0), Vector3(300, 3, 300), concrete, false)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 211
+	for i in 14:  # other sheds, stacks and a cooling tower out past the fence
+		var side := i % 3
+		var p := Vector3(rng.randf_range(-70, 70), 0, rng.randf_range(48, 95))
+		if side == 1:
+			p = Vector3(rng.randf_range(40, 80), 0, rng.randf_range(-40, 40))
+		elif side == 2:
+			p = Vector3(-rng.randf_range(40, 80), 0, rng.randf_range(-40, 40))
+		if i % 4 == 0:
+			far_shape(p, rng.randf_range(1.2, 2.2), rng.randf_range(20, 34), brick, false, 8)
+		else:
+			var w := rng.randf_range(10, 22)
+			var hgt := rng.randf_range(7, 14)
+			box(self, p + Vector3(0, hgt / 2.0, 0), Vector3(w, hgt, rng.randf_range(10, 18)), dark if i % 2 else brick, false)
+	far_shape(Vector3(-60, 0, 110), 14, 30, concrete, true, 12).scale = Vector3(1, 1, 1)
+
+
+func _hall() -> void:
+	var h := holder("Hall", Vector3.ZERO)
+	wall(h, Vector3(-HX, 0, -HZ), Vector3(HX, 0, -HZ), HH, 0.6, brick)
+	wall(h, Vector3(-HX, 0, -HZ), Vector3(-HX, 0, HZ), HH, 0.6, brick)
+	wall(h, Vector3(HX, 0, -HZ), Vector3(HX, 0, HZ), HH, 0.6, brick)
+	# south wall with three big doors (west, middle, east)
+	var xs := [-HX, -19.0, -11.0, -2.5, 2.5, 11.0, 19.0, HX]
+	for i in range(0, xs.size(), 2):
+		var x0: float = xs[i]
+		var x1: float = xs[i + 1]
+		box(h, Vector3((x0 + x1) / 2.0, HH / 2.0, HZ), Vector3(x1 - x0, HH, 0.6), brick)
+	for d in [[-19.0, -11.0], [-2.5, 2.5], [11.0, 19.0]]:
+		box(h, Vector3((d[0] + d[1]) / 2.0, (4.4 + HH) / 2.0, HZ), Vector3(d[1] - d[0], HH - 4.4, 0.6), brick)
+		box(h, Vector3((d[0] + d[1]) / 2.0, 4.3, HZ + 0.35), Vector3(d[1] - d[0], 0.2, 0.1), stripe, false)
+	# roof with skylight strip
+	box(h, Vector3(0, HH + 0.2, -9), Vector3(HX * 2 + 1, 0.4, 12.6), dark)
+	box(h, Vector3(0, HH + 0.2, 9), Vector3(HX * 2 + 1, 0.4, 12.6), dark)
+	box(h, Vector3(0, HH + 0.2, 0), Vector3(HX * 2 + 1, 0.1, 5.4), glass_mat(Color(0.7, 0.7, 0.65, 0.25)), false)
+	# roof trusses and the crane rails
+	for x in range(-20, 21, 8):
+		box(h, Vector3(x, HH - 0.6, 0), Vector3(0.5, 0.8, HZ * 2), steel, false)
+	for z in [-HZ + 1.0, HZ - 1.0]:
+		box(h, Vector3(0, HH - 2.0, z), Vector3(HX * 2, 0.6, 0.6), steel, false)
+	# lights: dim work lamps
+	for x in [-16.0, 0.0, 16.0]:
+		lamp(h, Vector3(x, HH - 2.5, 0), Color(1.0, 0.85, 0.65), 1.4, 18.0, x == 0.0)
+	for x in [-CH_X, CH_X]:
+		var g := lamp(h, Vector3(x, 1.5, 0), Color(1.0, 0.45, 0.1), 0.0, 16.0)
+		hall_glow.append(g)
+	for x in [-HX + 1.5, HX - 1.5]:
+		var al := lamp(h, Vector3(x, 8, 0), Color(1.0, 0.2, 0.05), 0.0, 22.0)
+		alarms.append(al)
+		box(h, Vector3(x, 8, 0), Vector3(0.4, 0.4, 0.4), glow(Color(1.0, 0.2, 0.05), 2.0), false)
+
+
+func _catwalks() -> void:
+	var h := holder("Catwalks", Vector3.ZERO)
+	var y := CW - 0.15
+	# north and south runs along the walls, east and west runs joining them
+	box(h, Vector3(0, y, -HZ + 1.35), Vector3(HX * 2 - 0.6, 0.3, 2.5), floor_m)
+	box(h, Vector3(0, y, HZ - 1.35), Vector3(HX * 2 - 0.6, 0.3, 2.5), floor_m)
+	box(h, Vector3(HX - 1.55, y, 0), Vector3(2.5, 0.3, HZ * 2 - 0.6), floor_m)
+	box(h, Vector3(-HX + 1.55, y, 0), Vector3(2.5, 0.3, HZ * 2 - 0.6), floor_m)
+	# railings on the hall side
+	box(h, Vector3(-11.75, CW + 0.5, -HZ + 2.6), Vector3(21.1, 1.0, 0.1), steel)
+	box(h, Vector3(11.75, CW + 0.5, -HZ + 2.6), Vector3(21.1, 1.0, 0.1), steel)
+	box(h, Vector3(-11.5, CW + 0.5, HZ - 2.6), Vector3(13.0, 1.0, 0.1), steel)
+	box(h, Vector3(11.5, CW + 0.5, HZ - 2.6), Vector3(13.0, 1.0, 0.1), steel)
+	# middle bridge from the north catwalk to the hanging control pulpit
+	box(h, Vector3(0, y, -4.0), Vector3(2.2, 0.3, 17.0), floor_m)
+	box(h, Vector3(0, y, 6.0), Vector3(5, 0.3, 4), floor_m)
+	box(h, Vector3(0, CW + 0.55, 7.9), Vector3(5, 1.1, 0.2), steel)  # pulpit front
+	box(h, Vector3(0, CW + 3.2, 6.0), Vector3(5.2, 0.2, 4.2), dark)
+	for x in [-2.4, 2.4]:  # hangers
+		box(h, Vector3(x, (CW + HH) / 2.0 + 1.0, 6.0), Vector3(0.12, HH - CW - 2.0, 0.12), steel, false)
+	# stairs: one per floor lane, so each third can reach the catwalks
+	wedge(h, Vector3(-10.5, 0, 11.2), Vector3(-19.5, CW, 11.2), 2.2, floor_m)
+	wedge(h, Vector3(10.5, 0, 11.2), Vector3(19.5, CW, 11.2), 2.2, floor_m)
+	wedge(h, Vector3(-5.0, 0, 11.2), Vector3(4.0, CW, 11.2), 2.2, floor_m)
+
+
+func _furnace() -> void:
+	var h := holder("Furnace", Vector3(-HX + 6, 0, -6))
+	box(h, Vector3(0, 4.5, 0), Vector3(5, 9, 5), rust)
+	box(h, Vector3(0, 10.5, 0), Vector3(2.4, 3, 2.4), dark)
+	box(h, Vector3(2.55, 2.4, 0), Vector3(0.2, 2.0, 2.6), glow(Color(1.0, 0.5, 0.1), 3.0), false)
+	lamp(h, Vector3(4, 2.4, 0), Color(1.0, 0.5, 0.15), 2.0, 12.0, true)
+	# ladles hanging over the top end of each channel, and their pour streams
+	for x in [-CH_X, CH_X]:
+		var l := holder("Ladle", Vector3(x, 0, -HZ + 4.0))
+		box(l, Vector3(0, 9.5, 0), Vector3(2.6, 2.4, 2.6), rust, false)
+		box(l, Vector3(0, 11.3, 0), Vector3(0.3, 1.4, 0.3), steel, false)
+		var st := box(l, Vector3(0, 4.3, 0.9), Vector3(0.6, 8.6, 0.6), glow(Color(1.0, 0.55, 0.1), 5.0), false)
+		st.visible = false
+		streams.append(st)
+
+
+func _cover() -> void:
+	var coil := PT.material(PT.metal([Color("6a6e72"), Color("767a7e")], Color("3a3c3e"), 87), 1.0)
+	# steel coils lying on their sides
+	for p in [Vector3(-16, 0, 4), Vector3(-14, 0, -9), Vector3(15, 0, -4), Vector3(17, 0, 7), Vector3(-3, 0, 2), Vector3(4, 0, -4)]:
+		var c := CSGCylinder3D.new()
+		c.radius = 0.9
+		c.height = 1.4
+		c.rotation_degrees.x = 90
+		c.position = p + Vector3(0, 0.9, 0)
+		c.material = coil
+		c.use_collision = true
+		add_child(c)
+	# ingot stacks and machine presses
+	for b in [[Vector3(-20, 0, 8), Vector3(2.4, 1.2, 1.4)], [Vector3(21, 0, -9), Vector3(2.4, 1.2, 1.4)],
+			[Vector3(-12, 0, 0), Vector3(1.6, 2.6, 3)], [Vector3(12, 0, 1), Vector3(1.6, 2.6, 3)],
+			[Vector3(0, 0, -8), Vector3(3, 1.1, 1.2)], [Vector3(22, 0, 3), Vector3(2, 3, 2)]]:
+		box(self, b[0] + Vector3(0, b[1].y / 2.0, 0), b[1], steel if b[1].y > 2 else dark)
+
+
+func _yard() -> void:
+	var h := holder("Yard", Vector3.ZERO)
+	# rail track and two wagons
+	for z in [24.3, 25.7]:
+		box(h, Vector3(0, 0.08, z), Vector3(HX * 2 + 4, 0.16, 0.15), steel, false)
+	for x in range(-26, 27, 2):
+		box(h, Vector3(x, 0.04, 25), Vector3(0.4, 0.08, 2.4), dark, false)
+	for x in [-9.0, 12.0]:
+		box(h, Vector3(x, 1.5, 25), Vector3(7, 2.2, 2.8), rust)
+		box(h, Vector3(x, 0.3, 25), Vector3(6, 0.6, 2.2), dark)
+	# scrap piles (ramps of junk you can climb) and a slag heap
+	wedge(h, Vector3(-22, 0, 20), Vector3(-17, 2.2, 20), 3, rust)
+	wedge(h, Vector3(22, 0, 30), Vector3(17, 2.2, 30), 3, rust)
+	box(h, Vector3(-17, 1.1, 20), Vector3(1.2, 2.2, 3), rust)
+	box(h, Vector3(17, 1.1, 30), Vector3(1.2, 2.2, 3), rust)
+	# chimney stack and a small shed
+	var ch := CSGCylinder3D.new()
+	ch.radius = 1.6
+	ch.height = 26.0
+	ch.position = Vector3(-24, 13, 31)
+	ch.material = brick
+	ch.use_collision = true
+	h.add_child(ch)
+	box(h, Vector3(22, 1.6, 19), Vector3(4, 3.2, 3.5), dark)
+	box(h, Vector3(3, 0.5, 19), Vector3(2.4, 1.0, 1.2), dark)
+	box(h, Vector3(-3, 0.6, 30), Vector3(1.2, 1.2, 2.4), rust)
+	lamp(h, Vector3(0, 6, 20), Color(1.0, 0.8, 0.55), 1.0, 14.0)
+
+
+# ---------------------------------------------------------------- pour twist
+
+func _on_phase(state: String, frac: float, delta: float) -> void:
+	var heat := 0.0
+	match state:
+		"cold", "warning": heat = 0.0
+		"pour": heat = frac
+		"molten": heat = 1.0
+		"cooling": heat = 1.0 - frac
+	level = lerpf(MOLTEN_LOW, MOLTEN_HIGH, heat)
+	for p in pools:
+		p.position.y = level
+	molten.emission_energy_multiplier = lerpf(0.4, 6.0, heat)
+	molten.albedo_color = Color(0.1, 0.07, 0.06).lerp(Color(1.0, 0.5, 0.1), heat)
+	for s in streams:
+		s.visible = state == "pour" or state == "molten"
+	for g in hall_glow:
+		g.light_energy = heat * 3.0
+	var flash := state in ["warning", "pour"] and fmod(Time.get_ticks_msec() / 1000.0, 0.8) < 0.4
+	for a in alarms:
+		a.light_energy = 3.0 if flash else 0.0
+	if heat > 0.5 and multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		_burn(delta)
+
+
+## Host only: anyone standing in a channel full of steel burns.
+func _burn(delta: float) -> void:
+	for p in get_tree().get_nodes_in_group("players"):
+		if not (p is Node3D) or not p.get("alive"):
+			continue
+		var pos: Vector3 = p.global_position
+		if absf(absf(pos.x) - CH_X) < CH_W / 2.0 and absf(pos.z) < HZ and pos.y < level + 0.4:
+			p.server_take_damage(BURN_DPS * delta, p.peer_id, {"w": "molten"})
+
+
+# ---------------------------------------------------------------- pickups and spawns
+
+func _pickups() -> void:
+	Loadout.place(self, [
+		["PulpitPower", "power", "long", Vector3(0, CW, 6.5)],
+		["FurnacePower", "power", "close", Vector3(-HX + 4, 0, 0)],
+		["NorthCatwalk", "standard", "long", Vector3(-10, CW, -HZ + 1.35)],
+		["EastCatwalk", "heavy", "long", Vector3(HX - 1.55, CW, 0)],
+		["WestLane", "standard", "close", Vector3(-17, 0, -2)],
+		["EastLane", "standard", "close", Vector3(17, 0, 0)],
+		["MiddleLane", "heavy", "close", Vector3(0, 0, 4)],
+		["Yard", "standard", "any", Vector3(0, 0, 29)],
+		["Wagon", "heavy", "any", Vector3(12, 0, 21.5)],
+	], [
+		["Overshield", "any", Vector3(-HX + 1.55, CW, 8)],
+		["Camo", "camo", Vector3(22, 0, 22)],
+		["SpeedBoost", "any", Vector3(-12, 0, 29)],
+		["DamageBoost", "any", Vector3(0, 0, -12.5)],
+		["Grenades", "nade", Vector3(19, CW, 13.7)],
+	])
+
+
+func _spawns() -> void:
+	for p in [Vector3(-20, 0.2, -12), Vector3(20, 0.2, -12), Vector3(-20, 0.2, 2), Vector3(21, 0.2, 10),
+			Vector3(-24, 0.2, 22), Vector3(24, 0.2, 26), Vector3(0, 0.2, 31), Vector3(-2, 0.2, -2)]:
+		spawn(p)

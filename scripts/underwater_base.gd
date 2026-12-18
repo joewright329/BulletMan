@@ -10,6 +10,7 @@ extends "res://scripts/art/map_kit.gd"
 ## (N, E, S, W) 26 m out, joined to the centre by glass tunnels, and four corner
 ## rooms joined to the pods by glass tunnels, making an outer ring.
 
+const Loadout := preload("res://scripts/loadout.gd")
 const POD_DIST := 26.0
 const CORNER := 23.5
 const PIT := 6.0           # pit half-size
@@ -416,7 +417,7 @@ func _drown(delta: float) -> void:
 			continue
 		var pos: Vector3 = p.global_position
 		if absf(pos.x) < PIT and absf(pos.z) < PIT and pos.y + 1.5 < water_y:
-			p.server_take_damage(DROWN_DPS * delta, p.peer_id, {"w": "fall"})
+			p.server_take_damage(DROWN_DPS * delta, p.peer_id, {"w": "drown"})
 
 
 ## Dev helper for screenshots: jump straight to the flooded state.
@@ -442,28 +443,23 @@ func _ask_state() -> void:
 
 # ---------------------------------------------------------------- pickups and spawns
 
+## Weapon spots by tier and role (scripts/loadout.gd picks the actual weapons).
+## The power spot in the pit can only be reached while the water is out.
 func _pickups() -> void:
-	var holder_ := Node3D.new()
-	holder_.name = "Pickups"
-	add_child(holder_)
-	# Weapons: [node name, weapon id, spot, respawn seconds].
-	# The rocket sits in the pit: only reachable when the water is out.
-	for spec in [["Rocket", "rocket", Vector3(3, PIT_FLOOR, -3.6), 120.0],
-			["Sniper", "sniper", Vector3(0, 3.5, -POD_DIST - 4.0), 120.0],
-			["ShotgunEast", "shotgun", Vector3(POD_DIST, 0, 0), 25.0],
-			["ShotgunWest", "shotgun", Vector3(-POD_DIST, 0, 0), 25.0]]:
-		var p := preload("res://scripts/pickup.gd").new()
-		p.setup(spec[0], spec[1], spec[3])
-		holder_.add_child(p)
-		p.position = spec[2]
-	for spec in [["Overshield", "overshield", Vector3(0, 3.5, POD_DIST + 4.0), 120.0],
-			["Camo", "camo", Vector3(CORNER, 0, CORNER), 120.0],
-			["SpeedBoost", "speed", Vector3(-CORNER, 0, -CORNER), 90.0],
-			["DamageBoost", "damage", Vector3(-3, PIT_FLOOR, 3.6), 90.0]]:
-		var u := preload("res://scripts/powerup.gd").new()
-		u.setup(spec[0], spec[1], spec[3])
-		holder_.add_child(u)
-		u.position = spec[2]
+	Loadout.place(self, [
+		["PitPower", "power", "close", Vector3(3, PIT_FLOOR, -3.6)],
+		["NorthLedge", "power", "long", Vector3(0, 3.5, -POD_DIST - 4.0)],
+		["EastPod", "heavy", "close", Vector3(POD_DIST, 0, 0)],
+		["WestPod", "heavy", "close", Vector3(-POD_DIST, 0, 0)],
+		["NorthEastCorner", "standard", "close", Vector3(CORNER - 2.0, 0, -CORNER + 2.0)],
+		["SouthWestCorner", "standard", "close", Vector3(-CORNER + 2.0, 0, CORNER - 2.0)],
+		["SouthLedge", "standard", "long", Vector3(3.0, 3.5, POD_DIST + 4.0)],
+	], [
+		["Overshield", "overshield", Vector3(0, 3.5, POD_DIST + 4.0)],
+		["Camo", "camo", Vector3(CORNER, 0, CORNER)],
+		["SpeedBoost", "speed", Vector3(-CORNER, 0, -CORNER)],
+		["DamageBoost", "damage", Vector3(-3, PIT_FLOOR, 3.6)],
+	])
 
 
 func _spawns() -> void:
