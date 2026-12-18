@@ -225,17 +225,76 @@ func _animate_meshy(delta: float, speed: float, grounded: bool) -> void:
 	var head: Node3D = p.get("head")
 	if head:
 		aim = head.rotation.x
-	# Directions in skeleton space (the model faces +Z there; its right is -X).
-	var pitch := func(v: Vector3) -> Vector3: return v.normalized().rotated(Vector3.RIGHT, -aim)
-	_point_bone(sk, _skel_ids.get("RightArm", -1), pitch.call(Vector3(-0.12, -0.55, 0.8)))
-	_point_bone(sk, _skel_ids.get("RightForeArm", -1), pitch.call(Vector3(0.3, 0.0, 0.95)))
-	_point_bone(sk, _skel_ids.get("LeftArm", -1), pitch.call(Vector3(0.3, -0.5, 0.8)))
-	_point_bone(sk, _skel_ids.get("LeftForeArm", -1), pitch.call(Vector3(-0.45, 0.05, 0.9)))
+	# Hands on the gun: right hand at a grip point in front of the chest, left
+	# hand further along the barrel, both pitched with the aim (two-bone IK).
+	# Skeleton space: the model faces +Z there and its right is -X.
+	var fwd := Vector3(0, 0, 1).rotated(Vector3.RIGHT, -aim)
+	var ra: int = _skel_ids.get("RightArm", -1)
+	var la: int = _skel_ids.get("LeftArm", -1)
+	if ra >= 0 and la >= 0:
+		var rs := sk.get_bone_global_pose(ra).origin
+		var ls := sk.get_bone_global_pose(la).origin
+		var reach := _arm_len(sk, ra) + _arm_len(sk, _skel_ids.get("RightForeArm", -1))
+		var width := absf(rs.x - ls.x)
+		var grip := rs + Vector3(width * 0.42, -reach * 0.36, 0) + fwd * reach * 0.42
+		var support := grip + fwd * reach * 0.55 + Vector3(width * 0.06, reach * 0.08, 0)
+		_two_bone(sk, ra, _skel_ids.get("RightForeArm", -1), grip, Vector3(-0.6, -1, -0.2))
+		_two_bone(sk, la, _skel_ids.get("LeftForeArm", -1), support, Vector3(0.6, -1, -0.2))
+	_place_gun(sk)
 	var hb: int = _skel_ids.get("Head", -1)
 	if hb >= 0:
 		var net := get_node_or_null("/root/Net")
 		var big: bool = net != null and net.has_method("has_mod") and net.has_mod("big_head")
 		sk.set_bone_pose_scale(hb, Vector3.ONE * (2.4 if big else 1.0))
+
+
+func _arm_len(sk: Skeleton3D, b: int) -> float:
+	if b < 0:
+		return 0.25
+	for c in sk.get_bone_children(b):
+		return sk.get_bone_rest(c).origin.length()
+	return 0.25
+
+
+## Bends upper arm u and forearm f so the hand reaches target (skeleton space);
+## the elbow bends towards pole.
+func _two_bone(sk: Skeleton3D, u: int, f: int, target: Vector3, pole: Vector3) -> void:
+	if u < 0 or f < 0:
+		return
+	var a := _arm_len(sk, u)
+	var b := _arm_len(sk, f)
+	var sh := sk.get_bone_global_pose(u).origin
+	var to := target - sh
+	var d := clampf(to.length(), 0.05, (a + b) * 0.999)
+	var dir := to.normalized()
+	# Elbow: distance x along dir, h off it towards the pole.
+	var x := (a * a - b * b + d * d) / (2.0 * d)
+	var h := sqrt(maxf(a * a - x * x, 0.0))
+	var side := (pole - dir * pole.dot(dir)).normalized()
+	var elbow := sh + dir * x + side * h
+	_point_bone(sk, u, elbow - sh)
+	var el := sk.get_bone_global_pose(f).origin
+	_point_bone(sk, f, sh + dir * d - el)
+
+
+## Third-person view: the gun model sits in the right hand, pointing where the
+## player aims. The player's own first-person gun (body hidden) stays as it was.
+func _place_gun(sk: Skeleton3D) -> void:
+	if gun == null or not is_instance_valid(gun):
+		return
+	var body: MeshInstance3D = p.get("body_mesh")
+	var rh := sk.find_bone("RightHand")
+	if body == null or not body.is_visible_in_tree() or rh < 0:
+		gun.position = Vector3(0, -0.02, 0.0)
+		gun.rotation = Vector3.ZERO
+		return
+	var hand := sk.global_transform * sk.get_bone_global_pose(rh)
+	var head: Node3D = p.get("head")
+	var basis: Basis = head.global_basis if head else p.global_basis
+	# Grip in the hand: the gun's back third sits behind the hand, a bit bigger
+	# than the first-person model so it reads at a distance.
+	var gb := basis.orthonormalized().scaled(Vector3.ONE * 1.35)
+	gun.global_transform = Transform3D(gb, hand.origin + basis.orthonormalized() * Vector3(0.0, 0.06, -0.1))
 
 
 ## Turns bone b so its length (+Y) points along dir (skeleton space).
