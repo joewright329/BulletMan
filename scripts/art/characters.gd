@@ -416,12 +416,14 @@ static func _chicken(root: Node3D, acc: Material) -> void:
 		_ball(r.head, 0.022, Vector3(s * 0.07, 0.22, -0.18), _mat("pupil", Color.BLACK), Vector3.ONE, 6)
 
 
-## Hitari-san: an old bus driver. Wiry and a little stooped, crisp navy uniform
-## with brass buttons, peaked cap (band in the player's colour), white gloves,
-## round glasses, white moustache and a calm, polite smile that lasts too long.
+## Hitari-san: an old train driver (Joe: train, not bus). Wiry and a little
+## stooped, crisp navy railway uniform with brass buttons and shoulder boards,
+## peaked driver's cap (band in the player's colour), white gloves, a pocket
+## watch on a chain, a whistle on a cord, round glasses, white moustache and a
+## calm, polite smile that lasts too long.
 static func _hitari(root: Node3D, acc: Material) -> void:
 	var skin := Color("d6a982")
-	var navy := _mat("busnavy", Color.WHITE, _noise_tex(Color("1f2a48"), Color("182038"), 1.0, 91))
+	var navy := _mat("trainnavy", Color.WHITE, _noise_tex(Color("1f2a48"), Color("182038"), 1.0, 91))
 	var brass := _mat("brass", Color("c9a040"))
 	var glove := _mat("glove", Color("eeeee6"))
 	var r := _rig(root, 0.9, 1.4, 0.25, 0.1, 1.47)
@@ -433,14 +435,22 @@ static func _hitari(root: Node3D, acc: Material) -> void:
 		_box(r.torso, Vector3(0.035, 0.035, 0.02), Vector3(0.06, 0.48 - i * 0.12, -0.17 + i * 0.012), brass)
 	_box(r.torso, Vector3(0.2, 0.05, 0.02), Vector3(0, 0.58, -0.17), _mat("collar", Color("f0f0ea")))
 	_box(r.torso, Vector3(0.09, 0.03, 0.02), Vector3(-0.12, 0.46, -0.17), brass)  # name badge
-	# Ticket punch on a chain at the hip.
-	_box(r.hips, Vector3(0.05, 0.1, 0.1), Vector3(0.27, -0.08, -0.04), _mat("steel", Color("b0b4b8")))
-	_box(r.hips, Vector3(0.015, 0.12, 0.015), Vector3(0.25, 0.02, -0.06), brass)
+	# Shoulder boards with a brass stripe.
+	for x in [-0.17, 0.17]:
+		_box(r.torso, Vector3(0.15, 0.035, 0.22), Vector3(x * 1.12, 0.57, -0.03), navy)
+		_box(r.torso, Vector3(0.152, 0.037, 0.035), Vector3(x * 1.12, 0.571, -0.1), brass)
+		_box(r.torso, Vector3(0.152, 0.037, 0.035), Vector3(x * 1.12, 0.571, 0.04), brass)
+	# Whistle on a white cord across the chest.
+	_box(r.torso, Vector3(0.012, 0.22, 0.012), Vector3(0.1, 0.42, -0.168), glove, Vector3(0, 0, -25))
+	_box(r.torso, Vector3(0.06, 0.025, 0.025), Vector3(0.15, 0.31, -0.175), _mat("steel", Color("b0b4b8")))
+	# Pocket watch on a brass chain: he always knows exactly how late you are.
+	_box(r.hips, Vector3(0.18, 0.012, 0.012), Vector3(0.12, 0.02, -0.135), brass, Vector3(0, 0, -12))
+	_cyl(r.hips, 0.035, 0.035, 0.015, Vector3(0.22, -0.02, -0.135), brass, Vector3(90, 0, 0), 10)
 	_arms(r, 0.54, 0.11, navy, glove, 0.1)
 	for side in ["arm_l", "arm_r"]:   # brass cuff stripes
 		_box(r[side], Vector3(0.115, 0.025, 0.115), Vector3(0, -0.47, 0), brass)
 	_legs(r, 0.9, 0.14, navy, _mat("shoe_blk", Color("1e1e1e")))
-	# Head a touch forward, as if leaning in to check your ticket.
+	# Head a touch forward, as if leaning out of the cab to check the platform.
 	_box(r.head, Vector3(0.26, 0.29, 0.27), Vector3(0, 0.15, -0.04), _mat("skin_hitari", skin))
 	_box(r.head, Vector3(0.275, 0.08, 0.2), Vector3(0, 0.2, -0.02), _mat("whitehair", Color("e8e6e0")))  # short white sides
 	_decal(r.head, Vector2(0.26, 0.29), Vector3(0, 0.15, -0.177), _face(skin, [
@@ -449,11 +459,14 @@ static func _hitari(root: Node3D, acc: Material) -> void:
 		[3, 4, 3, 1, Color("e8e6e0")], [10, 4, 3, 1, Color("e8e6e0")],   # white brows
 		[3, 10, 10, 2, Color("c8c6c0")], [3, 11, 2, 1, Color("c8c6c0")], [11, 11, 2, 1, Color("c8c6c0")],  # trim white moustache
 		[4, 12, 1, 1, Color("6a3a2a")], [5, 13, 6, 1, Color("6a3a2a")], [11, 12, 1, 1, Color("6a3a2a")]]))  # serene smile
-	# Peaked driver's cap: navy crown, the player's colour on the band, black peak, brass badge.
+	# Peaked driver's cap: navy crown, the player's colour on the band, black peak,
+	# brass winged-wheel railway badge.
 	_cyl(r.head, 0.18, 0.15, 0.09, Vector3(0, 0.375, -0.04), navy, Vector3.ZERO, 10)
 	_cyl(r.head, 0.158, 0.158, 0.05, Vector3(0, 0.31, -0.04), acc, Vector3.ZERO, 10)
 	_box(r.head, Vector3(0.24, 0.02, 0.12), Vector3(0, 0.29, -0.22), _mat("peak", Color("101010")), Vector3(-12, 0, 0))
-	_box(r.head, Vector3(0.05, 0.04, 0.02), Vector3(0, 0.38, -0.2), brass)
+	_cyl(r.head, 0.022, 0.022, 0.02, Vector3(0, 0.38, -0.2), brass, Vector3(90, 0, 0), 8)
+	for x in [-0.045, 0.045]:
+		_box(r.head, Vector3(0.05, 0.015, 0.02), Vector3(x, 0.385, -0.2), brass, Vector3(0, 0, -12 if x < 0 else 12))
 
 
 ## Wizard: tall, thin and very old. Long purple robe with gold stars and moons,

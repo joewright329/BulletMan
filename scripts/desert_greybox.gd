@@ -44,7 +44,7 @@ var look_views := [
 	[Vector3(0, 4.7, 4), Vector3(30, 7, 30)],
 	[Vector3(30.0, 1.7, -2.5), Vector3(33, 0.2, -6)],      # the picnic for nine
 	[Vector3(-11.5, 1.6, -28.5), Vector3(-14, 0.4, -31)],  # the warm campfire
-	[Vector3(-33.5, 1.8, -6.5), Vector3(-37.2, 1.8, -8)],  # Route 9 bus stop
+	[Vector3(-33.5, 1.8, -6.5), Vector3(-37.2, 1.8, -8)],  # Line 9 train platform
 	[Vector3(-24, 1.8, 4.5), Vector3(-24, 1.8, 11.2)],       # the mural
 	[Vector3(-22, 2.2, -27), Vector3(-27, 3.5, -29.5)],     # tower, banner and poster
 ]

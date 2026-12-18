@@ -74,7 +74,7 @@ func _ready() -> void:
 	_cart()
 	_pickups()
 	_spawns()
-	bus_stop(Vector3(-22, 0, 4), 0, "Stand well back from the rails :)")  # Hitari-san's Route 9
+	train_stop(Vector3(-22, 0, 4), 0, "Stand behind the yellow line :)")  # Hitari-san's Line 9
 	phases = [["quiet", 16.0], ["bell", 3.0], ["run", 16.0]]
 	start_phases()
 

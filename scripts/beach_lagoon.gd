@@ -87,7 +87,7 @@ func _ready() -> void:
 	_beach_stuff()
 	_pickups()
 	_spawns()
-	bus_stop(Vector3(-20, 0, 24), 0, "No wet towels on the seats :)")  # Hitari-san's Route 9
+	train_stop(Vector3(-20, 0, 24), 0, "No wet towels on the seats :)")  # Hitari-san's Line 9
 	phases = [["low", 30.0], ["rising", 6.0], ["high", 28.0], ["falling", 6.0]]
 	start_phases()
 

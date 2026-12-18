@@ -92,7 +92,7 @@ func _ready() -> void:
 	_confetti()
 	_pickups()
 	_spawns()
-	bus_stop(Vector3(-23, 0, 8), 0, "Odds of a bus: 1 in 9 :)")  # Hitari-san's Route 9
+	train_stop(Vector3(-23, 0, 8), 0, "Odds of a train: 1 in 9 :)")  # Hitari-san's Line 9
 	phases = [["floor1", 25.0], ["jackpot", 15.0], ["floor2", 25.0], ["security", 15.0], ["floor3", 25.0], ["blackout", 12.0]]
 	start_phases()
 
