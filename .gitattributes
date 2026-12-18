@@ -7,5 +7,6 @@
 # Audio is stored directly in git (small, and LFS is not reachable from every machine)
 assets/audio/**/*.ogg !filter !diff !merge binary
 assets/audio/**/*.wav !filter !diff !merge binary
-# Weapon models are stored directly in git (LFS is not reachable from every machine)
+# Weapon models and characters are stored directly in git (LFS is not reachable from every machine)
 assets/weapons/** !filter !diff !merge binary
+assets/characters/*.glb !filter !diff !merge binary

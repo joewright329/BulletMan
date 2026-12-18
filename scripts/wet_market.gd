@@ -101,7 +101,7 @@ func _ready() -> void:
 	_lanterns()
 	_pickups()
 	_spawns()
-	bus_stop(Vector3(-27.5, 0, -1), 0, "No fish on the bus, please :)")  # Hitari-san's Route 9
+	train_stop(Vector3(-27.5, 0, -1), 0)  # Hitari-san's Line 9
 	phases = [["a_shut", 28.0], ["swap_to_b", 1.5], ["b_shut", 28.0], ["swap_to_a", 1.5]]
 	start_phases()
 

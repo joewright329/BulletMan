@@ -2,8 +2,8 @@ extends Node3D
 ## Desert pilot (Joe, 2026-12-18): life and story on top of the layout.
 ## Movement: vultures circling, tumbleweeds, drifting dust, flapping cloth.
 ## Story ("happy but unsettling"): a picnic laid for nine with nobody there,
-## a still-warm campfire, a cheerful mural, and a bus stop
-## for Hitari-san's route in the middle of nowhere. Looks only: nothing here
+## a still-warm campfire, a cheerful mural, and a train platform
+## for Hitari-san's Line 9 in the middle of nowhere, with no track. Looks only: nothing here
 ## blocks movement or bullets except the small solid props noted.
 
 const PT := preload("res://scripts/art/pixel_tex.gd")
@@ -20,7 +20,7 @@ func _ready() -> void:
 	_dust()
 	_picnic(Vector3(33, 0, -6))
 	_campfire(Vector3(-14, 0, -31))
-	_bus_stop(Vector3(-37.2, 0, -8))
+	_train_stop(Vector3(-37.2, 0, -8))
 	_mural()
 
 
@@ -87,21 +87,6 @@ func _cyl(r_top: float, r_bot: float, h: float, sides := 10) -> CylinderMesh:
 	c.height = h
 	c.radial_segments = sides
 	return c
-
-
-func _label(text: String, pos: Vector3, yaw: float, size := 0.02, col := Color.WHITE, outline := Color.BLACK) -> Label3D:
-	var l := Label3D.new()
-	l.text = text
-	l.pixel_size = size
-	l.position = pos
-	l.rotation.y = yaw
-	l.modulate = col
-	l.outline_modulate = outline
-	l.outline_size = 6
-	l.font_size = 48
-	l.double_sided = false
-	add_child(l)
-	return l
 
 
 # ---------------------------------------------------------------- movement
@@ -188,7 +173,6 @@ func _picnic(c: Vector3) -> void:
 		var a := TAU * i / 9.0
 		_deco(h, _cyl(0.012, 0.012, 0.08, 4), Vector3(cos(a) * 0.18, 0.3, sin(a) * 0.18), _mat(Color("6ac0ff")))
 		_deco(h, _bx(Vector3(0.02, 0.03, 0.02)), Vector3(cos(a) * 0.18, 0.355, sin(a) * 0.18), _mat(Color(1.0, 0.75, 0.3), 4.0))
-	_label("HAPPY BIRTHDAY!", c + Vector3(0, 0.03, 1.15).rotated(Vector3.UP, 0.3), 0.3, 0.005, Color("ff6a9a"), Color(1, 1, 1)).rotation.x = -PI / 2.0
 	var l := OmniLight3D.new()
 	l.position = c + Vector3(0, 0.5, 0)
 	l.light_color = Color(1.0, 0.75, 0.4)
@@ -244,21 +228,13 @@ func _campfire(c: Vector3) -> void:
 	_deco(self, _bx(Vector3(0.6, 0.6, 0.05)), c + Vector3(1.6, 0.75, 0.35), chair)
 
 
-## Route 9 bus stop. There are no roads here.
-func _bus_stop(c: Vector3) -> void:
-	var pole := _mat(Color("c8ccd0"))
-	_deco(self, _cyl(0.05, 0.05, 2.8, 8), c + Vector3(0, 1.4, 0), pole)
-	var sign := _deco(self, _cyl(0.38, 0.38, 0.05, 20), c + Vector3(0, 2.6, 0), _mat(Color("2a6ad0")), Vector3(0, 0, PI / 2.0))
-	_label("BUS\nROUTE 9", c + Vector3(0.04, 2.6, 0), PI / 2.0, 0.008, Color.WHITE, Color("1a3a80"))
-	_deco(self, _bx(Vector3(0.04, 0.7, 0.5)), c + Vector3(0.05, 1.6, 0), _mat(Color("f0f0e8")))
-	_label("NEXT BUS:\nVERY SOON\n\nPlease have\nyour ticket ready :)", c + Vector3(0.08, 1.6, 0), PI / 2.0, 0.0035, Color("202020"), Color(1, 1, 1, 0))
-	var bench := _mat(Color("7a5a3a"))
-	_deco(self, _bx(Vector3(0.45, 0.06, 1.6)), c + Vector3(0.6, 0.45, 1.3), bench)
-	for z in [0.65, 1.95]:
-		_deco(self, _bx(Vector3(0.4, 0.45, 0.06)), c + Vector3(0.6, 0.22, z), _mat(Color("4a4a4a")))
+## Hitari-san's Line 9 train platform (scripts/art/train_stop.gd). There are no
+## tracks here, or roads, or anything.
+func _train_stop(c: Vector3) -> void:
+	add_child(preload("res://scripts/art/train_stop.gd").make(c, 0.0))
 
 
-## A sunny "HAVE A NICE DAY" mural on the central ruin. The sun's smile is too wide.
+## A sunny mural on the central ruin (no words: Joe 2026-12-18). The sun's smile is too wide.
 func _mural() -> void:
 	var z := 11.18   # the west room's back wall, facing north
 	var ox := -24.0
@@ -266,10 +242,9 @@ func _mural() -> void:
 	for i in 10:
 		var a := TAU * i / 10.0
 		_deco(self, _bx(Vector3(0.12, 0.45, 0.02)), Vector3(ox - 2.5 + cos(a) * 1.25, 1.7 + sin(a) * 1.25, z), _mat(Color("ffb020"), 0.2), Vector3(0, 0, a - PI / 2.0))
-	_label("•  •", Vector3(ox - 2.5, 1.95, z - 0.02), PI, 0.012, Color("201810"), Color(0, 0, 0, 0))
+	for ex in [-0.22, 0.22]:   # eyes
+		_deco(self, _cyl(0.07, 0.07, 0.02, 10), Vector3(ox - 2.5 + ex, 1.95, z - 0.03), _mat(Color("201810")), Vector3(PI / 2.0, 0, 0))
 	var ink := _mat(Color("201810"))
 	for i in 11:  # a grin that's a little too wide
 		var a := deg_to_rad(195.0 + i * 15.0)
 		_deco(self, _bx(Vector3(0.14, 0.07, 0.02)), Vector3(ox - 2.5 + cos(a) * 0.62, 1.68 + sin(a) * 0.45, z - 0.02), ink, Vector3(0, 0, a + PI / 2.0))
-	_label("HAVE A NICE DAY", Vector3(ox + 1.6, 1.9, z - 0.02), PI, 0.012, Color("ff5a3a"), Color("fff0c0"))
-	_label("(you will)", Vector3(ox + 1.6, 1.4, z - 0.02), PI, 0.006, Color("ff5a3a"), Color(0, 0, 0, 0))

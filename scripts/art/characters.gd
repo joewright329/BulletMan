@@ -169,6 +169,94 @@ static func _legs(r: Dictionary, len: float, thick: float, trouser: Material, sh
 
 
 static func build(id: String, accent: Color) -> Node3D:
+	if ResourceLoader.exists(MESHY_DIR + id + ".glb"):
+		return build_meshy(id, accent)
+	return build_blocky(id, accent)
+
+
+# ---------------------------------------------------------------- Meshy models
+# Sculpted, textured and rigged in Meshy (assets/characters/<id>.glb), with
+# walk/run clips from <id>_walk.glb and <id>_run.glb (skeleton only).
+# Root faces -Z like the blocky models; feet at the origin. The model's
+# AnimationPlayer gets "walk" and "run"; the skeleton is meta "skeleton".
+# The player's colour is a band on the left upper arm.
+
+const MESHY_DIR := "res://assets/characters/"
+static var _anims := {}
+
+
+static func _clip(id: String, kind: String) -> Animation:
+	var key := id + kind
+	if _anims.has(key):
+		return _anims[key]
+	var a: Animation = null
+	var path := MESHY_DIR + "%s_%s.glb" % [id, kind]
+	if ResourceLoader.exists(path):
+		var inst: Node = (load(path) as PackedScene).instantiate()
+		var ap: AnimationPlayer = inst.find_child("AnimationPlayer", true, false)
+		if ap and ap.get_animation_list().size() > 0:
+			a = ap.get_animation(ap.get_animation_list()[0]).duplicate()
+			a.loop_mode = Animation.LOOP_LINEAR
+			# Keep the clip in place: drop sideways/forward drift of the hips.
+			for t in a.get_track_count():
+				if a.track_get_type(t) == Animation.TYPE_POSITION_3D and str(a.track_get_path(t)).ends_with(":Hips"):
+					var first: Vector3 = a.track_get_key_value(t, 0)
+					for k in a.track_get_key_count(t):
+						var v: Vector3 = a.track_get_key_value(t, k)
+						a.track_set_key_value(t, k, Vector3(first.x, v.y, first.z))
+		inst.free()
+	_anims[key] = a
+	return a
+
+
+static func build_meshy(id: String, accent: Color) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Character_" + id
+	var m: Node3D = (load(MESHY_DIR + id + ".glb") as PackedScene).instantiate()
+	m.rotation.y = PI   # Meshy models face +Z
+	root.add_child(m)
+	var sk: Skeleton3D = m.find_child("Skeleton3D", true, false)
+	root.set_meta("skeleton", sk)
+	root.set_meta("meshy", true)
+	# A plain "Head" marker at head height, for menus that frame the face.
+	if sk and sk.find_bone("Head") >= 0:
+		var mark := Node3D.new()
+		mark.name = "Head"
+		var hb := sk.find_bone("Head")
+		var y := (sk.transform * sk.get_bone_global_rest(hb)).origin.y
+		var arm: Node3D = sk.get_parent() as Node3D
+		if arm:
+			y = (arm.transform * sk.transform * sk.get_bone_global_rest(hb)).origin.y
+		mark.position = Vector3(0, y + 0.02, 0)
+		root.add_child(mark)
+	var ap: AnimationPlayer = m.find_child("AnimationPlayer", true, false)
+	if ap:
+		var lib := AnimationLibrary.new()
+		for kind in ["walk", "run"]:
+			var a := _clip(id, kind)
+			if a:
+				lib.add_animation(kind, a)
+		ap.add_animation_library("m", lib)
+		root.set_meta("anim", ap)
+	if sk and sk.find_bone("LeftArm") >= 0:
+		var band := BoneAttachment3D.new()
+		band.bone_name = "LeftArm"
+		sk.add_child(band)
+		var mi := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.065
+		cyl.bottom_radius = 0.065
+		cyl.height = 0.07
+		cyl.radial_segments = 12
+		mi.mesh = cyl
+		mi.position = Vector3(0, 0.12, 0)
+		mi.material_override = _mat("accent", accent)
+		mi.name = "TeamBand"
+		band.add_child(mi)
+	return root
+
+
+static func build_blocky(id: String, accent: Color) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Character_" + id
 	var acc := _mat("accent", accent)
@@ -416,12 +504,14 @@ static func _chicken(root: Node3D, acc: Material) -> void:
 		_ball(r.head, 0.022, Vector3(s * 0.07, 0.22, -0.18), _mat("pupil", Color.BLACK), Vector3.ONE, 6)
 
 
-## Hitari-san: an old bus driver. Wiry and a little stooped, crisp navy uniform
-## with brass buttons, peaked cap (band in the player's colour), white gloves,
-## round glasses, white moustache and a calm, polite smile that lasts too long.
+## Hitari-san: an old train driver (Joe: train, not bus). Wiry and a little
+## stooped, crisp navy railway uniform with brass buttons and shoulder boards,
+## peaked driver's cap (band in the player's colour), white gloves, a pocket
+## watch on a chain, a whistle on a cord, round glasses, white moustache and a
+## calm, polite smile that lasts too long.
 static func _hitari(root: Node3D, acc: Material) -> void:
 	var skin := Color("d6a982")
-	var navy := _mat("busnavy", Color.WHITE, _noise_tex(Color("1f2a48"), Color("182038"), 1.0, 91))
+	var navy := _mat("trainnavy", Color.WHITE, _noise_tex(Color("1f2a48"), Color("182038"), 1.0, 91))
 	var brass := _mat("brass", Color("c9a040"))
 	var glove := _mat("glove", Color("eeeee6"))
 	var r := _rig(root, 0.9, 1.4, 0.25, 0.1, 1.47)
@@ -433,14 +523,22 @@ static func _hitari(root: Node3D, acc: Material) -> void:
 		_box(r.torso, Vector3(0.035, 0.035, 0.02), Vector3(0.06, 0.48 - i * 0.12, -0.17 + i * 0.012), brass)
 	_box(r.torso, Vector3(0.2, 0.05, 0.02), Vector3(0, 0.58, -0.17), _mat("collar", Color("f0f0ea")))
 	_box(r.torso, Vector3(0.09, 0.03, 0.02), Vector3(-0.12, 0.46, -0.17), brass)  # name badge
-	# Ticket punch on a chain at the hip.
-	_box(r.hips, Vector3(0.05, 0.1, 0.1), Vector3(0.27, -0.08, -0.04), _mat("steel", Color("b0b4b8")))
-	_box(r.hips, Vector3(0.015, 0.12, 0.015), Vector3(0.25, 0.02, -0.06), brass)
+	# Shoulder boards with a brass stripe.
+	for x in [-0.17, 0.17]:
+		_box(r.torso, Vector3(0.15, 0.035, 0.22), Vector3(x * 1.12, 0.57, -0.03), navy)
+		_box(r.torso, Vector3(0.152, 0.037, 0.035), Vector3(x * 1.12, 0.571, -0.1), brass)
+		_box(r.torso, Vector3(0.152, 0.037, 0.035), Vector3(x * 1.12, 0.571, 0.04), brass)
+	# Whistle on a white cord across the chest.
+	_box(r.torso, Vector3(0.012, 0.22, 0.012), Vector3(0.1, 0.42, -0.168), glove, Vector3(0, 0, -25))
+	_box(r.torso, Vector3(0.06, 0.025, 0.025), Vector3(0.15, 0.31, -0.175), _mat("steel", Color("b0b4b8")))
+	# Pocket watch on a brass chain: he always knows exactly how late you are.
+	_box(r.hips, Vector3(0.18, 0.012, 0.012), Vector3(0.12, 0.02, -0.135), brass, Vector3(0, 0, -12))
+	_cyl(r.hips, 0.035, 0.035, 0.015, Vector3(0.22, -0.02, -0.135), brass, Vector3(90, 0, 0), 10)
 	_arms(r, 0.54, 0.11, navy, glove, 0.1)
 	for side in ["arm_l", "arm_r"]:   # brass cuff stripes
 		_box(r[side], Vector3(0.115, 0.025, 0.115), Vector3(0, -0.47, 0), brass)
 	_legs(r, 0.9, 0.14, navy, _mat("shoe_blk", Color("1e1e1e")))
-	# Head a touch forward, as if leaning in to check your ticket.
+	# Head a touch forward, as if leaning out of the cab to check the platform.
 	_box(r.head, Vector3(0.26, 0.29, 0.27), Vector3(0, 0.15, -0.04), _mat("skin_hitari", skin))
 	_box(r.head, Vector3(0.275, 0.08, 0.2), Vector3(0, 0.2, -0.02), _mat("whitehair", Color("e8e6e0")))  # short white sides
 	_decal(r.head, Vector2(0.26, 0.29), Vector3(0, 0.15, -0.177), _face(skin, [
@@ -449,11 +547,14 @@ static func _hitari(root: Node3D, acc: Material) -> void:
 		[3, 4, 3, 1, Color("e8e6e0")], [10, 4, 3, 1, Color("e8e6e0")],   # white brows
 		[3, 10, 10, 2, Color("c8c6c0")], [3, 11, 2, 1, Color("c8c6c0")], [11, 11, 2, 1, Color("c8c6c0")],  # trim white moustache
 		[4, 12, 1, 1, Color("6a3a2a")], [5, 13, 6, 1, Color("6a3a2a")], [11, 12, 1, 1, Color("6a3a2a")]]))  # serene smile
-	# Peaked driver's cap: navy crown, the player's colour on the band, black peak, brass badge.
+	# Peaked driver's cap: navy crown, the player's colour on the band, black peak,
+	# brass winged-wheel railway badge.
 	_cyl(r.head, 0.18, 0.15, 0.09, Vector3(0, 0.375, -0.04), navy, Vector3.ZERO, 10)
 	_cyl(r.head, 0.158, 0.158, 0.05, Vector3(0, 0.31, -0.04), acc, Vector3.ZERO, 10)
 	_box(r.head, Vector3(0.24, 0.02, 0.12), Vector3(0, 0.29, -0.22), _mat("peak", Color("101010")), Vector3(-12, 0, 0))
-	_box(r.head, Vector3(0.05, 0.04, 0.02), Vector3(0, 0.38, -0.2), brass)
+	_cyl(r.head, 0.022, 0.022, 0.02, Vector3(0, 0.38, -0.2), brass, Vector3(90, 0, 0), 8)
+	for x in [-0.045, 0.045]:
+		_box(r.head, Vector3(0.05, 0.015, 0.02), Vector3(x, 0.385, -0.2), brass, Vector3(0, 0, -12 if x < 0 else 12))
 
 
 ## Wizard: tall, thin and very old. Long purple robe with gold stars and moons,
