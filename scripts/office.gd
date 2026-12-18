@@ -1,0 +1,318 @@
+extends "res://scripts/art/map_kit.gd"
+## Office: "Head Office". Two open-plan floors around a tall atrium with a
+## grand stair, cubicles everywhere, glass meeting rooms upstairs, the boss's
+## corner office, a break room, a server closet and an enclosed fire stair.
+## Identity: sightlines. Lots of see-through partitions (the glass in this
+## building is long gone above waist height, so you can shoot through the
+## frames but not walk through them), low cubicle walls, and the atrium you can
+## see across from either floor.
+## Twist (movement never changes): every ~70 s the automatic blinds come down
+## on every meeting room and the atrium rail for 25 s. Blinds hide you but
+## don't stop bullets, so for a while nobody can see who's in which room.
+
+const Loadout := preload("res://scripts/loadout.gd")
+
+const BX := 20.0     # building half size
+const BZ := 15.0
+const UP := 4.5      # upstairs floor
+const TOP := 9.0     # roof
+const AX := 6.0      # atrium half size
+const AZ := 5.0
+const SILL := 1.2    # solid lower part of glass partitions
+const HEAD := 2.2    # solid head rail starts here (doors are full height)
+
+const BOT_ROUTES := {
+	"lobby": [Vector3(-10, 0, 11), Vector3(10, 0, 11)],
+	"atrium stair": [Vector3(-5.5, 0, 3.8), Vector3(6.4, UP, 3.8), Vector3(10, UP, 0)],
+	"fire stair": [Vector3(-17.8, 0, -4), Vector3(-17.8, UP, -12.8), Vector3(-15, UP, -7)],
+	"west desks": [Vector3(-14, 0, -6), Vector3(-9, 0, 6)],
+	"east desks": [Vector3(14, 0, 6), Vector3(9, 0, -6)],
+	"upstairs loop": [Vector3(-10, UP, -7), Vector3(10, UP, -7), Vector3(10, UP, 7), Vector3(-10, UP, 7)],
+	"corner office": [Vector3(10, UP, 7), Vector3(10, UP, 9.5), Vector3(16, UP, 12)],
+}
+
+var look_views := [
+	[Vector3(-12, 1.7, 12), Vector3(4, 4, -2)],              # lobby toward the atrium
+	[Vector3(-9, UP + 1.7, -7), Vector3(10, UP + 0.5, 7)],   # across the upstairs floor
+	[Vector3(5, UP + 1.7, 6.5), Vector3(-4, 0.5, -3)],       # over the atrium rail
+	[Vector3(-12, UP + 1.7, -7.5), Vector3(-9, UP + 1.0, -12)], # into a meeting room
+	[Vector3(9, UP + 1.7, 9.6), Vector3(17, UP + 1, 13)],    # the corner office
+	[Vector3(14, 1.7, -6), Vector3(-10, 1.2, 4)],            # ground floor cubicles
+]
+
+var carpet: Material
+var carpet2: Material
+var wall_m: Material
+var desk: Material
+var partition: Material
+var frame: Material
+var blind_m: Material
+var glass: StandardMaterial3D
+var blinds: Array = []   # [CSGBox3D, top_y, full height]
+var lights: Array[Light3D] = []
+var env: Environment
+
+
+func _ready() -> void:
+	carpet = PT.material(PT.sand([Color("4a5260"), Color("525a68"), Color("4e5664")], 141), 2.0)
+	carpet2 = PT.material(PT.sand([Color("5a4a4e"), Color("625256"), Color("5e4e52")], 142), 2.0)
+	wall_m = PT.material(PT.plaster([Color("d8d6d0"), Color("e0ded8"), Color("d0cec8")], Color("a8a6a0"), 143), 3.0)
+	desk = PT.material(PT.planks([Color("b8a888"), Color("c2b292"), Color("ccbc9c")], Color("8a7a5a"), 144), 1.0)
+	partition = PT.material(PT.sand([Color("6a7480"), Color("727c88"), Color("7a8490")], 145), 1.0)
+	frame = PT.material(PT.metal([Color("9aa0a8"), Color("a4aab2"), Color("aeb4bc")], Color("6a7078"), 146), 1.0)
+	blind_m = PT.material(PT.planks([Color("e8e4d8"), Color("dedad0"), Color("f0ece0")], Color("b8b4a8"), 147), 0.4)
+	glass = glass_mat(Color(0.7, 0.85, 0.95, 0.08))
+	_environment()
+	_shell()
+	_atrium()
+	_ground_floor()
+	_upstairs()
+	_skyline()
+	_pickups()
+	_spawns()
+	phases = [["open", 40.0], ["lowering", 3.0], ["closed", 25.0], ["raising", 3.0]]
+	start_phases()
+
+
+# ---------------------------------------------------------------- look
+
+func _environment() -> void:
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color("3a6aa8")
+	sm.sky_horizon_color = Color("b8c8d8")
+	sm.ground_bottom_color = Color("4a4e54")
+	sm.ground_horizon_color = Color("8a949e")
+	sky.sky_material = sm
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.9, 0.92, 0.95)
+	env.ambient_light_energy = 0.45
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = true
+	env.glow_intensity = 0.5
+	env.ssao_enabled = true
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-30, -50, 0)
+	sun.light_color = Color(1.0, 0.95, 0.88)
+	sun.light_energy = 1.2
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 80.0
+	add_child(sun)
+
+
+func _ceiling_light(pos: Vector3) -> void:
+	box(self, pos + Vector3(0, 0.05, 0), Vector3(1.8, 0.08, 0.6), glow(Color(1.0, 1.0, 0.97), 1.5), false)
+	var l := lamp(self, pos + Vector3(0, -0.4, 0), Color(1.0, 0.98, 0.94), 0.9, 9.0)
+	lights.append(l)
+
+
+## A see-through partition from a to b (along x or z): solid sill and head rail,
+## open between them, with a blind that drops into the gap. door_at < 0 = no door.
+func _glass_wall(a: Vector3, b: Vector3, door_at := -1.0, door_w := 1.6) -> void:
+	var along := b - a
+	var length := along.length()
+	var dir := along / length
+	var pieces := [[0.0, length]]
+	if door_at >= 0.0:
+		var m := length * door_at
+		pieces = [[0.0, m - door_w / 2.0], [m + door_w / 2.0, length]]
+	var h := (TOP - UP if a.y >= UP else UP) - 0.3
+	for pc in pieces:
+		var l0: float = pc[0]
+		var l1: float = pc[1]
+		if l1 - l0 < 0.05:
+			continue
+		var mid := a + dir * ((l0 + l1) / 2.0)
+		var len_v := _len(dir, l1 - l0)
+		var th := _thick(dir, 0.12)
+		box(self, mid + Vector3(0, SILL / 2.0, 0), len_v + th + Vector3(0, SILL, 0), frame)
+		box(self, mid + Vector3(0, (HEAD + h) / 2.0, 0), len_v + th + Vector3(0, h - HEAD, 0), wall_m)
+		box(self, mid + Vector3(0, (SILL + HEAD) / 2.0, 0), len_v + _thick(dir, 0.02) + Vector3(0, HEAD - SILL, 0), glass, false)
+		var bl := box(self, mid + Vector3(0, HEAD - 0.1, 0), len_v + _thick(dir, 0.05) + Vector3(0, 0.2, 0), blind_m, false)
+		blinds.append([bl, mid.y + HEAD, HEAD - SILL])
+	# lintel over the door
+	if door_at >= 0.0:
+		var dm := a + dir * (length * door_at)
+		box(self, dm + Vector3(0, (2.6 + h) / 2.0, 0), _len(dir, door_w) + _thick(dir, 0.12) + Vector3(0, h - 2.6, 0), wall_m)
+
+
+func _shell() -> void:
+	box(self, Vector3(0, -0.5, 0), Vector3(BX * 2 + 30, 1, BZ * 2 + 30), PT.material(PT.blocks([Color("5a5c60"), Color("626468")], Color("3a3c40"), 148), 2.0))
+	box(self, Vector3(0, 0.05, 0), Vector3(BX * 2, 0.1, BZ * 2), carpet)
+	box(self, Vector3(0, TOP + 0.25, 0), Vector3(BX * 2 + 1, 0.5, BZ * 2 + 1), wall_m)
+	# outer walls with ribbon windows (glow strips outside are the view)
+	for s in [-1.0, 1.0]:
+		box(self, Vector3(0, TOP / 2.0, s * BZ), Vector3(BX * 2 + 0.6, TOP, 0.5), wall_m)
+		box(self, Vector3(s * BX, TOP / 2.0, 0), Vector3(0.5, TOP, BZ * 2 + 0.6), wall_m)
+		for y in [2.2, UP + 2.2]:
+			box(self, Vector3(0, y, s * (BZ - 0.27)), Vector3(BX * 2 - 1, 1.6, 0.04), glow(Color(0.75, 0.85, 1.0), 0.9), false)
+			box(self, Vector3(s * (BX - 0.27), y, 0), Vector3(0.04, 1.6, BZ * 2 - 1), glow(Color(0.75, 0.85, 1.0), 0.9), false)
+	# upstairs floor slab with the atrium hole and the fire-stair hole
+	var y := UP - 0.15
+	var slabs := [[Vector3(0, y, -(AZ + BZ) / 2.0), Vector3(BX * 2, 0.3, BZ - AZ)],
+			[Vector3(0, y, (AZ + BZ) / 2.0), Vector3(BX * 2, 0.3, BZ - AZ)],
+			[Vector3((AX + BX) / 2.0, y, 0), Vector3(BX - AX, 0.3, AZ * 2)],
+			[Vector3(-(AX + BX) / 2.0 + 1.25, y, 0), Vector3(BX - AX - 2.5, 0.3, AZ * 2)]]
+	for sl in slabs:
+		box(self, sl[0], sl[1], wall_m)
+		box(self, sl[0] + Vector3(0, 0.155, 0), sl[1] * Vector3(1, 0, 1) + Vector3(0, 0.01, 0), carpet2, false)
+	# fire stair in the west, boxed in on the ground floor, open at the top
+	wedge(self, Vector3(-BX + 1.25, 0, 5.0), Vector3(-BX + 1.25, UP, -4.9), 2.2, frame)
+	wall(self, Vector3(-BX + 2.5, 0, -BZ), Vector3(-BX + 2.5, 0, 6.5), UP - 0.3, 0.2, wall_m, 1.6, 2.5, 0.92)
+	box(self, Vector3(-BX + 1.25, UP - 0.15, -7.5), Vector3(2.5, 0.3, 5.0), frame)  # top landing
+	box(self, Vector3(-BX + 2.55, UP + 0.5, 0), Vector3(0.1, 1.0, 9.8), frame)  # railing at the top
+	box(self, Vector3(-BX + 1.25, 0.9, -12.5), Vector3(2.0, 1.8, 1.0), PT.material(PT.hazard(), 1.0), false)  # exit sign wall
+	box(self, Vector3(-BX + 1.25, 2.6, 6.4), Vector3(0.8, 0.3, 0.05), glow(Color(0.2, 1.0, 0.4), 2.5), false)  # exit sign
+
+
+func _atrium() -> void:
+	# grand stair along the south edge of the atrium
+	wedge(self, Vector3(-AX + 0.5, 0, AZ - 1.2), Vector3(AX + 0.3, UP, AZ - 1.2), 2.2, desk)
+	# atrium rail upstairs: see-through panels with blinds, gap where the stair arrives
+	_glass_wall(Vector3(-AX, UP, -AZ), Vector3(AX, UP, -AZ))
+	_glass_wall(Vector3(-AX, UP, AZ), Vector3(AX - 0.2, UP, AZ))
+	_glass_wall(Vector3(-AX, UP, -AZ), Vector3(-AX, UP, AZ))
+	_glass_wall(Vector3(AX, UP, -AZ), Vector3(AX, UP, AZ - 2.4))
+	# lobby sculpture and planters on the atrium floor (cover)
+	var orb := CSGSphere3D.new()
+	orb.radius = 1.1
+	orb.position = Vector3(0, 1.6, -1.5)
+	orb.material = glow(Color(0.95, 0.75, 0.3), 0.6)
+	orb.use_collision = true
+	add_child(orb)
+	box(self, Vector3(0, 0.4, -1.5), Vector3(1.6, 0.8, 1.6), frame)
+	for p in [Vector3(-4.5, 0, -3.8), Vector3(4.5, 0, -3.8)]:
+		box(self, p + Vector3(0, 0.45, 0), Vector3(1.2, 0.9, 1.2), wall_m)
+		box(self, p + Vector3(0, 1.3, 0), Vector3(1.0, 0.8, 1.0), PT.material(PT.sand([Color("2e5a26"), Color("3a6a2c")], 149), 0.6), false)
+	lamp(self, Vector3(0, TOP - 1.0, 0), Color(1.0, 0.98, 0.94), 1.5, 14.0, true)
+
+
+func _cubicles(x0: float, x1: float, z0: float, z1: float, y: float) -> void:
+	# rows of desks with low solid partitions (crouch cover)
+	var x := x0
+	while x + 3.0 <= x1:
+		var z := z0
+		while z + 3.2 <= z1:
+			box(self, Vector3(x + 1.5, y + 0.65, z + 1.6), Vector3(3.0, 1.3, 0.1), partition)
+			box(self, Vector3(x + 0.05, y + 0.65, z + 1.6), Vector3(0.1, 1.3, 3.0), partition)
+			box(self, Vector3(x + 1.5, y + 0.38, z + 0.6), Vector3(2.6, 0.76, 0.8), desk)
+			box(self, Vector3(x + 1.5, y + 1.0, z + 0.4), Vector3(0.6, 0.4, 0.05), glow(Color(0.4, 0.7, 1.0), 0.8), false)
+			z += 3.2 + 1.4
+		x += 3.0 + 1.6
+
+
+func _ground_floor() -> void:
+	# lobby (south): reception desk and seating
+	box(self, Vector3(0, 0.55, 10.5), Vector3(6.0, 1.1, 1.0), desk)
+	box(self, Vector3(0, 2.2, BZ - 0.3), Vector3(5.0, 1.0, 0.1), glow(Color(0.9, 0.95, 1.0), 1.2), false)  # company sign
+	for x in [-11.0, 11.0]:
+		box(self, Vector3(x, 0.4, 12.0), Vector3(3.0, 0.8, 1.0), carpet2)
+	# open-plan desks west and east of the atrium
+	_cubicles(-16.5, -7.0, -9.0, 4.5, 0.0)
+	_cubicles(7.5, 18.5, -9.0, 4.5, 0.0)
+	# north: server closet (west) and break room (east) with solid walls
+	wall(self, Vector3(-16.5, 0, -10.5), Vector3(-5.0, 0, -10.5), UP - 0.3, 0.2, wall_m, 1.6, 2.5, 0.7)
+	wall(self, Vector3(-5.0, 0, -10.5), Vector3(-5.0, 0, -BZ), UP - 0.3, 0.2, wall_m)
+	for x in [-14.5, -11.5, -8.5]:
+		box(self, Vector3(x, 1.1, -13.4), Vector3(1.0, 2.2, 1.2), frame)
+		box(self, Vector3(x, 1.1, -12.78), Vector3(0.8, 1.8, 0.02), glow(Color(0.3, 1.0, 0.5), 1.5), false)
+	wall(self, Vector3(5.0, 0, -10.5), Vector3(BX, 0, -10.5), UP - 0.3, 0.2, wall_m, 1.6, 2.5, 0.25)
+	wall(self, Vector3(5.0, 0, -10.5), Vector3(5.0, 0, -BZ), UP - 0.3, 0.2, wall_m)
+	box(self, Vector3(12.5, 0.5, -13.8), Vector3(9.0, 1.0, 1.2), desk)          # kitchen counter
+	box(self, Vector3(11.0, 0.4, -12.0), Vector3(2.4, 0.8, 1.2), desk)          # table
+	box(self, Vector3(18.6, 1.0, -12.0), Vector3(1.0, 2.0, 1.0), wall_m)       # fridge
+	for x in [-12.0, 0.0, 12.0]:
+		for z in [-7.0, 7.0]:
+			_ceiling_light(Vector3(x, UP - 0.35, z))
+
+
+func _upstairs() -> void:
+	var y := UP
+	# meeting rooms north and south (glass fronts and sides, doors facing the floor)
+	for s in [-1.0, 1.0]:
+		for xs in [[-15.0, -6.0], [6.0, 15.0]]:
+			var x0: float = xs[0]
+			var x1: float = xs[1]
+			var front: float = s * 9.5
+			_glass_wall(Vector3(x0, y, front), Vector3(x1, y, front), 0.5)
+			_glass_wall(Vector3(x0, y, front), Vector3(x0, y, s * BZ))
+			_glass_wall(Vector3(x1, y, front), Vector3(x1, y, s * BZ))
+			var cx := (x0 + x1) / 2.0
+			var cz: float = s * 12.3
+			box(self, Vector3(cx, y + 0.38, cz), Vector3(5.0, 0.76, 2.0), desk)   # meeting table
+			box(self, Vector3(cx, y + 1.6, s * (BZ - 0.3)), Vector3(2.4, 1.3, 0.05), glow(Color(0.4, 0.6, 1.0), 0.8), false)  # screen
+	# the corner office gets a leather sofa and a big desk
+	box(self, Vector3(18.0, y + 0.45, 12.0), Vector3(1.0, 0.9, 3.0), carpet2)
+	# open-plan desks upstairs, east and west of the atrium
+	_cubicles(-16.5, -7.5, -8.0, 8.0, y)
+	_cubicles(7.5, 18.5, -8.0, 8.0, y)
+	for x in [-12.0, 0.0, 12.0]:
+		for z in [-7.0, 7.0]:
+			_ceiling_light(Vector3(x, TOP - 0.35, z))
+	for x in [-10.5, 10.5]:
+		for z in [-12.3, 12.3]:
+			_ceiling_light(Vector3(x, TOP - 0.35, z))
+
+
+## Other office towers outside the windows (looks only).
+func _skyline() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 404
+	var tower := PT.material(PT.grate([Color("5a6a7a"), Color("627282"), Color("6a7a8a")], Color("aac0d8"), 150), 3.0)
+	for i in 18:
+		var ang := i * TAU / 18.0 + rng.randf_range(-0.1, 0.1)
+		var d := rng.randf_range(45, 70)
+		var h := rng.randf_range(20, 60)
+		var w := rng.randf_range(8, 16)
+		box(self, Vector3(cos(ang) * d, h / 2.0, sin(ang) * d), Vector3(w, h, w), tower, false)
+
+
+# ---------------------------------------------------------------- blinds twist
+
+func _on_phase(state: String, frac: float, _delta: float) -> void:
+	var down := 0.0
+	match state:
+		"open": down = 0.0
+		"lowering": down = frac
+		"closed": down = 1.0
+		"raising": down = 1.0 - frac
+	for b in blinds:
+		var bl: CSGBox3D = b[0]
+		var h := lerpf(0.2, float(b[2]), down)
+		bl.size.y = h
+		bl.position.y = float(b[1]) - h / 2.0
+	for l in lights:
+		l.light_energy = lerpf(0.9, 0.6, down)
+
+
+# ---------------------------------------------------------------- pickups and spawns
+
+func _pickups() -> void:
+	Loadout.place(self, [
+		["CornerOffice", "power", "any", Vector3(12.0, UP, 13.6)],
+		["ServerRoom", "power", "close", Vector3(-11.0, 0, -12.2)],
+		["AtriumNorth", "standard", "long", Vector3(0, UP, -7.0)],
+		["UpWest", "standard", "close", Vector3(-12.0, UP, 9.0)],
+		["Lobby", "standard", "any", Vector3(-6.0, 0, 11.5)],
+		["BreakRoom", "heavy", "close", Vector3(15.0, 0, -12.0)],
+		["MeetingNW", "heavy", "long", Vector3(-10.5, UP, -13.8)],
+		["FireStair", "standard", "close", Vector3(-BX + 1.25, UP, -9.0)],
+	], [
+		["Overshield", "any", Vector3(0, 0, 2.5)],
+		["Camo", "camo", Vector3(-10.5, UP, 13.8)],
+		["SpeedBoost", "any", Vector3(17.0, 0, 7.0)],
+		["DamageBoost", "any", Vector3(10.5, UP, -13.8)],
+		["Grenades", "nade", Vector3(-17.0, 0, 9.0)],
+	])
+
+
+func _spawns() -> void:
+	for p in [Vector3(-14, 0.2, 12), Vector3(14, 0.2, 12), Vector3(-17.5, 0.2, -6), Vector3(17.5, 0.2, -8),
+			Vector3(-14, UP + 0.2, -9), Vector3(14, UP + 0.2, 9), Vector3(-3, UP + 0.2, -8), Vector3(3, UP + 0.2, 8.5)]:
+		spawn(p)
