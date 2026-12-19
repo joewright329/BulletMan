@@ -17,7 +17,9 @@ var alive := true
 var peer_id := 1
 var crouching := false
 var sprinting := false
+var fp := false
 func body_height() -> float: return 1.8
+func is_local_human() -> bool: return fp
 """
 
 var fakes: Array = []
@@ -58,6 +60,11 @@ func _ready() -> void:
 		elif a == "--moves": moves = true
 	DirAccess.make_dir_recursive_absolute(out)
 	add_child(Maps.build(Maps.chosen()))
+	for a in OS.get_cmdline_user_args():
+		if a == "--fp":   # first-person arms: one camera per character/aim
+			await _first_person(out)
+			get_tree().quit()
+			return
 	var guns := ["assault_rifle", "pistol", "shotgun", "sniper", "smg"]
 	if moves:   # one character in every state, side by side
 		var who := "chef"
@@ -155,3 +162,26 @@ func _process(delta: float) -> void:
 			continue
 		var dir: float = 1.0 if fmod(_bob, 1.0) < 0.5 else -1.0
 		fakes[i].global_position.x += speeds[i] * delta * dir
+
+
+## Looks through each character's own eyes: --fp [--char=a,b] [--gun=id]
+func _first_person(out: String) -> void:
+	var who := ["chef", "chicken", "alien", "skeleton"]
+	var wid := "assault_rifle"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--char="): who = Array(a.substr(7).split(","))
+		elif a.begins_with("--gun="): wid = a.substr(6)
+	var i := 0
+	for id in who:
+		for aim in [0.0, -0.45]:
+			_make(id, Vector3(-20 + i * 6.0, 0, 0), 0.0, aim, wid)
+			var f: Node = fakes[fakes.size() - 1]
+			f.fp = true
+			f.body_mesh.visible = false
+			var cam := Camera3D.new(); cam.near = 0.05; cam.fov = 75
+			f.head.add_child(cam); cam.current = true
+			for fr in 12: await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/fp_%s_%d.png" % [out, id, int(absf(aim) * 100)])
+			f.queue_free(); fakes.clear(); speeds.clear()
+			i += 1
