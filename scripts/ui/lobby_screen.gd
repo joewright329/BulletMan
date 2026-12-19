@@ -11,6 +11,7 @@ signal weapons_pressed(key: String)  # open the start-weapons picker for this se
 const Look := preload("res://scripts/ui/menu_look.gd")
 const Maps := preload("res://scripts/maps.gd")
 const Packs := preload("res://scripts/packs.gd")
+const Playlists := preload("res://scripts/playlists.gd")
 const Chars := preload("res://scripts/art/characters.gd")
 const LobbyScript := preload("res://scripts/lobby.gd")
 const SpeakerIcon := preload("res://scripts/ui/speaker_icon.gd")
@@ -298,7 +299,11 @@ func _setting_specs() -> Array:
 	for id in Packs.START_PACKS.keys():
 		start_packs.append([id, Packs.START_PACKS[id]["label"]])
 	var on_off := [[true, "On"], [false, "Off"]]
+	var playlists: Array = []
+	for id in Playlists.PLAYLISTS.keys():
+		playlists.append([id, Playlists.PLAYLISTS[id]["label"]])
 	var specs := [
+		{"key": "playlist", "label": "PLAYLIST", "choices": playlists, "default": "custom"},
 		{"key": "map", "label": "ARENA", "choices": maps},
 		{"key": "mode", "label": "MODE", "choices": modes},
 		{"key": "captures_to_win", "label": "CAPTURES TO WIN", "only_mode": "ctf", "default": 3,
@@ -319,7 +324,7 @@ func _setting_specs() -> Array:
 	]
 	for m in Packs.MODIFIERS.keys():
 		specs.append({"key": "mod:" + m, "label": String(Packs.MODIFIERS[m]["label"]).to_upper(), "choices": [[false, "Off"], [true, "On"]]})
-	specs.append({"key": "after_match", "label": "AFTER EACH MATCH", "choices": [["lobby", "Back to the lobby"], ["again", "Rematch, same arena"]]})
+	specs.append({"key": "after_match", "label": "AFTER EACH MATCH", "choices": [["lobby", "Back to the lobby"], ["again", "Rematch, same arena"], ["vote", "Everyone votes on the arena"]]})
 	return specs
 
 
@@ -489,6 +494,8 @@ func refresh() -> void:
 		row.visible = only == null or (mode in only if only is Array else only == mode)
 		if spec["key"] == "kills_to_win" and (Net.MODES.get(mode, {}).has("points") or mode == "gungame"):
 			row.visible = false  # won on points, or by climbing the Gun Game ladder
+		if spec["key"] == "after_match" and Playlists.is_party(str(Net.settings.get("playlist", "custom"))):
+			row.visible = false  # party playlists always vote on the next match
 		if spec["key"] == "kills_to_win":
 			(row.get_child(0) as Label).text = "TEAM KILLS TO WIN" if bool(Net.MODES.get(mode, {}).get("teams", false)) else "KILLS TO WIN"
 	# Buttons and status line.

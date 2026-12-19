@@ -22,6 +22,9 @@ const Profile := preload("res://scripts/profile.gd")
 const Hats := preload("res://scripts/art/hats.gd")
 var _mvp_stage: Control
 var _footer: Label
+var _frame: Control
+var _vote_box: Control
+const VoteScript := preload("res://scripts/match_vote.gd")
 
 
 func _ready() -> void:
@@ -30,6 +33,13 @@ func _ready() -> void:
 	visible = false
 	Net.match_over.connect(_open)
 	Net.match_started.connect(func(_m: String) -> void: visible = false)
+	_hook_vote.call_deferred()
+
+
+func _hook_vote() -> void:
+	var v := VoteScript.find(get_tree())
+	if v:
+		v.changed.connect(_draw_vote)
 
 
 func _open(winner: String) -> void:
@@ -51,7 +61,11 @@ func _process(_delta: float) -> void:
 	if _footer:
 		var left := maxi(ceili(_ends_at - Time.get_ticks_msec() / 1000.0), 0)
 		var again := str(Net.settings.get("after_match", "lobby")) == "again"
-		_footer.text = ("NEXT MATCH IN %d" if again else "BACK TO THE LOBBY IN %d") % left
+		var v := VoteScript.find(get_tree())
+		if v and v.is_open():
+			_footer.text = "VOTE FOR THE NEXT MATCH: PRESS 1, 2 OR 3  ·  %d" % left
+		else:
+			_footer.text = ("NEXT MATCH IN %d" if again else "BACK TO THE LOBBY IN %d") % left
 
 
 func _build() -> void:
@@ -121,6 +135,54 @@ func _build() -> void:
 	_footer.position = Vector2(0, 684)
 	_footer.size = Vector2(1280, 24)
 	f.add_child(_footer)
+	_frame = f
+	_vote_box = null
+	_draw_vote()
+
+
+## The vote for the next match: three cards along the bottom, with live counts.
+func _draw_vote() -> void:
+	if _vote_box and is_instance_valid(_vote_box):
+		_vote_box.queue_free()
+	_vote_box = null
+	var v := VoteScript.find(get_tree())
+	if v == null or not v.is_open() or _frame == null or not is_instance_valid(_frame):
+		return
+	var row := HBoxContainer.new()
+	row.position = Vector2(460, 588)
+	row.size = Vector2(780, 88)
+	row.add_theme_constant_override("separation", 12)
+	_frame.add_child(row)
+	_vote_box = row
+	for i in v.options.size():
+		var o: Dictionary = v.options[i]
+		var mine: bool = v.my_vote == i
+		var card := _panel(Look.GOLD if mine else Look.GOLD_DARK, 252, 84)
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		card.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				v.cast(i))
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 0)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(box)
+		var n: int = int(v.counts[i]) if i < v.counts.size() else 0
+		box.add_child(Look.caption("%d  ·  %s" % [i + 1, str(Net.MODES.get(o["mode"], {}).get("label", o["mode"])).to_upper()],
+			12, 3, Look.GOLD))
+		box.add_child(Look.caption(str(Maps.NAMES.get(o["map"], o["map"])), 19, 1, Color.WHITE if mine else Look.BONE))
+		box.add_child(Look.caption("%d vote%s%s" % [n, "" if n == 1 else "s", "  ·  YOUR PICK" if mine else ""], 12, 2, Look.DUST))
+		row.add_child(card)
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not visible or not (e is InputEventKey and e.pressed and not e.echo):
+		return
+	var k := (e as InputEventKey).keycode
+	if k >= KEY_1 and k <= KEY_3:
+		var v := VoteScript.find(get_tree())
+		if v and v.is_open():
+			v.cast(k - KEY_1)
+			get_viewport().set_input_as_handled()
 
 
 ## Who dances: the winning team, or the winner (the top player if it's a draw).

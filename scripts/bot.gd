@@ -179,7 +179,7 @@ func think(delta: float) -> void:
 	_scan_t -= delta
 	if _scan_t <= 0.0:
 		_scan_t = 0.15
-		var had := _target
+		var had: Node3D = _target if is_instance_valid(_target) else null
 		_target = _find_target()
 		if _target and _target != had and not (_target == _seen_who and _seen_t < 1.5):
 			_on_spotted(had)  # (someone we only just lost sight of doesn't count as new)
