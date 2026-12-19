@@ -20,6 +20,7 @@ var ready_ids: Dictionary = {}        # peer id -> bool (the host counts as read
 var pings: Dictionary = {}            # peer id -> round trip in ms (host measures)
 var accepted: Dictionary = {}         # host only: peer ids that passed the hello
 var my_character := "sheriff"
+var picks: Dictionary = {}            # peer id -> fighter id they're looking at on character select (live cursors)
 var _ping_t := 0.0
 
 
@@ -30,6 +31,7 @@ func _ready() -> void:
 
 func reset() -> void:
 	phase = "lobby"
+	picks.clear()
 	ready_ids.clear()
 	pings.clear()
 	accepted.clear()
@@ -84,6 +86,38 @@ func set_character(c: String) -> void:
 		_broadcast()
 	elif multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
 		_set_character.rpc_id(1, c)
+
+
+## Character select: the fighter you're looking at (picking = true), or done
+## (picking = false). Everyone sees each other's cursor move live.
+func set_pick(c: String, picking: bool) -> void:
+	if multiplayer.multiplayer_peer == null or multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		return
+	if is_host():
+		_store_pick(1, c, picking)
+	elif multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		_set_pick.rpc_id(1, c, picking)
+
+
+func _store_pick(id: int, c: String, picking: bool) -> void:
+	if picking:
+		picks[id] = c.substr(0, 24)
+	else:
+		picks.erase(id)
+	_sync_picks.rpc(picks)
+
+
+@rpc("any_peer", "reliable")
+func _set_pick(c: String, picking: bool) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if multiplayer.is_server() and accepted.has(id):
+		_store_pick(id, c, picking)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_picks(p: Dictionary) -> void:
+	picks = p
+	changed.emit()
 
 
 ## Host: the match is starting (or back to the lobby). Clears ready flags.
@@ -148,6 +182,7 @@ func _on_peer_left(id: int) -> void:
 	accepted.erase(id)
 	ready_ids.erase(id)
 	pings.erase(id)
+	picks.erase(id)
 	Net.characters.erase(id)
 	if is_host():
 		_broadcast.call_deferred()  # not while ENet is still dropping the peer

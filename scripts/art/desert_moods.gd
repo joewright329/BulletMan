@@ -31,14 +31,15 @@ const MOODS := {
 		"mesa": Color("9c5434"),
 	},
 	"real": {
-		# Map upgrade (Joe 2026-12-18, "Halo levels, realistic and gritty"): the bright
-		# midday kept, but a deeper hazy sky, a hard sun and dust in the air.
-		"sky_top": Color("1f4f9c"), "sky_horizon": Color("b9c8d2"),
-		"ground_horizon": Color(0.7, 0.58, 0.45), "ground_bottom": Color(0.4, 0.32, 0.24),
-		"sun_rot": Vector3(-42, -35, 0), "sun_color": Color(1.0, 0.9, 0.76), "sun_energy": 1.75,
-		"ambient": 0.5, "ambient_color": Color(0.62, 0.66, 0.74), "exposure": 0.86, "contrast": 1.1,
-		"fog_color": Color(0.82, 0.78, 0.72), "fog_density": 0.0028, "fog_sky": 0.15,
-		"saturation": 1.0, "aces": true,
+		# Map upgrade (Joe 2026-12-18, "Halo levels, realistic and gritty"); round 2 (2026-12-19)
+		# matches the loading-screen art: a pale dusty sky, a warm hazy horizon, dust in the air.
+		"sky_top": Color("5f82a8"), "sky_horizon": Color("d9c5a6"),
+		"ground_horizon": Color(0.78, 0.64, 0.5), "ground_bottom": Color(0.42, 0.34, 0.26),
+		"sun_rot": Vector3(-40, -35, 0), "sun_color": Color(1.0, 0.86, 0.68), "sun_energy": 1.6,
+		"ambient": 0.5, "ambient_color": Color(0.7, 0.66, 0.62), "exposure": 0.92, "contrast": 1.06,
+		"fog_color": Color(0.86, 0.74, 0.6), "fog_density": 0.003, "fog_sky": 0.2,
+		"saturation": 0.86, "aces": true,
+		"air": {"density": 0.0045, "albedo": Color(0.92, 0.8, 0.64), "anisotropy": 0.6, "length": 90.0, "sky": 0.0},
 		"sand": [Color("a8784c"), Color("bb8a5a"), Color("cb9c6a"), Color("d8ad7c")],
 		"stone": [Color("8a5a3c"), Color("a06a46"), Color("b47e56"), Color("c4926a")],
 		"dark": [Color("5e4434"), Color("6e523e"), Color("80614a"), Color("8e6e55")],

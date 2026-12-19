@@ -53,6 +53,41 @@ func wedge(parent: Node3D, low: Vector3, high: Vector3, width: float, mat: Mater
 	return w
 
 
+## A stair that plays exactly like wedge() (the same hidden slope does the colliding, so
+## movement never changes) but looks like real steps, with optional side rails.
+## Map upgrade round 2 (2026-12-19): the loading art has proper stairs, not ramps.
+func stairs(parent: Node3D, low: Vector3, high: Vector3, width: float, mat: Material, rail_mat: Material = null, step := 0.2) -> CSGPolygon3D:
+	var w := wedge(parent, low, high, width, mat)
+	w.visible = false
+	var flat := Vector3(high.x - low.x, 0, high.z - low.z)
+	var length := flat.length()
+	var x := flat / length
+	var z := x.cross(Vector3.UP)
+	var rise := high.y - low.y
+	var n := maxi(2, int(round(rise / step)))
+	var run := length / n
+	var yaw := atan2(-x.z, x.x)
+	for i in n:
+		# tread top sits on the slope at the middle of the step, so feet look planted
+		var top := rise * (i + 0.5) / n
+		var c := low + x * (run * (i + 0.5))
+		var b := box(parent, Vector3(c.x, low.y + top / 2.0, c.z), Vector3(run + 0.02, top, width), mat, false)
+		b.rotation.y = yaw
+	if rail_mat != null:
+		for side in [-1.0, 1.0]:
+			var edge: Vector3 = z * (side * (width / 2.0 - 0.05))
+			var k := 0
+			while k <= n:
+				var f := float(k) / n
+				var at: Vector3 = low + x * (length * f) + edge
+				box(parent, Vector3(at.x, low.y + rise * f + 0.5, at.z), Vector3(0.05, 1.0, 0.05), rail_mat, false)
+				k += 2
+			var mid: Vector3 = low + x * (length / 2.0) + edge + Vector3(0, rise / 2.0 + 1.0, 0)
+			var r := box(parent, mid, Vector3(sqrt(length * length + rise * rise), 0.06, 0.08), rail_mat, false)
+			r.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, atan2(rise, length))
+	return w
+
+
 ## A straight wall from a to b (axis-aligned, along X or Z) with an optional
 ## doorway of door_w metres centred at door_at (0..1 along the wall).
 func wall(parent: Node3D, a: Vector3, b: Vector3, height: float, thick: float, mat: Material,
