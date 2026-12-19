@@ -19,7 +19,8 @@ static func tex(kit: String, name: String) -> Texture2D:
 ## metres: how many metres one copy of the texture covers.
 ## opts: tint (Color), grime, macro, cover (0..1 sand on top faces),
 ## cover_set/cover_name (what settles), two_scale (0..1, big floors), bump, roughness,
-## patch (second texture name blended in patches), patch_amount, patch_tile.
+## patch (second texture name blended in patches), patch_amount, patch_tile,
+## under (texture name for downward faces, i.e. ceilings), under_tile.
 static func surface(kit: String, name: String, metres := 2.0, opts := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = RealShader
@@ -34,6 +35,11 @@ static func surface(kit: String, name: String, metres := 2.0, opts := {}) -> Sha
 	m.set_shader_parameter("two_scale", opts.get("two_scale", 0.0))
 	m.set_shader_parameter("bump", opts.get("bump", 1.0))
 	m.set_shader_parameter("roughness_value", opts.get("roughness", 0.9))
+	if opts.has("under"):   # texture for downward faces (ceilings)
+		m.set_shader_parameter("has_under", true)
+		m.set_shader_parameter("under_tex", tex(kit, opts.under + ".jpg"))
+		m.set_shader_parameter("under_normal", tex(kit, opts.under + "_n.png"))
+		m.set_shader_parameter("under_tile", opts.get("under_tile", 2.4))
 	if opts.has("patch"):
 		m.set_shader_parameter("patch_tex", tex(kit, opts.patch + ".jpg"))
 		m.set_shader_parameter("patch_normal", tex(kit, opts.patch + "_n.png"))

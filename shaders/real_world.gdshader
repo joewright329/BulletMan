@@ -21,6 +21,10 @@ uniform sampler2D patch_tex : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2D patch_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float patch_amount : hint_range(0.0, 1.0) = 0.0;   // second ground blended in patches
 uniform float patch_tile = 4.0;
+uniform sampler2D under_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D under_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool has_under = false;   // a different texture on downward faces (ceilings)
+uniform float under_tile = 2.4;
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
@@ -69,7 +73,12 @@ void fragment() {
 		col = mix(col, texture(patch_tex, puv).rgb, pk);
 		nm = mix(nm, texture(patch_normal, puv).xyz * 2.0 - 1.0, pk);
 	}
-	col *= tint.rgb * COLOR.rgb;
+	bool under = has_under && world_nrm.y < -0.7;
+	if (under) {
+		col = texture(under_tex, wuv / under_tile).rgb;
+		nm = texture(under_normal, wuv / under_tile).xyz * 2.0 - 1.0;
+	}
+	col *= (under ? vec3(1.0) : tint.rgb) * COLOR.rgb;
 	// Slow brightness/colour drift so big areas aren't flat.
 	float m = fbm(wuv * 0.09);
 	col *= mix(1.0, 0.78 + 0.4 * m, macro);

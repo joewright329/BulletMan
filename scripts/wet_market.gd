@@ -11,6 +11,10 @@ extends "res://scripts/art/map_kit.gd"
 ## route through the market keeps changing.
 
 const Loadout := preload("res://scripts/loadout.gd")
+const RM := preload("res://scripts/art/real_mat.gd")
+const Props := preload("res://scripts/art/props.gd")
+## Photographic Meshy surfaces and props (map upgrade 2026-12-19); false = the old code-drawn look.
+const REAL := true
 
 const MX := 29.0     # market boundary
 const MZ := 25.0
@@ -80,6 +84,15 @@ func _ready() -> void:
 	tarp_b = PT.material(PT.planks([Color("2a5a9a"), Color("3064a4"), Color("265290")], Color("163a6a"), 116), 2.0)
 	steel = PT.material(PT.metal([Color("6a6e72"), Color("74787c")], Color("3a3c3e"), 117), 1.5)
 	shutter_m = PT.material(PT.planks([Color("8a8e90"), Color("94989a"), Color("7e8284")], Color("4a4e50"), 118), 0.6)
+	if REAL:
+		tiles = RM.surface("wet_market", "tiles", 2.4, {"grime": 0.4, "roughness": 0.35, "two_scale": 0.5})
+		plaster = RM.surface("wet_market", "plaster", 3.0, {"grime": 0.8})
+		plaster2 = RM.surface("wet_market", "plaster2", 3.0, {"grime": 0.8})
+		wood = RM.surface("wet_market", "wood", 1.6, {"grime": 0.5, "roughness": 0.6})
+		tarp_r = RM.surface("wet_market", "tarp_r", 2.5, {"grime": 0.2})
+		tarp_b = RM.surface("wet_market", "tarp_b", 2.5, {"grime": 0.2})
+		steel = RM.surface("wet_market", "steel", 1.5, {"grime": 0.3, "roughness": 0.4})
+		shutter_m = RM.surface("wet_market", "shutter", 1.2, {"grime": 0.5})
 	water = StandardMaterial3D.new()
 	water.albedo_color = Color(0.3, 0.6, 0.75, 0.45)
 	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -138,6 +151,20 @@ func _environment() -> void:
 	moon.light_energy = 0.5
 	moon.shadow_enabled = true
 	add_child(moon)
+	if REAL:   # map upgrade: a humid night market, sodium haze on the horizon
+		sm.sky_top_color = Color("0c1020")
+		sm.sky_horizon_color = Color("5a3a28")
+		sm.ground_horizon_color = Color("3a2820")
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.tonemap_exposure = 1.1
+		env.ambient_light_color = Color(0.6, 0.62, 0.72)
+		env.ambient_light_energy = 0.3
+		env.fog_light_color = Color(0.26, 0.18, 0.14)
+		env.fog_density = 0.014
+		env.adjustment_enabled = true
+		env.adjustment_saturation = 1.0
+		moon.light_energy = 0.35
+		env.fog_sky_affect = 0.25
 
 
 func _ground() -> void:
@@ -313,7 +340,14 @@ func _cold_store() -> void:
 
 func _stall(p: Vector3, along_x: bool, tarp: Material) -> void:
 	var size := Vector3(3.0, 0.9, 1.4) if along_x else Vector3(1.4, 0.9, 3.0)
-	box(self, p + Vector3(0, 0.45, 0), size, wood)
+	var counter := box(self, p + Vector3(0, 0.45, 0), size, wood)
+	if REAL:   # a Meshy fish counter over the same solid block, under the same tarp
+		counter.visible = false
+		Props.place(self, "wet_market", "stall", p, {"fit": Vector3(3.0, 1.1, 1.4), "yaw": 0.0 if along_x else 90.0})
+		box(self, p + Vector3(0, 2.6, 0), size + Vector3(0.6, -0.8, 0.6), tarp, false)
+		for c in [Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(-1, 0, -1), Vector3(1, 0, -1)]:
+			box(self, p + Vector3(c.x * size.x / 2.0, 1.3, c.z * size.z / 2.0), Vector3(0.08, 2.6, 0.08), steel, false)
+		return
 	# a bed of crushed ice with fish laid out on it, and a price card (looks only)
 	box(self, p + Vector3(0, 0.95, 0), size - Vector3(0.2, 0.8, 0.2), ice, false)
 	var n := 6
@@ -398,20 +432,33 @@ func _stalls() -> void:
 		for x in [-5.5, 1.5, 8.5]:
 			_stall(Vector3(x * sz, 0, sz * 19.5), true, tarp_b)
 		for p in [Vector3(-12, 0, sz * 22.5), Vector3(11.5, 0, sz * 16.5)]:
-			box(self, p + Vector3(0, 0.5, 0), Vector3(1.0, 1.0, 1.0), wood)
+			var wb := box(self, p + Vector3(0, 0.5, 0), Vector3(1.0, 1.0, 1.0), wood)
+			if REAL:
+				wb.visible = false
+				Props.place(self, "wet_market", "foam", p, {"fit": Vector3(1.0, 1.0, 1.0), "yaw": p.x * 20.0, "metal": false})
 	# east and west alleys: stalls along both sides, a cart in the middle
 	for sx in [-1.0, 1.0]:
 		for z in [-7.0, 0.0, 7.0]:
 			_stall(Vector3(sx * 17.0, 0, z), false, tarp_b if z == 0.0 else tarp_r)
 		for z in [-4.0, 4.0]:
 			_stall(Vector3(sx * 26.5, 0, z), false, tarp_r)
-		box(self, Vector3(sx * 22.0, 0.55, sx * 3.0), Vector3(1.4, 1.1, 2.2), wood)  # hand cart
+		var cart := box(self, Vector3(sx * 22.0, 0.55, sx * 3.0), Vector3(1.4, 1.1, 2.2), wood)  # hand cart
+		if REAL:
+			cart.visible = false
+			Props.place(self, "wet_market", "cart", Vector3(sx * 22.0, 0, sx * 3.0), {"fit": Vector3(2.2, 1.15, 1.4), "yaw": 90.0 * sx})
 		for p in [Vector3(sx * 24.0, 0, -10.0), Vector3(sx * 20.5, 0, 10.5)]:
-			box(self, p + Vector3(0, 0.4, 0), Vector3(1.6, 0.8, 1.0), steel)  # polystyrene fish boxes
+			var fb := box(self, p + Vector3(0, 0.4, 0), Vector3(1.6, 0.8, 1.0), steel)  # polystyrene fish boxes
+			if REAL:
+				fb.visible = false
+				Props.place(self, "wet_market", "foam", p, {"fit": Vector3(1.6, 0.85, 1.0), "metal": false})
 		_tank(Vector3(sx * 27.6, 1.2, sx * -9.0), Vector3(0.9, 1.4, 2.4), 3)  # live tanks against the alley walls
 		_tank(Vector3(sx * 27.6, 1.2, sx * 9.5), Vector3(0.9, 1.4, 2.4), 3)
 		for z in [-12.0, 12.0]:  # crates of fish on ice
-			box(self, Vector3(sx * 22.5, 0.3, z), Vector3(1.2, 0.6, 0.8), wood)
+			var fc := box(self, Vector3(sx * 22.5, 0.3, z), Vector3(1.2, 0.6, 0.8), wood)
+			if REAL:
+				fc.visible = false
+				Props.place(self, "wet_market", "fishcrate", Vector3(sx * 22.5, 0, z), {"fit": Vector3(1.2, 0.65, 0.8), "metal": false})
+				continue
 			box(self, Vector3(sx * 22.5, 0.62, z), Vector3(1.1, 0.05, 0.7), ice, false)
 			for k in 3:
 				_fish(Vector3(sx * 22.5 + (k - 1) * 0.3, 0.68, z), 0.5, FISH_COLS[k + 2], PI / 2.0)
@@ -427,6 +474,12 @@ func _lanterns() -> void:
 		var n := int(a.distance_to(b) / 3.0)
 		for i in n + 1:
 			var p := a.lerp(b, float(i) / n) + Vector3(0, -0.6 * sin(PI * float(i) / n), 0)
+			if REAL:   # Meshy paper lanterns, still glowing and swaying in brightness
+				var ln := Props.place(self, "wet_market", "lantern", p - Vector3(0, 0.3, 0), {"height": 0.75, "shadow": false})
+				for gm in Props.glow(ln, Color(0.45, 0.1, 0.04), 1.0):
+					if gm is StandardMaterial3D:
+						lantern_mats.append(gm)
+				continue
 			var m := glow(Color(1.0, 0.18, 0.1), 2.5)
 			lantern_mats.append(m)
 			box(self, p, Vector3(0.45, 0.55, 0.45), m, false)
