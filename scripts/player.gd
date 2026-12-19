@@ -166,6 +166,7 @@ var killed_with := ""
 var dead_at := 0.0
 var _killcam: Camera3D = null
 var _killcam_hid: Node3D = null  # the killer whose name tag we hid (huge up close)
+var _replay: Node3D = null       # killcam replay of how you died (killcam_replay.gd)
 var _launch_t := 0.0          # flying off a jump pad: keep its throw until we land
 var grenade_count := 0        # grenades carried in all (synced, so grenade pickups skip full players)
 var ammo_picked := 0          # rounds taken from dropped guns (bot report)
@@ -477,13 +478,29 @@ func _start_killcam() -> void:
 	get_parent().add_child(_killcam)
 	_killcam.global_position = camera.global_position
 	_killcam.current = true
+	# After a moment, replay how it happened (if this computer saw enough of it).
+	var died := dead_at
+	get_tree().create_timer(0.5).timeout.connect(func() -> void:
+		if not alive and dead_at == died and _killcam:
+			var wait: float = float(Net.settings.get("respawn_time", 3.0)) - 0.5
+			_replay = load("res://scripts/killcam_replay.gd").try_start(self, killed_by, died, wait))
 	if OS.has_environment("KILLCAM_SHOTS"):  # testing: picture of the killcam
 		get_tree().create_timer(1.8).timeout.connect(func() -> void:
 			if not alive:
 				get_viewport().get_texture().get_image().save_png("%s/killcam_%d.png" % [OS.get_environment("KILLCAM_SHOTS"), Time.get_ticks_msec()]))
 
 
+## The replay is over (or skipped): back to the live killcam until you respawn.
+func on_replay_finished() -> void:
+	_replay = null
+	if _killcam and is_instance_valid(_killcam):
+		_killcam.current = true
+
+
 func _end_killcam() -> void:
+	if _replay and is_instance_valid(_replay):
+		_replay.finish()
+	_replay = null
 	if _killcam_hid and is_instance_valid(_killcam_hid):
 		_killcam_hid.name_tag.visible = true
 	_killcam_hid = null
