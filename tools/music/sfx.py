@@ -155,6 +155,53 @@ S['shield_broken'] = mix(bandpass(noise(0.45), 2000, 10000) * np.exp(-t_(0.45) *
                          sweep(1800, 200, 0.35, 'saw', 0.5) * np.exp(-t_(0.35) * 7) * 0.4, lowpass(noise(0.2), 400) * np.exp(-t_(0.2) * 20))
 S['shield_recharging'] = sweep(180, 720, 1.0, 'saw', 1.5) * np.sin(np.pi * t_(1.0) / 1.0) ** 0.5 * 0.25 + sweep(360, 1440, 1.0, 'sine', 1.5) * np.sin(np.pi * t_(1.0)) * 0.2
 S['shield_full'] = blip(['E6', 'B6'], 0.07, inst_glass)
+# ---- weapon handling ----
+def mag_out():
+    return mix(clicky(1800, 0.05), at(lowpass(noise(0.08), 1500) * np.exp(-t_(0.08) * 40) * 0.5, 0.02))
+
+
+def mag_in():
+    return mix(clicky(1400, 0.06) * 1.3, inst_metal(hz(midi('A4')), 0.08, 0.4))
+
+
+def bolt():
+    return mix(clicky(3000, 0.04), at(clicky(2200, 0.05) * 1.2, 0.12), at(inst_metal(hz(midi('E5')), 0.06, 0.3), 0.12))
+
+
+def shell():
+    return mix(clicky(2500, 0.04), inst_fm(hz(midi('C6')), 0.05, 0.5, ratio=1.5, index=2, decay=40, gain=0.3))
+
+
+def pump():
+    return mix(whoosh(0.08, 800, 4000, 0.6), clicky(1600, 0.05), at(clicky(1200, 0.07) * 1.4, 0.14))
+
+
+def whir(sec=0.6, f0=80, f1=300):
+    return sweep(f0, f1, sec, 'saw', 0.7) * np.sin(np.pi * t_(sec) / sec) ** 0.5 * 0.25
+
+
+S['reload_rifle'] = mix(mag_out(), at(mag_in(), 0.45), at(bolt(), 0.75))
+S['reload_smg'] = mix(mag_out(), at(mag_in(), 0.35), at(clicky(2600, 0.04), 0.55))
+S['reload_pistol'] = mix(mag_out(), at(mag_in(), 0.35), at(clicky(3200, 0.04) * 1.2, 0.55))
+S['reload_revolver'] = mix(clicky(1500, 0.06), *[at(clicky(3500, 0.03), 0.25 + k * 0.09) for k in range(6)], at(clicky(1200, 0.08) * 1.5, 0.9))
+S['reload_shotgun'] = mix(shell(), at(shell(), 0.3), at(shell(), 0.6), at(pump(), 0.9))
+S['reload_twinbarrel'] = mix(clicky(1000, 0.08) * 1.5, at(shell(), 0.35), at(shell(), 0.55), at(clicky(900, 0.1) * 1.6, 0.85))
+S['reload_sniper'] = mix(bolt(), at(mag_out(), 0.25), at(mag_in(), 0.65), at(bolt(), 0.95))
+S['reload_heavy'] = mix(lowpass(noise(0.15), 600) * np.exp(-t_(0.15) * 20), at(inst_metal(hz(midi('D3')), 0.3, 0.8), 0.4), at(clicky(900, 0.1) * 1.5, 0.8))
+S['reload_crossbow'] = mix(whir(0.5, 200, 500), at(inst_pluck(hz(midi('A2')), 0.3, 1.0, bright=0.7), 0.55))
+S['reload_motor'] = mix(whir(0.8, 60, 240), at(clicky(1500, 0.06), 0.8))
+S['reload_energy'] = mix(sweep(200, 1600, 0.8, 'sine', 1.5) * np.sin(np.pi * t_(0.8) / 0.8) * 0.4, at(inst_glass(hz(midi('E6')), 0.3, 0.6), 0.75))
+S['weapon_swap'] = mix(bandpass(noise(0.12), 600, 3000) * np.sin(np.pi * t_(0.12) / 0.12) * 0.5, at(clicky(2000, 0.05) * 1.2, 0.1), at(inst_metal(hz(midi('G4')), 0.08, 0.3), 0.1))
+S['grenade_throw'] = mix(clicky(4000, 0.03), at(whoosh(0.25, 500, 3000, 0.8), 0.05))
+S['mine_place'] = mix(lowpass(noise(0.08), 800) * np.exp(-t_(0.08) * 30), at(blip(['A6', 'A6'], 0.12, inst_fm, ratio=1.0, index=0.3, decay=30, gain=0.3), 0.15))
+# ---- movement extras ----
+S['sprint_start'] = mix(bandpass(noise(0.2), 400, 2500) * np.sin(np.pi * t_(0.2) / 0.2) * 0.5, lowpass(noise(0.1), 400) * np.exp(-t_(0.1) * 30))
+for i in range(3):
+    d = 0.45 + 0.1 * i
+    S[f'breath_{i}'] = bandpass(noise(d), 500 + 150 * i, 2600) * np.sin(np.pi * t_(d) / d) ** 1.5 * (0.7 + 0.3 * np.sin(2 * np.pi * 7 * t_(d))) * 0.5
+S['jump_pad'] = mix(sweep(150, 900, 0.45, 'sine', 0.5) * np.exp(-t_(0.45) * 4) * 0.6, whoosh(0.5, 300, 2500, 0.8), lowpass(noise(0.1), 300) * np.exp(-t_(0.1) * 30))
+S['teleport'] = mix(sweep(2000, 300, 0.5, 'saw', 0.4) * np.exp(-t_(0.5) * 5) * 0.25, sweep(300, 2400, 0.5, 'sine', 2) * np.sin(np.pi * t_(0.5) / 0.5) * 0.35,
+                    bandpass(noise(0.5), 3000, 10000) * np.sin(np.pi * t_(0.5) / 0.5) * 0.3)
 S['ui_click'] = inst_fm(hz(midi('A5')), 0.03, 1.0, ratio=2.0, index=0.6, decay=60, gain=0.5)
 S['ui_back'] = inst_fm(hz(midi('E5')), 0.03, 1.0, ratio=2.0, index=0.6, decay=60, gain=0.5)
 
