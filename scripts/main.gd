@@ -140,7 +140,7 @@ func _on_host() -> void:
 	lobby.host_opened()
 	_start_world(false)
 	menu.show_lobby()
-	print("Hosting on port %d" % Net.PORT)
+	print("Hosting on port %d" % Net.test_port)
 	if Net.bot:  # playtest bot host: wait for joiners, then start
 		await get_tree().create_timer(lobby_wait).timeout
 		if world and lobby.phase == "lobby":

@@ -304,8 +304,8 @@ func _animate_meshy(delta: float, speed: float, grounded: bool) -> void:
 			_anim_kind = kind
 			ap.play("m/" + kind, 0.18)
 		ap.speed_scale = rate
-		if kind == "jump":
-			# Hold the airborne part of the jump.
+		if kind == "jump" and ap.current_animation != "":
+			# Hold the airborne part of the jump (once the clip has ended there's nothing to hold).
 			var clen := ap.current_animation_length
 			if ap.current_animation_position > clen * 0.45:
 				ap.speed_scale = 0.0
