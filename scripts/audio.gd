@@ -19,6 +19,14 @@ const SURFACES := {
 	"steel_mill": "metal", "data_centre": "metal", "haunted_house": "wood", "office": "carpet",
 	"rainforest": "stone", "mine": "stone", "wet_market": "stone", "casino": "carpet",
 }
+## Which reload sound each weapon uses.
+const RELOADS := {
+	"rifle": "reload_rifle", "burst": "reload_rifle", "smg": "reload_smg", "hornet": "reload_smg",
+	"pistol": "reload_pistol", "revolver": "reload_revolver", "sheriff": "reload_revolver",
+	"shotgun": "reload_shotgun", "longhorn": "reload_shotgun", "twinbarrel": "reload_twinbarrel",
+	"sniper": "reload_sniper", "rocket": "reload_heavy", "harpoon": "reload_heavy", "bouncer": "reload_heavy",
+	"crossbow": "reload_crossbow", "minigun": "reload_motor", "flamer": "reload_motor", "railgun": "reload_energy",
+}
 const MODE_LINES := {"deathmatch": "free_for_all", "team_deathmatch": "team_deathmatch", "ctf": "capture_the_flag"}
 const MUSIC_DB := -9.0
 const FADE := 1.2
@@ -43,6 +51,13 @@ var _amb_track := ""
 var _last_time_left := 0.0
 var _has_countdown := false
 var _has_hit_landed := false
+var _held := {}        # peer id -> weapon id in hand (for swap sounds)
+var _picked_t := {}    # peer id -> msec of their last weapon pickup
+var _spawn_t := {}     # peer id -> msec of their last spawn
+var _my_launches := 0
+var _was_sprinting := false
+var _breath_t := 0.0
+var _breath_i := 0
 
 
 func _ready() -> void:
@@ -119,7 +134,9 @@ func _load_dir(path: String, prefix: String) -> void:
 
 func _hook_net() -> void:
 	Net.weapon_fired.connect(func(id: int, w: String) -> void: _on_fire(id, w))
-	Net.reload_started.connect(func(id: int, _w: String) -> void: play_at_player("reload", id, -4.0))
+	Net.reload_started.connect(func(id: int, w: String) -> void:
+		var key: String = RELOADS.get(w, "reload")
+		play_at_player(key if _sfx.has(key) else "reload", id, -4.0))
 	Net.footstep.connect(func(id: int, surface: String) -> void: _on_step(id, surface))
 	Net.jumped.connect(func(id: int) -> void: play_at_player("jump", id, -8.0))
 	Net.landed.connect(func(id: int) -> void: play_at_player("land", id, -4.0))
@@ -127,8 +144,12 @@ func _hook_net() -> void:
 	Net.melee_swung.connect(func(id: int) -> void: play_at_player("melee", id, -2.0))
 	Net.explosion.connect(func(pos: Vector3) -> void: play_at("explosion", pos, 4.0))
 	Net.player_died.connect(func(id: int) -> void: play_at_player("death", id, -4.0))
-	Net.player_spawned.connect(func(id: int) -> void: play_at_player("spawn", id, -8.0))
-	Net.weapon_picked.connect(func(id: int, _w: String) -> void: play_at_player("weapon_pickup", id, -4.0))
+	Net.player_spawned.connect(func(id: int) -> void:
+		_spawn_t[id] = Time.get_ticks_msec()
+		play_at_player("spawn", id, -8.0))
+	Net.weapon_picked.connect(func(id: int, _w: String) -> void:
+		_picked_t[id] = Time.get_ticks_msec()
+		play_at_player("weapon_pickup", id, -4.0))
 	Net.powerup_picked.connect(func(id: int, _k: String) -> void: play_at_player("powerup", id, -4.0))
 	Net.match_started.connect(_on_match_started)
 	Net.match_over.connect(_on_match_over)
@@ -261,6 +282,50 @@ func _on_fire(id: int, weapon: String) -> void:
 func _on_node_added(n: Node) -> void:
 	if n is BaseButton:
 		(n as BaseButton).pressed.connect(func() -> void: play("ui_click", -10.0))
+	elif n is Node3D and n.get_script() and str(n.get_script().resource_path).ends_with("/grenade.gd"):
+		_on_grenade.call_deferred(n)
+
+
+## A grenade or mine left someone's hand.
+func _on_grenade(g: Node3D) -> void:
+	if not is_instance_valid(g) or not g.is_inside_tree():
+		return
+	var kind := str(g.get("kind"))
+	if kind in ["frag", "sticky"]:
+		play_at_player("grenade_throw", int(g.get("thrower")), -4.0)
+	elif kind in ["prox", "remote"]:
+		play_at("mine_place", g.global_position, -4.0)
+
+
+## Every frame: weapon swaps (everyone), and for you: sprint, breathing, jump pads, teleporters.
+func _watch_players(delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	for p in get_tree().get_nodes_in_group("players"):
+		if not ("weapons" in p and "active" in p and "peer_id" in p):
+			continue
+		var id: int = p.peer_id
+		var list: Array = p.weapons
+		var w := str(list[p.active]) if p.active < list.size() else ""
+		if _held.has(id) and _held[id] != w and p.alive \
+				and now - int(_picked_t.get(id, 0)) > 400 and now - int(_spawn_t.get(id, 0)) > 400:
+			play_at_player("weapon_swap", id, -6.0)
+		_held[id] = w
+		if not _is_me(id):
+			continue
+		if "launches" in p and p.launches != _my_launches:
+			if p.launches > _my_launches:
+				play("jump_pad" if float(p.get("_launch_t")) > 0.5 else "teleport", -4.0)
+			_my_launches = p.launches
+		if "sprinting" in p:
+			if p.sprinting and not _was_sprinting:
+				play("sprint_start", -12.0)
+			_was_sprinting = p.sprinting
+		if "stamina" in p:
+			_breath_t -= delta
+			if p.alive and float(p.stamina) < 0.6 and _breath_t <= 0.0:
+				_breath_i = (_breath_i + 1) % 3
+				play("breath_%d" % _breath_i, -16.0)
+				_breath_t = 0.9
 
 
 func _is_me(id: int) -> bool:
@@ -322,6 +387,7 @@ func _process(delta: float) -> void:
 	elif _last_time_left > 30.0 and tl <= 30.0 and tl > 0.0:
 		announce("thirty_seconds")
 	_last_time_left = tl
+	_watch_players(delta)
 	_check -= delta
 	if _check > 0.0:
 		return
