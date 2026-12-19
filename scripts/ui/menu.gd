@@ -93,6 +93,7 @@ func _ready() -> void:
 	_screens["controls"] = _build_controls()
 	_screens["graphics"] = _build_graphics()
 	_screens["profile"] = _build_profile()
+	_screens["sound"] = _build_sound()
 	for s in _screens.values():
 		add_child(s)
 	show_screen("title")
@@ -231,9 +232,15 @@ func _build_title() -> Control:
 		_hosting = false
 		show_screen("chars")).custom_minimum_size.x = 196
 	_menu_button(pair, "PROFILE & HATS", func() -> void: show_screen("profile")).custom_minimum_size.x = 196
-	pair = _pair(col)
-	_menu_button(pair, "CONTROLS", func() -> void: show_screen("controls")).custom_minimum_size.x = 196
-	_menu_button(pair, "GRAPHICS", func() -> void: show_screen("graphics")).custom_minimum_size.x = 196
+	# Settings share one row so the column still fits a 720p window.
+	var settings := HBoxContainer.new()
+	settings.alignment = BoxContainer.ALIGNMENT_CENTER
+	settings.add_theme_constant_override("separation", 8)
+	col.add_child(settings)
+	for e in [["CONTROLS", "controls"], ["GRAPHICS", "graphics"], ["SOUND", "sound"]]:
+		var screen: String = e[1]
+		var b := _menu_button(settings, e[0], func() -> void: show_screen(screen))
+		b.custom_minimum_size = Vector2(128, 48)
 	_menu_button(col, "QUIT", func() -> void: get_tree().quit())
 	status = Look.caption("", 16, 1, Look.EMBER)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -480,6 +487,16 @@ func _hatted(model: Node3D, hat: String) -> Node3D:
 	return model
 
 
+func _build_sound() -> Control:
+	var s := _screen()
+	_header(s, "SOUND", "MUSIC · EFFECTS · VOICE  ·  SAVED ON THIS COMPUTER")
+	var col := _vbox(s, 2, Vector2(0, 170))
+	var panel := preload("res://scripts/ui/sound_panel.gd").new()
+	panel.closed.connect(func() -> void: show_screen("title"))
+	col.add_child(panel)
+	return s
+
+
 func _build_loading() -> Control:
 	var s := _screen()
 	# The arena's picture, dimmed behind everything (set per map in set_loading_map).
@@ -631,7 +648,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_profile_screen.close()
 		accept_event()
 	elif _screens["join"].visible or _screens["chars"].visible or _screens["controls"].visible \
-			or _screens["graphics"].visible:
+			or _screens["graphics"].visible or _screens["sound"].visible:
 		_join_after_pick = false
 		show_screen("title")
 		accept_event()
