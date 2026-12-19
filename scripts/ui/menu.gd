@@ -15,6 +15,7 @@ const Look := preload("res://scripts/ui/menu_look.gd")
 const Stage := preload("res://scripts/ui/char_stage.gd")
 const LobbyScreen := preload("res://scripts/ui/lobby_screen.gd")
 const Version := preload("res://scripts/version.gd")
+const ServerConfig := preload("res://scripts/server_config.gd")
 const Packs := preload("res://scripts/packs.gd")
 const Profile := preload("res://scripts/profile.gd")
 const Hats := preload("res://scripts/art/hats.gd")
@@ -64,7 +65,12 @@ var _gun_name: Label
 var _gun_list: Label
 var _gun_sub: Label
 var _click: AudioStreamPlayer
+var finder: Node                 # match_finder.gd (main.gd sets it): open matches for the Join screen
+var _match_list: VBoxContainer
+var _find_note: Label
 var _tick: AudioStreamPlayer
+var _update_btn: Button
+var _pw_box: Control
 
 
 func _ready() -> void:
@@ -118,6 +124,12 @@ func show_screen(which: String) -> void:
 		_gun_stage.set_spinning(which == "weapons")
 	if which == "lobby":
 		lobby_screen.refresh()
+	if finder:
+		if which == "join":
+			finder.start_search()
+			_refresh_matches()
+		else:
+			finder.stop_search()
 	if _profile_screen:
 		_profile_screen.shown(which == "profile", func() -> Node3D: return _make_model(_picked))
 	var first: Button = lobby_screen.main_button() if which == "lobby" else _first_button(_screens[which])
@@ -246,8 +258,51 @@ func _build_title() -> Control:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD
 	status.custom_minimum_size = Vector2(700, 0)
 	col.add_child(status)
+	# An old copy: the download page has a newer one (scripts/update_check.gd).
+	_update_btn = _menu_button(col, "NEW VERSION OUT  ·  DOWNLOAD IT", func() -> void:
+		var uc := get_node_or_null("/root/UpdateCheck")
+		OS.shell_open(str(uc.download) if uc else ServerConfig.DOWNLOAD_PAGE))
+	_update_btn.add_theme_color_override("font_color", Look.GOLD)
+	_update_btn.visible = false
 	_footer(s, "ENTER / A SELECT  ·  ESC / B BACK", "BUILD " + Version.BUILD.to_upper())
 	return s
+
+
+## Title: show "new version out" when the download page has a newer build.
+func show_update(on: bool) -> void:
+	if _update_btn:
+		_update_btn.visible = on
+
+
+## A server asked for a password: ask for it over the title, then `retry` with it.
+func ask_password(message: String, retry: Callable) -> void:
+	if _pw_box:
+		_pw_box.queue_free()
+	_pw_box = ColorRect.new()
+	(_pw_box as ColorRect).color = Color(0.03, 0.02, 0.02, 0.94)
+	_pw_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_pw_box)
+	var col := _vbox(_pw_box, 14, Vector2(0, 230))
+	col.add_child(Look.heading("SERVER PASSWORD", 40))
+	col.add_child(Look.caption(message.to_upper(), 16, 2, Look.EMBER))
+	var edit := LineEdit.new()
+	edit.secret = true
+	edit.placeholder_text = "PASSWORD"
+	edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	edit.custom_minimum_size = Vector2(400, 48)
+	edit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(edit)
+	var go := func() -> void:
+		var pw := edit.text
+		_pw_box.queue_free()
+		_pw_box = null
+		retry.call(pw)
+	edit.text_submitted.connect(func(_t: String) -> void: go.call())
+	_menu_button(col, "JOIN ▶", go)
+	_menu_button(col, "CANCEL", func() -> void:
+		_pw_box.queue_free()
+		_pw_box = null)
+	edit.call_deferred("grab_focus")
 
 
 func _pair(col: Control) -> HBoxContainer:
@@ -260,22 +315,154 @@ func _pair(col: Control) -> HBoxContainer:
 
 func _build_join() -> Control:
 	var s := _screen()
-	_header(s, "JOIN A MATCH", "ASK THE HOST FOR THEIR ADDRESS")
-	var col := _vbox(s, 14, Vector2(0, 230))
-	col.add_child(Look.caption("HOST'S ADDRESS (TAILSCALE IP, E.G. 100.101.102.103)", 16, 3))
+	_header(s, "JOIN A MATCH", "PICK A FRIEND'S MATCH, OR TYPE THEIR ADDRESS")
+	var col := _vbox(s, 10, Vector2(0, 146))
+	col.add_child(Look.caption("OPEN MATCHES", 16, 6, Look.GOLD))
+	_find_note = Look.caption("LOOKING FOR MATCHES…", 15, 2)
+	_find_note.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_find_note.custom_minimum_size = Vector2(760, 0)
+	col.add_child(_find_note)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(760, 250)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(scroll)
+	_match_list = VBoxContainer.new()
+	_match_list.add_theme_constant_override("separation", 8)
+	_match_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_match_list)
+	col.add_child(Look.caption("NOT LISTED? TYPE THE HOST'S ADDRESS (TAILSCALE IP, E.G. 100.101.102.103)", 14, 2))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	col.add_child(row)
 	addr_edit = LineEdit.new()
 	addr_edit.placeholder_text = "100.x.x.x"
 	addr_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	addr_edit.custom_minimum_size = Vector2(460, 52)
-	addr_edit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	col.add_child(addr_edit)
-	_menu_button(col, "PICK FIGHTER ▶", func() -> void:
+	addr_edit.custom_minimum_size = Vector2(380, 52)
+	row.add_child(addr_edit)
+	var go := _menu_button(row, "JOIN ADDRESS ▶", func() -> void:
 		_hosting = false
 		_join_after_pick = true
 		show_screen("chars"))
+	go.custom_minimum_size = Vector2(240, 52)
 	_menu_button(col, "BACK", func() -> void: show_screen("title"))
 	_footer(s, "ENTER / A SELECT  ·  ESC / B BACK", "")
 	return s
+
+
+## A match picked from the list: fill in its address, then pick a fighter and join.
+## (A password match: m["password"] is true; the cloud server work asks for it here.)
+func _pick_match(m: Dictionary, addr: String) -> void:
+	addr_edit.text = addr
+	_hosting = false
+	_join_after_pick = true
+	show_screen("chars")
+
+
+## The Join screen's open-match list, redrawn whenever the finder hears something new.
+func _refresh_matches() -> void:
+	if _match_list == null or finder == null:
+		return
+	var focused := get_viewport().gui_get_focus_owner()
+	var had_focus := ""
+	if focused and focused.has_meta("match_token"):
+		had_focus = str(focused.get_meta("match_token"))
+	var was_empty := _match_list.get_child_count() == 0
+	for c in _match_list.get_children():
+		buttons.erase(c)
+		_match_list.remove_child(c)
+		c.queue_free()
+	var list: Array = finder.sorted_matches()
+	var refocus: Button = null
+	for m in list:
+		var b := _match_row(m)
+		_match_list.add_child(b)
+		if str(b.get_meta("match_token")) == had_focus:
+			refocus = b
+	if list.is_empty():
+		_find_note.text = "NO OPEN MATCHES YET. WHEN A FRIEND HOSTS, THEIR MATCH SHOWS UP HERE BY ITSELF."
+		if not finder.tailscale_found:
+			_find_note.text += " (IS TAILSCALE ON? YOU CAN ALSO TYPE THEIR ADDRESS ONCE BELOW: AFTER THAT THEY'RE REMEMBERED.)"
+	else:
+		_find_note.text = "%d MATCH%s FOUND · CLICK ONE TO JUMP IN" % [list.size(), "" if list.size() == 1 else "ES"]
+	if refocus:
+		refocus.call_deferred("grab_focus")
+	elif was_empty and not list.is_empty() and is_showing("join") and focused != addr_edit:
+		_match_list.get_child(0).call_deferred("grab_focus")   # the first match found: ready to pick
+	elif had_focus != "" and is_showing("join"):
+		var first := _first_button(_screens["join"])
+		if first:
+			first.call_deferred("grab_focus")
+
+
+func _match_row(m: Dictionary) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(740, 60)
+	b.set_meta("match_token", "%s:%d" % [m["ip"], m["port"]])
+	var full: bool = int(m["players"]) >= int(m["max"])
+	var ok: bool = m["same_build"] and not full
+	b.disabled = not ok
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 18
+	h.offset_right = -18
+	h.add_theme_constant_override("separation", 12)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.alignment = BoxContainer.ALIGNMENT_CENTER
+	left.add_theme_constant_override("separation", 0)
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(left)
+	var title_text: String = str(m["name"]).to_upper() if m.get("dedicated", false) else "%s'S MATCH" % str(m["name"]).to_upper()
+	if m.get("password", false):
+		title_text += "  ·  PASSWORD"
+	var title := Look.caption(title_text, 22, 2, Look.BONE if ok else Look.IRON, Look.serif())
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	left.add_child(title)
+	var sub := "%s  ·  %s" % [str(m["map_name"]).to_upper(), str(m["mode_name"]).to_upper()]
+	if int(m["bots"]) > 0:
+		sub += "  ·  %d BOT%s" % [m["bots"], "" if int(m["bots"]) == 1 else "S"]
+	var info := Look.caption(sub, 14, 2, Look.DUST if ok else Look.IRON)
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	left.add_child(info)
+	var right := VBoxContainer.new()
+	right.alignment = BoxContainer.ALIGNMENT_CENTER
+	right.add_theme_constant_override("separation", 0)
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(right)
+	var count := Look.caption("%d / %d" % [m["players"], m["max"]], 24, 2, Look.GOLD if ok else Look.IRON, Look.serif())
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	right.add_child(count)
+	var state := "IN THE LOBBY" if m["phase"] == "lobby" else "MATCH ON · JUMP IN"
+	if full:
+		state = "FULL"
+	elif not m["same_build"]:
+		state = "DIFFERENT VERSION"
+	var st := Look.caption(state, 13, 2, Look.EMBER if not ok else (Look.DUST if m["phase"] == "lobby" else Look.GOLD))
+	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	right.add_child(st)
+	var labels := [title, info, count, st]
+	var colours: Array = []
+	for l in labels:
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		colours.append(l.get_theme_color("font_color"))
+	# A picked row turns gold, so its writing goes dark to stay readable.
+	b.focus_entered.connect(func() -> void:
+		for l in labels:
+			l.add_theme_color_override("font_color", Look.COAL))
+	b.focus_exited.connect(func() -> void:
+		for i in labels.size():
+			labels[i].add_theme_color_override("font_color", colours[i]))
+	if not m["same_build"]:
+		b.tooltip_text = "This match is on a different copy of BulletMan. You both need the same, latest download."
+	var addr: String = finder.address_of(m)
+	b.pressed.connect(func() -> void: _pick_match(m, addr))
+	_wire_sounds(b)
+	buttons.append(b)
+	return b
 
 
 var _join_after_pick := false

@@ -25,6 +25,16 @@ var my_character := "sheriff"
 var picks: Dictionary = {}            # peer id -> fighter id they're looking at on character select (live cursors)
 var looks: Dictionary = {}            # peer id -> {"hat": hat id, "rank": int} (each player's profile)
 var _ping_t := 0.0
+# Dedicated server (scripts/server.gd): nobody hosts, so the first person in the lobby
+# is the party leader, who picks the settings and can start. Everyone readying up
+# starts the match too. Synced to everyone in _sync.
+var dedicated := false
+var server_name := ""
+var leader_id := 0                    # peer id of the party leader (0: none / not a server)
+var fill_to := 6                      # server: bots fill up to this many players
+var auto_start_in := -1.0             # seconds until the server starts by itself (-1: not counting)
+var password := ""                    # server only: joiners must send this (empty: no password)
+var join_order: Array = []            # server only: accepted people, oldest first (picks the next leader)
 
 
 func _ready() -> void:
@@ -40,6 +50,12 @@ func _ready() -> void:
 
 func reset() -> void:
 	phase = "lobby"
+	leader_id = 0
+	auto_start_in = -1.0
+	join_order.clear()
+	if not Net.dedicated:
+		dedicated = false
+		server_name = ""
 	picks.clear()
 	ready_ids.clear()
 	pings.clear()
@@ -49,6 +65,10 @@ func reset() -> void:
 ## Host: just started hosting.
 func host_opened() -> void:
 	reset()
+	if Net.dedicated:
+		dedicated = true
+		_broadcast()
+		return
 	accepted[1] = true
 	ready_ids[1] = true
 	Net.characters[1] = my_character
@@ -98,6 +118,69 @@ func _set_look(d: Dictionary) -> void:
 func is_host() -> bool:
 	return multiplayer.multiplayer_peer != null and multiplayer.is_server() \
 		and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+
+
+## Can this player change the match settings and start? The host can; on a
+## dedicated server the party leader can.
+func can_control() -> bool:
+	if is_host():
+		return true
+	return dedicated and leader_id != 0 and multiplayer.multiplayer_peer != null \
+		and leader_id == multiplayer.get_unique_id()
+
+
+## Party leader on a server: change settings (the server checks and applies them).
+func request_settings(change: Dictionary) -> void:
+	if can_control() and not is_host():
+		_request_settings.rpc_id(1, change)
+
+
+## Party leader on a server: start the match now.
+func request_start() -> void:
+	if can_control() and not is_host():
+		_request_start.rpc_id(1)
+
+
+## Settings a party leader may change, with the type each must be.
+const LEADER_KEYS := {"playlist": TYPE_STRING, "map": TYPE_STRING, "mode": TYPE_STRING, "kills_to_win": TYPE_INT,
+	"captures_to_win": TYPE_INT, "points_to_win": TYPE_INT, "time_limit": TYPE_INT, "respawn_time": TYPE_FLOAT,
+	"bot_fill": TYPE_BOOL, "bot_skill": TYPE_STRING, "map_pack": TYPE_STRING, "start_pack": TYPE_STRING,
+	"player_packs": TYPE_BOOL, "powerups": TYPE_BOOL, "grenade_pickups": TYPE_BOOL, "start_grenades": TYPE_INT,
+	"motion_tracker": TYPE_BOOL, "weather": TYPE_BOOL, "modifiers": TYPE_ARRAY, "after_match": TYPE_STRING}
+
+
+@rpc("any_peer", "reliable")
+func _request_settings(change: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not multiplayer.is_server() or not dedicated or id != leader_id or phase != "lobby":
+		return
+	var clean := {}
+	for k in change.keys():
+		var t = LEADER_KEYS.get(str(k), null)
+		if t == null:
+			continue
+		var v = change[k]
+		if t == TYPE_FLOAT and v is int:
+			v = float(v)
+		if typeof(v) != t:
+			continue
+		if v is String:
+			v = (v as String).substr(0, 32)
+		if v is Array:
+			v = (v as Array).filter(func(m) -> bool: return m is String).slice(0, 8)
+		clean[str(k)] = v
+	if not clean.is_empty():
+		Net.apply_settings(clean)
+		changed.emit()
+
+
+@rpc("any_peer", "reliable")
+func _request_start() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if multiplayer.is_server() and dedicated and id == leader_id and phase == "lobby":
+		var main := get_tree().current_scene
+		if main and main.has_method("start_match"):
+			main.start_match()
 
 
 ## Players in the lobby, in colour-slot order.
@@ -180,23 +263,37 @@ func host_set_phase(p: String) -> void:
 # ---------------------------------------------------------------- handshake
 
 func _on_connected() -> void:
-	_hello.rpc_id(1, Version.BUILD, my_character)
+	_hello.rpc_id(1, Version.BUILD, my_character, Net.join_password)
 	_set_look.rpc_id(1, my_look())
 
 
 @rpc("any_peer", "reliable")
-func _hello(build: String, character: String) -> void:
+func _hello(build: String, character: String, pw: String = "") -> void:
 	if not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
 	if build != Version.BUILD:
-		_reject.rpc_id(id, "Your copy of BulletMan doesn't match the host's (yours: %s, host's: %s). " % [build, Version.BUILD]
+		var whose := "the server's" if dedicated else "the host's"
+		_reject.rpc_id(id, "VERSION:Your copy of BulletMan doesn't match %s (yours: %s, %s: %s). " % [whose, build, whose.trim_prefix("the "), Version.BUILD]
 			+ "Everyone needs the same, latest version.")
+		_kick_later(id)
+		return
+	if dedicated and password != "" and pw != password:
+		_reject.rpc_id(id, "PASSWORD:" + ("That password isn't right." if pw != "" else "This server needs a password."))
+		_kick_later(id)
+		return
+	if dedicated and Net.human_ids().size() >= Net.MAX_PLAYERS:
+		_reject.rpc_id(id, "The server is full (%d players). Try again after this match." % Net.MAX_PLAYERS)
 		_kick_later(id)
 		return
 	accepted[id] = true
 	ready_ids[id] = false
 	Net.characters[id] = character.substr(0, 24)
+	if dedicated:
+		join_order.append(id)
+		if leader_id == 0 or not accepted.has(leader_id):
+			leader_id = id
+		Net.server_admit(id)
 	_broadcast()
 	welcomed.emit(id)
 
@@ -235,6 +332,9 @@ func _on_peer_left(id: int) -> void:
 	picks.erase(id)
 	looks.erase(id)
 	Net.characters.erase(id)
+	join_order.erase(id)
+	if is_host() and dedicated and leader_id == id:
+		leader_id = int(join_order[0]) if not join_order.is_empty() else 0  # the next one in becomes leader
 	if is_host():
 		_broadcast.call_deferred()  # not while ENet is still dropping the peer
 	changed.emit()
@@ -244,11 +344,24 @@ func _on_peer_left(id: int) -> void:
 
 func _broadcast() -> void:
 	if is_host():
-		_sync.rpc(phase, ready_ids, Net.characters, pings, looks)
+		_sync.rpc(phase, ready_ids, Net.characters, pings, looks, server_info())
+
+
+## What joiners need to know about a dedicated server ({} when a person hosts).
+func server_info() -> Dictionary:
+	if not dedicated:
+		return {}
+	return {"name": server_name, "leader": leader_id, "auto": auto_start_in, "fill": Net.test_fill_to}
 
 
 @rpc("authority", "call_local", "reliable")
-func _sync(p: String, r: Dictionary, c: Dictionary, pg: Dictionary, lk: Dictionary = {}) -> void:
+func _sync(p: String, r: Dictionary, c: Dictionary, pg: Dictionary, lk: Dictionary = {}, srv: Dictionary = {}) -> void:
+	if not multiplayer.is_server():
+		dedicated = not srv.is_empty()
+		server_name = str(srv.get("name", ""))
+		leader_id = int(srv.get("leader", 0))
+		auto_start_in = float(srv.get("auto", -1.0))
+		fill_to = int(srv.get("fill", Net.MAX_PLAYERS))
 	phase = p
 	looks = lk
 	ready_ids = r

@@ -1,0 +1,72 @@
+# Builds BulletMan for Mac, Windows and the cloud server, and publishes it as the
+# newest GitHub release. Then:
+#   - the download page's buttons (docs/index.html) get the new copy,
+#   - the cloud server installs it the next time nobody is playing,
+#   - older copies of the game show "NEW VERSION OUT" on the title screen.
+# Run it by hand when a version is ready for friends: Actions > "Publish a release" >
+# Run workflow. (Not on every merge: everyone needs the same version to play together.)
+name: Publish a release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Install Godot 4.8 and export templates
+        run: |
+          curl -fsSL -o /tmp/godot.zip https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo mv /tmp/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL -o /tmp/tpl.tpz https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
+          unzip -q /tmp/tpl.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates/* ~/.local/share/godot/export_templates/4.8.stable/
+          godot --version
+
+      - name: Import assets
+        run: godot --headless --path . --import > /tmp/import.log 2>&1 || (tail -40 /tmp/import.log; exit 1)
+
+      - name: Build
+        run: tools/build_release.sh "$RUNNER_TEMP/out"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BUILD="$(cat "$RUNNER_TEMP/out/BUILD")"
+          case "$BUILD" in *+*) echo "Build $BUILD isn't a clean commit"; exit 1;; esac
+          TAG="build-$BUILD"
+          OUT="$RUNNER_TEMP/out"
+          # A draft first, then each zip on its own with retries (big uploads can time out),
+          # and only then the release goes live as the newest one.
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "BulletMan $BUILD" \
+              --notes "Download BulletMan at https://joewright329.github.io/bulletman/ . Mac: BulletMan-Mac.zip. Windows: BulletMan-Windows.zip. The cloud server installs BulletMan-Server-Linux.zip by itself."
+          fi
+          for f in BulletMan-Server-Linux.zip BulletMan-Windows.zip BulletMan-Mac.zip; do
+            for try in 1 2 3 4 5; do
+              if gh release upload "$TAG" "$OUT/$f" --clobber; then
+                echo "Uploaded $f"
+                break
+              fi
+              [ "$try" = 5 ] && { echo "Couldn't upload $f"; exit 1; }
+              echo "Upload of $f failed (try $try): retrying"
+              sleep $((try * 15))
+            done
+          done
+          gh release edit "$TAG" --draft=false --latest
+          echo "Published $TAG"
