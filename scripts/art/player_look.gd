@@ -637,6 +637,7 @@ func _update_fp_arms() -> void:
 	if not want:
 		if _fp:
 			_fp.visible = false
+		_show_fp_prop("", Transform3D())
 		return
 	if _fp == null or _fp_id != _char_id:
 		_build_fp_arms()
@@ -718,9 +719,27 @@ func _pose_fp_arms() -> void:
 		var hb: Basis = (p.get("head") as Node3D).global_basis.orthonormalized()
 		palm_dir = (-hb.z * 0.3 - hb.y).normalized()
 		fg = (p.get("head") as Node3D).global_position - hb.x * 0.3 - hb.y * 0.95 - hb.z * 0.1
-	# Dual-wielding: the left hand holds the second gun by its grip instead.
+	# Reloads and draws (gun_moves.gd): the left hand leaves the gun, maybe
+	# carrying a fresh magazine, shell or rocket.
 	var lgm: Node3D = p.get("left_gun_mesh")
-	if lgm and lgm.is_visible_in_tree():
+	var dual := lgm != null and lgm.is_visible_in_tree()
+	var mv = p.get("gun_moves")
+	var prop_kind := ""
+	var prop_xf := Transform3D()
+	if mv != null and not dual and float(mv.hand_w) > 0.0:
+		var gmw := (p.get("gun_mesh") as Node3D).global_transform
+		var at: Vector3 = gmw * (mv.hand_pos as Vector3)
+		var w := float(mv.hand_w)
+		# Fingers point forward and a little in, the palm just under what it holds.
+		var hold_dir := (-gbw.z * 0.8 + gbw.x * 0.45 + gbw.y * 0.12).normalized()
+		var palm := at - gbw.y * 0.13   # below the magazine, holding its base
+		fg = fg.lerp(palm - hold_dir * 0.07, w)
+		palm_dir = palm_dir.slerp(hold_dir, w).normalized()
+		prop_kind = str(mv.prop)
+		prop_xf = Transform3D(gbw, at)
+	_show_fp_prop(prop_kind, prop_xf)
+	# Dual-wielding: the left hand holds the second gun by its grip instead.
+	if dual:
 		var lb := lgm.global_basis.orthonormalized()
 		palm_dir = (-lb.z * 0.55 + lb.x * 0.65 - lb.y * 0.35).normalized()
 		fg = lgm.global_position - palm_dir * 0.05 - lb.y * 0.03
@@ -733,3 +752,96 @@ func _pose_fp_arms() -> void:
 		_point_bone(sk, rh, (to_sk.basis * grip_dir).normalized())
 	if lh >= 0:
 		_point_bone(sk, lh, (to_sk.basis * palm_dir).normalized())
+
+
+# ------------------------------------------------- what the reloading hand holds
+
+var _fp_props := {}
+
+
+func _show_fp_prop(kind: String, xf: Transform3D) -> void:
+	for k in _fp_props:
+		var n: Node3D = _fp_props[k]
+		if is_instance_valid(n):
+			n.visible = k == kind
+	if kind == "" or _fp == null:
+		return
+	if not _fp_props.has(kind) or not is_instance_valid(_fp_props[kind]):
+		var n := _make_fp_prop(kind)
+		(p.get("head") as Node3D).add_child(n)
+		_fp_props[kind] = n
+	var node: Node3D = _fp_props[kind]
+	node.global_transform = xf
+	node.visible = true
+
+
+static func _prop_mat(c: Color, metal := 0.5, glow := false) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.metallic = metal
+	m.roughness = 0.45
+	if glow:
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = 1.5
+	return m
+
+
+static func _prop_piece(mesh: Mesh, mat: Material, at: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = at
+	mi.rotation = rot
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+## Small stand-in models: a magazine, shells, a rocket and so on, held at the
+## hand point (gun space: -Z towards the muzzle, Y up).
+static func _make_fp_prop(kind: String) -> Node3D:
+	var root := Node3D.new()
+	root.name = "FpProp_" + kind
+	var gunmetal := _prop_mat(Color(0.16, 0.16, 0.17), 0.7)
+	var brass := _prop_mat(Color(0.78, 0.6, 0.28), 0.9)
+	var lying := Vector3(PI / 2, 0, 0)   # cylinder axis along the barrel
+	match kind:
+		"mag":
+			var b := BoxMesh.new(); b.size = Vector3(0.036, 0.16, 0.07)
+			root.add_child(_prop_piece(b, gunmetal, Vector3(0, -0.05, 0), Vector3(-0.18, 0, 0)))
+			var top := BoxMesh.new(); top.size = Vector3(0.02, 0.012, 0.045)
+			root.add_child(_prop_piece(top, brass, Vector3(0, 0.03, 0.01)))
+		"cell":
+			var b := BoxMesh.new(); b.size = Vector3(0.05, 0.1, 0.07)
+			root.add_child(_prop_piece(b, gunmetal, Vector3(0, -0.03, 0)))
+			var g := BoxMesh.new(); g.size = Vector3(0.052, 0.03, 0.072)
+			root.add_child(_prop_piece(g, _prop_mat(Color(0.3, 0.75, 1.0), 0.0, true), Vector3(0, -0.03, 0)))
+		"canister":
+			var c := CylinderMesh.new(); c.top_radius = 0.04; c.bottom_radius = 0.04; c.height = 0.15
+			root.add_child(_prop_piece(c, _prop_mat(Color(0.75, 0.3, 0.1), 0.3), Vector3(0, -0.05, 0)))
+		"box":
+			var b := BoxMesh.new(); b.size = Vector3(0.09, 0.11, 0.15)
+			root.add_child(_prop_piece(b, _prop_mat(Color(0.3, 0.33, 0.22), 0.3), Vector3(-0.02, -0.02, 0)))
+		"shell", "shell2":
+			var c := CylinderMesh.new(); c.top_radius = 0.011; c.bottom_radius = 0.011; c.height = 0.065
+			var red := _prop_mat(Color(0.65, 0.1, 0.08), 0.1)
+			var xs := [0.0] if kind == "shell" else [-0.013, 0.013]
+			for x in xs:
+				root.add_child(_prop_piece(c, red, Vector3(x, 0, 0), lying))
+				var base := CylinderMesh.new(); base.top_radius = 0.0115; base.bottom_radius = 0.0115; base.height = 0.014
+				root.add_child(_prop_piece(base, brass, Vector3(x, 0, 0.032), lying))
+		"loader":
+			var c := CylinderMesh.new(); c.top_radius = 0.026; c.bottom_radius = 0.026; c.height = 0.035
+			root.add_child(_prop_piece(c, brass, Vector3.ZERO, lying))
+		"rocket":
+			var c := CylinderMesh.new(); c.top_radius = 0.04; c.bottom_radius = 0.04; c.height = 0.3
+			root.add_child(_prop_piece(c, _prop_mat(Color(0.32, 0.36, 0.24), 0.3), Vector3(0, 0, 0.0), lying))
+			var nose := CylinderMesh.new(); nose.top_radius = 0.0; nose.bottom_radius = 0.04; nose.height = 0.09
+			root.add_child(_prop_piece(nose, _prop_mat(Color(0.7, 0.2, 0.12), 0.3), Vector3(0, 0, -0.195), lying))
+		"bolt", "spear":
+			var len := 0.38 if kind == "bolt" else 0.6
+			var c := CylinderMesh.new(); c.top_radius = 0.006 if kind == "bolt" else 0.009; c.bottom_radius = c.top_radius; c.height = len
+			root.add_child(_prop_piece(c, _prop_mat(Color(0.4, 0.3, 0.2) if kind == "bolt" else Color(0.55, 0.57, 0.6), 0.6), Vector3.ZERO, lying))
+			var tip := CylinderMesh.new(); tip.top_radius = 0.0; tip.bottom_radius = 0.016; tip.height = 0.05
+			root.add_child(_prop_piece(tip, gunmetal, Vector3(0, 0, -len * 0.5 - 0.02), lying))
+	return root

@@ -15,7 +15,7 @@ const ACTIONS := [
 	["swap_weapon", "Swap weapon"], ["interact", "Pick up (hold: dual-wield)"],
 	["melee", "Melee"], ["grenade", "Throw grenade / set off mines"],
 	["grenade_switch", "Next grenade kind"], ["ping", "Ping a spot for your team"],
-	["scoreboard", "Scoreboard (hold)"],
+	["scoreboard", "Scoreboard (hold)"], ["inspect", "Inspect gun"],
 ]
 
 ## Built-in controls: two slots per action, "" for none.
@@ -37,6 +37,7 @@ const DEFAULTS := {
 	"grenade_switch": ["key:%d" % KEY_X, ""],
 	"ping": ["key:%d" % KEY_Z, "mouse:%d" % MOUSE_BUTTON_MIDDLE],
 	"scoreboard": ["key:%d" % KEY_TAB, ""],
+	"inspect": ["key:%d" % KEY_T, ""],
 }
 
 ## Keys nobody can take: Esc always pauses (and frees the mouse), F8 is music.
