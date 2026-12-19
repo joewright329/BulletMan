@@ -21,6 +21,8 @@ const NAMES := {"desert": "Desert Ruins", "underwater": "Sunken Base", "space": 
 const DEFAULT := "desert"
 const LightPass := preload("res://scripts/art/light_pass.gd")
 const TrimKit := preload("res://scripts/art/trim_kit.gd")
+const GroundCover := preload("res://scripts/art/ground_cover.gd")
+const Weather := preload("res://scripts/art/weather.gd")
 
 
 static func chosen() -> String:
@@ -34,4 +36,6 @@ static func build(id: String) -> Node3D:
 	var m: Node3D = (MAPS.get(id, MAPS[DEFAULT]) as GDScript).new()
 	LightPass.attach(m, id if MAPS.has(id) else DEFAULT)   # reflections, bloom, exposure, gun fill
 	TrimKit.attach(m, id if MAPS.has(id) else DEFAULT)     # skirting, mouldings, posts, caps, pipes
+	GroundCover.attach(m, id if MAPS.has(id) else DEFAULT) # grass, scrub, weeds, pebbles outdoors
+	Weather.attach(m, id if MAPS.has(id) else DEFAULT)     # dust storms, blizzards, rain, power dips
 	return m

@@ -222,6 +222,8 @@ func _land() -> void:
 	for i in 7:  # hills far inland
 		far_shape(Vector3(rng.randf_range(-140, 140), 0, rng.randf_range(110, 160)), rng.randf_range(25, 40), rng.randf_range(18, 35), grass)
 	water_box = box(self, Vector3(0, LOW, -40), Vector3(200, 0.05, 90), water, false)
+	if REAL:   # next round: ripples, depth, refraction and shore foam
+		water_box.material = preload("res://scripts/art/water.gd").material("lagoon")
 	var sea := StandardMaterial3D.new()
 	sea.albedo_color = Color(0.1, 0.45, 0.7)
 	box(self, Vector3(0, -6, -80), Vector3(300, 0.1, 80), sea, false)
