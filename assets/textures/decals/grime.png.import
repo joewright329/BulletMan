@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/grime.png-73ca0a324a1e74e81f3d95f5479d6c3f.ct
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -18,10 +18,10 @@ dest_files=["res://.godot/imported/minigun_2.webp-e96586e5912d0657cd9de6d6eb7d19
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

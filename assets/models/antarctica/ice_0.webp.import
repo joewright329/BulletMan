@@ -18,10 +18,10 @@ dest_files=["res://.godot/imported/ice_0.webp-d565a6b12fc0b616bd05bb2f4382c598.c
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

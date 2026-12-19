@@ -18,10 +18,10 @@ dest_files=["res://.godot/imported/plants_2.webp-ac5cfef6695a7a53f40a538a4fab754
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

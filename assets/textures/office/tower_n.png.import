@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/tower_n.png-eb1a87b9754713a526fb07788fb9deb0.
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
