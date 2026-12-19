@@ -7,13 +7,14 @@ extends Control
 
 const Weapons := preload("res://scripts/weapons.gd")
 const Keybinds := preload("res://scripts/keybinds.gd")
+const Style := preload("res://scripts/hud_style.gd")
 
 const W := 420.0
 const H := 172.0
 const PIP_ROW := 36          # rounds per row of pips
 const MAX_PIPS := 60         # bigger magazines show a bar instead
 const LOW := Color(1.0, 0.32, 0.25)
-const NORMAL := Color(1, 1, 1)
+const NORMAL := Style.TEXT
 
 var player: Node
 var _name: Label
@@ -60,7 +61,9 @@ func _label(size_px: int, align: HorizontalAlignment) -> Label:
 	var l := Label.new()
 	l.horizontal_alignment = align
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_override("font", Style.num_font())
 	l.add_theme_font_size_override("font_size", size_px)
+	l.add_theme_color_override("font_color", Style.TEXT)
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	l.add_theme_constant_override("outline_size", 5 if size_px > 30 else 3)
 	add_child(l)
@@ -96,7 +99,7 @@ func _process(delta: float) -> void:
 		_count.text = str(s["mag"])
 		_reserve.text = "/ %d" % s["reserve"]
 	_count.add_theme_color_override("font_color", col)
-	_reserve.add_theme_color_override("font_color", LOW if (s["reserve"] == 0 and not s["melee"] and not s["unlimited"]) else Color(0.85, 0.85, 0.85))
+	_reserve.add_theme_color_override("font_color", LOW if (s["reserve"] == 0 and not s["melee"] and not s["unlimited"]) else Color(Style.TEXT, 0.7))
 
 	# What to do next.
 	var blink := fmod(_flash, 0.8) < 0.5
@@ -164,15 +167,15 @@ func _backing() -> StyleBoxFlat:
 func _draw() -> void:
 	if player == null or not is_instance_valid(player):
 		return
-	# A soft dark backing so the numbers read over any gun or map.
-	draw_style_box(_backing(), Rect2(W - 300, -4, 304, 176))
+	# A brass-edged plate so the numbers read over any gun or map.
+	Style.plate(self, Rect2(W - 300, -4, 304, 176), Style.EDGE, 14.0)
 	var s := _state()
 	var top := 84.0
 	var right := W
 	if s["unlimited"] or s["size"] <= 0:
 		return
 	var low: bool = s["mag"] <= maxi(1, s["size"] / 4)
-	var full_col := LOW if low else Color(1, 0.86, 0.45)
+	var full_col := LOW if low else Style.GOLD
 	var empty_col := Color(1, 1, 1, 0.18)
 	if player.is_reloading():
 		# The magazine fills back up while you reload.
