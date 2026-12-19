@@ -302,9 +302,20 @@ func _play_look(model: Node3D, moves: Array) -> void:
 	var ap: AnimationPlayer = model.get_meta("anim") if model.has_meta("anim") else null
 	if ap == null:
 		return
+	var intro := ""
+	if moves.size() > 1 and moves[0] == "m/victory" and ap.has_animation("m/victory"):
+		intro = "m/victory"   # a one-off pose first, then the first loop found below
+		moves = moves.slice(1)
 	for clip in moves:
 		if ap.has_animation(clip):
 			var a := ap.get_animation(clip)
+			if intro != "":
+				ap.get_animation(intro).loop_mode = Animation.LOOP_NONE
+				a.loop_mode = Animation.LOOP_LINEAR
+				ap.play(intro)
+				ap.seek(0.0, true)
+				ap.queue(clip)
+				return
 			a.loop_mode = Animation.LOOP_LINEAR
 			ap.play(clip)
 			ap.seek(0.0, true)
