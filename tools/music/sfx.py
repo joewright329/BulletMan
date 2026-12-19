@@ -98,9 +98,66 @@ S['fire_flamer'] = bandpass(noise(0.3), 200, 3000) * np.sin(np.pi * t_(0.3) / 0.
 S['fire_pan'] = whoosh(0.25, 500, 3500, 1.0)
 S['dry_fire'] = clicky(3000, 0.04)
 S['reload'] = mix(clicky(2200, 0.05), at(clicky(1500, 0.06), 0.25), at(mix(clicky(3500, 0.05), inst_metal(hz(midi('C5')), 0.08, 0.3)), 0.55))
-S['explosion'] = np.tanh((lowpass(noise(1.6), 900) * np.exp(-t_(1.6) * 2.5) * 1.5
-                          + np.sin(2 * np.pi * np.cumsum(30 + 80 * np.exp(-t_(1.6) * 8)) / SR) * np.exp(-t_(1.6) * 3) * 1.5
-                          + bandpass(noise(1.6), 1000, 6000) * np.exp(-t_(1.6) * 12) * 0.8) * 2.5)
+def boom(sec=2.4, size=1.0):
+    """Layered blast: a sharp crack, a chesty mid boom, a long sub rumble, a rolling
+    tail, then debris pattering down."""
+    t = t_(sec)
+    crack = bandpass(noise(sec), 1500, 9000) * np.exp(-t * 40) * 1.2
+    pop = noise(sec) * np.exp(-t * 900) * 2.0
+    mid = lowpass(noise(sec), 700) * np.exp(-t * 5) * 1.6
+    sub = np.sin(2 * np.pi * np.cumsum(28 + 70 * np.exp(-t * 6)) / SR) * np.exp(-t * 1.8) * 1.8 * size
+    roll = lowpass(noise(sec), 250) * np.exp(-t * 1.2) * smooth(sec) * 1.2
+    patter = np.zeros(len(t))
+    for _ in range(int(14 * size)):
+        k = int(R.uniform(0.25, 1.6) * SR)
+        d = bandpass(noise(0.05), 1500, 6000) * np.exp(-t_(0.05) * 90) * R.uniform(0.1, 0.35)
+        patter[k:k + len(d)] += d[:len(patter) - k]
+    x = np.tanh((pop + crack + mid + sub + roll) * 2.2) + patter
+    return mix(x, at(lowpass(x, 1200) * 0.3, 0.11))  # echo off the walls
+
+
+def smooth(sec, rate=6):
+    k = int(sec * rate) + 2
+    pts = R.uniform(0.4, 1.0, k)
+    return np.interp(np.linspace(0, k - 1, int(sec * SR)), np.arange(k), pts)
+
+
+S['explosion'] = boom()
+S['explosion_small'] = boom(1.6, 0.6)
+# ---- loose bits bouncing (casings, debris) ----
+for i in range(4):
+    f = 3200 + 700 * i
+    S[f'brass_{i}'] = mix(inst_fm(f, 0.25, 1.0, ratio=2.76, index=1.2, decay=18, gain=0.5), inst_fm(f * 1.5, 0.15, 1.0, ratio=1.41, index=0.6, decay=30, gain=0.25), clicky(7000, 0.01) * 0.4)
+    S[f'shell_{i}'] = mix(lowpass(noise(0.05), 1500 + 300 * i) * np.exp(-t_(0.05) * 70), inst_fm(600 + 90 * i, 0.06, 1.0, ratio=1.0, index=0.5, decay=60, gain=0.4))
+    S[f'debris_{i}'] = mix(bandpass(noise(0.07), 600 + 250 * i, 3500) * np.exp(-t_(0.07) * 55), lowpass(noise(0.1), 300) * np.exp(-t_(0.1) * 40) * 0.6)
+# ---- bodies and gore ----
+for i in range(3):
+    S[f'body_thud_{i}'] = mix(lowpass(noise(0.2), 220 + 60 * i) * np.exp(-t_(0.2) * 22) * 1.6,
+                              sweep(110 - 15 * i, 50, 0.15) * np.exp(-t_(0.15) * 25), bandpass(noise(0.1), 800, 3000) * np.exp(-t_(0.1) * 40) * 0.3)
+S['gore_pop'] = mix(lowpass(noise(0.25), 1200) * np.exp(-t_(0.25) * 14) * 1.2, sweep(300, 80, 0.2) * np.exp(-t_(0.2) * 15) * 0.6,
+                    at(bandpass(noise(0.4), 300, 2000) * np.exp(-t_(0.4) * 8) * (R.uniform(0, 1, int(0.4 * SR)) > 0.85) * 1.5, 0.05))
+_sp = 2.6
+_pulse = (0.55 + 0.45 * np.sin(2 * np.pi * 2.2 * t_(_sp))) * np.exp(-t_(_sp) * 0.9)
+S['neck_spurt'] = (bandpass(noise(_sp), 250, 1800) * _pulse * 0.7 + bandpass(noise(_sp), 1500, 5000) * (R.uniform(0, 1, int(_sp * SR)) > 0.9) * _pulse * 0.5) * np.minimum(t_(_sp) / 0.02, 1)
+# ---- reload steps, timed to the hand moves (scripts/art/gun_moves.gd events) ----
+S['ev_unlatch'] = mix(clicky(2600, 0.04) * 1.2, at(clicky(1800, 0.04), 0.03))
+S['ev_unlatch_canister'] = mix(clicky(1500, 0.05), highpass(noise(0.4), 2500) * np.exp(-t_(0.4) * 7) * 0.5)
+S['ev_unlatch_cell'] = mix(clicky(3000, 0.04), sweep(1600, 300, 0.25, 'sine') * np.exp(-t_(0.25) * 10) * 0.4)
+S['ev_eject'] = mix(clicky(2000, 0.05), *[at(inst_fm(4000 + 300 * k, 0.15, 0.6, ratio=2.76, index=1.0, decay=20, gain=0.3), 0.05 + k * 0.03) for k in range(5)])
+S['ev_slap'] = mix(clicky(1300, 0.06) * 1.8, lowpass(noise(0.08), 900) * np.exp(-t_(0.08) * 50), inst_metal(hz(midi('A4')), 0.08, 0.5))
+S['ev_slap_box'] = mix(clicky(900, 0.08) * 2.0, lowpass(noise(0.12), 500) * np.exp(-t_(0.12) * 35) * 1.2, inst_metal(hz(midi('D4')), 0.12, 0.5))
+S['ev_slap_cell'] = mix(clicky(2200, 0.05) * 1.4, sweep(300, 2400, 0.35, 'sine', 2) * np.sin(np.pi * t_(0.35) / 0.35) * 0.4)
+S['ev_slap_canister'] = mix(clicky(1000, 0.07) * 1.8, inst_metal(hz(midi('F3')), 0.15, 0.5), at(highpass(noise(0.2), 3000) * np.exp(-t_(0.2) * 15) * 0.3, 0.05))
+S['ev_push'] = mix(clicky(2400, 0.04) * 1.3, inst_fm(hz(midi('C6')), 0.05, 0.6, ratio=1.5, index=2, decay=40, gain=0.3))
+S['ev_push_rocket'] = mix(lowpass(noise(0.2), 600) * np.exp(-t_(0.2) * 18) * 1.3, inst_metal(hz(midi('C3')), 0.3, 0.7), clicky(900, 0.08))
+S['ev_push_bolt'] = mix(whoosh(0.1, 1000, 5000, 0.5), at(clicky(2000, 0.05) * 1.3, 0.08))
+S['ev_push_harpoon'] = mix(inst_metal(hz(midi('E3')), 0.3, 0.6), clicky(1200, 0.08) * 1.4)
+S['ev_rack'] = mix(clicky(3000, 0.04), at(clicky(2100, 0.05) * 1.5, 0.09), at(inst_metal(hz(midi('E5')), 0.06, 0.35), 0.09))
+S['ev_pump'] = mix(whoosh(0.07, 800, 4000, 0.6), clicky(1600, 0.05), at(clicky(1100, 0.07) * 1.6, 0.11))
+S['ev_open'] = mix(clicky(1100, 0.07) * 1.5, inst_metal(hz(midi('B3')), 0.1, 0.3))
+S['ev_close'] = mix(clicky(900, 0.09) * 1.8, inst_metal(hz(midi('G3')), 0.12, 0.45))
+S['ev_settle'] = mix(bandpass(noise(0.08), 500, 2500) * np.sin(np.pi * t_(0.08) / 0.08) * 0.4, clicky(1800, 0.03) * 0.5)
+S['ev_flip'] = whoosh(0.15, 700, 3500, 0.4)
 # ---- movement ----
 
 def step(surface, i):
