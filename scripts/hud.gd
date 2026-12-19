@@ -134,6 +134,7 @@ func _ready() -> void:
 			_on_feed(line)
 		_feed_timer = 600.0
 	Net.hit_confirmed.connect(func() -> void: _hit_timer = 0.15)
+	Net.hit_predicted.connect(func() -> void: _hit_timer = 0.15)
 
 
 func _process(delta: float) -> void:

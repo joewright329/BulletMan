@@ -90,6 +90,7 @@ var pings_seen := 0
 var stuck_events := 0
 var max_height := 0.0
 var hits := 0
+var hits_seen := 0  # joiner: shots that looked like hits on our own screen
 var grenades_thrown := 0
 var melees := 0
 var sprints := 0
@@ -135,6 +136,7 @@ func _ready() -> void:
 	sk = SKILLS.get(skill, SKILLS["normal"])
 	skill_name = skill
 	Net.hit_confirmed.connect(func() -> void: hits += 1)
+	Net.hit_predicted.connect(func() -> void: hits_seen += 1)
 	Net.pinged.connect(func(_at: Vector3, _id: int) -> void: pings_seen += 1)
 	Net.powerup_picked.connect(func(id: int, kind: String) -> void:
 		if id == p.peer_id:
@@ -856,6 +858,8 @@ func print_report() -> void:
 	lines.append("  kills %d, deaths %d, shots %d, hits %d (%.0f%%), melee %d, grenades %d, pickups %d" % [
 		int(Net.kills.get(id, 0)), int(Net.deaths.get(id, 0)), shots, hits,
 		100.0 * hits / maxf(1.0, shots), melees, grenades_thrown, p.pickups_taken])
+	if hits_seen > 0:
+		lines.append("  shots that hit on my screen: %d" % hits_seen)
 	lines.append("  reached: %s" % _fmt(reached))
 	lines.append("  gave up on: %s" % _fmt(failed))
 	lines.append("  stuck moments: %d, highest point: %.1f m, hazard waits: %d" % [stuck_events, max_height, hazard_waits])
@@ -888,6 +892,8 @@ func print_report() -> void:
 	lines.append("  fighters here: %s" % "; ".join(looks))
 	var st: Dictionary = Net.stats.table.get(id, {})
 	lines.append("  host stats: %s" % str(st))
+	if id == 1 and not Net.audit.is_empty():
+		lines.append("  net audit: %s" % str(Net.audit))
 	print("\n".join(lines))
 
 

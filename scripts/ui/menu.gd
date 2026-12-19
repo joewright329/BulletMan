@@ -241,7 +241,7 @@ func _build_title() -> Control:
 		var screen: String = e[1]
 		var b := _menu_button(settings, e[0], func() -> void: show_screen(screen))
 		b.custom_minimum_size = Vector2(128, 48)
-	_menu_button(col, "QUIT", func() -> void: get_tree().quit())
+	_menu_button(col, "QUIT", func() -> void: get_tree().current_scene.quit_game())
 	status = Look.caption("", 16, 1, Look.EMBER)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD
 	status.custom_minimum_size = Vector2(700, 0)
