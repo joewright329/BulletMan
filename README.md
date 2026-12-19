@@ -53,6 +53,29 @@ Everyone installs [Tailscale](https://tailscale.com) (free; on a Mac it's in the
 The host clicks **Host a match**. The others type the host's Tailscale IP (100.x.y.z, shown in the Tailscale app) and click **Join**.
 No router setup is needed. The game uses UDP port 24680.
 
+## The cloud server
+
+BulletMan can run as a dedicated server on a small Linux cloud server, so friends
+just download the game, click **Join a match** and pick the server. No Tailscale.
+
+- Download page: `docs/` (GitHub Pages, https://joewright329.github.io/bulletman/). Its
+  buttons fetch the newest GitHub release. `docs/servers.json` lists the server address;
+  every copy of the game reads it at start, so the address can change without a new download.
+- Releases: `tools/build_release.sh` also makes `BulletMan-Server-Linux.zip` (no graphics,
+  about 50 MB). `tools/publish_release.sh` puts the build on GitHub as release `build-<commit>`.
+  Older copies then show **New version out** on the title screen.
+- Install on Ubuntu (as root): `curl -fsSL https://raw.githubusercontent.com/joewright329/bulletman/main/tools/server/install.sh | bash`
+  (or paste it as the server's "user data" when creating it). Settings live in
+  `/opt/bulletman/server.cfg` (name, port, password, playlist, bots). systemd restarts it if it
+  stops; `bulletman-update` installs a new release when nobody is playing.
+- How it plays: the first person in the lobby is the party leader and can change settings and
+  start; when everyone is ready it starts in 5 s; after each match everyone votes on the next.
+  When the last person leaves, it resets. Ports: UDP 24680 (game), 24690 (match list).
+- Test locally: `godot --headless --path . -- --server --config=server.cfg --port=25700`, then
+  `godot --headless --path . -- --join=127.0.0.1:25700 --server-test` (prints SERVER TEST PASS/FAIL),
+  or `--password=x` to join a server with a password. `BM_SERVERS=127.0.0.1:25700` makes the
+  Join list ask that address.
+
 ## Controls
 
 These are the standard keys. Each player can change them on the **Controls** screen (title menu, or Esc then Controls in a match), along with mouse speed and invert look. They're saved on that computer (`scripts/keybinds.gd`, `user://controls.cfg`).

@@ -3,6 +3,9 @@
 #   BulletMan.zip             the project, to open in Godot (folder BulletMan, no .git/.godot)
 #   BulletMan-Mac.zip         the game as a Mac app (unsigned: right-click > Open the first time)
 #   BulletMan-Windows.zip     the game for Windows (BulletMan.exe)
+#   BulletMan-Server-Linux.zip  the dedicated server (no graphics) for the cloud server
+#                             (tools/server/install.sh). tools/publish_release.sh puts these
+#                             on GitHub, where the download page and the server get them.
 # Every copy is stamped with the git commit, so the lobby can spot mismatched versions.
 # Needs godot 4.8 on PATH with export templates installed.
 set -euo pipefail
@@ -26,8 +29,13 @@ godot --headless --path . --export-release "macOS" "$TMP/BulletMan-Mac.zip" >/de
 mkdir -p "$TMP/win/BulletMan-Windows"
 godot --headless --path . --export-release "Windows" "$TMP/win/BulletMan-Windows/BulletMan.exe" >/dev/null 2>&1
 (cd "$TMP/win" && zip -qr "$TMP/BulletMan-Windows.zip" BulletMan-Windows)
+mkdir -p "$TMP/srv/BulletMan-Server"
+godot --headless --path . --export-release "Linux Server" "$TMP/srv/BulletMan-Server/BulletMan.x86_64" >/dev/null 2>&1
+echo "$BUILD" > "$TMP/srv/BulletMan-Server/BUILD"
+(cd "$TMP/srv" && zip -qr "$TMP/BulletMan-Server-Linux.zip" BulletMan-Server)
 
 mkdir -p "$OUT"
-cp "$TMP/BulletMan.zip" "$TMP/BulletMan-Mac.zip" "$TMP/BulletMan-Windows.zip" "$OUT/"
+cp "$TMP/BulletMan.zip" "$TMP/BulletMan-Mac.zip" "$TMP/BulletMan-Windows.zip" "$TMP/BulletMan-Server-Linux.zip" "$OUT/"
+echo "$BUILD" > "$OUT/BUILD"
 ls -la "$OUT"/BulletMan*.zip
 rm -r "$TMP"

@@ -1,0 +1,58 @@
+#!/bin/bash
+# Keeps the BulletMan server up to date (run by bulletman-update.timer every 10 minutes).
+# - A newer GitHub release: download it, and swap it in when nobody is playing.
+# - Running for over a day and empty: restart it (a fresh start each day).
+# --force: install the newest release now (used by install.sh).
+set -euo pipefail
+REPO="${BM_REPO:-joewright329/bulletman}"
+DIR=/opt/bulletman
+ASSET=BulletMan-Server-Linux.zip
+FORCE=0
+[ "${1:-}" = "--force" ] && FORCE=1
+
+# The newest release's tag, from the redirect of /releases/latest (no API limits).
+TAG="$(curl -fsSI "https://github.com/$REPO/releases/latest" | tr -d '\r' | awk -F/ 'tolower($0) ~ /^location:/ {print $NF}' || true)"
+if [ -z "$TAG" ] || [ "$TAG" = "releases" ] || [ "$TAG" = "latest" ]; then
+	echo "No release found for $REPO"
+	exit 0
+fi
+HAVE="$(cat "$DIR/RELEASE" 2>/dev/null || true)"
+
+players() {  # people in the game now, from the server's status.json (0 if it's old or missing)
+	local f="$DIR/status.json"
+	[ -f "$f" ] || { echo 0; return; }
+	[ $(( $(date +%s) - $(stat -c %Y "$f") )) -lt 60 ] || { echo 0; return; }
+	grep -o '"players":[0-9]*' "$f" | cut -d: -f2 || echo 0
+}
+
+if [ "$TAG" != "$HAVE" ] || [ "$FORCE" = 1 ]; then
+	if [ "$FORCE" = 0 ] && [ "$(players)" != "0" ]; then
+		echo "Release $TAG is out, but people are playing: trying again later"
+		exit 0
+	fi
+	echo "Installing release $TAG (had: ${HAVE:-none})"
+	TMP="$(mktemp -d)"
+	trap 'rm -rf "$TMP"' EXIT
+	curl -fsSL "https://github.com/$REPO/releases/download/$TAG/$ASSET" -o "$TMP/server.zip"
+	unzip -q "$TMP/server.zip" -d "$TMP/new"
+	SRC="$(dirname "$(find "$TMP/new" -name 'BulletMan.x86_64' | head -1)")"
+	install -m 755 "$SRC/BulletMan.x86_64" "$DIR/BulletMan.x86_64.new"
+	install -m 644 "$SRC/BulletMan.pck" "$DIR/BulletMan.pck.new"
+	mv "$DIR/BulletMan.x86_64.new" "$DIR/BulletMan.x86_64"
+	mv "$DIR/BulletMan.pck.new" "$DIR/BulletMan.pck"
+	echo "$TAG" > "$DIR/RELEASE"
+	chown -R bulletman:bulletman "$DIR" 2>/dev/null || true
+	if systemctl is-enabled --quiet bulletman 2>/dev/null; then
+		systemctl restart bulletman
+	fi
+	exit 0
+fi
+
+# Daily fresh start while empty.
+if systemctl is-active --quiet bulletman && [ "$(players)" = "0" ]; then
+	UP=$(( $(date +%s) - $(date -d "$(systemctl show bulletman -p ActiveEnterTimestamp --value)" +%s) ))
+	if [ "$UP" -gt 86400 ]; then
+		echo "Up for a day and empty: restarting"
+		systemctl restart bulletman
+	fi
+fi
