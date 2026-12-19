@@ -539,7 +539,7 @@ func refresh() -> void:
 				if not ready else "WAITING FOR %s" % (", ".join(waiting).to_upper() if not waiting.is_empty() else "THE MATCH")
 	elif host:
 		if ids.size() <= 1:
-			_status.text = "SHARE YOUR ADDRESS WITH FRIENDS, OR START NOW TO PLAY" + (" AGAINST BOTS" if bots else " ON YOUR OWN")
+			_status.text = "FRIENDS SEE YOUR MATCH ON THEIR JOIN SCREEN. OR START NOW TO PLAY" + (" AGAINST BOTS" if bots else " ON YOUR OWN")
 		elif waiting.is_empty():
 			_status.text = "EVERYONE'S READY. START WHEN YOU LIKE."
 		else:
@@ -585,7 +585,7 @@ func _refresh_address(host: bool) -> void:
 	if not ts.is_empty():
 		_address_title.text = "FRIENDS JOIN WITH YOUR ADDRESS"
 		_address.text = ts[0]
-		_address_note.text = "Send this to your friends. They pick JOIN A MATCH and type it in. (Tailscale must be on for both of you.)"
+		_address_note.text = "Friends see your match listed under JOIN A MATCH (Tailscale on for both of you). If it isn't listed, send them this address to type in."
 	elif not lan.is_empty():
 		_address_title.text = "TAILSCALE ISN'T ON  ·  SAME WI-FI ADDRESS"
 		_address.text = lan[0]
