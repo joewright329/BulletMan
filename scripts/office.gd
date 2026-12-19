@@ -225,20 +225,21 @@ func _shell() -> void:
 	box(self, Vector3(0, 0.05, 0), Vector3(BX * 2, 0.1, BZ * 2), carpet)
 	box(self, Vector3(0, TOP + 0.25, 0), Vector3(BX * 2 + 1, 0.5, BZ * 2 + 1), wall_m)
 	# outer walls with ribbon windows (glow strips outside are the view)
+	var view_m := _view_mat()
 	for s in [-1.0, 1.0]:
 		box(self, Vector3(0, TOP / 2.0, s * BZ), Vector3(BX * 2 + 0.6, TOP, 0.5), wall_m)
 		for y in [2.2, UP + 2.2]:
-			box(self, Vector3(0, y, s * (BZ - 0.27)), Vector3(BX * 2 - 1, 1.6, 0.04), glow(Color(0.75, 0.85, 1.0), 0.9), false)
+			box(self, Vector3(0, y, s * (BZ - 0.27)), Vector3(BX * 2 - 1, 1.6, 0.04), view_m, false)
 	box(self, Vector3(-BX, TOP / 2.0, 0), Vector3(0.5, TOP, BZ * 2 + 0.6), wall_m)
 	for y in [2.2, UP + 2.2]:
-		box(self, Vector3(-(BX - 0.27), y, 0), Vector3(0.04, 1.6, BZ * 2 - 1), glow(Color(0.75, 0.85, 1.0), 0.9), false)
+		box(self, Vector3(-(BX - 0.27), y, 0), Vector3(0.04, 1.6, BZ * 2 - 1), view_m, false)
 	# east wall: doors through to the east wing (one downstairs, two upstairs)
 	wall(self, Vector3(BX, 0, -BZ - 0.3), Vector3(BX, 0, BZ + 0.3), UP, 0.5, wall_m, 2.2, 2.7, (BZ + 0.3 + WING_DOOR_Z) / (BZ * 2 + 0.6))
 	wall(self, Vector3(BX, UP, -BZ - 0.3), Vector3(BX, UP, 1.0), TOP - UP, 0.5, wall_m, 1.8, 2.5, (BZ + 0.3 - 2.0) / (BZ + 1.3))
 	wall(self, Vector3(BX, UP, 1.0), Vector3(BX, UP, BZ + 0.3), TOP - UP, 0.5, wall_m, 1.8, 2.5, 3.0 / (BZ - 0.7))
 	for seg in [[2.2, -BZ + 0.5, WING_DOOR_Z - 1.3], [2.2, WING_DOOR_Z + 1.3, BZ - 0.5],
 			[UP + 2.2, -BZ + 0.5, -3.1], [UP + 2.2, -0.9, 2.9], [UP + 2.2, 5.1, BZ - 0.5]]:
-		box(self, Vector3(BX - 0.27, seg[0], (seg[1] + seg[2]) / 2.0), Vector3(0.04, 1.6, seg[2] - seg[1]), glow(Color(0.75, 0.85, 1.0), 0.9), false)
+		box(self, Vector3(BX - 0.27, seg[0], (seg[1] + seg[2]) / 2.0), Vector3(0.04, 1.6, seg[2] - seg[1]), _view_mat(), false)
 	# upstairs floor slab with the atrium hole and the fire-stair hole
 	var y := UP - 0.15
 	var slabs := [[Vector3(0, y, -(AZ + BZ) / 2.0), Vector3(BX * 2, 0.3, BZ - AZ)],
@@ -395,8 +396,8 @@ func _east_wing() -> void:
 		box(self, Vector3(cx, TOP / 2.0, sz * WZ), Vector3(lx, TOP, 0.5), wall_m)
 	box(self, Vector3(WX, TOP / 2.0, 0), Vector3(0.5, TOP, WZ * 2 + 0.5), wall_m)
 	for y in [2.2, UP + 2.2]:
-		box(self, Vector3(WX - 0.27, y, 0), Vector3(0.04, 1.6, WZ * 2 - 1), glow(Color(0.75, 0.85, 1.0), 0.9), false)
-		box(self, Vector3(cx + 1.0, y, WZ - 0.27), Vector3(lx - 4.0, 1.6, 0.04), glow(Color(0.75, 0.85, 1.0), 0.9), false)
+		box(self, Vector3(WX - 0.27, y, 0), Vector3(0.04, 1.6, WZ * 2 - 1), _view_mat(), false)
+		box(self, Vector3(cx + 1.0, y, WZ - 0.27), Vector3(lx - 4.0, 1.6, 0.04), _view_mat(), false)
 	# upstairs floor with the stairwell cut out along the north wall
 	var y := UP - 0.15
 	box(self, Vector3(cx, y, (WZ - 4.6) / 2.0), Vector3(lx, 0.3, WZ + 4.6), wall_m)
@@ -425,6 +426,23 @@ func _east_wing() -> void:
 	box(self, Vector3(31.0, UP + 1.22, 5.8), Vector3(1.0, 0.04, 0.7), glow(Color(0.4, 1.0, 0.6), 1.5), false)
 	for p in [Vector3(26.0, UP - 0.35, 1.5), Vector3(26.0, TOP - 0.35, 1.5)]:
 		_ceiling_light(p)
+
+
+var _view: Material = null
+
+
+## What the window strips show: a hazy city photo (levelling pass), or plain glow.
+func _view_mat() -> Material:
+	if _view == null:
+		_view = glow(Color(0.75, 0.85, 1.0), 0.9)
+		if REAL:
+			var vm := ShaderMaterial.new()
+			vm.shader = preload("res://shaders/window_view.gdshader")
+			vm.set_shader_parameter("view_tex", preload("res://assets/textures/backdrop/city.jpg"))
+			vm.set_shader_parameter("level_h", UP)
+			vm.set_shader_parameter("energy", 1.25)
+			_view = vm
+	return _view
 
 
 ## Other office towers outside the windows (looks only).

@@ -189,6 +189,9 @@ func _ground() -> void:
 	var peak := PT.material(PT.plaster([Color("dfe8f2"), Color("c8d4e2"), Color("eef4fa")], Color("9aa8b8"), 54), 6.0)
 	if REAL:
 		peak = RM.surface("antarctica", "snow", 14.0, {"grime": 0.0, "macro": 0.5})
+	if REAL:   # levelling pass: a jagged snow-and-rock range instead of cones
+		_mountain_ring()
+		return
 	for i in 11:
 		var ang := TAU * i / 11.0 + rng.randf_range(-0.15, 0.15)
 		var dist := rng.randf_range(110, 160)
@@ -197,6 +200,56 @@ func _ground() -> void:
 		if REAL:
 			fs.scale.y = 0.4   # low distant ridges, like the loading art
 			fs.position.y = fs.height * 0.2 - 0.5
+
+
+## Levelling pass (2026-12-19): a ring of jagged mountains built from ridged noise, dark rock
+## on the steep faces and snow on everything flatter, fading into the haze. Looks only.
+func _mountain_ring() -> void:
+	var noise := FastNoiseLite.new()
+	noise.seed = 61
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	noise.fractal_octaves = 5
+	noise.frequency = 0.012
+	var big := FastNoiseLite.new()
+	big.seed = 9
+	big.frequency = 0.004
+	var seg_a := 320
+	var seg_r := 28
+	var r0 := 125.0
+	var r1 := 260.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts := []
+	for j in seg_r + 1:
+		var row := []
+		var t := float(j) / seg_r
+		var r := lerpf(r0, r1, t)
+		var rise := smoothstep(0.0, 0.45, t)          # foothills to full height
+		for i in seg_a + 1:
+			var ang := TAU * float(i % seg_a) / seg_a
+			var x := cos(ang) * r
+			var z := sin(ang) * r
+			var mass := 0.55 + 0.45 * (big.get_noise_2d(x, z) * 0.5 + 0.5)
+			var hgt := (noise.get_noise_2d(x, z) * 0.5 + 0.5) * 70.0 * mass * rise - 1.5
+			row.append(Vector3(x, hgt, z))
+		pts.append(row)
+	for j in seg_r:
+		for i in seg_a:
+			var a: Vector3 = pts[j][i]
+			var b: Vector3 = pts[j][i + 1]
+			var c: Vector3 = pts[j + 1][i]
+			var d: Vector3 = pts[j + 1][i + 1]
+			st.add_vertex(a); st.add_vertex(c); st.add_vertex(b)
+			st.add_vertex(b); st.add_vertex(c); st.add_vertex(d)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "Mountains"
+	mi.mesh = st.commit()
+	mi.material_override = RM.surface("mine", "rockdark", 16.0, {"grime": 0.0, "macro": 0.6, "cover": 0.92,
+		"cover_set": "antarctica", "cover_name": "snow", "tint": Color(0.75, 0.8, 0.9)})
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 
 func _lab() -> void:
@@ -470,7 +523,7 @@ func _pickups() -> void:
 
 
 func _spawns() -> void:
-	for p in [Vector3(-HUT_X, 0.2, 2), Vector3(HUT_X, 0.2, -2), Vector3(-34, 0.2, 30), Vector3(34, 0.2, 30),
+	for p in [Vector3(-HUT_X, 0.2, 3.5), Vector3(HUT_X, 0.2, -2), Vector3(-34, 0.2, 30), Vector3(34, 0.2, 30),
 			Vector3(-34, 0.2, -34), Vector3(36, 0.2, -36), Vector3(0, 0.2, 38), Vector3(-6, 0.2, -31)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)
