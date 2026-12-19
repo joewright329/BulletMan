@@ -203,6 +203,10 @@ var _shake := 0.0
 var _bloom := 0.0                 # 0..1: automatic guns spread more the longer you hold fire
 var _bloom_wait := 0.0
 var _vm_hooked := false
+var _recharging := false          # host: this shield is refilling
+var tracker_speed := 0.0          # how fast this player moves, as seen here (motion tracker)
+var _tracker_last := Vector3.ZERO
+var aimed_until := 0.0            # enemy name tags show while you aim at them (HUD sets this)
 # Network smoothing: the owner publishes these; everyone else draws the player a
 # little in the past, blending between the last updates so nobody judders.
 var net_pos := Vector3.ZERO
@@ -663,6 +667,10 @@ func _process(delta: float) -> void:
 		net_head_x = head.rotation.x
 	else:
 		_interpolate_remote()
+	if delta > 0.0:
+		var moved := Vector2(global_position.x - _tracker_last.x, global_position.z - _tracker_last.z).length() / delta
+		tracker_speed = lerpf(tracker_speed, minf(moved, 30.0), 1.0 - exp(-8.0 * delta))
+		_tracker_last = global_position
 	if not alive and _killcam:
 		_update_killcam(delta)
 	if is_local_human():
@@ -702,8 +710,11 @@ func _apply_camo() -> void:
 			t = 0.55 if _reveal_t > 0.0 else 0.92
 	for n in [body_mesh, visor, gun_mesh]:
 		(n as GeometryInstance3D).transparency = t
-	if not is_multiplayer_authority():
-		name_tag.visible = camo_left <= 0.0 and alive
+	if not is_local_human():
+		# Teammates' names show through walls; an enemy's only while you aim at them.
+		var mate := Net.same_team(multiplayer.get_unique_id(), peer_id)
+		name_tag.no_depth_test = mate
+		name_tag.visible = camo_left <= 0.0 and alive and (mate or Time.get_ticks_msec() / 1000.0 < aimed_until)
 
 
 ## Big Heads modifier: blow up the character model's head.
@@ -1803,9 +1814,13 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 	if atk and atk != self and atk.damage_left > 0.0:
 		amount *= DAMAGE_BOOST
 	_since_damage = 0.0
+	_recharging = false
+	var had_shield := shield > 0.0
 	var to_shield := minf(amount, shield)
 	shield -= to_shield
 	health -= amount - to_shield
+	if had_shield and shield <= 0.0:
+		_fx_shield.rpc("break")
 	_vitals_dirty = true
 	_vitals_timer = 0.0
 	var now := Time.get_ticks_msec() / 1000.0
@@ -1817,7 +1832,16 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 	var killed := health <= 0.0
 	if attacker != peer_id:
 		if not Net.is_ai(attacker):
-			_hitmarker.rpc_id(attacker, killed)
+			var kind := "flesh"
+			if killed:
+				kind = "kill"
+			elif cause.get("head", false):
+				kind = "head"
+			elif had_shield and shield <= 0.0:
+				kind = "shield_break"
+			elif to_shield > 0.0:
+				kind = "shield"
+			_hitmarker.rpc_id(attacker, killed, kind)
 	if killed:
 		health = 0.0
 		alive = false
@@ -1939,8 +1963,14 @@ func _server_tick(delta: float) -> void:
 		_since_damage += delta
 		if _since_damage > SHIELD_DELAY:
 			if shield < MAX_SHIELD:  # an overshield (above MAX_SHIELD) never recharges
+				if not _recharging:
+					_recharging = true
+					_fx_shield.rpc("recharge")
 				shield = minf(MAX_SHIELD, shield + SHIELD_RATE * delta)
 				_vitals_dirty = true
+				if shield >= MAX_SHIELD:
+					_recharging = false
+					_fx_shield.rpc("full")
 			elif health < MAX_HEALTH:
 				health = minf(MAX_HEALTH, health + HEALTH_RATE * delta)
 				_vitals_dirty = true
@@ -2104,11 +2134,67 @@ func _give_weapon(wid: String, dual: bool = false, mag: int = -1, reserve: int =
 # ---------------------------------------------------------------- effects
 
 @rpc("any_peer", "call_local", "reliable")
-func _hitmarker(kill: bool) -> void:
+func _hitmarker(kill: bool, kind: String = "") -> void:
 	if multiplayer.get_remote_sender_id() == 1:
 		Net.hit_confirmed.emit()
+		if kind != "":
+			Net.hit_landed.emit(kind)
 		if kill:
 			Net.kill_confirmed.emit()
+
+
+## Everyone: this player's shield popped ("break"), started refilling
+## ("recharge") or is full again ("full").
+@rpc("any_peer", "call_local", "reliable")
+func _fx_shield(kind: String) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	match kind:
+		"break":
+			Net.shield_broken.emit(peer_id)
+			_shield_flash(global_position + Vector3.UP * body_height() * 0.6, true)
+		"recharge":
+			Net.shield_recharging.emit(peer_id)
+		"full":
+			Net.shield_full.emit(peer_id)
+
+
+## A blue shimmer over the body when shots hit a shield; a bigger burst when it pops.
+func _shield_flash(at: Vector3, burst := false) -> void:
+	if not is_inside_tree():
+		return
+	var gold := shield > MAX_SHIELD
+	var col := Color(1.0, 0.8, 0.3) if gold else Color(0.45, 0.8, 1.0)
+	var shell := MeshInstance3D.new()
+	var cm := CapsuleMesh.new()
+	cm.radius = 0.5
+	cm.height = body_height() + 0.15
+	cm.radial_segments = 12
+	cm.rings = 4
+	shell.mesh = cm
+	var m := _flat(Color(col.r, col.g, col.b, 0.55 if burst else 0.3), true)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	shell.material_override = m
+	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shell)
+	shell.position = Vector3.UP * (body_height() * 0.5)
+	var tw := shell.create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.35 if burst else 0.15)
+	if burst:
+		tw.parallel().tween_property(shell, "scale", Vector3.ONE * 1.35, 0.35)
+	tw.tween_callback(shell.queue_free)
+	var spark := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.35 if burst else 0.1
+	sm.height = sm.radius * 2.0
+	sm.radial_segments = 8
+	sm.rings = 4
+	spark.mesh = sm
+	spark.material_override = _flat(col.lightened(0.4), true)
+	_fx_root().add_child(spark)
+	spark.global_position = at
+	get_tree().create_timer(0.07 if not burst else 0.12).timeout.connect(spark.queue_free)
 
 
 ## Everyone: a shot went off (sound hook, and camo flickers).
@@ -2259,9 +2345,27 @@ func _draw_tracer(end: Vector3, impact: bool) -> void:
 	tracer.global_transform = Transform3D(Basis.looking_at((end - start).normalized(), Vector3.UP), (start + end) * 0.5)
 	get_tree().create_timer(0.05).timeout.connect(tracer.queue_free)
 	if impact:
-		Look.hit_fx(self, start, end)  # red splatter on players, dust on walls
+		var surface := "world"
+		var hit_p: Node = _player_at(end)
+		if hit_p and hit_p.shield > 0.0:
+			surface = "shield"
+			hit_p._shield_flash(end)  # shields shimmer instead of bleeding
+		else:
+			if hit_p:
+				surface = "flesh"
+			Look.hit_fx(self, start, end)  # red splatter on players, dust on walls
+		Net.bullet_impact.emit(end, surface)
 		if Net.has_mod("paintball"):
 			_paint(end)
+
+
+## The player whose body this point is on, if any.
+func _player_at(at: Vector3) -> Node:
+	for other in get_tree().get_nodes_in_group("players"):
+		var base: Vector3 = other.global_position
+		if Vector2(at.x - base.x, at.z - base.z).length() < 0.65 and at.y > base.y - 0.1 and at.y < base.y + 2.1:
+			return other
+	return null
 
 
 ## Paintball modifier: a splat of the shooter's colour that stays a while.

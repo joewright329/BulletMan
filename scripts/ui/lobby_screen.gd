@@ -284,6 +284,7 @@ func _setting_specs() -> Array:
 		{"key": "player_packs", "label": "PLAYERS PICK START WEAPONS", "choices": [[false, "Off"], [true, "On"]]},
 		{"key": "powerups", "label": "POWER-UPS", "choices": on_off},
 		{"key": "grenades", "label": "GRENADES", "choices": on_off},
+		{"key": "motion_tracker", "label": "MOTION TRACKER", "choices": on_off},
 	]
 	for m in Packs.MODIFIERS.keys():
 		specs.append({"key": "mod:" + m, "label": String(Packs.MODIFIERS[m]["label"]).to_upper(), "choices": [[false, "Off"], [true, "On"]]})
