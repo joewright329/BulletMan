@@ -538,6 +538,59 @@ func _on_phase(state: String, frac: float, _delta: float) -> void:
 		m.emission_energy_multiplier = sway
 
 
+# ---------------------------------------------------------------- bot pathfinding
+
+## Bots (bot_nav.gd) bake one navmesh per shutter set, so they never plan a
+## route through a shut shutter. "a" = group a shut (b open), "b" = the reverse.
+func bot_nav_variants() -> Array:
+	return ["a", "b"]
+
+
+func bot_nav_variant() -> String:
+	if phases.is_empty():
+		return "a"
+	var frac := clampf(_ph_t / float(phases[_ph][1]), 0.0, 1.0)
+	match str(phases[_ph][0]):
+		"b_shut":
+			return "b"
+		"swap_to_b":
+			return "a" if frac < 0.5 else "b"
+		"swap_to_a":
+			return "b" if frac < 0.5 else "a"
+	return "a"
+
+
+## For the bake only: shutters stop counting as solid, and invisible full-height
+## blocks stand in for the shut set. Returns the blocks, for bot_nav_end.
+func bot_nav_begin(v: String) -> Array:
+	var tmp: Array = []
+	for g in groups.keys():
+		for s in groups[g]:
+			(s[0] as CSGBox3D).use_collision = false
+	for s in groups[v]:
+		var b: CSGBox3D = s[0]
+		var body := StaticBody3D.new()
+		body.collision_layer = 1
+		body.collision_mask = 0
+		var shape := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(b.size.x, float(s[2]), b.size.z)
+		shape.shape = bs
+		body.add_child(shape)
+		add_child(body)
+		body.global_position = Vector3(b.global_position.x, to_global(Vector3(0, float(s[1]) - float(s[2]) / 2.0, 0)).y, b.global_position.z)
+		tmp.append(body)
+	return tmp
+
+
+func bot_nav_end(tmp: Array) -> void:
+	for n in tmp:
+		(n as Node).free()
+	for g in groups.keys():
+		for s in groups[g]:
+			(s[0] as CSGBox3D).use_collision = true
+
+
 # ---------------------------------------------------------------- pickups and spawns
 
 func _pickups() -> void:

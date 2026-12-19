@@ -102,6 +102,7 @@ var _path := PackedVector3Array()
 var _path_i := 0
 var _path_goal := Vector3(INF, INF, INF)
 var _repath_t := 0.0
+var _nav_v := ""
 var _close_in := false
 var thrown_kinds: Dictionary = {}
 var weapons_used: Dictionary = {}
@@ -256,6 +257,9 @@ func _walk(delta: float) -> Vector3:
 		return Vector3.ZERO
 	# Follow a navmesh path to the next route point (re-planned now and then).
 	_repath_t -= delta
+	if Nav.live_variant() != _nav_v:
+		_nav_v = Nav.live_variant()  # doors changed (shutters): plan again now
+		_repath_t = 0.0
 	if _repath_t <= 0.0 or _path_goal.distance_to(goal_pt) > 0.5:
 		_repath_t = 1.5
 		_path_goal = goal_pt
