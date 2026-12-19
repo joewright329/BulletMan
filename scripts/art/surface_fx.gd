@@ -28,6 +28,9 @@ const KINDS := {
 	"antarctica/snow": "sand", "antarctica/hut": "metal", "antarctica/hutdark": "metal", "antarctica/floor": "wood",
 	"steel_mill/dark": "metal", "steel_mill/floor": "metal", "steel_mill/rust": "metal",
 	"mine/timber": "wood", "mine/plank": "wood", "mine/iron": "metal",
+	"data_centre/tile": "metal", "data_centre/rack": "metal", "data_centre/dark": "metal", "data_centre/pipe": "metal",
+	"haunted_house/siding": "wood", "haunted_house/trim": "wood", "haunted_house/floor": "wood", "haunted_house/darkwood": "wood", "haunted_house/dirt": "sand",
+	"beach/sand": "sand", "beach/wetsand": "sand", "beach/wood": "wood", "beach/thatch": "cloth", "beach/grass": "sand",
 }
 
 static var _holes: Array = []

@@ -11,6 +11,12 @@ extends "res://scripts/art/map_kit.gd"
 
 const Atmos := preload("res://scripts/art/atmos.gd")
 const Loadout := preload("res://scripts/loadout.gd")
+const RM := preload("res://scripts/art/real_mat.gd")
+const Props := preload("res://scripts/art/props.gd")
+const Clutter := preload("res://scripts/art/clutter.gd")
+const LifeFx := preload("res://scripts/art/life_fx.gd")
+const SoundZones := preload("res://scripts/art/sound_zones.gd")
+const REAL := true   # batch 3: photo surfaces and Meshy props
 
 const LX := 30.0         # lagoon spans x = ±LX
 const BEACH_Z := 5.0     # top of the beach slope
@@ -63,6 +69,8 @@ var water: StandardMaterial3D
 var water_box: CSGBox3D
 var water_y := LOW
 var env: Environment
+var thatch: Material
+var _palms: Array[Node3D] = []
 
 
 func _ready() -> void:
@@ -73,6 +81,16 @@ func _ready() -> void:
 	palm_leaf = PT.material(PT.sand([Color("3aa040"), Color("46b04a"), Color("52bc54")], 155), 1.0)
 	for c in [[Color("e8584a"), Color("f0f0e8")], [Color("4a9ae8"), Color("f0f0e8")], [Color("f0c040"), Color("f0f0e8")], [Color("58c878"), Color("f0f0e8")]]:
 		hut_mats.append(PT.material(PT.planks([c[0], c[0].lightened(0.1), c[1]], c[0].darkened(0.4), 156 + hut_mats.size()), 1.0))
+	thatch = wood
+	if REAL:
+		sand = RM.surface("beach", "sand", 4.0, {"two_scale": 0.7, "grime": 0.0, "macro": 0.4, "tint": Color(0.95, 0.9, 0.85)})
+		wet_sand = RM.surface("beach", "wetsand", 4.0, {"two_scale": 0.6, "grime": 0.0})
+		rock = RM.surface("beach", "rock", 3.0, {"grime": 0.3, "macro": 0.5})
+		wood = RM.surface("beach", "wood", 1.6, {"grime": 0.4})
+		thatch = RM.surface("beach", "thatch", 1.5, {"grime": 0.3})
+		hut_mats.clear()
+		for c in [Color(0.95, 0.62, 0.55), Color(0.62, 0.78, 0.95), Color(0.95, 0.85, 0.55), Color(0.65, 0.9, 0.7)]:
+			hut_mats.append(RM.surface("beach", "wood", 1.4, {"grime": 0.5, "tint": c}))   # faded paint on bleached planks
 	water = StandardMaterial3D.new()
 	water.albedo_color = Color(0.05, 0.6, 0.72, 0.75)
 	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -80,12 +98,18 @@ func _ready() -> void:
 	water.metallic_specular = 0.9
 	water.emission_enabled = true
 	water.emission = Color(0.02, 0.15, 0.2)
+	if REAL:   # deeper, less candy-blue lagoon
+		water.albedo_color = Color(0.08, 0.45, 0.5, 0.78)
+		water.emission = Color(0.01, 0.08, 0.1)
 	_environment()
 	_land()
 	_island()
 	_pier()
 	_lighthouse()
 	_beach_stuff()
+	if REAL:
+		_set_pieces()
+		_clutter()
 	_pickups()
 	_spawns()
 	train_stop(Vector3(-20, 0, 24), 0)  # Hitari-san's Line 9
@@ -126,6 +150,13 @@ func _environment() -> void:
 	Atmos.air(env, {"density": 0.006, "albedo": Color(1.0, 0.95, 0.85), "anisotropy": 0.5, "length": 90.0, "sky": 0.3})
 	Atmos.grade(env, 0.85, 1.04)
 	we.environment = env
+	Atmos.gi(env)   # round 4 standard: bounce light
+	Atmos.soften.call_deferred(self)   # soft shadows
+	var zones := []
+	for x in [-12.0, -6.0, 6.0, 12.0]:
+		zones.append({"at": Vector3(x, 1.4, 25), "size": Vector3(3.2, 2.8, 3.2), "echo": "room", "wet": 0.25, "music": -4.0, "muffle": 3500.0})
+	zones.append({"at": Vector3(22, 1.5, 20), "size": Vector3(6, 3, 4), "echo": "room", "wet": 0.2, "music": -3.0, "muffle": 4000.0})
+	SoundZones.add(self, zones)   # echo and music by area
 	add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -25, 0)
@@ -154,6 +185,8 @@ func _land() -> void:
 		var top := rrng.randf_range(-0.6, 1.4)
 		var r := box(self, Vector3(x + rrng.randf_range(-1, 1), (top - 4.0) / 2.0, -34.0 + rrng.randf_range(-1.5, 1.5)), Vector3(rrng.randf_range(3, 5.5), top + 4.0, rrng.randf_range(2, 4)), rock)
 		r.rotation.y = rrng.randf_range(-0.4, 0.4)
+		if REAL:
+			dress(r, "beach", "rocks", {"metal": false, "grow": 1.1, "tint": Color(1.7, 1.55, 1.4)})
 	# Behind the beach: grassy dunes and palm groves going on inland; at the
 	# sides, boulders down to the sea. An invisible wall keeps you in.
 	box(self, Vector3(0, -2.02, 80), Vector3(300, 4, 90), sand, false)
@@ -161,6 +194,8 @@ func _land() -> void:
 		box(self, Vector3(s * 100, -2.02, -14.5), Vector3(110, 4, 39), sand, false)
 	barrier_ring(45.0, 34.5, 40.0, 0.0, 0.5)
 	var grass := PT.material(PT.sand([Color("5a8a3a"), Color("6a9a42"), Color("7aaa4a")], 161), 1.0)
+	if REAL:
+		grass = RM.surface("beach", "grass", 3.0, {"grime": 0.0, "macro": 0.4})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 162
 	var x := -46.0
@@ -176,6 +211,8 @@ func _land() -> void:
 			var k := rng.randf_range(2.0, 4.0)
 			var b := box(self, Vector3(s * (45.5 + rng.randf_range(0, 1.5)), k * 0.4, z), Vector3(k * 1.2, k, k), rock)
 			b.rotation.y = rng.randf() * TAU
+			if REAL:
+				dress(b, "beach", "rocks", {"metal": false, "grow": 1.15, "tint": Color(1.7, 1.55, 1.4)})
 			z += k * 0.8
 	for i in 26:  # palm groves inland and on the headlands
 		var p := Vector3(rng.randf_range(-80, 80), 0, rng.randf_range(40, 75))
@@ -200,6 +237,11 @@ func _palm(p: Vector3, lean: float, h := 7.0) -> void:
 	t.position = p + Vector3(0, h / 2.0, 0)
 	t.rotation.z = lean
 	add_child(t)
+	if REAL and Props.scene("rainforest", "palm") != null:   # the jungle's real palm, its trunk still solid
+		t.visible = false
+		var pm := Props.place(self, "rainforest", "palm", p, {"height": h + 2.0, "yaw": fmod(absf(p.x * 37.0 + p.z * 11.0), 360.0), "metal": false})
+		_palms.append(pm)
+		return
 	var top := p + Vector3(-sin(lean) * h, cos(lean) * h, 0)
 	for i in 6:
 		var a := i * TAU / 6.0
@@ -216,9 +258,13 @@ func _island() -> void:
 	# little hut, rocks and the treasure chest
 	box(h, Vector3(3.5, ISLE + 1.2, -2.5), Vector3(3.0, 2.4, 3.0), hut_mats[0])
 	box(h, Vector3(3.5, ISLE + 2.6, -2.5), Vector3(3.6, 0.3, 3.6), PT.material(PT.planks([Color("c8a860"), Color("d2b26a")], Color("8a6a3a"), 161), 0.8))
-	box(h, Vector3(-3.5, ISLE + 0.6, 2.5), Vector3(2.2, 1.2, 1.8), rock)
-	box(h, Vector3(-4.5, ISLE + 0.5, -3.5), Vector3(1.6, 1.0, 1.4), rock)
-	box(h, Vector3(0, ISLE + 0.35, 0), Vector3(1.0, 0.7, 0.7), PT.material(PT.planks([Color("7a4a22"), Color("844e26")], Color("f0c040"), 162), 0.5))
+	var ir1 := box(h, Vector3(-3.5, ISLE + 0.6, 2.5), Vector3(2.2, 1.2, 1.8), rock)
+	var ir2 := box(h, Vector3(-4.5, ISLE + 0.5, -3.5), Vector3(1.6, 1.0, 1.4), rock)
+	var chest := box(h, Vector3(0, ISLE + 0.35, 0), Vector3(1.0, 0.7, 0.7), PT.material(PT.planks([Color("7a4a22"), Color("844e26")], Color("f0c040"), 162), 0.5))
+	if REAL:
+		dress(ir1, "beach", "rocks", {"metal": false, "grow": 1.15, "tint": Color(1.7, 1.55, 1.4)})
+		dress(ir2, "beach", "rocks", {"metal": false, "grow": 1.15, "tint": Color(1.7, 1.55, 1.4)})
+		dress(chest, "haunted_house", "chest", {"metal": false})
 	_palm(Vector3(-1.5, ISLE, -4.0 - 14), 0.25, 8.0)
 	_palm(Vector3(5.5, ISLE, 3.5 - 14), -0.2, 6.5)
 
@@ -235,6 +281,8 @@ func _pier() -> void:
 	box(self, Vector3(PIER_X, PIER + 0.5, -21.45), Vector3(6, 1.0, 0.1), wood)
 	var boat := box(self, Vector3(PIER_X - 5.0, LOW + 0.3, -14), Vector3(2.0, 1.0, 4.5), hut_mats[1], false)
 	boat.rotation.y = 0.2
+	if REAL:
+		dress(boat, "beach", "boat", {"metal": false})
 	slab(self, Vector3(PIER_X + 3.0, PIER, -16.5), Vector3(-7.0, ISLE, -16.5), 1.8, wood)
 	for t in [0.25, 0.5, 0.75]:
 		var p := Vector3(PIER_X + 3.0, PIER, -16.5).lerp(Vector3(-7.0, ISLE, -16.5), t)
@@ -266,7 +314,7 @@ func _hut(p: Vector3, mat: Material, door_side := 1.0) -> void:
 	wall(h, Vector3(-1.6, 0, 1.6), Vector3(1.6, 0, 1.6), 2.8, 0.2, mat, 1.2, 2.2, 0.5 + 0.2 * door_side)
 	wall(h, Vector3(-1.6, 0, -1.6), Vector3(-1.6, 0, 1.6), 2.8, 0.2, mat)
 	wall(h, Vector3(1.6, 0, -1.6), Vector3(1.6, 0, 1.6), 2.8, 0.2, mat, 1.2, 2.2, 0.5)
-	box(h, Vector3(0, 3.0, 0), Vector3(3.8, 0.3, 3.8), wood)
+	box(h, Vector3(0, 3.0, 0), Vector3(3.8, 0.3, 3.8), thatch)
 
 
 func _beach_stuff() -> void:
@@ -300,15 +348,23 @@ func _beach_stuff() -> void:
 	# shipwreck on the west beach (tilted hull halves, cover)
 	var w := holder("Wreck", Vector3(-30, 0, 20), 30.0)
 	var hull := PT.material(PT.planks([Color("5a4028"), Color("644830"), Color("6e5036")], Color("2a1e12"), 165), 1.0)
+	if REAL:
+		hull = RM.surface("beach", "wood", 1.4, {"grime": 0.9, "tint": Color(0.55, 0.45, 0.38)})
 	var a := box(w, Vector3(0, 1.4, 0), Vector3(3.5, 2.8, 9.0), hull)
 	a.rotation.z = 0.25
-	box(w, Vector3(0.6, 4.5, 1.0), Vector3(0.3, 5.0, 0.3), hull, false)  # broken mast
-	box(w, Vector3(2.5, 0.5, -5.5), Vector3(2.0, 1.0, 2.0), hull)
+	var mast := box(w, Vector3(0.6, 4.5, 1.0), Vector3(0.3, 5.0, 0.3), hull, false)  # broken mast
+	var wc := box(w, Vector3(2.5, 0.5, -5.5), Vector3(2.0, 1.0, 2.0), hull)
+	if REAL and Props.scene("beach", "wreck") != null:
+		var wr := dress(a, "beach", "wreck", {"metal": false, "grow": 1.12})
+		if wr:
+			wr.rotation.z = 0.25
+			mast.visible = false
+		dress(wc, "beach", "crates", {"metal": false})
 	# umbrellas, towels, sandcastles and a beach ball (low cover)
 	var cols := [Color("e8584a"), Color("4a9ae8"), Color("f0c040"), Color("58c878")]
 	var k := 0
 	for p in [Vector3(-20, 0, 12), Vector3(-2, 0, 15), Vector3(9, 0, 11), Vector3(16, 0, 14), Vector3(28, 0, 9)]:
-		box(self, p + Vector3(0, 1.2, 0), Vector3(0.1, 2.4, 0.1), wood, false)
+		var pole := box(self, p + Vector3(0, 1.2, 0), Vector3(0.1, 2.4, 0.1), wood, false)
 		var u := CSGCylinder3D.new()
 		u.radius = 1.6
 		u.height = 0.2
@@ -316,6 +372,10 @@ func _beach_stuff() -> void:
 		u.position = p + Vector3(0, 2.5, 0)
 		u.material = glow(cols[k % 4], 0.1)
 		add_child(u)
+		if REAL and Props.scene("beach", "parasol") != null:   # straw parasols instead of candy umbrellas
+			pole.visible = false
+			u.visible = false
+			Props.place(self, "beach", "parasol", p, {"height": 2.8, "yaw": k * 50.0, "metal": false})
 		box(self, p + Vector3(0.8, 0.02, 1.0), Vector3(1.0, 0.03, 2.0), glow(cols[(k + 1) % 4], 0.1), false)
 		k += 1
 	for p in [Vector3(-14, 0, 8), Vector3(4, 0, 9.5), Vector3(14, 0, 7)]:
@@ -399,3 +459,43 @@ func _spawns() -> void:
 	# extra spawns for 6 players (tools/spawn_finder)
 	for extra in [Vector3(41.5, 0.2, -32.0), Vector3(-0.5, 0.2, 10.0), Vector3(-44.0, 0.2, 7.0), Vector3(31.0, 0.2, -18.5)]:
 		spawn(extra)
+
+
+# ---------------------------------------------------------------- batch 3 dressing (looks only)
+
+func _set_pieces() -> void:
+	# a second lifeguard watchtower up the beach, a canoe and nets by the huts, rocks on the reef
+	Props.place(self, "beach", "tower", Vector3(40, 0, 30), {"height": 5.5, "yaw": 200.0, "metal": false})
+	Props.place(self, "beach", "canoe", Vector3(-24, 0, 7.5), {"height": 0.7, "yaw": 75.0, "metal": false})
+	Props.place(self, "beach", "nets", Vector3(-2, 0, 29), {"height": 2.4, "yaw": 0.0, "metal": false})
+	Props.place(self, "beach", "chairs", Vector3(-4, 0, 13), {"height": 0.9, "yaw": 170.0, "metal": false})
+	Props.place(self, "beach", "chairs", Vector3(18, 0, 12), {"height": 0.9, "yaw": 200.0, "metal": false})
+	Props.place(self, "beach", "boat", Vector3(30, 0, 6.5), {"height": 0.9, "yaw": 110.0, "metal": false})
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 171
+	for i in 6:
+		Props.place(self, "beach", "rocks", Vector3(rng.randf_range(-40, 40), -1.2, -36.5 + rng.randf_range(-1.0, 1.0)), {"height": rng.randf_range(2.0, 3.5), "yaw": rng.randf() * 360.0, "metal": false, "tint": Color(1.7, 1.55, 1.4)})
+
+
+func _clutter() -> void:
+	var c := Clutter.new()
+	c.seed_ = 151
+	c.area = Rect2(-44, 6, 88, 28)
+	c.levels = [0.0]
+	c.props = [
+		["beach", "crates", 4, {"height": 0.9, "metal": false}, "wall"],
+		["beach", "barrels", 4, {"height": 1.0, "metal": false}, "corner"],
+		["beach", "nets", 2, {"height": 2.2, "metal": false}, "wall"],
+	]
+	c.decals = [
+		["pebbles", 22, 1.0, 2.4, {"alpha": 0.6}],
+		["leaves", 14, 1.0, 2.2, {"alpha": 0.5}],
+	]
+	add_child(c)
+	var fx: Node3D = LifeFx.new()
+	add_child(fx)
+	for pm in _palms:
+		if pm != null:
+			fx.sway(pm, 1.5, 0.5)
+	fx.sound("wind", Vector3(0, 2, 20), -10.0, 40.0)
+	fx.dust_gusts(Vector3(0, 0.3, 18), Vector3(40, 0.3, 12), Color(0.9, 0.82, 0.65, 0.1), Vector3(2.5, 0.0, 0.6))   # sand blowing off the dunes
