@@ -9,6 +9,8 @@ const Maps := preload("res://scripts/maps.gd")
 const Stage := preload("res://scripts/ui/char_stage.gd")
 const Chars := preload("res://scripts/art/characters.gd")
 const Weapons := preload("res://scripts/weapons.gd")
+## The winners' move: the dance if the characters have it, else the cheer.
+const DANCE := ["m/dance", "m/laugh", "m/idle"]
 const SHOW_FOR := 14.0   # seconds, matches the host's trip back to the lobby
 ## Kill causes that aren't guns in weapons.gd.
 const WEAPON_NAMES := {"melee": "Melee", "grenade": "Frag Grenade", "sticky": "Sticky Grenade",
@@ -98,9 +100,10 @@ func _build() -> void:
 	head.add_child(banner)
 	head.add_child(Look.caption(_subtitle(ids), 16, 5, Look.BONE))
 
-	# Left: the match MVP on a plinth, cheering, the camera circling them.
+	# Left: the winner dancing on a plinth (a winning team dances in step), the
+	# camera circling them.
 	if not ids.is_empty():
-		f.add_child(_mvp_panel(ids[0]))
+		f.add_child(_winner_panel(ids))
 	# Right: every player's line and the awards, then your own medals.
 	var right := VBoxContainer.new()
 	right.position = Vector2(460, 140)
@@ -118,39 +121,73 @@ func _build() -> void:
 	f.add_child(_footer)
 
 
-func _mvp_panel(id: int) -> Control:
-	var col := _colour_of(id)
+## Who dances: the winning team, or the winner (the top player if it's a draw).
+func _dancers(ids: Array) -> Array:
+	if _winner.ends_with(" team"):
+		var t := Net.TEAM_NAMES.find(_winner.trim_suffix(" team"))
+		var team := ids.filter(func(id) -> bool: return Net.team_of(id) == t)
+		if not team.is_empty():
+			return team
+	for id in ids:
+		if Net.name_of(id) == _winner:
+			return [id]
+	return [ids[0]]
+
+
+func _fighter_of(id: int) -> String:
+	var ch = Net.character_of(id)
+	return str(ch) if ch != null and str(ch) in Chars.IDS else Chars.IDS[absi(Net.slot_of(id)) % Chars.IDS.size()]
+
+
+func _winner_panel(ids: Array) -> Control:
+	var dancers := _dancers(ids)
+	var team := dancers.size() > 1 or _winner.ends_with(" team")
+	var lead: int = dancers[0]   # sorted by MVP score, so the team's best player
+	var col := _colour_of(lead)
 	var p := _panel(Look.GOLD, 400, 520)
 	p.position = Vector2(40, 140)
 	p.size = Vector2(400, 528)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	p.add_child(v)
-	v.add_child(Look.caption("MATCH MVP", 16, 8, Look.GOLD, Look.serif()))
+	v.add_child(Look.caption("WINNING TEAM" if team else "WINNER", 16, 8, Look.GOLD, Look.serif()))
 	_mvp_stage = Stage.new()
 	_mvp_stage.custom_minimum_size = Vector2(376, 316)
 	_mvp_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(_mvp_stage)
-	var ch = Net.character_of(id)
-	var cid: String = str(ch) if ch != null and str(ch) in Chars.IDS else Chars.IDS[absi(Net.slot_of(id)) % Chars.IDS.size()]
-	_mvp_stage.setup(Chars.build(cid, col), false)
+	var models: Array = []
+	for id in dancers:
+		models.append(Chars.build(_fighter_of(id), _colour_of(id)))
+	_mvp_stage.setup_group(models, DANCE)
 	_mvp_stage.set_spinning(true)
-	var name_l := Look.heading(Net.name_of(id).to_upper(), 36)
-	name_l.add_theme_color_override("font_color", col.lerp(Look.BONE, 0.55))
-	name_l.clip_text = true
-	v.add_child(name_l)
-	v.add_child(Look.caption(str(Chars.NAMES.get(cid, "")).to_upper(), 12, 4, Look.DUST))
+	if team:
+		var names: Array = dancers.map(func(id) -> String: return Net.name_of(id).to_upper())
+		var tl := Look.heading(_winner.to_upper(), 30)
+		tl.add_theme_color_override("font_color", col.lerp(Look.BONE, 0.35))
+		v.add_child(tl)
+		var nl := Look.caption("  ·  ".join(names), 12, 3, Look.BONE)
+		nl.clip_text = true
+		v.add_child(nl)
+		lead = ids[0]   # the match MVP's numbers below, whichever team they're on
+		v.add_child(Look.caption("MATCH MVP  ·  " + Net.name_of(lead).to_upper(), 12, 4, Look.GOLD))
+	else:
+		var name_l := Look.heading(Net.name_of(lead).to_upper(), 36)
+		name_l.add_theme_color_override("font_color", col.lerp(Look.BONE, 0.55))
+		name_l.clip_text = true
+		v.add_child(name_l)
+		var mvp := "  ·  MATCH MVP" if lead == ids[0] else ""
+		v.add_child(Look.caption(str(Chars.NAMES.get(_fighter_of(lead), "")).to_upper() + mvp, 12, 4, Look.DUST))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 22)
 	v.add_child(row)
-	for pair in [["KILLS", str(int(Net.kills.get(id, 0)))], ["K/D", _kd(id)], ["ACCURACY", _acc(id)], ["MEDALS", str(Net.stats.get_stat(id, "medals"))]]:
+	for pair in [["KILLS", str(int(Net.kills.get(lead, 0)))], ["K/D", _kd(lead)], ["ACCURACY", _acc(lead)], ["MEDALS", str(Net.stats.get_stat(lead, "medals"))]]:
 		var cell := VBoxContainer.new()
 		cell.add_theme_constant_override("separation", -4)
 		cell.add_child(Look.heading(pair[1], 26))
 		cell.add_child(Look.caption(pair[0], 10, 3, Look.DUST))
 		row.add_child(cell)
-	var best := _best_weapon(id)
+	var best := _best_weapon(lead)
 	if best != "":
 		v.add_child(Look.caption("BEST WEAPON  ·  " + best.to_upper(), 13, 3, Look.BONE))
 	return p
