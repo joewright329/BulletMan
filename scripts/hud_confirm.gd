@@ -66,6 +66,9 @@ func _on_kill(victim: int, how: String) -> void:
 func _process(delta: float) -> void:
 	if not _label.visible:
 		return
+	if not Net.match_running:
+		_label.visible = false  # the match is over: don't sit on top of the post-match screen
+		return
 	_t -= delta
 	_punch = maxf(_punch - delta * 7.0, 0.0)
 	_label.scale = Vector2.ONE * (1.0 + 0.35 * _punch)
