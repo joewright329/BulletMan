@@ -12,6 +12,8 @@ const GrenadeScript := preload("res://scripts/grenade.gd")
 const ProjectileScript := preload("res://scripts/projectile.gd")
 const PowerupScript := preload("res://scripts/powerup.gd")
 const Explosion := preload("res://scripts/explosion.gd")
+const GunFx := preload("res://scripts/art/gun_fx.gd")
+const PaintFx := preload("res://scripts/art/paint_fx.gd")
 
 const WALK_SPEED := 7.0
 const SPRINT_SPEED := 10.5
@@ -1052,7 +1054,7 @@ func _fire_gun(wid: String, origin: Vector3, dir: Vector3, left: bool) -> void:
 	if _predicts_fx():
 		_reveal_t = 0.8
 		Net.weapon_fired.emit(peer_id, wid)
-		_muzzle_flash(left)
+		_muzzle_flash(left, wid)
 		if not Weapons.type_of(wid) in ["rocket", "bolt", "bouncer", "rail", "flame"]:
 			for shot in dirs:
 				var to: Vector3 = origin + shot * float(d["range"])
@@ -1073,42 +1075,29 @@ func _dry_click() -> void:
 		Net.dry_fired.emit(peer_id)  # audio.gd plays the click
 
 
-## A quick flash at the gun's muzzle (first person on your screen, in the hand for others).
-func _muzzle_flash(left := false) -> void:
+## A muzzle flash and a spent casing (first person on your screen, in the hand for
+## others). The look of both is in scripts/art/gun_fx.gd.
+func _muzzle_flash(left := false, wid := "") -> void:
 	if not is_inside_tree():
 		return
+	if wid == "":
+		wid = weapons[active] if active < weapons.size() else ""
 	var at: Node3D = left_gun_mesh if left else gun_mesh
 	var offset := Vector3(0, 0, -0.25)
+	var model: Node3D = null
 	var look := get_node_or_null("Look")
 	if not left and look:
 		var g = look.get("gun")
 		if g is Node3D and is_instance_valid(g):
+			model = g
 			var m := (g as Node3D).get_node_or_null("Muzzle") as Node3D
 			if m:
 				at = m
-				offset = Vector3(0, 0, -0.03)
+				offset = Vector3(0, 0, -0.02)
 	if at == null or not at.is_visible_in_tree():
 		return
-	var flash := MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(0.16, 0.16)
-	flash.mesh = qm
-	var mat := _flat(Color(1.0, 0.82, 0.45), true)
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color.a = 0.9
-	flash.material_override = mat
-	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	at.add_child(flash)
-	flash.position = offset
-	flash.scale = Vector3.ONE * randf_range(0.8, 1.3)
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.8, 0.5)
-	light.light_energy = 1.6
-	light.omni_range = 4.0
-	light.shadow_enabled = false
-	flash.add_child(light)
-	get_tree().create_timer(0.05).timeout.connect(flash.queue_free)
+	GunFx.muzzle(at, offset, wid)
+	GunFx.eject(model if model else at, wid, velocity)
 
 
 func _switch_to(slot: int) -> void:
@@ -1765,7 +1754,7 @@ func _fx_fired(wid: String) -> void:
 		return  # the shooter already showed it
 	_reveal_t = 0.8
 	Net.weapon_fired.emit(peer_id, wid)
-	_muzzle_flash(false)
+	_muzzle_flash(false, wid)
 
 
 ## Everyone: small events for sounds. Sent by the owner (or the host).
@@ -1908,29 +1897,10 @@ func _draw_tracer(end: Vector3, impact: bool) -> void:
 	tracer.global_transform = Transform3D(Basis.looking_at((end - start).normalized(), Vector3.UP), (start + end) * 0.5)
 	get_tree().create_timer(0.05).timeout.connect(tracer.queue_free)
 	if impact:
-		Look.hit_fx(self, start, end)  # red splatter on players, dust on walls
-		if Net.has_mod("paintball"):
-			_paint(end)
-
-
-## Paintball modifier: a splat of the shooter's colour that stays a while.
-func _paint(at: Vector3) -> void:
-	var splat := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.16
-	sm.height = 0.12
-	sm.radial_segments = 8
-	sm.rings = 3
-	splat.mesh = sm
-	splat.material_override = _flat(COLORS[Net.slot_of(peer_id) % COLORS.size()], true)
-	splat.add_to_group("paint")
-	_fx_root().add_child(splat)
-	splat.global_position = at
-	splat.scale = Vector3.ONE * randf_range(0.8, 1.6)
-	var paint := get_tree().get_nodes_in_group("paint")
-	if paint.size() > 250:
-		paint[0].queue_free()
-	get_tree().create_timer(45.0).timeout.connect(splat.queue_free)
+		if Net.has_mod("paintball"):   # paint instead of blood and bullet holes
+			PaintFx.hit(self, start, end, COLORS[Net.slot_of(peer_id) % COLORS.size()])
+		else:
+			Look.hit_fx(self, start, end)  # blood on players, holes and sparks on walls
 
 
 @rpc("any_peer", "call_local", "reliable")
