@@ -16,6 +16,7 @@ const ACTIONS := [
 	["melee", "Melee"], ["grenade", "Throw grenade / set off mines"],
 	["grenade_switch", "Next grenade kind"], ["ping", "Ping a spot for your team"],
 	["scoreboard", "Scoreboard (hold)"], ["inspect", "Inspect gun"],
+	["voice_mic", "Voice chat mic on / off"],
 ]
 
 ## Built-in controls: two slots per action, "" for none.
@@ -38,6 +39,7 @@ const DEFAULTS := {
 	"ping": ["key:%d" % KEY_Z, "mouse:%d" % MOUSE_BUTTON_MIDDLE],
 	"scoreboard": ["key:%d" % KEY_TAB, ""],
 	"inspect": ["key:%d" % KEY_T, ""],
+	"voice_mic": ["key:%d" % KEY_M, ""],
 }
 
 ## Keys nobody can take: Esc always pauses (and frees the mouse), F8 is music,
