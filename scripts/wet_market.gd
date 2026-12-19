@@ -150,6 +150,8 @@ func _environment() -> void:
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
 	we.environment = env
+	Atmos.gi(env)   # round 4: bounce light
+	Atmos.soften.call_deferred(self)   # round 4: soft shadows
 	add_child(we)
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-50, 20, 0)
