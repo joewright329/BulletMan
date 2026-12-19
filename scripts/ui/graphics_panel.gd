@@ -10,8 +10,8 @@ signal closed   # the Back button (the owner decides what that means)
 
 const WHAT := {
 	"low": "FASTEST.  NO REFLECTIONS, BOUNCE LIGHT OR LIGHT SHAFTS.  ONLY THE SUN CASTS SHADOWS.\nRENDERS SMALLER AND SHARPENS UP.  HALF THE SMOKE, SPARKS AND SHELLS.",
-	"medium": "BALANCED.  SOFT CONTACT SHADOWS, FOG WITH LIGHT SHAFTS, BLOOM, FOUR SHADOW LAMPS.\nRENDERS AT 80% AND SHARPENS UP.  MOST OF THE EFFECTS.",
-	"high": "BEST LOOK.  MIRROR-LIKE REFLECTIONS, BOUNCE LIGHT, EVERY SHADOW LAMP,\nSMOOTHEST EDGES, FULL RESOLUTION, ALL EFFECTS.  NEEDS A STRONG COMPUTER.",
+	"medium": "BALANCED.  SOFT CONTACT SHADOWS, FOG WITH LIGHT SHAFTS, BLOOM, FOUR SHADOW LAMPS.\nRENDERS AT 80% AND SHARPENS UP.  MOST OF THE EFFECTS.  FILM FINISH.",
+	"high": "BEST LOOK.  MIRROR-LIKE REFLECTIONS, BOUNCE LIGHT, EVERY SHADOW LAMP,\nTEMPORAL SMOOTHING, FULL RESOLUTION, ALL EFFECTS, FILM FINISH.  NEEDS A STRONG COMPUTER.",
 }
 
 var show_back := true
@@ -20,6 +20,8 @@ var _what: Label
 var _scale: HSlider
 var _scale_label: Label
 var _fps: CheckButton
+var _grain: CheckButton
+var _blur: CheckButton
 
 
 func _ready() -> void:
@@ -69,6 +71,21 @@ func _ready() -> void:
 		_refresh())
 	scale_row.add_child(_scale)
 
+	var film_row := HBoxContainer.new()
+	film_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	film_row.add_theme_constant_override("separation", 24)
+	add_child(film_row)
+	_grain = CheckButton.new()
+	_grain.text = "FILM GRAIN"
+	_grain.focus_mode = Control.FOCUS_NONE
+	_grain.toggled.connect(func(on: bool) -> void: Gfx.set_film(get_tree(), on, Gfx.motion_blur))
+	film_row.add_child(_grain)
+	_blur = CheckButton.new()
+	_blur.text = "MOTION BLUR"
+	_blur.focus_mode = Control.FOCUS_NONE
+	_blur.toggled.connect(func(on: bool) -> void: Gfx.set_film(get_tree(), Gfx.film_grain, on))
+	film_row.add_child(_blur)
+
 	_fps = CheckButton.new()
 	_fps.text = "SHOW FRAME COUNTER  (F3)"
 	_fps.focus_mode = Control.FOCUS_NONE
@@ -108,3 +125,10 @@ func _refresh() -> void:
 	_scale.set_value_no_signal(Gfx.render_scale)
 	_scale_label.text = "RENDER RESOLUTION  %d%%" % roundi(Gfx.render_scale * 100.0)
 	_fps.set_pressed_no_signal(Gfx.show_fps)
+	var low := Gfx.level == "low"   # Low has no film finish at all
+	_grain.set_pressed_no_signal(Gfx.film_grain and not low)
+	_blur.set_pressed_no_signal(Gfx.motion_blur and not low)
+	_grain.disabled = low
+	_blur.disabled = low
+	_grain.tooltip_text = "OFF ON LOW" if low else ""
+	_blur.tooltip_text = _grain.tooltip_text
