@@ -18,6 +18,13 @@ func _ready() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = FilmShader
 	_mat.render_priority = 127   # drawn after every other see-through thing
+	_make_quad()
+
+
+## The screen quad rides on the active camera, so it is freed with a killcam or
+## replay camera when that ends (bot test round 3: the finish then vanished for the
+## rest of the match and every frame logged an error). Then a new one is made.
+func _make_quad() -> void:
 	_quad = MeshInstance3D.new()
 	_quad.name = "FilmFinish"
 	var q := QuadMesh.new()
@@ -34,7 +41,8 @@ func configure(p: Dictionary) -> void:
 	if _mat == null:
 		return
 	set_process(not p.is_empty())
-	_quad.visible = not p.is_empty()
+	if is_instance_valid(_quad):
+		_quad.visible = not p.is_empty()
 	if p.is_empty():
 		return
 	for k in ["sharpen", "grain", "vignette"]:
@@ -47,6 +55,8 @@ func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
+	if not is_instance_valid(_quad):
+		_make_quad()
 	if _quad.get_parent() != cam:
 		if _quad.get_parent():
 			_quad.get_parent().remove_child(_quad)
