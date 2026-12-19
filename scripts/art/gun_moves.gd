@@ -161,8 +161,8 @@ func _reload_keys(style: String) -> Array:
 			keys.append(_k(1.0, Vector3.ZERO, Vector3.ZERO, 0.0, "fg"))
 			return keys
 		"break":   # twin barrel: snap open, two shells, snap shut
-			var r := Vector3(-0.55, 0.15, 0.2)
-			var p := Vector3(0.0, -0.04, 0.06)
+			var r := Vector3(-0.85, 0.2, 0.25)
+			var p := Vector3(-0.02, -0.05, 0.08)
 			return [
 				_k(0.0, Vector3.ZERO, Vector3.ZERO, 0.0, "fg"),
 				_k(0.14, p, r, 0.0, "fg", "", "open"),
