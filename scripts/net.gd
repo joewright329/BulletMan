@@ -45,6 +45,8 @@ const SELF_DEATHS := {"fall": "fell to their death", "drown": "drowned", "molten
 	"grenade": "blew themselves up", "sticky": "blew themselves up", "prox": "stepped on their own mine",
 	"remote": "blew themselves up", "bouncer": "blew themselves up", "crossbow": "pinned themselves", "laser": "walked into a laser"}
 const Packs := preload("res://scripts/packs.gd")
+const GunGame := preload("res://scripts/gun_game.gd")
+const Weapons := preload("res://scripts/weapons.gd")
 const Keybinds := preload("res://scripts/keybinds.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 ## Custom game settings. The host sets these (menu or command line) before hosting;
@@ -63,6 +65,7 @@ const MODES := {
 	"team_koth": {"label": "Team King of the Hill", "kills": 0, "time": 10, "teams": true, "points": 100},
 	"oddball": {"label": "Oddball", "kills": 0, "time": 10, "teams": false, "points": 60},
 	"team_oddball": {"label": "Team Oddball", "kills": 0, "time": 10, "teams": true, "points": 100},
+	"gungame": {"label": "Gun Game", "kills": 0, "time": 10, "teams": false},
 }
 const TEAM_NAMES := ["Red", "Blue"]
 const BOT_NAMES := ["Bot Biscuit", "Bot Noodle", "Bot Pickles", "Bot Waffles", "Bot Gravy", "Bot Muffin"]
@@ -176,6 +179,7 @@ func begin_match() -> void:
 	stats.server_send()
 	_sync_roster.rpc(player_names, kills, deaths, slots)
 	_reset_team_scores()
+	_reset_gun_game()
 
 
 ## Host: freeze everyone until these players have loaded the map (or a timeout),
@@ -236,8 +240,8 @@ func end_match_to_lobby() -> void:
 
 
 func kills_to_win() -> int:
-	if is_points_mode():
-		return 0  # won on points, not kills
+	if is_points_mode() or is_gun_game():
+		return 0  # won on points, or by climbing the Gun Game ladder
 	return int(settings.get("kills_to_win", KILLS_TO_WIN))
 
 
@@ -278,6 +282,71 @@ func weapon_lock() -> Dictionary:
 	return {}
 
 
+## Gun Game (gun_game.gd): each player's step on the weapon ladder, from 0. Host decides.
+var gg_level := {}
+signal gun_game_changed
+
+
+func is_gun_game() -> bool:
+	return mode() == "gungame"
+
+
+## Gun Game: the weapon this player should be holding now.
+func gg_weapon(id: int) -> String:
+	return GunGame.weapon_at(gg_level_of(id))
+
+
+## Testing: GG_TEST_START=N starts everyone on step N of the ladder.
+func gg_level_of(id: int) -> int:
+	return int(gg_level.get(id, int(OS.get_environment("GG_TEST_START")) if bot else 0))
+
+
+func _reset_gun_game() -> void:
+	gg_level.clear()
+	if multiplayer.multiplayer_peer and multiplayer.is_server():
+		_sync_gun_game.rpc(gg_level)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_gun_game(levels: Dictionary) -> void:
+	gg_level = levels
+	gun_game_changed.emit()
+
+
+## Host: a kill in Gun Game. A kill with your ladder weapon moves you up one; a beat-down
+## with a gun knocks the victim back one. Returns true if the killer has just won.
+func _server_gun_game_kill(killer: int, victim: int, cause: Dictionary) -> bool:
+	var w := str(cause.get("w", ""))
+	var changed := false
+	var beat_down := (w == "melee" or bool(cause.get("melee", false))) and w not in ["machete", "pan"]
+	if beat_down and gg_level_of(victim) > 0:
+		gg_level[victim] = gg_level_of(victim) - 1
+		changed = true
+		server_announce("%s got knocked back to the %s" % [name_of(victim), Weapons.def(gg_weapon(victim))["name"]])
+		_gg_arm(victim)
+	if w == gg_weapon(killer):
+		var lvl := gg_level_of(killer) + 1
+		gg_level[killer] = lvl
+		changed = true
+		if lvl >= GunGame.steps():
+			_sync_gun_game.rpc(gg_level)
+			_server_end_match(name_of(killer))
+			return true
+		if lvl == GunGame.steps() - 1:
+			server_announce("%s has the Golden Frying Pan!" % name_of(killer))
+		_gg_arm(killer)
+	if changed:
+		_sync_gun_game.rpc(gg_level)
+	return false
+
+
+## Host: hand a living player their current ladder weapon.
+func _gg_arm(id: int) -> void:
+	var pl := player_node(id)
+	if pl and pl.alive:
+		pl._gg_weapon.rpc_id(pl.owner_peer(), gg_weapon(id))
+
+
 ## Guns don't fire (Melee Only, Swords Only).
 func guns_off() -> bool:
 	return has_mod("melee_only") or bool(weapon_lock().get("guns_off", false))
@@ -285,7 +354,7 @@ func guns_off() -> bool:
 
 ## No grenades at all (some weapon-lock modifiers).
 func grenades_off() -> bool:
-	return has_mod("melee_only") or bool(weapon_lock().get("no_grenades", false))
+	return is_gun_game() or has_mod("melee_only") or bool(weapon_lock().get("no_grenades", false))
 
 
 ## Oddball: is this player carrying the ball?
@@ -493,6 +562,8 @@ func start_pack_of(id: int) -> Dictionary:
 			pick = my_pack
 		elif player_packs.has(id):
 			pick = str(player_packs[id])
+	if is_gun_game():
+		return {"weapons": [gg_weapon(id), gg_weapon(id)]}
 	if has_mod("melee_only"):
 		return {"weapons": ["machete", "rifle"]}
 	var lock := weapon_lock()
@@ -545,6 +616,7 @@ func _reset_state() -> void:
 	characters.clear()
 	teams.clear()
 	team_scores = [0, 0]
+	gg_level.clear()
 	time_left = 0.0
 	countdown_left = 0.0
 	waiting_for_players = false
@@ -667,6 +739,9 @@ func server_report_kill(killer: int, victim: int, cause: Dictionary = {}, assist
 			else ("blast" if cause.has("blast") else ""))
 		_kill_detail.rpc_id(killer, victim, how)
 	_sync_roster.rpc(player_names, kills, deaths, slots)
+	if match_running and is_gun_game() and killer != victim and player_names.has(killer):
+		_server_gun_game_kill(killer, victim, cause)
+		return
 	if match_running and killer != victim and player_names.has(killer) and mode() == "team_deathmatch":
 		server_team_score(team_of(killer))
 	elif match_running and killer != victim and not is_team_mode() and kills_to_win() > 0 \
@@ -735,6 +810,7 @@ func _server_restart_match(gen: int) -> void:
 	stats.server_send()
 	_sync_roster.rpc(player_names, kills, deaths, slots)
 	_reset_team_scores()
+	_reset_gun_game()
 	for p in get_tree().get_nodes_in_group("players"):
 		p.server_force_respawn()
 	for group in ["pickups", "powerups"]:
@@ -757,6 +833,8 @@ func match_goal_text() -> String:
 			parts.append("Capture the Flag")
 			if int(settings.get("captures_to_win", 3)) > 0:
 				parts.append("first to %d captures" % int(settings.get("captures_to_win", 3)))
+		"gungame":
+			parts.append("Gun Game: first through all %d weapons" % GunGame.steps())
 		"koth", "team_koth", "oddball", "team_oddball":
 			parts.append(str(MODES[mode()]["label"]))
 			if points_to_win() > 0:
@@ -778,7 +856,7 @@ var _drop_n := 0
 
 
 func server_spawn_drop(wid: String, mag: int, reserve: int, at: Vector3) -> void:
-	if not multiplayer.is_server():
+	if not multiplayer.is_server() or is_gun_game():
 		return
 	_drop_n += 1
 	# Keep the floor tidy: at most 12 dropped guns, the oldest goes first.

@@ -1205,6 +1205,10 @@ func _handle_weapons() -> void:
 			if int(grenades[grenade_kind]) == 0 and grenade_kind != "remote":
 				_next_grenade_kind()
 
+	# Gun Game: there are no guns to pick up, so a ladder weapon that runs dry refills.
+	if Net.is_gun_game() and int(st["mag"]) + int(st["reserve"]) <= 0 and _cooldown <= 0.0 and _burst_left == 0 \
+			and Weapons.type_of(wid) != "melee":
+		st["reserve"] = int(Weapons.def(wid)["reserve"]) + int(Weapons.def(wid)["mag"])
 	# A power weapon that is completely used up is thrown away.
 	if Weapons.is_power(wid) and int(st["mag"]) + int(st["reserve"]) <= 0 and _cooldown <= 0.0 \
 			and _burst_left == 0 and not (wtype == "bouncer" and _own_live("bouncer")):
@@ -1539,6 +1543,8 @@ func _set_zoom(on: bool) -> void:
 func nearby_pickup() -> Node3D:
 	var best: Node3D = null
 	var best_d := 2.4
+	if Net.is_gun_game():
+		return null
 	for p in get_tree().get_nodes_in_group("pickups"):
 		if p.available:
 			var dist := global_position.distance_to(p.global_position)
@@ -1858,6 +1864,8 @@ func server_pickup(pickup_name: String, dual: bool = false) -> void:
 			p = node
 	if p == null or not p.available or p.global_position.distance_to(global_position) > 3.0:
 		return
+	if Net.is_gun_game():
+		return  # Gun Game: only the ladder
 	var m := -1
 	var r := -1
 	if p.has_method("is_drop"):  # a gun someone dropped: it has what they left in it
@@ -2217,6 +2225,23 @@ func _give_weapon(wid: String, dual: bool = false, mag: int = -1, reserve: int =
 	_reload_left = 0.0
 	_swap_t = SWAP_TIME
 	pickups_taken += 1
+	_set_zoom(false)
+	_update_gun_look()
+	_show_gun.rpc(wid)
+
+
+## Gun Game (host -> owner): put the new ladder weapon in both hands' slots, fully loaded.
+@rpc("any_peer", "call_local", "reliable")
+func _gg_weapon(wid: String) -> void:
+	if multiplayer.get_remote_sender_id() != 1 or not Weapons.has(wid):
+		return
+	var d := Weapons.def(wid)
+	weapons.assign([wid, wid])
+	active = 0
+	_set_left("")
+	ammo[wid] = {"mag": int(d["mag"]), "reserve": int(d["reserve"])}
+	_reload_left = 0.0
+	_swap_t = SWAP_TIME
 	_set_zoom(false)
 	_update_gun_look()
 	_show_gun.rpc(wid)
