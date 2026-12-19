@@ -358,3 +358,41 @@ func _notification(what: int) -> void:
 				env.adjustment_contrast = 1.0
 			env.adjustment_saturation *= HOUSE_SATURATION
 			env.adjustment_contrast *= HOUSE_CONTRAST
+
+
+## Map upgrade batch 2: hide a solid CSG block (it still collides) and stand a Meshy
+## prop in its place, fitted to the block. The prop is turned 90 degrees when its
+## long side doesn't match the block's. opts go to Props.place (tint, metal, sink...);
+## "grow" scales the fit (1.0 = exactly the block).
+func dress(n: Node3D, kit: String, prop: String, opts := {}) -> Node3D:
+	if n == null:
+		return null
+	var P = load("res://scripts/art/props.gd")
+	if P.scene(kit, prop) == null:
+		return null
+	var size := Vector3.ONE
+	var bottom := 0.0
+	if n is CSGBox3D:
+		size = (n as CSGBox3D).size
+		bottom = size.y / 2.0
+	elif n is CSGCylinder3D:
+		var c := n as CSGCylinder3D
+		if absf(c.rotation_degrees.z) > 45.0:
+			size = Vector3(c.height, c.radius * 2.0, c.radius * 2.0)
+		elif absf(c.rotation_degrees.x) > 45.0:
+			size = Vector3(c.radius * 2.0, c.radius * 2.0, c.height)
+		else:
+			size = Vector3(c.radius * 2.0, c.height, c.radius * 2.0)
+		bottom = size.y / 2.0
+	var b: AABB = P.bounds(kit, prop)
+	var yaw := n.rotation_degrees.y + float(opts.get("yaw", 0.0))
+	var fit := size * float(opts.get("grow", 1.04))
+	if (size.x > size.z * 1.15 and b.size.z > b.size.x * 1.15) or (size.z > size.x * 1.15 and b.size.x > b.size.z * 1.15):
+		fit = Vector3(fit.z, fit.y, fit.x)
+		yaw += 90.0
+	var o := opts.duplicate()
+	o.erase("grow")
+	o.fit = fit
+	o.yaw = yaw
+	n.visible = false
+	return P.place(n.get_parent(), kit, prop, n.position - Vector3(0, bottom, 0), o)

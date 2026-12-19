@@ -11,6 +11,12 @@ extends "res://scripts/art/map_kit.gd"
 
 const Atmos := preload("res://scripts/art/atmos.gd")
 const Loadout := preload("res://scripts/loadout.gd")
+const RM := preload("res://scripts/art/real_mat.gd")
+const Props := preload("res://scripts/art/props.gd")
+const Clutter := preload("res://scripts/art/clutter.gd")
+const LifeFx := preload("res://scripts/art/life_fx.gd")
+const SoundZones := preload("res://scripts/art/sound_zones.gd")
+const REAL := true   # batch 2: photo surfaces and Meshy props
 
 const HX := 25.0     # hall half length (x)
 const HZ := 15.0     # hall half width (z)
@@ -75,6 +81,13 @@ func _ready() -> void:
 	fence_m = wire_mat(Color("8a8a84"))
 	rust = PT.material(PT.hull([Color("6a4a32"), Color("7a5236"), Color("5a3e2a")], Color("8a4a1e"), 86), 2.0)
 	stripe = PT.material(PT.hazard(), 1.0)
+	if REAL:
+		steel = RM.surface("steel_mill", "dark", 2.0, {"grime": 0.5, "tint": Color(1.35, 1.32, 1.3)})
+		dark = RM.surface("steel_mill", "dark", 2.5, {"grime": 0.6})
+		brick = RM.surface("steel_mill", "brick", 4.0, {"grime": 0.8, "macro": 0.6})
+		floor_m = RM.surface("steel_mill", "floor", 1.5, {"grime": 0.4})
+		concrete = RM.surface("steel_mill", "concrete", 5.0, {"two_scale": 0.6, "grime": 0.6, "tint": Color(0.62, 0.6, 0.58)})
+		rust = RM.surface("steel_mill", "rust", 3.0, {"grime": 0.7, "tint": Color(0.62, 0.52, 0.48)})
 	molten = glow(Color(1.0, 0.45, 0.08), 0.4)
 	molten.albedo_color = Color(0.1, 0.07, 0.06)
 	_environment()
@@ -84,6 +97,9 @@ func _ready() -> void:
 	_furnace()
 	_cover()
 	_yard()
+	if REAL:
+		_set_pieces()
+		_clutter()
 	_pickups()
 	_spawns()
 	train_stop(Vector3(-23, 0, -13.5), 0)  # Hitari-san's Line 9
@@ -120,6 +136,12 @@ func _environment() -> void:
 	Atmos.air(env, {"density": 0.03, "albedo": Color(0.7, 0.55, 0.45), "anisotropy": 0.6, "length": 56.0, "ambient": 0.2})
 	Atmos.grade(env, 0.85, 1.14, 0.85)
 	we.environment = env
+	Atmos.gi(env)   # round 4 standard: bounce light
+	Atmos.soften.call_deferred(self)   # soft shadows
+	SoundZones.add(self, [
+		{"at": Vector3(0, CW + 1.6, 6), "size": Vector3(5, 3.2, 4), "echo": "room", "wet": 0.3, "music": -3.0, "muffle": 3000.0},
+		{"at": Vector3(0, HH / 2.0, 0), "size": Vector3(HX * 2, HH, HZ * 2), "echo": "hall", "wet": 0.45},
+	])   # echo and music by area
 	add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-35, -30, 0)
@@ -245,8 +267,12 @@ func _furnace() -> void:
 	# ladles hanging over the top end of each channel, and their pour streams
 	for x in [-CH_X, CH_X]:
 		var l := holder("Ladle", Vector3(x, 0, -HZ + 4.0))
-		box(l, Vector3(0, 9.5, 0), Vector3(2.6, 2.4, 2.6), rust, false)
-		box(l, Vector3(0, 11.3, 0), Vector3(0.3, 1.4, 0.3), steel, false)
+		var lb := box(l, Vector3(0, 9.5, 0), Vector3(2.6, 2.4, 2.6), rust, false)
+		var lr := box(l, Vector3(0, 11.3, 0), Vector3(0.3, 1.4, 0.3), steel, false)
+		if REAL and Props.scene("steel_mill", "ladle") != null:
+			dress(lb, "steel_mill", "ladle", {"grow": 1.15})
+			lr.visible = false
+			Props.place(l, "steel_mill", "hook", Vector3(0, 10.6, 0), {"height": 1.6})
 		var st := box(l, Vector3(0, 4.3, 0.9), Vector3(0.6, 8.6, 0.6), glow(Color(1.0, 0.55, 0.1), 5.0), false)
 		st.visible = false
 		streams.append(st)
@@ -264,11 +290,23 @@ func _cover() -> void:
 		c.material = coil
 		c.use_collision = true
 		add_child(c)
+		if REAL:
+			dress(c, "steel_mill", "coils", {"grow": 1.08})
 	# ingot stacks and machine presses
 	for b in [[Vector3(-20, 0, 8), Vector3(2.4, 1.2, 1.4)], [Vector3(21, 0, -9), Vector3(2.4, 1.2, 1.4)],
 			[Vector3(-12, 0, 0), Vector3(1.6, 2.6, 3)], [Vector3(12, 0, 1), Vector3(1.6, 2.6, 3)],
 			[Vector3(0, 0, -8), Vector3(3, 1.1, 1.2)], [Vector3(22, 0, 3), Vector3(2, 3, 2)]]:
-		box(self, b[0] + Vector3(0, b[1].y / 2.0, 0), b[1], steel if b[1].y > 2 else dark)
+		var cb := box(self, b[0] + Vector3(0, b[1].y / 2.0, 0), b[1], steel if b[1].y > 2 else dark)
+		if REAL:
+			var sz: Vector3 = b[1]
+			if sz.y < 1.15:
+				dress(cb, "steel_mill", "mould" if sz.x > 2.6 else "ingots")
+			elif sz.y < 1.3:
+				dress(cb, "steel_mill", "ingots")
+			elif sz.x < 1.8:
+				dress(cb, "steel_mill", "valves")
+			else:
+				dress(cb, "steel_mill", "cylinders")
 
 
 func _yard() -> void:
@@ -284,8 +322,11 @@ func _yard() -> void:
 	# scrap piles (ramps of junk you can climb) and a slag heap
 	wedge(h, Vector3(-22, 0, 20), Vector3(-17, 2.2, 20), 3, rust)
 	wedge(h, Vector3(22, 0, 30), Vector3(17, 2.2, 30), 3, rust)
-	box(h, Vector3(-17, 1.1, 20), Vector3(1.2, 2.2, 3), rust)
-	box(h, Vector3(17, 1.1, 30), Vector3(1.2, 2.2, 3), rust)
+	var sp1 := box(h, Vector3(-17, 1.1, 20), Vector3(1.2, 2.2, 3), rust)
+	var sp2 := box(h, Vector3(17, 1.1, 30), Vector3(1.2, 2.2, 3), rust)
+	if REAL:
+		dress(sp1, "steel_mill", "scrap", {"grow": 1.15})
+		dress(sp2, "steel_mill", "scrap", {"grow": 1.15})
 	# chimney stack and a small shed
 	var ch := CSGCylinder3D.new()
 	ch.radius = 1.6
@@ -295,8 +336,11 @@ func _yard() -> void:
 	ch.use_collision = true
 	h.add_child(ch)
 	box(h, Vector3(22, 1.6, 19), Vector3(4, 3.2, 3.5), dark)
-	box(h, Vector3(3, 0.5, 19), Vector3(2.4, 1.0, 1.2), dark)
-	box(h, Vector3(-3, 0.6, 30), Vector3(1.2, 1.2, 2.4), rust)
+	var y1 := box(h, Vector3(3, 0.5, 19), Vector3(2.4, 1.0, 1.2), dark)
+	var y2 := box(h, Vector3(-3, 0.6, 30), Vector3(1.2, 1.2, 2.4), rust)
+	if REAL:
+		dress(y1, "antarctica", "drums", {"tint": Color(0.55, 0.45, 0.4)})
+		dress(y2, "steel_mill", "ingots")
 	lamp(h, Vector3(0, 6, 20), Color(1.0, 0.8, 0.55), 1.0, 14.0)
 
 
@@ -366,3 +410,44 @@ func _spawns() -> void:
 	# extra spawns for 6 players (tools/spawn_finder)
 	for extra in [Vector3(1.0, 0.2, 14.5), Vector3(-12.5, 0.2, 14.5), Vector3(13.0, 0.2, 32.5), Vector3(-17.0, 0.2, 32.5)]:
 		spawn(extra)
+
+
+# ---------------------------------------------------------------- batch 2 dressing (looks only)
+
+func _set_pieces() -> void:
+	# crane hooks hanging off the rails, a crane cab parked high on the north rail
+	for p in [Vector3(-14, HH - 6.0, -HZ + 1.0), Vector3(16, HH - 5.0, HZ - 1.0)]:
+		Props.place(self, "steel_mill", "hook", p, {"height": 3.0})
+	Props.place(self, "steel_mill", "pulpit", Vector3(14, CW + 3.0, -HZ + 0.9), {"height": 2.8})
+	# out in the yard and past the fence
+	Props.place(self, "steel_mill", "coils", Vector3(-HX - 6, 0, 8), {"height": 2.0, "yaw": 20.0})
+	Props.place(self, "steel_mill", "scrap", Vector3(HX + 7, 0, 22), {"height": 3.0, "yaw": 60.0})
+	Props.place(self, "steel_mill", "scrap", Vector3(-12, 0, YARD_Z + 5), {"height": 2.6, "yaw": 200.0})
+	Props.place(self, "steel_mill", "cylinders", Vector3(HX - 1.4, 0, HZ + 2.0), {"height": 1.9, "yaw": 180.0})
+
+
+func _clutter() -> void:
+	var c := Clutter.new()
+	c.seed_ = 81
+	c.area = Rect2(-HX - 2, -HZ - 4, HX * 2 + 4, HZ + YARD_Z + 4)
+	c.levels = [0.0, CW]
+	c.props = [
+		["steel_mill", "valves", 5, {"height": 1.8}, "wall"],
+		["steel_mill", "bench", 4, {"height": 1.2}, "wall"],
+		["antarctica", "drums", 4, {"height": 1.1, "tint": Color(0.55, 0.45, 0.4)}, "corner"],
+		["steel_mill", "cylinders", 3, {"height": 1.7}, "corner"],
+	]
+	c.decals = [
+		["soot", 26, 1.4, 3.0, {"alpha": 0.6}],
+		["grime", 26, 1.2, 2.6, {"alpha": 0.55}],
+		["crack", 14, 0.8, 1.8, {"alpha": 0.6}],
+		["chips", 12, 0.8, 1.6, {"alpha": 0.5}],
+	]
+	add_child(c)
+	var fx: Node3D = LifeFx.new()
+	add_child(fx)
+	fx.steam(Vector3(-HX + 6, 12.2, -6), 2.2, Color(0.22, 0.2, 0.19, 0.35), false)   # furnace stack smoke
+	fx.steam(Vector3(-24, 26.5, 31), 3.0, Color(0.3, 0.28, 0.27, 0.3), false)       # yard chimney
+	for x in [-CH_X, CH_X]:
+		fx.steam(Vector3(x, 0.2, -6), 1.4, Color(0.4, 0.33, 0.28, 0.16), false)     # heat shimmer off the channels
+	fx.dust_gusts(Vector3(0, 6, 0), Vector3(HX - 2, 4, HZ - 2), Color(0.3, 0.27, 0.25, 0.1), Vector3(0.6, 0.15, 0.3))   # hanging smoke

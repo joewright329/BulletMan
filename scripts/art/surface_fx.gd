@@ -25,6 +25,9 @@ const KINDS := {
 	"underwater/sand": "sand",
 	"space/hull": "metal", "space/panel": "metal", "space/floor": "metal", "space/dark": "metal",
 	"rainforest/bark": "wood", "rainforest/plank": "wood", "rainforest/mud": "sand", "rainforest/leaf": "cloth",
+	"antarctica/snow": "sand", "antarctica/hut": "metal", "antarctica/hutdark": "metal", "antarctica/floor": "wood",
+	"steel_mill/dark": "metal", "steel_mill/floor": "metal", "steel_mill/rust": "metal",
+	"mine/timber": "wood", "mine/plank": "wood", "mine/iron": "metal",
 }
 
 static var _holes: Array = []
