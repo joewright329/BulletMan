@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const Weapons := preload("res://scripts/weapons.gd")
+const Keybinds := preload("res://scripts/keybinds.gd")
 ## Local player's HUD: shield and health, ammo, crosshair, scores, kill feed, pause menu.
 
 var player: Node
@@ -14,6 +15,8 @@ var score_label: Label
 var center_label: Label
 var prompt_label: Label
 var pause_panel: PanelContainer
+var controls_overlay: Control
+var scope_view: Control         # hud_scope.gd   # the Controls screen, opened from the pause menu
 var _feed: Array[String] = []
 var _feed_timer := 0.0
 var _hit_timer := 0.0
@@ -26,6 +29,10 @@ func _ready() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	# Scope view first, so the rest of the HUD stays on top of it.
+	scope_view = preload("res://scripts/hud_scope.gd").new()
+	scope_view.player = player
+	root.add_child(scope_view)
 
 	shield_bar = _bar(Color(0.3, 0.75, 1.0), player.MAX_SHIELD)
 	shield_bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -57,6 +64,10 @@ func _ready() -> void:
 	ammo_label.position = Vector2(-620, -90)
 	ammo_label.size = Vector2(600, 70)
 	root.add_child(ammo_label)
+	ammo_label.visible = false  # replaced by the ammo counter (hud_ammo.gd)
+	var ammo_counter := preload("res://scripts/hud_ammo.gd").new()
+	ammo_counter.player = player
+	root.add_child(ammo_counter)
 
 	feed_label = _label("", 18)
 	feed_label.position = Vector2(20, 20)
@@ -128,7 +139,7 @@ func _process(delta: float) -> void:
 		var n := int(player.grenades.get(k, 0))
 		var label := "%s %d" % [Weapons.GRENADES[k]["name"], n]
 		if k == player.grenade_kind:
-			nades.push_front("[G] " + label)
+			nades.push_front(Keybinds.hint("grenade") + " " + label)
 		elif n > 0:
 			nades.append(label)
 	var main_line := "%s  %s%s" % [player.current_weapon_name(), count, reload]
@@ -136,11 +147,13 @@ func _process(delta: float) -> void:
 		var la: Dictionary = player.left_ammo
 		main_line = "%s  %d / %d%s   +   %s  %s%s" % [Weapons.def(player.left_wid)["name"], int(la["mag"]), int(la["reserve"]),
 			"  RELOADING" if player.is_left_reloading() else "", player.current_weapon_name(), count, reload]
-	ammo_label.text = "%s\n%s   [Q] %s" % [
-		main_line, "  ".join(nades) + ("  [X] next" if nades.size() > 1 else ""), other]
+	ammo_label.text = "%s\n%s   %s %s" % [
+		main_line, "  ".join(nades) + ("  %s next" % Keybinds.hint("grenade_switch") if nades.size() > 1 else ""),
+		Keybinds.hint("swap_weapon"), other]
 
 	_hit_timer -= delta
 	crosshair.modulate = Color(1, 0.25, 0.2) if _hit_timer > 0.0 else Color(1, 1, 1, 0.85)
+	crosshair.visible = not scope_view.visible  # the scope has its own reticle
 
 	_feed_timer -= delta
 	if _feed_timer <= 0.0 and not _feed.is_empty():
@@ -186,15 +199,18 @@ func _process(delta: float) -> void:
 	var p: Node3D = player.nearby_pickup() if player.alive else null
 	prompt_label.text = ""
 	if p:
-		prompt_label.text = "[E] pick up %s" % Weapons.def(p.weapon_id)["name"]
+		prompt_label.text = "%s pick up %s" % [Keybinds.hint("interact"), Weapons.def(p.weapon_id)["name"]]
 		if player.can_dual(p.weapon_id):
-			prompt_label.text += "   ·   hold [E] to dual-wield"
+			prompt_label.text += "   ·   hold %s to dual-wield" % Keybinds.hint("interact")
 
-	pause_panel.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Net.bot
+	var paused := Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Net.bot
+	if not paused:
+		controls_overlay.visible = false
+	pause_panel.visible = paused and not controls_overlay.visible
 
 
 func is_pause_click(pos: Vector2) -> bool:
-	return pause_panel.visible and pause_panel.get_global_rect().has_point(pos)
+	return controls_overlay.visible or (pause_panel.visible and pause_panel.get_global_rect().has_point(pos))
 
 
 func _on_feed(text: String) -> void:
@@ -232,8 +248,25 @@ func _build_pause(root: Control) -> void:
 		lobby.pressed.connect(func() -> void: get_tree().current_scene.back_to_lobby())
 		box.add_child(lobby)
 		pause_panel.size.y += 36
+	var controls := Button.new()
+	controls.text = "Controls"
+	controls.pressed.connect(func() -> void: controls_overlay.visible = true)
+	box.add_child(controls)
+	pause_panel.size.y += 36
 	box.add_child(leave)
 	pause_panel.visible = false
+	# The Controls screen, over a dark backdrop.
+	controls_overlay = ColorRect.new()
+	(controls_overlay as ColorRect).color = Color(0.03, 0.02, 0.02, 0.92)
+	controls_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	controls_overlay.visible = false
+	root.add_child(controls_overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	controls_overlay.add_child(center)
+	var panel := preload("res://scripts/ui/controls_panel.gd").new()
+	panel.closed.connect(func() -> void: controls_overlay.visible = false)
+	center.add_child(panel)
 
 
 func _bar(color: Color, max_value: float) -> ProgressBar:

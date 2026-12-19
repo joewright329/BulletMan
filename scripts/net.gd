@@ -37,6 +37,7 @@ const SELF_DEATHS := {"fall": "fell to their death", "drown": "drowned", "molten
 	"grenade": "blew themselves up", "sticky": "blew themselves up", "prox": "stepped on their own mine",
 	"remote": "blew themselves up", "bouncer": "blew themselves up", "crossbow": "pinned themselves", "laser": "walked into a laser"}
 const Packs := preload("res://scripts/packs.gd")
+const Keybinds := preload("res://scripts/keybinds.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 ## Custom game settings. The host sets these (menu or command line) before hosting;
 ## everyone gets a copy when they join. Read them with Net.settings["..."].
@@ -621,6 +622,38 @@ func match_goal_text() -> String:
 	return ", ".join(parts) + ("  ·  " + ", ".join(mods) if not mods.is_empty() else "")
 
 
+## Host: a dead player's gun lands on the floor (dropped_gun.gd), on every peer.
+var _drop_n := 0
+
+
+func server_spawn_drop(wid: String, mag: int, reserve: int, at: Vector3) -> void:
+	if not multiplayer.is_server():
+		return
+	_drop_n += 1
+	# Keep the floor tidy: at most 12 dropped guns, the oldest goes first.
+	var drops := get_tree().get_nodes_in_group("drops").filter(func(g) -> bool: return g.available)
+	if drops.size() >= 12:
+		drops[0].server_take()
+	_spawn_drop.rpc("Drop%d" % _drop_n, wid, mag, reserve, at)
+
+
+@rpc("authority", "call_local", "reliable")
+func _spawn_drop(id: String, wid: String, mag: int, reserve: int, at: Vector3) -> void:
+	var world: Node = get_tree().current_scene.get("world")
+	var map: Node = world.get_node_or_null("Map") if world else null
+	if map == null or map.has_node(id):
+		return
+	var g := preload("res://scripts/dropped_gun.gd").new()
+	g.setup(id, wid, mag, reserve, _floor_under(at))
+	map.add_child(g)
+
+
+func _floor_under(at: Vector3) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = get_tree().current_scene.get_viewport().world_3d.direct_space_state
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 1.0, at + Vector3.DOWN * 30.0, 1))
+	return hit["position"] if not hit.is_empty() else at
+
+
 ## Ping: mark a spot for your team (in Free for All only you see it).
 const PING_TIME := 6.0
 
@@ -693,32 +726,7 @@ func _match_end(winner: String) -> void:
 
 
 func _setup_input() -> void:
-	_key("move_forward", KEY_W)
-	_key("move_back", KEY_S)
-	_key("move_left", KEY_A)
-	_key("move_right", KEY_D)
-	# Arrow keys work too: use whichever you like.
-	_key("move_forward", KEY_UP)
-	_key("move_back", KEY_DOWN)
-	_key("move_left", KEY_LEFT)
-	_key("move_right", KEY_RIGHT)
-	_key("jump", KEY_SPACE)
-	_key("sprint", KEY_SHIFT)
-	_key("swap_weapon", KEY_Q)
-	_key("reload", KEY_R)
-	_key("interact", KEY_E)
-	_key("melee", KEY_V)
-	_key("melee", KEY_F)
-	_key("grenade", KEY_G)
-	_key("grenade_switch", KEY_X)
-	_key("crouch", KEY_C)
-	_key("crouch", KEY_CTRL)
-	_key("scoreboard", KEY_TAB)
-	_key("ping", KEY_Z)
-	_mouse("ping", MOUSE_BUTTON_MIDDLE)
-	_mouse("fire", MOUSE_BUTTON_LEFT)
-	_mouse("zoom", MOUSE_BUTTON_RIGHT)
-	_key("pause", KEY_ESCAPE)
+	Keybinds.load_and_apply()  # this player's own controls (scripts/keybinds.gd)
 
 
 func _key(action: String, code: Key) -> void:

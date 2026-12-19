@@ -343,14 +343,11 @@ func _build_weapons() -> Control:
 
 func _build_controls() -> Control:
 	var s := _screen()
-	_header(s, "CONTROLS", "UP TO 4 PLAYERS  ·  FIRST TO %d KILLS" % _kills_to_win())
-	var col := _vbox(s, 2, Vector2(0, 140))
-	for line in [
-		"WASD or arrow keys  ·  move", "Space  ·  jump", "Shift  ·  sprint", "C or Ctrl  ·  crouch (while sprinting: slide)",
-		"Mouse  ·  aim and fire", "Hold right mouse  ·  zoom", "Q  ·  swap weapon",
-		"R  ·  reload", "V or F  ·  melee", "G  ·  grenade", "E  ·  pick up", "Tab  ·  scores", "Esc  ·  pause"]:
-		col.add_child(Look.caption(line.to_upper(), 18, 3, Look.BONE))
-	_menu_button(col, "BACK", func() -> void: show_screen("title"))
+	_header(s, "CONTROLS", "SET YOUR OWN KEYS  ·  SAVED ON THIS COMPUTER")
+	var col := _vbox(s, 2, Vector2(0, 130))
+	var panel := preload("res://scripts/ui/controls_panel.gd").new()
+	panel.closed.connect(func() -> void: show_screen("title"))
+	col.add_child(panel)
 	return s
 
 

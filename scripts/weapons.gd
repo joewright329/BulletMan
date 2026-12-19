@@ -1,6 +1,8 @@
 extends RefCounted
 ## Weapon definitions. Damage numbers assume 70 shield + 45 health = 115 total.
 ## head_mult applies once the target's shield is down, or always if head_always.
+## "scope": "sniper", "marksman" or "rail": aiming looks through that scope
+##   (hud_scope.gd); guns without one raise to the eye with plain sights.
 ##
 ## "type" says how a weapon works (default "hitscan": instant bullets):
 ##   "rocket"  flies straight, explodes on contact        (scripts/projectile.gd)
@@ -61,7 +63,7 @@ const DATA := {
 	"longhorn": {
 		"name": "Longhorn Marksman", "auto": false, "rate": 2.8, "damage": 23.0, "pellets": 1,
 		"spread": 0.0, "mag": 10, "reserve": 40, "reload": 2.2, "range": 250.0,
-		"head_mult": 2.5, "head_always": false, "zoom": 0.45, "color": Color(0.5, 0.42, 0.3),
+		"head_mult": 2.5, "head_always": false, "scope": "marksman", "zoom": 0.45, "color": Color(0.5, 0.42, 0.3),
 	},
 	"twinbarrel": {
 		"name": "Twin Barrel", "auto": false, "rate": 3.0, "damage": 12.0, "pellets": 10,
@@ -88,7 +90,7 @@ const DATA := {
 	"sniper": {
 		"name": "Sniper Rifle", "auto": false, "rate": 0.9, "damage": 85.0, "pellets": 1,
 		"spread": 0.0, "mag": 4, "reserve": 12, "reload": 2.8, "range": 400.0,
-		"head_mult": 3.0, "head_always": true, "zoom": 0.25, "color": Color(0.2, 0.25, 0.45),
+		"head_mult": 3.0, "head_always": true, "scope": "sniper", "zoom": 0.25, "color": Color(0.2, 0.25, 0.45),
 		"power": true,
 	},
 	"rocket": {
@@ -118,7 +120,7 @@ const DATA := {
 	"railgun": {
 		"name": "Zapper Railgun", "type": "rail", "auto": false, "rate": 0.8, "damage": 150.0, "pellets": 1,
 		"spread": 0.0, "mag": 4, "reserve": 4, "reload": 2.5, "range": 300.0, "charge": 0.7,
-		"head_mult": 1.0, "head_always": false, "zoom": 0.5, "color": Color(0.2, 0.6, 0.9), "power": true,
+		"head_mult": 1.0, "head_always": false, "scope": "rail", "zoom": 0.5, "color": Color(0.2, 0.6, 0.9), "power": true,
 	},
 	"flamer": {
 		"name": "Hot Plate Flamethrower", "type": "flame", "auto": true, "rate": 12.0, "damage": 3.0, "pellets": 2,
@@ -133,6 +135,9 @@ const DATA := {
 	},
 }
 
+## Every player carries at most this many grenades and mines in total, of any
+## kinds, whatever guns they hold (Joe, 2026-12-19).
+const MAX_GRENADES := 4
 ## Throwables. G throws the selected kind; X picks the next kind you have.
 const GRENADES := {
 	"frag": {"name": "Frag", "start": 2, "max": 4},

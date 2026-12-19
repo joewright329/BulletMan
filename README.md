@@ -55,6 +55,10 @@ No router setup is needed. The game uses UDP port 24680.
 
 ## Controls
 
+These are the standard keys. Each player can change them on the **Controls** screen (title menu, or Esc then Controls in a match), along with mouse speed and invert look. They're saved on that computer (`scripts/keybinds.gd`, `user://controls.cfg`).
+
+There are no ammo packs. Each gun has its own magazine and spare rounds (`weapons.gd`). For more, pick up guns: weapon spots, or the gun a player drops when they die, with whatever ammo was left in it. Walk over a dropped gun you already carry to take its rounds.
+
 | Action | Key |
 | --- | --- |
 | Move / jump | WASD or arrow keys / Space |

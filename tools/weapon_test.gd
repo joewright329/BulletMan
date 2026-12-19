@@ -25,7 +25,16 @@ func _run() -> void:
 	await _wait(0.3)
 	main._on_host()
 	await _wait(1.0)
-	me = main.players.get_node("1")
+	if main.has_method("start_match"):  # hosting opens the lobby first
+		main.start_match()
+		await _wait(2.0)
+	me = main.players.get_node_or_null("1")
+	if me == null:
+		print("WEAPON TEST: no player to test with (did the match start?)")
+		fails += 1
+		print("WEAPON TEST DONE: %d failed" % fails)
+		get_tree().quit()
+		return
 	dummy = PlayerScript.new()
 	dummy.setup(2)
 	main.players.add_child(dummy)
