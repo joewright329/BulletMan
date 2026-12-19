@@ -17,6 +17,7 @@ extends "res://scripts/art/map_kit.gd"
 const Loadout := preload("res://scripts/loadout.gd")
 const RM := preload("res://scripts/art/real_mat.gd")
 const Atmos := preload("res://scripts/art/atmos.gd")
+const SoundZones := preload("res://scripts/art/sound_zones.gd")
 const Props := preload("res://scripts/art/props.gd")
 const Clutter := preload("res://scripts/art/clutter.gd")
 const LifeFx := preload("res://scripts/art/life_fx.gd")
@@ -90,7 +91,7 @@ func _ready() -> void:
 	dark = PT.material(PT.metal([Color("1e1a24"), Color("26222c"), Color("2e2a34")], Color("100c14"), 174), 1.5)
 	felt = PT.material(PT.sand([Color("1a6a3a"), Color("1e7442"), Color("166034")], 175), 1.0)
 	if REAL:
-		carpet = RM.surface("casino", "carpet", 3.0, {"grime": 0.2, "macro": 0.3})
+		carpet = RM.surface("casino", "carpet", 3.0, {"grime": 0.2, "macro": 0.3, "tint": Color(1.35, 1.25, 1.15)})   # round 4: sharper carpet is darker; lift it
 		gold = RM.surface("casino", "gold", 1.5, {"grime": 0.7, "roughness": 0.5, "tint": Color(0.62, 0.52, 0.42)})   # round 2: tarnished
 		wall_m = RM.surface("casino", "wall", 2.5, {"grime": 0.5})
 		dark = RM.surface("casino", "dark", 2.0, {"grime": 0.3, "roughness": 0.5})
@@ -142,12 +143,18 @@ func _environment() -> void:
 		env.glow_intensity = 0.8
 		# round 2 (loading art): dim, smoky, warm; light hangs in the air round the chandeliers
 		env.tonemap_exposure = 1.05
-		amb_base = 0.24
+		amb_base = 0.18   # round 4: less flat fill
 		env.ambient_light_energy = amb_base
 		Atmos.air(env, {"density": 0.035, "albedo": Color(0.85, 0.7, 0.58), "anisotropy": 0.65, "length": 48.0, "ambient": 0.15})
 		Atmos.grade(env, 0.82, 1.06)
 	var we := WorldEnvironment.new()
 	we.environment = env
+	Atmos.gi(env)   # round 4: bounce light
+	Atmos.soften.call_deferred(self)   # round 4: soft shadows
+	SoundZones.add(self, [
+		{"at": Vector3(20, 2.1, -16), "size": Vector3(10, 4.2, 8), "echo": "room", "wet": 0.55, "music": -9.0, "muffle": 900.0},
+		{"at": Vector3(0, 5, 0), "size": Vector3(50, 10, 40), "echo": "hall", "wet": 0.22},
+	])   # round 4: echo and music by area
 	add_child(we)
 
 

@@ -13,6 +13,7 @@ extends "res://scripts/art/map_kit.gd"
 const Loadout := preload("res://scripts/loadout.gd")
 const RM := preload("res://scripts/art/real_mat.gd")
 const Atmos := preload("res://scripts/art/atmos.gd")
+const SoundZones := preload("res://scripts/art/sound_zones.gd")
 const Props := preload("res://scripts/art/props.gd")
 const Clutter := preload("res://scripts/art/clutter.gd")
 const LifeFx := preload("res://scripts/art/life_fx.gd")
@@ -150,6 +151,13 @@ func _environment() -> void:
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
 	we.environment = env
+	Atmos.gi(env)   # round 4: bounce light
+	Atmos.soften.call_deferred(self)   # round 4: soft shadows
+	SoundZones.add(self, [
+		{"at": Vector3(35, 3, -4), "size": Vector3(10, 6, 22), "echo": "room", "wet": 0.5, "music": -8.0, "muffle": 1100.0},
+		{"at": Vector3(0, 3, 0), "size": Vector3(20, 6, 16), "echo": "hall", "wet": 0.35, "music": -2.0},
+		{"at": Vector3(0, 6.3, 0), "size": Vector3(58, 12.6, 50), "echo": "hall", "wet": 0.2},
+	])   # round 4: echo and music by area
 	add_child(we)
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-50, 20, 0)
