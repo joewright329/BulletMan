@@ -29,6 +29,8 @@ LINES = {
     'revenge': 'Revenge!', 'spree_stopper': 'Spree stopper!',
     # match flow
     'free_for_all': 'Free for all!', 'team_deathmatch': 'Team deathmatch!', 'capture_the_flag': 'Capture the flag!',
+    'king_of_the_hill': 'King of the hill!', 'team_king_of_the_hill': 'Team king of the hill!',
+    'oddball': 'Oddball!', 'team_oddball': 'Team oddball!',
     'three': 'Three!', 'two': 'Two!', 'one': 'One!', 'go': 'Lock and load!',
     'one_minute': 'One minute left!', 'thirty_seconds': 'Thirty seconds!',
     'game_over': 'Game over!', 'victory': 'Victory!', 'defeat': 'Defeat!', 'draw': "It's a draw!",
@@ -36,6 +38,8 @@ LINES = {
     'flag_ours_taken': 'Our flag is gone!', 'flag_theirs_taken': 'We have their flag!',
     'flag_dropped': 'Flag down!', 'flag_returned': 'Flag back home!',
     'red_scores': 'Red team scores!', 'blue_scores': 'Blue team scores!',
+    # king of the hill and oddball
+    'hill_moved': 'Hill on the move!', 'ball_taken': 'Ball taken!', 'ball_dropped': 'Ball down!', 'ball_reset': 'Ball reset!',
 }
 
 FX = ('highpass=f=100,equalizer=f=3000:t=q:w=1.2:g=4,'
