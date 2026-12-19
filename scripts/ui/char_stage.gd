@@ -86,9 +86,9 @@ func setup(model: Node3D, closeup: bool) -> void:
 	_key.shadow_enabled = true
 	_fill.light_energy = 0.5
 	_add_plinth(0.8)
-	_radius = 3.5
-	_height = 1.3
-	_target = Vector3(0, 0.82, 0)
+	_radius = 4.0   # room for arms thrown up in the victory cheer
+	_height = 1.35
+	_target = Vector3(0, 0.92, 0)
 	_play_look(model)
 	_place_camera()
 	_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE

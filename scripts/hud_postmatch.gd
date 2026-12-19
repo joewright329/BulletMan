@@ -1,15 +1,22 @@
 extends Control
-## Post-match screen: opens by itself when a match ends. Winner banner, the top
-## three players with the MVP, award cards, your own match in one line, and a
-## countdown to the lobby (or the rematch). Hold Tab for the full table.
+## Post-match screen: opens by itself when a match ends. Over the arena's picture:
+## the winner, the match MVP cheering on a plinth with the camera circling them,
+## every player's kills, deaths, K/D, accuracy, best weapon and medals, awards for
+## the top stats, your own medals, and a countdown to the lobby (or the rematch).
 
 const Look := preload("res://scripts/ui/menu_look.gd")
 const Maps := preload("res://scripts/maps.gd")
+const Stage := preload("res://scripts/ui/char_stage.gd")
+const Chars := preload("res://scripts/art/characters.gd")
+const Weapons := preload("res://scripts/weapons.gd")
 const SHOW_FOR := 14.0   # seconds, matches the host's trip back to the lobby
+## Kill causes that aren't guns in weapons.gd.
+const WEAPON_NAMES := {"melee": "Melee", "grenade": "Frag Grenade", "sticky": "Sticky Grenade",
+	"prox": "Proximity Mine", "remote": "Remote Mine", "other": "Other"}
 
 var _ends_at := 0.0
 var _winner := ""
-var _box: VBoxContainer
+var _mvp_stage: Control
 var _footer: Label
 
 
@@ -29,7 +36,7 @@ func _open(winner: String) -> void:
 	_build.call_deferred()
 	get_tree().create_timer(0.6).timeout.connect(_build)
 	if OS.has_environment("POSTMATCH_SHOT"):  # testing: picture of this screen
-		get_tree().create_timer(1.5).timeout.connect(func() -> void:
+		get_tree().create_timer(2.5).timeout.connect(func() -> void:
 			get_viewport().get_texture().get_image().save_png(OS.get_environment("POSTMATCH_SHOT")))
 
 
@@ -40,68 +47,256 @@ func _process(_delta: float) -> void:
 	if _footer:
 		var left := maxi(ceili(_ends_at - Time.get_ticks_msec() / 1000.0), 0)
 		var again := str(Net.settings.get("after_match", "lobby")) == "again"
-		_footer.text = ("NEXT MATCH IN %d" if again else "BACK TO THE LOBBY IN %d") % left \
-			+ "      ·      HOLD TAB FOR THE FULL TABLE"
+		_footer.text = ("NEXT MATCH IN %d" if again else "BACK TO THE LOBBY IN %d") % left
 
 
 func _build() -> void:
 	for c in get_children():
 		c.queue_free()
-	var shade := ColorRect.new()
-	shade.color = Color(Look.COAL, 0.94)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(shade)
-	_box = VBoxContainer.new()
-	_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_box.offset_top = 40
-	_box.offset_bottom = -30
-	_box.add_theme_constant_override("separation", 16)
-	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_box)
-
+	_mvp_stage = null
 	var ids := Net.player_names.keys()
 	ids.sort_custom(func(a, b) -> bool: return _mvp_score(a) > _mvp_score(b))
 
+	# Backdrop: the arena's painted picture, dimmed, under the menu's ember glow.
+	var bg := ColorRect.new()
+	bg.color = Look.COAL
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	var main := get_tree().current_scene
+	var mid = main.get("map_id") if main else null
+	var art := Look.cover_image(Look.LOADING_ART % str(mid)) if mid != null else null
+	if art:
+		art.modulate = Color(0.26, 0.22, 0.2)
+		add_child(art)
+	var glow := Look.backdrop()
+	glow.get_child(0).visible = false  # keep the arena picture, add the glow and grain
+	add_child(glow)
+
+	# Everything sits in a 1280 x 720 frame in the middle (the game stretches to fit).
+	var f := Control.new()
+	f.set_anchors_preset(Control.PRESET_CENTER)
+	f.offset_left = -640
+	f.offset_right = 640
+	f.offset_top = -360
+	f.offset_bottom = 360
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(f)
+
 	# Banner.
+	var head := VBoxContainer.new()
+	head.position = Vector2(0, 22)
+	head.size = Vector2(1280, 110)
+	head.add_theme_constant_override("separation", 0)
+	f.add_child(head)
 	var team_win := _winner.ends_with(" team")
-	var banner := Look.heading(("%s WINS!" % _winner.to_upper()) if not _winner.begins_with("It's a draw") else "IT'S A DRAW!", 64)
+	var banner := Look.heading(("%s WINS" % _winner.to_upper()) if not _winner.begins_with("It's a draw") else "IT'S A DRAW", 56)
 	if team_win:
 		var t := Net.TEAM_NAMES.find(_winner.trim_suffix(" team"))
 		if t >= 0:
 			banner.add_theme_color_override("font_color", Net.TEAM_COLORS[t])
-	_box.add_child(banner)
-	_box.add_child(Look.caption(_subtitle(ids), 20, 3, Look.BONE))
+	head.add_child(banner)
+	head.add_child(Look.caption(_subtitle(ids), 16, 5, Look.BONE))
 
-	# Podium: top three, the first is the MVP.
-	var podium := HBoxContainer.new()
-	podium.alignment = BoxContainer.ALIGNMENT_CENTER
-	podium.add_theme_constant_override("separation", 18)
-	_box.add_child(podium)
-	for i in mini(3, ids.size()):
-		podium.add_child(_player_card(ids[i], i))
-
-	# Awards.
-	var awards := GridContainer.new()
-	awards.columns = 3
-	awards.add_theme_constant_override("h_separation", 14)
-	awards.add_theme_constant_override("v_separation", 10)
-	var center := CenterContainer.new()
-	center.add_child(awards)
-	_box.add_child(center)
-	for a in _awards(ids):
-		awards.add_child(_award_card(a[0], a[1], a[2]))
-
-	# You.
+	# Left: the match MVP on a plinth, cheering, the camera circling them.
+	if not ids.is_empty():
+		f.add_child(_mvp_panel(ids[0]))
+	# Right: every player's line and the awards, then your own medals.
+	var right := VBoxContainer.new()
+	right.position = Vector2(460, 140)
+	right.size = Vector2(780, 0)
+	right.add_theme_constant_override("separation", 14)
+	f.add_child(right)
+	right.add_child(_table(ids))
 	var me := multiplayer.get_unique_id()
 	if Net.player_names.has(me):
-		_box.add_child(Look.caption(_my_line(me), 18, 2, Look.GOLD))
+		right.add_child(_my_medals(me))
 
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_box.add_child(spacer)
-	_footer = Look.caption("", 15, 4, Look.DUST)
-	_box.add_child(_footer)
+	_footer = Look.caption("", 14, 4, Look.DUST)
+	_footer.position = Vector2(0, 684)
+	_footer.size = Vector2(1280, 24)
+	f.add_child(_footer)
+
+
+func _mvp_panel(id: int) -> Control:
+	var col := _colour_of(id)
+	var p := _panel(Look.GOLD, 400, 520)
+	p.position = Vector2(40, 140)
+	p.size = Vector2(400, 528)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	p.add_child(v)
+	v.add_child(Look.caption("MATCH MVP", 16, 8, Look.GOLD, Look.serif()))
+	_mvp_stage = Stage.new()
+	_mvp_stage.custom_minimum_size = Vector2(376, 316)
+	_mvp_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(_mvp_stage)
+	var ch = Net.character_of(id)
+	var cid: String = str(ch) if ch != null and str(ch) in Chars.IDS else Chars.IDS[absi(Net.slot_of(id)) % Chars.IDS.size()]
+	_mvp_stage.setup(Chars.build(cid, col), false)
+	_mvp_stage.set_spinning(true)
+	var name_l := Look.heading(Net.name_of(id).to_upper(), 36)
+	name_l.add_theme_color_override("font_color", col.lerp(Look.BONE, 0.55))
+	name_l.clip_text = true
+	v.add_child(name_l)
+	v.add_child(Look.caption(str(Chars.NAMES.get(cid, "")).to_upper(), 12, 4, Look.DUST))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 22)
+	v.add_child(row)
+	for pair in [["KILLS", str(int(Net.kills.get(id, 0)))], ["K/D", _kd(id)], ["ACCURACY", _acc(id)], ["MEDALS", str(Net.stats.get_stat(id, "medals"))]]:
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", -4)
+		cell.add_child(Look.heading(pair[1], 26))
+		cell.add_child(Look.caption(pair[0], 10, 3, Look.DUST))
+		row.add_child(cell)
+	var best := _best_weapon(id)
+	if best != "":
+		v.add_child(Look.caption("BEST WEAPON  ·  " + best.to_upper(), 13, 3, Look.BONE))
+	return p
+
+
+## The scoreboard: rank, name, K, D, K/D, accuracy, best weapon, medals.
+func _table(ids: Array) -> Control:
+	var p := _panel(Look.IRON, 780, 0)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	p.add_child(v)
+	var cols := [["", 34], ["PLAYER", 190], ["K", 44], ["D", 44], ["K/D", 58], ["ACC", 58], ["BEST WEAPON", 170], ["MEDALS", 120]]
+	var hr := HBoxContainer.new()
+	hr.add_theme_constant_override("separation", 6)
+	for c in cols:
+		var l := Look.caption(c[0], 11, 3, Look.GOLD)
+		l.custom_minimum_size = Vector2(c[1], 0)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if c[0] in ["PLAYER", "BEST WEAPON", "MEDALS"] else HORIZONTAL_ALIGNMENT_CENTER
+		hr.add_child(l)
+	v.add_child(hr)
+	var me := multiplayer.get_unique_id()
+	for i in ids.size():
+		var id: int = ids[i]
+		var col := _colour_of(id)
+		var line := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(col.darkened(0.6), 0.55) if id == me else Color(0, 0, 0, 0.25)
+		sb.border_color = col
+		sb.border_width_left = 5
+		sb.set_content_margin_all(4)
+		line.add_theme_stylebox_override("panel", sb)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 6)
+		line.add_child(h)
+		var cells := [str(i + 1), Net.name_of(id).to_upper() + ("  (YOU)" if id == me else ""),
+			str(int(Net.kills.get(id, 0))), str(int(Net.deaths.get(id, 0))), _kd(id), _acc(id),
+			_best_weapon(id).to_upper(), _medal_summary(id)]
+		for c in cells.size():
+			var l: Label
+			if c == 1:
+				l = Look.heading(cells[c], 19)
+				l.add_theme_color_override("font_color", col.lerp(Look.BONE, 0.6))
+				l.clip_text = true
+			else:
+				l = Look.caption(cells[c], 14 if c != 0 else 18, 1, Look.GOLD if c == 0 else Look.BONE,
+					Look.serif() if c == 0 else null)
+			l.custom_minimum_size = Vector2(cols[c][1], 0)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if c in [1, 6, 7] else HORIZONTAL_ALIGNMENT_CENTER
+			h.add_child(l)
+		v.add_child(line)
+	# Awards under the table: who topped each stat.
+	var aw := _awards(ids)
+	if not aw.is_empty():
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0, 6)
+		v.add_child(gap)
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 6)
+		v.add_child(grid)
+		for a in aw.slice(0, 3):
+			grid.add_child(_award_card(a[0], a[1], a[2]))
+	return p
+
+
+## Your own medals from this match, biggest haul first.
+func _my_medals(me: int) -> Control:
+	var p := _panel(Look.GOLD_DARK, 780, 0)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	p.add_child(v)
+	var head := "YOUR MEDALS  ·  %d KILLS  ·  K/D %s  ·  %s ACCURACY" % [int(Net.kills.get(me, 0)), _kd(me), _acc(me)]
+	var bw := _best_weapon(me)
+	if bw != "":
+		head += "  ·  BEST WITH THE " + bw.to_upper()
+	var hl := Look.caption(head, 12, 3, Look.GOLD)
+	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	v.add_child(hl)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
+	v.add_child(flow)
+	var mc: Dictionary = Net.stats.medal_counts.get(me, {})
+	var names := mc.keys()
+	names.sort_custom(func(a, b) -> bool: return int(mc[a]) > int(mc[b]))
+	if names.is_empty():
+		var none := Look.caption("NO MEDALS THIS TIME. NEXT MATCH.", 14, 2, Look.DUST)
+		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		flow.add_child(none)
+	for m in names.slice(0, 12):
+		flow.add_child(_medal_chip(str(m), int(mc[m])))
+	return p
+
+
+func _medal_chip(medal: String, n: int) -> Control:
+	var chip := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.2, 0.13, 0.06, 0.95)
+	sb.border_color = Look.GOLD
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
+	chip.add_theme_stylebox_override("panel", sb)
+	chip.add_child(Look.caption("★ " + medal.to_upper() + ("  ×%d" % n if n > 1 else ""), 13, 2, Look.BONE))
+	return chip
+
+
+func _kd(id: int) -> String:
+	var k := int(Net.kills.get(id, 0))
+	var d := int(Net.deaths.get(id, 0))
+	return "%.1f" % (float(k) / maxi(d, 1))
+
+
+func _acc(id: int) -> String:
+	var shots: int = Net.stats.get_stat(id, "shots")
+	return "-" if shots == 0 else "%d%%" % roundi(100.0 * Net.stats.get_stat(id, "hits") / shots)
+
+
+## The weapon this player got the most kills with, as a name ("" if no kills).
+func _best_weapon(id: int) -> String:
+	var row: Dictionary = Net.stats.table.get(id, {})
+	var best := ""
+	var most := 0
+	for k in row.keys():
+		if str(k).begins_with("wk:") and int(row[k]) > most:
+			most = int(row[k])
+			best = str(k).substr(3)
+	if best == "":
+		return ""
+	return WEAPON_NAMES.get(best, Weapons.def(best).get("name", best) if Weapons.has(best) else best.capitalize())
+
+
+func _medal_summary(id: int) -> String:
+	var mc: Dictionary = Net.stats.medal_counts.get(id, {})
+	var total: int = Net.stats.get_stat(id, "medals")
+	if total == 0:
+		return "-"
+	var top := ""
+	for m in mc.keys():
+		if top == "" or int(mc[m]) > int(mc[top]):
+			top = m
+	return str(total) if top == "" else "%d  ·  %s" % [total, str(top).to_upper()]
 
 
 func _subtitle(ids: Array) -> String:
@@ -152,27 +347,8 @@ func _panel(col: Color, w: int, h: int) -> PanelContainer:
 	return p
 
 
-func _player_card(id: int, place: int) -> Control:
-	var col := _colour_of(id)
-	var card := _panel(col, 300 if place == 0 else 240, 170 if place == 0 else 140)
-	card.size_flags_vertical = Control.SIZE_SHRINK_END
-	var v := VBoxContainer.new()
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	card.add_child(v)
-	v.add_child(Look.caption(["MVP", "2ND", "3RD"][place], 16 if place == 0 else 13, 5, Look.GOLD if place == 0 else Look.DUST))
-	var name_l := Look.heading(Net.name_of(id), 34 if place == 0 else 26)
-	name_l.add_theme_color_override("font_color", col.lerp(Color.WHITE, 0.25))
-	v.add_child(name_l)
-	var s: Node = Net.stats
-	var line := "%d KILLS  ·  %d DEATHS  ·  %d ASSISTS" % [int(Net.kills.get(id, 0)), int(Net.deaths.get(id, 0)), s.get_stat(id, "assists")]
-	v.add_child(Look.caption(line, 13, 1, Look.BONE))
-	if Net.mode() == "ctf":
-		v.add_child(Look.caption("%d CAPTURES  ·  %d RETURNS" % [s.get_stat(id, "captures"), s.get_stat(id, "flag_returns")], 13, 1, Look.BONE))
-	return card
-
-
 func _award_card(title: String, who: int, value: String) -> Control:
-	var card := _panel(Look.GOLD_DARK, 250, 74)
+	var card := _panel(Look.GOLD_DARK, 248, 64)
 	var v := VBoxContainer.new()
 	card.add_child(v)
 	v.add_child(Look.caption(title.to_upper(), 12, 3, Look.GOLD))
@@ -209,19 +385,3 @@ func _awards(ids: Array) -> Array:
 		if out.size() >= 6:
 			break
 	return out
-
-
-func _my_line(me: int) -> String:
-	var s: Node = Net.stats
-	var shots: int = s.get_stat(me, "shots")
-	var acc := "-" if shots == 0 else "%d%%" % roundi(100.0 * s.get_stat(me, "hits") / shots)
-	var fav := ""
-	var mc: Dictionary = s.medal_counts.get(me, {})
-	for m in mc.keys():
-		if fav == "" or int(mc[m]) > int(mc[fav]):
-			fav = m
-	var parts := ["YOU: %d KILLS" % int(Net.kills.get(me, 0)), "%d DEATHS" % int(Net.deaths.get(me, 0)),
-		"%s ACCURACY" % acc, "%d MEDALS" % s.get_stat(me, "medals")]
-	if fav != "":
-		parts.append("FAVOURITE: %s" % fav.to_upper())
-	return "  ·  ".join(parts)

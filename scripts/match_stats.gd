@@ -81,6 +81,7 @@ func server_on_kill(killer: int, victim: int, cause: Dictionary, assists: Array)
 		return
 
 	add(killer, "kills", 1)
+	add(killer, "wk:" + (w if w != "" else "other"), 1)  # kills per weapon (post-match "best weapon")
 	var killer_node: Node = Net.player_node(killer)
 	var killer_dead: bool = killer_node == null or not killer_node.alive
 	var medals: Array[String] = []
