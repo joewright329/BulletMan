@@ -279,6 +279,7 @@ func _setting_specs() -> Array:
 		{"key": "time_limit", "label": "TIME LIMIT", "choices": [[0, "None"], [3, "3 minutes"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [20, "20 minutes"]]},
 		{"key": "respawn_time", "label": "RESPAWN WAIT", "choices": [[1.0, "1 second"], [3.0, "3 seconds"], [5.0, "5 seconds"], [8.0, "8 seconds"]]},
 		{"key": "bot_fill", "label": "BOTS FILL EMPTY SLOTS", "choices": [[false, "Off"], [true, "On"]]},
+		{"key": "bot_skill", "label": "BOT SKILL", "choices": [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"]]},
 		{"key": "map_pack", "label": "WEAPONS ON THE MAP", "choices": map_packs},
 		{"key": "start_pack", "label": "START WEAPONS", "choices": start_packs},
 		{"key": "player_packs", "label": "PLAYERS PICK START WEAPONS", "choices": [[false, "Off"], [true, "On"]]},
