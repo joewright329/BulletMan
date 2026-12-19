@@ -31,10 +31,9 @@ static func grade(env: Environment, saturation: float, contrast := 1.05, brightn
 ## Round 4 (Joe: "better lighting"): small-scale bounce light (SSIL) and contact
 ## shadows (SSAO detail) so corners, props and floors sit together instead of floating,
 ## plus softer shadow filtering. SDFGI was tried and replaced the maps' ambient light
-## (rooms went near black), so the bounce stays screen-space. Skipped with --low-light.
+## (rooms went near black), so the bounce stays screen-space. The graphics setting
+## (scripts/gfx.gd) turns it down on Low and Medium.
 static func gi(env: Environment, opts := {}) -> void:
-	if "--low-light" in OS.get_cmdline_user_args():
-		return
 	env.ssil_enabled = true
 	env.ssil_intensity = opts.get("ssil", 1.4)
 	env.ssil_radius = opts.get("ssil_radius", 4.0)
@@ -51,10 +50,9 @@ static func gi(env: Environment, opts := {}) -> void:
 ## Soft shadow edges on every light under root: a wider sun disc, lamp bulbs with size.
 ## Also turns shadows on for up to max_shadows lamps, spread out across the map, so each
 ## area gets a lamp that throws real shadows (rooms read as solid). Call deferred, once the
-## map has built its lights.
+## map has built its lights. Each chosen lamp is ranked (meta "gfx_rank"), so the Medium
+## graphics setting keeps the first, most spread-out few.
 static func soften(root: Node, max_shadows := 10, sun_deg := 1.2, bulb := 0.12) -> void:
-	if "--low-light" in OS.get_cmdline_user_args():
-		return
 	var lamps: Array = []
 	for n in root.find_children("*", "Light3D", true, false):
 		var l := n as Light3D
@@ -83,6 +81,7 @@ static func soften(root: Node, max_shadows := 10, sun_deg := 1.2, bulb := 0.12) 
 				best = lc
 		lamps.erase(best)
 		chosen.append(best)
+		best.set_meta("gfx_rank", chosen.size())
 		best.shadow_enabled = true
 		best.shadow_bias = 0.06
 		max_shadows -= 1

@@ -8,6 +8,7 @@ extends Node3D
 
 const GRAVITY := 13.0
 const MAX_LIVE := 90          # oldest bits go first past this, so long fights stay light
+const Gfx := preload("res://scripts/gfx.gd")   # effects amount (graphics setting)
 
 static var _live: Array = []  # every bit alive, oldest first: [node, MeshInstance3D]
 
@@ -41,7 +42,7 @@ func add(mesh: Mesh, mat: Material, pos: Vector3, vel: Vector3, spin: Vector3, l
 	floor_y += minf(size.x, minf(size.y, size.z)) * 0.5
 	_bits.append([m, vel, spin, life, 0.0, floor_y, bounce, false])
 	_live.append(m)
-	while _live.size() > MAX_LIVE:
+	while _live.size() > int(MAX_LIVE * Gfx.fx_scale()):
 		var old = _live.pop_front()
 		if is_instance_valid(old):
 			old.visible = false

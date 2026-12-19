@@ -9,10 +9,12 @@
 ##     Sunken Base and High Roller are easier to read
 ##   - a small fill light that rides with the camera, so the first-person gun never goes
 ##     black in a dark room
-## Skipped with --low-light (older Macs).
+## This builds the High version; the graphics setting (scripts/gfx.gd, Low / Medium / High)
+## then turns it down to suit the computer, and can turn it back up mid-match.
 extends Node
 
 const Atmos := preload("res://scripts/art/atmos.gd")
+const Gfx := preload("res://scripts/gfx.gd")
 
 ## Per map: exposure (multiplier), aces (switch to ACES with this white), fog (volumetric
 ## fog density multiplier), probe [centre, size, interior], fill (gun fill light energy).
@@ -45,7 +47,7 @@ static func attach(map: Node3D, id: String) -> void:
 
 
 func _ready() -> void:
-	if "--low-light" in OS.get_cmdline_user_args() or DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless":
 		set_process(false)
 		return
 	_tune = TUNE.get(map_id, {})
@@ -98,6 +100,10 @@ func _ready() -> void:
 		env.volumetric_fog_density *= float(_tune["fog"])
 	if env.fog_enabled and _tune.has("fog"):
 		env.fog_density *= float(_tune["fog"])
+	# graphics setting: maps soften their lamps a frame late, so wait for that too
+	await get_tree().process_frame
+	if is_inside_tree():
+		Gfx.apply_map(map)
 
 
 ## Gun fill light: a dim, short, shadowless light just in front of whichever camera is

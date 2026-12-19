@@ -2,6 +2,8 @@ extends RefCounted
 ## Textures and materials shared by the effects (blood, explosions, muzzle flashes, paint).
 ## All made in code once and cached, so effects cost nothing to load.
 
+const Gfx := preload("res://scripts/gfx.gd")   # effects amount (graphics setting)
+
 static var _cache := {}
 
 
@@ -277,7 +279,7 @@ static func burst(parent: Node, pos: Vector3, mesh: Mesh, mat: Material, count: 
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.explosiveness = 1.0
-	p.amount = maxi(count, 1)
+	p.amount = Gfx.count(count)
 	p.lifetime = life
 	p.mesh = mesh
 	p.material_override = mat

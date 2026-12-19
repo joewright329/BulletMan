@@ -20,6 +20,7 @@ const CtfScript := preload("res://scripts/ctf.gd")
 const KothScript := preload("res://scripts/koth.gd")
 const OddballScript := preload("res://scripts/oddball.gd")
 const LaunchersScript := preload("res://scripts/launchers.gd")
+const Gfx := preload("res://scripts/gfx.gd")
 const PREFS := "user://prefs.cfg"
 const BALANCE_VERSION := 2  # bump when default match settings change (see _load_prefs)
 const JOIN_TIMEOUT := 12.0
@@ -42,6 +43,7 @@ var _match_no := 0     # host: counts matches started from the lobby
 
 
 func _ready() -> void:
+	Gfx.load_and_apply(get_tree())   # this computer's graphics setting and frame counter
 	var recorder: Node = load("res://scripts/replay_recorder.gd").new()
 	recorder.name = "ReplayRecorder"
 	add_child(recorder)  # the last few seconds of play, for killcam replays
@@ -129,6 +131,10 @@ func _handle_cmdline() -> void:
 			Net.settings["start_grenades"] = 0
 		elif a.begins_with("--pack="):
 			Net.my_pack = a.substr(7)
+		elif a.begins_with("--gfx-bench"):  # testing: graphics levels, live (tools/gfx_bench.gd)
+			var gb: Node = load("res://tools/gfx_bench.gd").new()
+			gb.folder = a.get_slice("=", 1) if "=" in a else ""
+			add_child(gb)
 		elif a.begins_with("--shots="):  # dev helper: save screenshots to this folder
 			_take_shots(a.substr(8))
 	if bot_time > 0.0:

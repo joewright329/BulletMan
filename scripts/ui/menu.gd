@@ -87,6 +87,7 @@ func _ready() -> void:
 	_screens["lobby"] = lobby_screen
 	_screens["loading"] = _build_loading()
 	_screens["controls"] = _build_controls()
+	_screens["graphics"] = _build_graphics()
 	for s in _screens.values():
 		add_child(s)
 	show_screen("title")
@@ -219,6 +220,7 @@ func _build_title() -> Control:
 		_hosting = false
 		show_screen("chars"))
 	_menu_button(col, "CONTROLS", func() -> void: show_screen("controls"))
+	_menu_button(col, "GRAPHICS", func() -> void: show_screen("graphics"))
 	_menu_button(col, "QUIT", func() -> void: get_tree().quit())
 	status = Look.caption("", 16, 1, Look.EMBER)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -425,6 +427,16 @@ func _build_controls() -> Control:
 	return s
 
 
+func _build_graphics() -> Control:
+	var s := _screen()
+	_header(s, "GRAPHICS", "LOW · MEDIUM · HIGH  ·  SAVED ON THIS COMPUTER")
+	var col := _vbox(s, 2, Vector2(0, 170))
+	var panel := preload("res://scripts/ui/graphics_panel.gd").new()
+	panel.closed.connect(func() -> void: show_screen("title"))
+	col.add_child(panel)
+	return s
+
+
 func _build_loading() -> Control:
 	var s := _screen()
 	# The arena's picture, dimmed behind everything (set per map in set_loading_map).
@@ -572,7 +584,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_lobby_node().set_pick("", false)
 		show_screen("lobby")
 		accept_event()
-	elif _screens["join"].visible or _screens["chars"].visible or _screens["controls"].visible:
+	elif _screens["join"].visible or _screens["chars"].visible or _screens["controls"].visible \
+			or _screens["graphics"].visible:
 		_join_after_pick = false
 		show_screen("title")
 		accept_event()

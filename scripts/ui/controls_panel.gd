@@ -160,7 +160,7 @@ func _input(event: InputEvent) -> void:
 	var code := Keybinds.code_of(event)
 	if code == "":
 		if event is InputEventKey and event.pressed and int(event.physical_keycode) in Keybinds.RESERVED:
-			_note.text = "THAT KEY IS TAKEN BY THE GAME (ESC PAUSES, F8 IS MUSIC)."
+			_note.text = "THAT KEY IS TAKEN BY THE GAME (ESC PAUSES, F8 IS MUSIC, F3 IS THE FRAME COUNTER)."
 		return
 	get_viewport().set_input_as_handled()
 	var action := _waiting_action
