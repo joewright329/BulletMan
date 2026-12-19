@@ -192,7 +192,7 @@ func think(delta: float) -> void:
 	var walk_dir := _walk(delta)
 	_close_in = false
 	_fight_move = Vector3.ZERO
-	var hiding := _take_cover(delta)
+	var hiding := _take_cover(delta) if not _objective_first() else Vector3.ZERO
 	if _lob.x != INF:
 		_lob_grenade(delta)
 	elif _target:
@@ -202,7 +202,7 @@ func think(delta: float) -> void:
 			walk_dir = Vector3(to.x, 0, to.z).normalized()
 			if to.length() > 3.5 and p.stamina > 0.3:
 				_want["sprint"] = true  # rush in for the finishing hit
-		elif _fight_move != Vector3.ZERO:
+		elif _fight_move != Vector3.ZERO and not _objective_first():
 			walk_dir = _fight_move
 	elif _seen_t < 2.5 and is_instance_valid(_seen_who) and _seen_who.alive:
 		# Just lost sight of them: keep looking where they went, ready to shoot.
@@ -235,7 +235,7 @@ func think(delta: float) -> void:
 
 func _walk(delta: float) -> Vector3:
 	_goal_t += delta
-	if _goal.begins_with("flag:") and _goal_t > 3.0:
+	if (_goal.begins_with("flag:") or _goal.begins_with("ball:") or _goal == "hill") and _goal_t > 3.0:
 		_new_goal()  # flags move: look again
 		return Vector3.ZERO
 	if _goal_t > GOAL_TIMEOUT:
@@ -332,7 +332,7 @@ func _zone_at(zones: Array, at: Vector3) -> Variant:
 func _new_goal() -> void:
 	_goal_t = 0.0
 	_stuck_t = 0.0
-	if _ctf_goal():
+	if _ctf_goal() or _objective_goal():
 		return
 	# Head for a power weapon when one is free and we do not have it.
 	for pick in p.get_tree().get_nodes_in_group("pickups"):
@@ -386,6 +386,69 @@ func _ctf_goal() -> bool:
 	return true
 
 
+## King of the Hill: get on the hill and keep moving about on it.
+## Oddball: grab the ball, run with it, or hunt whoever has it.
+func _objective_goal() -> bool:
+	for h in p.get_tree().get_nodes_in_group("koth"):
+		if not h._ready_done or _rng.randf() > 0.85:
+			return false
+		var c: Vector3 = h.centre()
+		_goal = "hill"
+		if h.on_hill(p):
+			var a := _rng.randf() * TAU
+			_route = [Nav.snap(c + Vector3(cos(a), 0, sin(a)) * _rng.randf_range(0.5, 2.8))]
+		else:
+			_route = [c]
+		return true
+	for o in p.get_tree().get_nodes_in_group("oddball"):
+		if not o._ready_done:
+			return false
+		if o.state == "carried" and int(o.carrier) == p.peer_id:
+			# Got it: keep moving, away from whoever is nearest.
+			var away := _nearest_enemy_pos()
+			var best: Array = []
+			var best_d := -1.0
+			for k in ROUTES.keys():
+				var r: Array = ROUTES[k]
+				var d: float = Vector3(r[-1]).distance_to(away) if away.x != INF else _rng.randf() * 50.0
+				d += _rng.randf() * 8.0
+				if d > best_d:
+					best_d = d
+					best = r
+			_goal = "ball:run"
+			_route = [best[-1]] if not best.is_empty() else [o.home]
+		elif o.state == "carried":
+			_goal = "ball:escort" if Net.same_team(int(o.carrier), p.peer_id) else "ball:hunt"
+			_route = [o.pos]
+		else:
+			_goal = "ball:get"
+			_route = [o.pos]
+		return true
+	return false
+
+
+## Heading for the hill or the ball: keep going there while fighting, rather than
+## strafing about or ducking into cover (on the hill itself, strafing is fine).
+func _objective_first() -> bool:
+	if _goal == "hill":
+		for h in p.get_tree().get_nodes_in_group("koth"):
+			return not h.on_hill(p)
+	return _goal in ["ball:get", "ball:run", "ball:hunt"]
+
+
+func _nearest_enemy_pos() -> Vector3:
+	var best := Vector3(INF, INF, INF)
+	var best_d := INF
+	for other in p.get_tree().get_nodes_in_group("players"):
+		if other == p or not other.alive or Net.same_team(other.peer_id, p.peer_id):
+			continue
+		var d: float = other.global_position.distance_to(p.global_position)
+		if d < best_d:
+			best_d = d
+			best = other.global_position
+	return best
+
+
 ## If we are inside a ruined room, walk out of its front door before anything else.
 func _leave_room_first() -> void:
 	var pos: Vector3 = p.global_position
@@ -418,6 +481,8 @@ func _find_target() -> Node3D:
 			continue
 		var chest: Vector3 = other.global_position + Vector3.UP * (other.body_height() - 0.7)
 		var d: float = p.head.global_position.distance_to(chest)
+		if Net.holds_ball(other.peer_id):
+			d *= 0.5  # whoever has the oddball comes first
 		if d > best_d or (other.is_camo() and d > 10.0):  # camo is hard to spot
 			continue
 		var q := PhysicsRayQueryParameters3D.create(p.head.global_position, chest, 1)
@@ -474,9 +539,12 @@ func _fight(delta: float) -> void:
 		_crouch_t -= delta
 		_want["crouch"] = true
 	var wtype := Weapons.type_of(wid)
+	var reach: float = float(Weapons.def(wid)["range"]) if wtype == "melee" else float(p.MELEE_RANGE)
+	if (Net.guns_off() or Net.holds_ball(p.peer_id)) and wtype != "melee":
+		wtype = "melee"  # the trigger swings the gun (or the ball)
 	if wtype == "melee":
 		_close_in = true  # walk at them (see think)
-		if dist < float(Weapons.def(wid)["range"]) + 1.5 and not _prev.has("fire"):
+		if dist < reach + 1.5 and not _prev.has("fire"):
 			_want["fire"] = true
 			melees += 1
 		return
@@ -780,10 +848,23 @@ func print_report() -> void:
 	lines.append("  mantles: %d, jump pads / teleporters: %d, ping markers seen: %d" % [int(p.mantles), launched, pings_seen])
 	lines.append("  rounds taken from dropped guns: %d, dropped guns on the map now: %d" % [int(p.ammo_picked),
 		p.get_tree().get_nodes_in_group("drops").size()])
+	if Net.is_points_mode():
+		var pts: Array[String] = []
+		for k in Net.points.keys():
+			pts.append("%s %d" % [Net.name_of(k), int(Net.points[k])])
+		lines.append("  points: %s" % (", ".join(pts) if pts else "none (team scores below)"))
 	if Net.is_team_mode():
 		lines.append("  team: %s, score Red %d : %d Blue, captures %d, flag returns %d" % [Net.TEAM_NAMES[Net.team_of(p.peer_id)],
 			int(Net.team_scores[0]), int(Net.team_scores[1]), Net.stats.get_stat(p.peer_id, "captures"),
 			Net.stats.get_stat(p.peer_id, "flag_returns")])
+	var looks: Array[String] = []
+	for other in p.get_tree().get_nodes_in_group("players"):
+		var shown := "?"
+		for c in other.get_children():
+			if c.get("_char_id") != null:
+				shown = str(c.get("_char_id"))
+		looks.append("%s picked %s, shown as %s" % [Net.name_of(other.peer_id), str(Net.character_of(other.peer_id)), shown])
+	lines.append("  fighters here: %s" % "; ".join(looks))
 	var st: Dictionary = Net.stats.table.get(id, {})
 	lines.append("  host stats: %s" % str(st))
 	print("\n".join(lines))

@@ -275,6 +275,8 @@ func _setting_specs() -> Array:
 		{"key": "mode", "label": "MODE", "choices": modes},
 		{"key": "captures_to_win", "label": "CAPTURES TO WIN", "only_mode": "ctf", "default": 3,
 			"choices": [[1, "1"], [3, "3"], [5, "5"]]},
+		{"key": "points_to_win", "label": "POINTS TO WIN", "only_mode": ["koth", "team_koth", "oddball", "team_oddball"], "default": 60,
+			"choices": [[30, "30"], [60, "60"], [100, "100"], [150, "150"], [200, "200"], [0, "No limit"]]},
 		{"key": "kills_to_win", "label": "KILLS TO WIN", "choices": [[5, "5"], [10, "10"], [15, "15"], [20, "20"], [25, "25"], [30, "30"], [0, "No limit"]]},
 		{"key": "time_limit", "label": "TIME LIMIT", "choices": [[0, "None"], [3, "3 minutes"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [20, "20 minutes"]]},
 		{"key": "respawn_time", "label": "RESPAWN WAIT", "choices": [[1.0, "1 second"], [3.0, "3 seconds"], [5.0, "5 seconds"], [8.0, "8 seconds"]]},
@@ -449,9 +451,12 @@ func refresh() -> void:
 	var mode := str(Net.settings.get("mode", "deathmatch"))
 	for spec in _setting_specs():
 		var row: Control = _setting_buttons[spec["key"]].get_parent()
-		row.visible = not spec.has("only_mode") or spec["only_mode"] == mode
+		var only = spec.get("only_mode", null)
+		row.visible = only == null or (mode in only if only is Array else only == mode)
+		if spec["key"] == "kills_to_win" and Net.MODES.get(mode, {}).has("points"):
+			row.visible = false  # won on points
 		if spec["key"] == "kills_to_win":
-			(row.get_child(0) as Label).text = "KILLS TO WIN" if mode == "deathmatch" else "TEAM KILLS TO WIN"
+			(row.get_child(0) as Label).text = "TEAM KILLS TO WIN" if bool(Net.MODES.get(mode, {}).get("teams", false)) else "KILLS TO WIN"
 	# Buttons and status line.
 	_start_btn.visible = host
 	_ready_btn.visible = not host

@@ -130,6 +130,8 @@ func _process(delta: float) -> void:
 
 ## Custom games can switch power-ups or grenade pickups off.
 func allowed() -> bool:
+	if is_grenades() and Net.grenades_off():
+		return false
 	return bool(Net.settings.get("grenade_pickups" if is_grenades() else "powerups", true))
 
 

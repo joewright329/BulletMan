@@ -44,4 +44,18 @@ const MODIFIERS := {
 	"melee_only": {"label": "Melee Only", "about": "Guns don't shoot: blades and gun butts"},
 	"paintball": {"label": "Paintball", "about": "Every shot leaves a splat of your colour"},
 	"big_head": {"label": "Big Heads", "about": "Huge heads, easy headshots"},
+	# Weapon locks: everyone spawns with "weapons", the map's spots only hold "spots".
+	# The first lock picked wins if several are on.
+	"swords_only": {"label": "Swords Only", "about": "Machetes only: no guns, no grenades",
+		"lock": {"weapons": ["machete", "rifle"], "guns_off": true, "no_grenades": true,
+			"spots": {"power": {"any": ["machete"]}, "heavy": {"any": ["machete"]}, "standard": {"any": ["machete"]}}}},
+	"snipers_only": {"label": "Snipers Only", "about": "Sniper Rifles and Longhorns, no grenades",
+		"lock": {"weapons": ["sniper", "longhorn"], "no_grenades": true,
+			"spots": {"power": {"any": ["sniper", "railgun"]}, "heavy": {"any": ["sniper", "longhorn"]}, "standard": {"any": ["longhorn", "sniper"]}}}},
+	"shotguns_only": {"label": "Shotguns Only", "about": "Shotguns and Twin Barrels",
+		"lock": {"weapons": ["shotgun", "twinbarrel"],
+			"spots": {"power": {"any": ["shotgun", "twinbarrel"]}, "heavy": {"any": ["shotgun", "twinbarrel"]}, "standard": {"any": ["twinbarrel", "shotgun"]}}}},
+	"rockets_only": {"label": "Rockets Only", "about": "Rocket Launchers and Bouncers, chaos",
+		"lock": {"weapons": ["rocket", "bouncer"],
+			"spots": {"power": {"any": ["rocket", "bouncer"]}, "heavy": {"any": ["rocket", "bouncer"]}, "standard": {"any": ["bouncer", "rocket"]}}}},
 }

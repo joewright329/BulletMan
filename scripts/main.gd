@@ -17,11 +17,14 @@ const Maps := preload("res://scripts/maps.gd")
 const MenuScript := preload("res://scripts/ui/menu.gd")
 const LobbyScript := preload("res://scripts/lobby.gd")
 const CtfScript := preload("res://scripts/ctf.gd")
+const KothScript := preload("res://scripts/koth.gd")
+const OddballScript := preload("res://scripts/oddball.gd")
 const LaunchersScript := preload("res://scripts/launchers.gd")
 const PREFS := "user://prefs.cfg"
 const BALANCE_VERSION := 2  # bump when default match settings change (see _load_prefs)
 const JOIN_TIMEOUT := 12.0
 
+var test_character := ""  # --character=ID: testing, play as this fighter
 var menu: Control
 var name_edit: LineEdit
 var addr_edit: LineEdit
@@ -75,6 +78,8 @@ func _handle_cmdline() -> void:
 			Net.test_loadout = a.substr(10)
 		elif a.begins_with("--port="):  # testing: host on another port
 			Net.test_port = int(a.substr(7))
+		elif a.begins_with("--character="):  # testing: play as this fighter
+			test_character = a.get_slice("=", 1)
 		elif a.begins_with("--fill-to="):  # testing: bots fill to this many players
 			Net.test_fill_to = int(a.substr(10))
 		elif a.begins_with("--map="):
@@ -90,7 +95,9 @@ func _handle_cmdline() -> void:
 			Net.settings["bot_skill"] = a.get_slice("=", 1)
 		elif a == "--bot-fill":  # bots fill the empty slots (run here, on the host)
 			Net.settings["bot_fill"] = true
-		elif a.begins_with("--mode="):  # deathmatch, team_deathmatch, ctf
+		elif a.begins_with("--points="):  # King of the Hill / Oddball points to win
+			Net.settings["points_to_win"] = int(a.substr(9))
+		elif a.begins_with("--mode="):  # deathmatch, team_deathmatch, ctf, koth, team_koth, oddball, team_oddball
 			Net.settings.merge(Net.with_mode_defaults({"mode": a.substr(7)}), true)
 		elif a.begins_with("--captures="):
 			Net.settings["captures_to_win"] = int(a.substr(11))
@@ -136,7 +143,7 @@ func _on_host() -> void:
 		menu.show_title("Couldn't host (error %d). Is another copy of BulletMan already hosting on this computer?" % err)
 		return
 	Net.apply_settings({})  # map pack etc. for this session
-	lobby.my_character = menu.picked_character()
+	lobby.my_character = test_character if test_character != "" else menu.picked_character()
 	lobby.host_opened()
 	_start_world(false)
 	menu.show_lobby()
@@ -154,7 +161,7 @@ func _on_join() -> void:
 		addr = "127.0.0.1"
 	_save_prefs()
 	lobby.reset()
-	lobby.my_character = menu.picked_character()
+	lobby.my_character = test_character if test_character != "" else menu.picked_character()
 	var port := Net.PORT
 	if addr.count(":") == 1:  # "100.1.2.3:24681" picks another port
 		port = int(addr.get_slice(":", 1))
@@ -366,6 +373,14 @@ func _add_map() -> void:
 		var ctf := CtfScript.new()
 		ctf.name = "CTF"
 		map.add_child(ctf)
+	elif Net.mode() in ["koth", "team_koth"]:
+		var hill := KothScript.new()
+		hill.name = "Hill"
+		map.add_child(hill)
+	elif Net.mode() in ["oddball", "team_oddball"]:
+		var ball := OddballScript.new()
+		ball.name = "Oddball"
+		map.add_child(ball)
 	Net.match_started.emit(Net.mode())
 
 
