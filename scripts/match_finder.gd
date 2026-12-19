@@ -170,13 +170,14 @@ func candidates() -> Array:
 
 
 ## Dedicated servers to always ask: "host:port" (game port; host can be a name),
-## from ServerConfig.DEFAULT_SERVERS plus any saved in friends.cfg [servers] list.
+## from ServerConfig.server_addresses() (or its DEFAULT_SERVERS) plus any saved in friends.cfg [servers] list.
 func server_addresses() -> Array:
 	var out: Array = []
 	if ResourceLoader.exists(SERVER_CONFIG):
 		var sc: Script = load(SERVER_CONFIG)
 		var c: Dictionary = sc.get_script_constant_map()
-		for a in c.get("DEFAULT_SERVERS", []):
+		var listed: Variant = sc.call("server_addresses") if sc.has_method("server_addresses") else c.get("DEFAULT_SERVERS", [])
+		for a in (listed if listed is Array else []):
 			if not str(a) in out:
 				out.append(str(a))
 	for a in _saved_servers:
