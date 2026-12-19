@@ -8,7 +8,11 @@ extends "res://scripts/art/map_kit.gd"
 ## the red emergency strips stay bright, so long sniping lanes go dark for 20 s.
 
 const Atmos := preload("res://scripts/art/atmos.gd")
+const SoundZones := preload("res://scripts/art/sound_zones.gd")
 const Loadout := preload("res://scripts/loadout.gd")
+const RM := preload("res://scripts/art/real_mat.gd")
+## Photographic Meshy surfaces (map upgrade 2026-12-18); false = the old code-drawn look.
+const REAL := true
 const SkyShader := preload("res://shaders/space_sky.gdshader")
 
 const A := 12.0          # atrium half-size
@@ -58,6 +62,10 @@ func _ready() -> void:
 	floor_m = PT.material(PT.grate([Color("6f747a"), Color("7c8187"), Color("888d93")], Color("3a3e42"), 52), 1.0)
 	dark_m = PT.material(PT.metal([Color("3c4046"), Color("464b51"), Color("50555b")], Color("2a2d31"), 53), 2.0)
 	stripe = PT.material(PT.hazard(), 1.0)
+	if REAL:
+		panel = RM.surface("space", "panel", 2.5, {"grime": 0.5})
+		floor_m = RM.surface("space", "floor", 2.0, {"grime": 0.3})
+		dark_m = RM.surface("space", "dark", 2.0, {"grime": 0.4})
 	glass = glass_mat(Color(0.7, 0.85, 1.0, 0.1))
 	_environment()
 	_exterior()
@@ -94,6 +102,12 @@ func _environment() -> void:
 	# map upgrade round 2 (loading art): cold, high contrast, no air in vacuum
 	Atmos.grade(env, 0.9, 1.1)
 	we.environment = env
+	Atmos.gi(env)   # round 4 standard: bounce light
+	Atmos.soften.call_deferred(self)   # soft shadows
+	SoundZones.add(self, [
+		{"at": Vector3(0, 6, 0), "size": Vector3(24, 12, 24), "echo": "hall", "wet": 0.35},
+		{"at": Vector3(0, 4, 0), "size": Vector3(84, 9, 30), "echo": "room", "wet": 0.25},
+	])   # echo and music by area
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-35, -60, 0)
@@ -147,6 +161,8 @@ func _exterior() -> void:
 	mm.height = 36
 	moon.mesh = mm
 	moon.material_override = PT.material(PT.plaster([Color("8a8a8a"), Color("a0a0a0"), Color("b4b4b4")], Color("606060"), 54), 6.0)
+	if REAL:
+		moon.material_override = RM.surface("space", "moon", 25.0, {"grime": 0.0, "macro": 0.6})
 	moon.position = Vector3(-260, 90, 300)
 	add_child(moon)
 	# Solar panel arms off the atrium roof and the wing ends.
@@ -302,6 +318,8 @@ func _wing(h: Node3D) -> void:
 	wedge(h, Vector3(4.75, 0, 8), Vector3(4.75, BAL, -4), 2.5, panel)
 	# Shuttle in the hangar (solid cover).
 	var hull := PT.material(PT.metal([Color("d8d8d0"), Color("e4e4dc"), Color("eeeee6")], Color("9a9a92"), 56), 1.5)
+	if REAL:
+		hull = RM.surface("space", "hull", 3.0, {"grime": 0.3})
 	box(h, Vector3(1.4, 1.2, 4.5), Vector3(3.0, 2.0, 5.0), hull)
 	_shuttle_nose(h, Vector3(1.4, 1.2, 2.0))
 	box(h, Vector3(1.4, 1.0, 4.5), Vector3(3.8, 0.25, 2.5), dark_m)  # wings

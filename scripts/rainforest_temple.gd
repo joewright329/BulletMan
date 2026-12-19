@@ -10,7 +10,11 @@ extends "res://scripts/art/map_kit.gd"
 ## closes in around the temple.
 
 const Atmos := preload("res://scripts/art/atmos.gd")
+const SoundZones := preload("res://scripts/art/sound_zones.gd")
 const Loadout := preload("res://scripts/loadout.gd")
+const RM := preload("res://scripts/art/real_mat.gd")
+## Photographic Meshy surfaces (map upgrade 2026-12-18); false = the old code-drawn look.
+const REAL := true
 
 const T1 := 3.0      # temple first step height (tunnel runs underneath)
 const T2 := 5.5      # temple top height
@@ -63,6 +67,14 @@ func _ready() -> void:
 	plank = PT.material(PT.planks([Color("7a5a38"), Color("8a6a44"), Color("94744c")], Color("3a2a1a"), 65), 1.5)
 	leaf = PT.material(PT.sand([Color("1e4a1a"), Color("2a5a20"), Color("366a28"), Color("1a3a16")], 66), 1.5)
 	leaf_dark = PT.material(PT.sand([Color("12281a"), Color("1a3420"), Color("224026")], 67), 2.0)
+	if REAL:
+		stone = RM.surface("rainforest", "stone", 2.5, {"grime": 0.7})
+		moss = RM.surface("rainforest", "moss", 2.5, {"grime": 0.5})
+		mud = RM.surface("rainforest", "mud", 4.0, {"two_scale": 0.7, "grime": 0.0, "macro": 0.5})
+		bark = RM.surface("rainforest", "bark", 2.0, {"grime": 0.4})
+		plank = RM.surface("rainforest", "plank", 1.6, {"grime": 0.5})
+		leaf = RM.surface("rainforest", "leaf", 2.0, {"grime": 0.0})
+		leaf_dark = RM.surface("rainforest", "leaf", 2.6, {"grime": 0.0, "tint": Color(0.55, 0.6, 0.55)})
 	_environment()
 	_ground()
 	_temple()
@@ -108,6 +120,11 @@ func _environment() -> void:
 	Atmos.air(env, {"density": 0.035, "albedo": Color(0.88, 0.9, 0.72), "anisotropy": 0.75, "length": 64.0, "sky": 0.5})
 	Atmos.grade(env, 0.78, 1.08)
 	we.environment = env
+	Atmos.gi(env)   # round 4 standard: bounce light
+	Atmos.soften.call_deferred(self)   # soft shadows
+	SoundZones.add(self, [
+		{"at": Vector3(0, 1.5, 0), "size": Vector3(16, 3, 3.2), "echo": "tunnel", "wet": 0.6, "music": -6.0, "muffle": 1500.0},
+	])   # echo and music by area
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, 30, 0)

@@ -11,7 +11,11 @@ extends "res://scripts/art/map_kit.gd"
 ## rooms joined to the pods by glass tunnels, making an outer ring.
 
 const Atmos := preload("res://scripts/art/atmos.gd")
+const SoundZones := preload("res://scripts/art/sound_zones.gd")
 const Loadout := preload("res://scripts/loadout.gd")
+const RM := preload("res://scripts/art/real_mat.gd")
+## Photographic Meshy surfaces (map upgrade 2026-12-18); false = the old code-drawn look.
+const REAL := true
 const POD_DIST := 26.0
 const CORNER := 23.5
 const PIT := 6.0           # pit half-size
@@ -73,6 +77,11 @@ func _ready() -> void:
 	grate = PT.material(PT.grate([Color("4e555b"), Color("5a6167"), Color("656c72")], Color("2a3034"), 33), 1.0)
 	trim = PT.material(PT.metal([Color("6b5a3a"), Color("7d6a45"), Color("8e7a52")], Color("3a2f1c"), 34), 1.0)
 	hazard = PT.material(PT.hazard(), 1.0)
+	if REAL:
+		hullm = RM.surface("underwater", "hull", 3.0, {"grime": 0.8})
+		floorm = RM.surface("underwater", "floor", 1.5, {"grime": 0.4})
+		grate = RM.surface("underwater", "grate", 1.5, {"grime": 0.3})
+		trim = RM.surface("underwater", "trim", 1.5, {"grime": 0.5})
 	glass = StandardMaterial3D.new()
 	glass.albedo_color = Color(0.55, 0.8, 0.9, 0.18)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -123,6 +132,13 @@ func _environment() -> void:
 	Atmos.air(env, {"density": 0.06, "albedo": Color(0.3, 0.65, 0.6), "emission": Color(0.0, 0.07, 0.07), "anisotropy": 0.8, "length": 48.0, "ambient": 0.4})
 	Atmos.grade(env, 0.8, 1.08)
 	we.environment = env
+	Atmos.gi(env)   # round 4 standard: bounce light
+	Atmos.soften.call_deferred(self)   # soft shadows
+	SoundZones.add(self, [
+		{"at": Vector3(0, -1.5, 0), "size": Vector3(12, 3, 12), "echo": "tunnel", "wet": 0.5, "music": -4.0, "muffle": 2500.0},
+		{"at": Vector3(0, 2, 0), "size": Vector3(20, 8, 20), "echo": "hall", "wet": 0.4},
+		{"at": Vector3(0, 2, 0), "size": Vector3(60, 7, 60), "echo": "room", "wet": 0.4},
+	])   # echo and music by area
 	add_child(we)
 	# Sunlight filtering down through the sea.
 	var sun := DirectionalLight3D.new()
@@ -136,10 +152,14 @@ func _environment() -> void:
 ## Seabed, rocks, kelp, light shafts and fish outside the glass (looks only).
 func _ocean() -> void:
 	var sand := PT.material(PT.sand([Color("3d4a44"), Color("4a5a50"), Color("56685c"), Color("617468")], 41), 3.0)
+	if REAL:
+		sand = RM.surface("underwater", "sand", 4.0, {"two_scale": 0.7, "grime": 0.0})
 	box(self, Vector3(0, -9, 0), Vector3(260, 2, 260), sand, false)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var rock := PT.material(PT.plaster([Color("2c3436"), Color("394346"), Color("465154")], Color("1c2224"), 42), 3.0)
+	if REAL:
+		rock = RM.surface("underwater", "rock", 5.0, {"grime": 0.2, "macro": 0.5})
 	var kelp := StandardMaterial3D.new()
 	kelp.albedo_color = Color("2f6a3c")
 	kelp.roughness = 0.9
