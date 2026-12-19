@@ -29,8 +29,12 @@ func _run() -> void:
 	while get_tree().current_scene.find_child("LightPass", true, false) == null:
 		await get_tree().create_timer(0.5).timeout
 	await get_tree().create_timer(6.0).timeout
-	for l in ["high", "medium", "low", "high"]:
-		Gfx.set_level(get_tree(), l)
+	for l in ["high", "high-nofilm", "medium", "low", "high"]:
+		Gfx.set_level(get_tree(), l.get_slice("-", 0))
+		if l.ends_with("-nofilm"):   # the film finish's own cost
+			var film: Node = get_tree().current_scene.find_child("FilmFx", true, false)
+			if film:
+				film.configure({})
 		await get_tree().create_timer(settle).timeout
 		var frames := 0
 		var worst := 0.0

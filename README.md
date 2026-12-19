@@ -108,9 +108,11 @@ The **Graphics** screen (title menu, or Esc then Graphics in a match) has Low, M
 
 - **Low**: no reflections, bounce light, contact shadows, volumetric fog (plain distance fog instead) or bloom; only the sun casts shadows; no MSAA (FXAA); renders at 60% and upscales with FSR; half the effects particles and shells.
 - **Medium**: contact shadows (cheap), coarser volumetric fog, reflection probe, bloom, the 4 most spread-out shadow lamps; MSAA 2x; 80% with FSR; three quarters of the effects.
-- **High**: the full look: screen-space reflections, bounce light, every shadow lamp, MSAA 4x + SMAA, full resolution, all effects.
+- **High**: the full look: screen-space reflections, bounce light, every shadow lamp, temporal AA + MSAA 2x (FSR 2 below 100%), full resolution, all effects.
 
-Each map's lighting is built at High (`scripts/art/light_pass.gd`), then `Gfx.apply_map` turns it down. Command line: `--gfx=low|medium|high`, `--fps` (counter on); the old `--low-light` means Low. Check the levels live: `godot --path . -- --host --bot --map=wet_market --gfx-bench=/tmp/shots` prints frames per second for each (`tools/gfx_bench.gd`).
+Medium and High add a film-style finish (`scripts/art/film_fx.gd`, `shaders/film_finish.gdshader`): sharpening, a soft vignette, subtle moving film grain (on by default) and camera motion blur (off by default; it skips anything within 1.2 m, so the gun stays sharp). Both toggles are on the Graphics screen; Low has none of it.
+
+Each map's lighting is built at High (`scripts/art/light_pass.gd`), then `Gfx.apply_map` turns it down. Command line: `--gfx=low|medium|high`, `--fps` (counter on), `--motion-blur`; the old `--low-light` means Low. Check the levels live: `godot --path . -- --host --bot --map=wet_market --gfx-bench=/tmp/shots` prints frames per second for each (`tools/gfx_bench.gd`).
 
 3D textures use GPU compression (`tools/vram_textures.py`, run by `tools/build_release.sh`): a much smaller download and far less graphics memory.
 

@@ -8,10 +8,12 @@ extends RefCounted
 ##   Medium  contact shadows (cheap), volumetric fog (coarser), reflection probe, bloom,
 ##           up to 4 shadow lamps; MSAA 2x; renders at 80%; three quarters of the effects
 ##   High    everything: screen-space reflections, bounce light, all shadow lamps,
-##           MSAA 4x + SMAA, full resolution, all effects (the look the maps were made for)
+##           temporal AA + MSAA 2x, full resolution, all effects (the look the maps were made for)
+## Medium and High add a film-style finish (sharpening, grain, vignette; motion blur if picked).
 ##
 ## First run: Medium on Apple Silicon Macs and on PCs, Low on Intel Macs.
-## Command line: --gfx=low|medium|high for one run; --low-light (older flag) = Low.
+## Command line: --gfx=low|medium|high for one run; --low-light (older flag) = Low;
+## --fps (counter on), --motion-blur.
 ##
 ## Maps: LightPass (scripts/art/light_pass.gd) builds the High version of each map's
 ## lighting, then calls apply_map(). The High values are remembered on the map's nodes
@@ -20,7 +22,16 @@ extends RefCounted
 const FILE := "user://graphics.cfg"
 const LEVELS := ["low", "medium", "high"]
 const NAMES := {"low": "LOW", "medium": "MEDIUM", "high": "HIGH"}
-## Per level: render scale, MSAA, screen-space AA, effects amount, lamp shadows (-1 = all),
+## Film-style finish (scripts/art/film_fx.gd): sharpening, grain, vignette, motion blur.
+## Low has none. Grain and motion blur can be switched off / on on the Graphics screen.
+const FILM := {
+	"low": {},
+	"medium": {"sharpen": 0.15, "grain": 0.02, "vignette": 0.15, "blur": 0.5, "samples": 6},
+	"high": {"sharpen": 0.3, "grain": 0.02, "vignette": 0.15, "blur": 0.5, "samples": 10},
+}
+const FilmFx := preload("res://scripts/art/film_fx.gd")
+
+## Per level: render scale, MSAA, temporal AA (High; FSR 2 when below full resolution), screen-space AA, effects amount, lamp shadows (-1 = all),
 ## soft shadow quality, shadow atlas sizes.
 const PRESETS := {
 	"low": {"scale": 0.6, "msaa": Viewport.MSAA_DISABLED, "ssaa": Viewport.SCREEN_SPACE_AA_FXAA,
@@ -29,7 +40,7 @@ const PRESETS := {
 	"medium": {"scale": 0.8, "msaa": Viewport.MSAA_2X, "ssaa": Viewport.SCREEN_SPACE_AA_FXAA,
 		"fx": 0.75, "lamps": 4, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 		"sun_atlas": 4096, "lamp_atlas": 2048},
-	"high": {"scale": 1.0, "msaa": Viewport.MSAA_4X, "ssaa": Viewport.SCREEN_SPACE_AA_SMAA,
+	"high": {"scale": 1.0, "msaa": Viewport.MSAA_2X, "ssaa": Viewport.SCREEN_SPACE_AA_DISABLED, "taa": true,
 		"fx": 1.0, "lamps": -1, "soft": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
 		"sun_atlas": 4096, "lamp_atlas": 4096},
 }
@@ -37,6 +48,8 @@ const PRESETS := {
 static var level := "medium"
 static var render_scale := 0.8     # 0.5 to 1.0, set by the level, can be fine-tuned
 static var show_fps := false
+static var film_grain := true      # film finish: grain on Medium and High
+static var motion_blur := false    # film finish: camera motion blur, off unless picked
 static var _loaded := false
 static var _map_ref: WeakRef = null   # the map on screen now, for live changes
 static var _counter: CanvasLayer = null
@@ -62,6 +75,8 @@ static func _load() -> void:
 			level = l
 		render_scale = clampf(float(cfg.get_value("graphics", "render_scale", PRESETS[level]["scale"])), 0.5, 1.0)
 		show_fps = bool(cfg.get_value("graphics", "show_fps", false))
+		film_grain = bool(cfg.get_value("graphics", "film_grain", true))
+		motion_blur = bool(cfg.get_value("graphics", "motion_blur", false))
 	var args := OS.get_cmdline_user_args()
 	if "--low-light" in args:
 		level = "low"
@@ -72,6 +87,8 @@ static func _load() -> void:
 			render_scale = PRESETS[level]["scale"]
 		elif a == "--fps":
 			show_fps = true
+		elif a == "--motion-blur":
+			motion_blur = true
 
 
 ## A sensible first pick for this computer.
@@ -86,6 +103,8 @@ static func save() -> void:
 	cfg.set_value("graphics", "level", level)
 	cfg.set_value("graphics", "render_scale", render_scale)
 	cfg.set_value("graphics", "show_fps", show_fps)
+	cfg.set_value("graphics", "film_grain", film_grain)
+	cfg.set_value("graphics", "motion_blur", motion_blur)
 	cfg.save(FILE)
 
 
@@ -103,6 +122,26 @@ static func set_render_scale(tree: SceneTree, s: float) -> void:
 	render_scale = clampf(s, 0.5, 1.0)
 	save()
 	apply_viewport(tree.root)
+
+
+static func set_film(tree: SceneTree, grain_on: bool, blur_on: bool) -> void:
+	film_grain = grain_on
+	motion_blur = blur_on
+	save()
+	refresh(tree)
+
+
+## The film finish's shader settings for the current level and choices ({} = off).
+static func film_params() -> Dictionary:
+	_load()
+	var f: Dictionary = FILM[level].duplicate()
+	if f.is_empty():
+		return f
+	if not film_grain:
+		f["grain"] = 0.0
+	if not motion_blur:
+		f["blur"] = 0.0
+	return f
 
 
 static func set_show_fps(tree: SceneTree, on: bool) -> void:
@@ -138,7 +177,16 @@ static func apply_viewport(vp: Viewport) -> void:
 	vp.screen_space_aa = p["ssaa"]
 	vp.scaling_3d_scale = render_scale
 	# FSR 1 upscales with sharpening; plain bilinear at full size costs nothing.
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if render_scale < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
+	var taa: bool = p.get("taa", false)
+	if render_scale >= 0.99:
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		vp.use_taa = taa
+	elif taa:   # FSR 2 upscales and does its own temporal smoothing
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
+		vp.use_taa = false
+	else:
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		vp.use_taa = false
 	vp.positional_shadow_atlas_size = p["lamp_atlas"]
 	RenderingServer.directional_shadow_atlas_set_size(p["sun_atlas"], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(p["soft"])
@@ -173,6 +221,12 @@ static func apply_map(map: Node) -> void:
 	_apply_particles(map)
 	for probe in map.find_children("*", "ReflectionProbe", true, false):
 		(probe as ReflectionProbe).visible = level != "low"
+	var film: Node = map.get_node_or_null("FilmFx")
+	if film == null:
+		film = FilmFx.new()
+		film.name = "FilmFx"
+		map.add_child(film)
+	film.configure(film_params())
 
 
 static func _apply_env(env: Environment) -> void:
