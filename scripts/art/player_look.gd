@@ -13,6 +13,7 @@ extends Node
 const Chars := preload("res://scripts/art/characters.gd")
 const Guns := preload("res://scripts/art/weapon_models.gd")
 const Fx := preload("res://scripts/art/hit_fx.gd")
+const Ragdoll := preload("res://scripts/art/ragdoll.gd")
 const SurfaceFx := preload("res://scripts/art/surface_fx.gd")
 
 var p: Node3D
@@ -206,12 +207,16 @@ func _animate(delta: float) -> void:
 ## over it (throw, melee, reload, body/head hit). While moving or standing the
 ## arms are bent onto the gun (two-bone IK) and pitched with the aim.
 ## Big Heads scales the head bone.
-var _anim_kind := ""
 var _skel_ids := {}
 var _oneshot := ""          # action move playing now
 var _oneshot_left := 0.0
 var _air_t := 0.0
 var _hooked := false
+var _tree: AnimationTree = null
+var _blend := Vector2.ZERO
+var _land := 0.0
+const UPPER := ["Spine01", "Spine02", "neck", "Head", "headfront", "head_end", "LeftShoulder", "LeftArm",
+	"LeftForeArm", "LeftHand", "RightShoulder", "RightArm", "RightForeArm", "RightHand"]
 
 const ONESHOT_TIME := {"throw": 0.7, "melee": 0.55, "reload": 1.2, "hit": 0.35, "hit2": 0.35, "headhit": 0.4, "headhit2": 0.4, "jump": 0.6, "flaggrab": 0.5}
 
@@ -238,15 +243,21 @@ func action(move: String) -> void:
 	var ap: AnimationPlayer = model.get_meta("anim") if model.has_meta("anim") else null
 	if ap == null or not ap.has_animation("m/" + move):
 		return
+	if move == "jump":
+		return   # the air pose comes from the jump layer
 	if _oneshot in ["throw", "melee"] and move.begins_with("hit"):
 		return   # don't cut a swing short for a flinch
+	if _tree == null or not is_instance_valid(_tree):
+		return
 	var want: float = ONESHOT_TIME.get(move, 0.6)
 	var length := ap.get_animation("m/" + move).length
 	_oneshot = move
 	_oneshot_left = want
-	ap.play("m/" + move, 0.08)
-	ap.speed_scale = clampf(length / want, 0.8, 3.0) if not move.begins_with("hit") and not move.begins_with("head") else 1.3
-	_anim_kind = ""
+	var bt := _tree.tree_root as AnimationNodeBlendTree
+	(bt.get_node("act_anim") as AnimationNodeAnimation).animation = "m/" + move
+	var rate := clampf(length / want, 0.8, 3.0) if not move.begins_with("hit") and not move.begins_with("head") else 1.3
+	_tree.set("parameters/act_rate/scale", rate)
+	_tree.set("parameters/act/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 func _animate_meshy(delta: float, speed: float, grounded: bool) -> void:
@@ -256,69 +267,54 @@ func _animate_meshy(delta: float, speed: float, grounded: bool) -> void:
 		return
 	if not _hooked:
 		_hook_net()
-	if ap.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
-		ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	if _tree == null or not is_instance_valid(_tree) or _tree.get_parent() != ap.get_parent():
+		_build_tree(ap)
 		_skel_ids.clear()
-		for b in ["LeftArm", "LeftForeArm", "RightArm", "RightForeArm", "Head", "Spine02"]:
+		for b in ["LeftArm", "LeftForeArm", "RightArm", "RightForeArm", "Head", "Spine01", "Spine02", "neck", "Hips"]:
 			_skel_ids[b] = sk.find_bone(b)
 	# The player squashes body_mesh when crouching; the crouch move already does that.
 	var crouching := bool(p.get("crouching"))
 	var body: Node3D = p.get("body_mesh")
 	model.scale.y = (1.0 / maxf(body.scale.y, 0.2)) if (body and ap.has_animation("m/crouch")) else 1.0
+	var was_air := _air_t > 0.25
 	_air_t = 0.0 if grounded else _air_t + delta
-	# Movement relative to where the player faces (-Z).
+	if was_air and grounded:
+		_land = 1.0   # a short dip on landing
+	_land = maxf(_land - delta * 4.0, 0.0)
+	model.position.y = -0.9 - 0.09 * sin(_land * PI)
+	# Movement relative to where the player faces (-Z), as a point in the
+	# 8-way blend: x = sideways (right +), y = forwards (walk 1, run 2, back -1).
 	var v := (p.global_position - _last_pos_meshy) / maxf(delta, 0.001)
 	_last_pos_meshy = p.global_position
-	var fwd_axis := -p.global_basis.z
-	var side_axis := p.global_basis.x
-	var f := v.dot(fwd_axis)
-	var s := v.dot(side_axis)
-	var hold := true
+	var f := v.dot(-p.global_basis.z)
+	var sd := v.dot(p.global_basis.x)
+	var want := Vector2.ZERO
+	if speed > 0.4:
+		var y := f / 2.8 if f >= 0.0 else f / 3.0
+		if y > 1.0:
+			y = 1.0 + clampf((f - 2.8) / 3.7, 0.0, 1.0)
+		want = Vector2(clampf(sd / 3.0, -1.0, 1.0), clampf(y, -1.0, 2.0))
+	_blend = _blend.lerp(want, clampf(delta * 10.0, 0.0, 1.0))
+	_tree.set("parameters/move/blend_position", _blend)
+	var mag := _blend.length()
+	var expect := 2.8 if mag <= 1.0 else 2.8 + (mag - 1.0) * 3.7
+	_tree.set("parameters/move_rate/scale", clampf(speed / expect, 0.6, 1.6) if speed > 0.4 else 1.0)
+	var sprinting := bool(p.get("sprinting")) and speed > 0.5 and grounded
+	_fade("sprint", 1.0 if sprinting else 0.0, delta)
+	_tree.set("parameters/sprint_rate/scale", clampf(speed / 8.0, 0.7, 1.4))
+	_fade("crouch", 1.0 if crouching else 0.0, delta)
+	_tree.set("parameters/crouch_rate/scale", clampf(speed / 2.0, 0.0, 1.5) if speed > 0.3 else 0.0)
+	_fade("air", 1.0 if _air_t > 0.15 else 0.0, delta)
+	if ap.has_animation("m/jump"):
+		_tree.set("parameters/jumpseek/seek_request", ap.get_animation("m/jump").length * 0.45)
+	var hold := not sprinting
 	if _oneshot != "":
 		_oneshot_left -= delta
 		hold = false
 		if _oneshot_left <= 0.0:
 			_oneshot = ""
-	if _oneshot == "":
-		ap.speed_scale = 1.0
-		var kind := "idle"
-		var rate := 1.0
-		if _air_t > 0.2:
-			kind = "jump"
-		elif crouching:
-			kind = "crouch"
-			rate = clampf(speed / 2.0, 0.0, 1.5)
-		elif speed > 0.5:
-			if absf(s) > absf(f) * 1.2:
-				kind = "strafe"
-				rate = clampf(absf(s) / 3.0, 0.6, 1.6) * (1.0 if s < 0.0 else -1.0)   # the clip steps left
-			elif f < 0.0:
-				kind = "back"
-				rate = clampf(-f / 3.0, 0.6, 1.6)
-			elif bool(p.get("sprinting")):
-				kind = "sprint"
-				rate = clampf(speed / 8.0, 0.7, 1.4)
-				hold = false
-			elif speed > 5.2:
-				kind = "run"
-				rate = clampf(speed / 6.5, 0.7, 1.5)
-			else:
-				kind = "walk"
-				rate = clampf(speed / 2.8, 0.6, 1.6)
-		if not ap.has_animation("m/" + kind):
-			kind = "walk" if ap.has_animation("m/walk") else ""
-		if kind != "" and kind != _anim_kind:
-			_anim_kind = kind
-			ap.play("m/" + kind, 0.18)
-		ap.speed_scale = rate
-		if kind == "jump" and ap.current_animation != "":
-			# Hold the airborne part of the jump (once the clip has ended there's nothing to hold).
-			var clen := ap.current_animation_length
-			if ap.current_animation_position > clen * 0.45:
-				ap.speed_scale = 0.0
-		if kind == "crouch" and speed < 0.3:
-			ap.speed_scale = 0.0
-	ap.advance(delta)
+	_tree.advance(delta)
+	_aim_spine(sk)
 	var aim := 0.0
 	var head: Node3D = p.get("head")
 	if head:
@@ -367,6 +363,98 @@ func _animate_meshy(delta: float, speed: float, grounded: bool) -> void:
 		sk.set_bone_pose_scale(hb, Vector3.ONE * (2.4 if big else 1.0))
 
 var _last_pos_meshy := Vector3.ZERO
+
+
+## Builds the layered animation: legs from an 8-way blend (idle, walk, run,
+## back, strafe left/right), crouch and sprint cross-fades, a held jump pose in
+## the air, and one-shot actions on the upper body only (the legs keep going).
+func _build_tree(ap: AnimationPlayer) -> void:
+	if _tree and is_instance_valid(_tree):
+		_tree.queue_free()
+	var bt := AnimationNodeBlendTree.new()
+	var bs := AnimationNodeBlendSpace2D.new()
+	bs.min_space = Vector2(-1.0, -1.0)
+	bs.max_space = Vector2(1.0, 2.0)
+	var pts := {"idle": Vector2(0, 0), "walk": Vector2(0, 1), "run": Vector2(0, 2), "back": Vector2(0, -1),
+		"strafe": Vector2(-1, 0), "strafe_r": Vector2(1, 0)}
+	for k in pts:
+		if ap.has_animation("m/" + k):
+			bs.add_blend_point(_anim_node("m/" + k), pts[k], -1, StringName(k))
+	bt.add_node("move", bs, Vector2(0, 0))
+	bt.add_node("move_rate", AnimationNodeTimeScale.new(), Vector2(200, 0))
+	bt.connect_node("move_rate", 0, "move")
+	var last := "move_rate"
+	for layer in ["crouch", "sprint"]:
+		if not ap.has_animation("m/" + layer):
+			continue
+		bt.add_node(layer + "_anim", _anim_node("m/" + layer), Vector2(200, 200))
+		bt.add_node(layer + "_rate", AnimationNodeTimeScale.new(), Vector2(400, 200))
+		bt.connect_node(layer + "_rate", 0, layer + "_anim")
+		bt.add_node(layer, AnimationNodeBlend2.new(), Vector2(600, 0))
+		bt.connect_node(layer, 0, last)
+		bt.connect_node(layer, 1, layer + "_rate")
+		last = layer
+	if ap.has_animation("m/jump"):
+		bt.add_node("jump_anim", _anim_node("m/jump"), Vector2(600, 200))
+		bt.add_node("jumpseek", AnimationNodeTimeSeek.new(), Vector2(800, 200))
+		bt.connect_node("jumpseek", 0, "jump_anim")
+		bt.add_node("air", AnimationNodeBlend2.new(), Vector2(1000, 0))
+		bt.connect_node("air", 0, last)
+		bt.connect_node("air", 1, "jumpseek")
+		last = "air"
+	var act := AnimationNodeOneShot.new()
+	act.fadein_time = 0.12
+	act.fadeout_time = 0.2
+	act.filter_enabled = true
+	for b in UPPER:
+		act.set_filter_path(NodePath("Armature/Skeleton3D:" + b), true)
+	bt.add_node("act_anim", _anim_node("m/idle"), Vector2(800, 400))
+	bt.add_node("act_rate", AnimationNodeTimeScale.new(), Vector2(1000, 400))
+	bt.connect_node("act_rate", 0, "act_anim")
+	bt.add_node("act", act, Vector2(1200, 0))
+	bt.connect_node("act", 0, last)
+	bt.connect_node("act", 1, "act_rate")
+	bt.connect_node("output", 0, "act")
+	_tree = AnimationTree.new()
+	_tree.name = "LayeredAnim"
+	ap.get_parent().add_child(_tree)
+	_tree.tree_root = bt
+	_tree.anim_player = _tree.get_path_to(ap)
+	_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_tree.active = true
+
+
+static func _anim_node(anim: String) -> AnimationNodeAnimation:
+	var n := AnimationNodeAnimation.new()
+	n.animation = anim
+	return n
+
+
+## Eases a Blend2 layer towards on (1) or off (0).
+func _fade(layer: String, target: float, delta: float) -> void:
+	var key := "parameters/%s/blend_amount" % layer
+	var cur = _tree.get(key)
+	if cur == null:
+		return
+	_tree.set(key, move_toward(float(cur), target, delta * 6.0))
+
+
+## Upper back, neck and head lean with the aim, so the whole upper body looks
+## where the player looks (the arms then reach for the gun from there).
+func _aim_spine(sk: Skeleton3D) -> void:
+	var head: Node3D = p.get("head")
+	if head == null:
+		return
+	var aim := head.rotation.x
+	for pair in [["Spine01", 0.25], ["Spine02", 0.35], ["neck", 0.25]]:
+		var b: int = _skel_ids.get(pair[0], -1)
+		if b < 0:
+			continue
+		var parent := sk.get_bone_parent(b)
+		var pg: Basis = sk.get_bone_global_pose(parent).basis.orthonormalized() if parent >= 0 else Basis.IDENTITY
+		var g: Basis = pg * Basis(sk.get_bone_pose_rotation(b))
+		var want := Basis(Vector3.RIGHT, -aim * float(pair[1])) * g
+		sk.set_bone_pose_rotation(b, (pg.inverse() * want).get_rotation_quaternion())
 
 
 func _arm_len(sk: Skeleton3D, b: int) -> float:
@@ -533,6 +621,20 @@ func _spawn_corpse(headshot: bool) -> void:
 	body.scale = Vector3.ONE
 	var ap: AnimationPlayer = body.get_meta("anim") if body.has_meta("anim") else null
 	var sk: Skeleton3D = body.get_meta("skeleton") if body.has_meta("skeleton") else null
+	# Ragdoll from the pose the player died in, knocked along the shot.
+	var live: Skeleton3D = model.get_meta("skeleton") if model.has_meta("skeleton") else null
+	var ragdoll: PhysicalBoneSimulator3D = null
+	if sk and live and sk.get_bone_count() == live.get_bone_count():
+		for i in sk.get_bone_count():
+			sk.set_bone_pose_position(i, live.get_bone_pose_position(i))
+			sk.set_bone_pose_rotation(i, live.get_bone_pose_rotation(i))
+		var dir := _last_hit_dir if _last_hit_dir.length() > 0.1 else -p.global_basis.z * -1.0
+		var hit_at := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head" if headshot else "Spine02")).origin
+		var vel := (p.global_position - _last_pos_meshy)
+		var push := dir.normalized() * 3.2 + Vector3.UP * 0.8 + vel.limit_length(0.4) * 10.0
+		ragdoll = Ragdoll.make(sk, push, hit_at, ["Head"] if headshot else [])
+	if ragdoll:
+		ap = null
 	if ap:
 		var move := "die%d" % (randi() % 3 + 1)
 		if ap.has_animation("m/" + move):
@@ -562,7 +664,16 @@ func _spawn_corpse(headshot: bool) -> void:
 	# Lie there, then sink into the ground and go.
 	var tw := body.create_tween()
 	tw.tween_interval(7.0)
-	tw.tween_property(body, "position:y", body.position.y - 1.2, 2.0)
+	if ragdoll:   # let it slowly fall through the floor, then go
+		tw.tween_callback(func() -> void:
+			for pb in ragdoll.get_children():
+				if pb is PhysicalBone3D:
+					pb.collision_mask = 0
+					pb.linear_damp = 12.0
+					pb.gravity_scale = 0.6)
+		tw.tween_interval(2.0)
+	else:
+		tw.tween_property(body, "position:y", body.position.y - 1.2, 2.0)
 	tw.tween_callback(body.queue_free)
 
 

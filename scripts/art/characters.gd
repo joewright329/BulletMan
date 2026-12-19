@@ -214,6 +214,33 @@ static func _clip(id: String, kind: String) -> Animation:
 	return a
 
 
+## The left-strafe clip mirrored into a right strafe: left and right bone
+## tracks swap, rotations mirror across the body's centre plane (X), and the
+## hips' sideways movement flips. Meshy rigs mirror their bone axes like this.
+static func _mirrored(src: Animation) -> Animation:
+	var a := src.duplicate() as Animation
+	for t in a.get_track_count():
+		var path := str(a.track_get_path(t))
+		var bone := path.get_slice(":", 1)
+		var other := bone
+		if bone.begins_with("Left"):
+			other = "Right" + bone.substr(4)
+		elif bone.begins_with("Right"):
+			other = "Left" + bone.substr(5)
+		if other != bone:
+			a.track_set_path(t, NodePath(path.get_slice(":", 0) + ":" + other))
+		for k in a.track_get_key_count(t):
+			var v = a.track_get_key_value(t, k)
+			match a.track_get_type(t):
+				Animation.TYPE_ROTATION_3D:
+					var q: Quaternion = v
+					a.track_set_key_value(t, k, Quaternion(q.x, -q.y, -q.z, q.w))
+				Animation.TYPE_POSITION_3D:
+					var p: Vector3 = v
+					a.track_set_key_value(t, k, Vector3(-p.x, p.y, p.z))
+	return a
+
+
 static func build_meshy(id: String, accent: Color) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Character_" + id
@@ -223,6 +250,7 @@ static func build_meshy(id: String, accent: Color) -> Node3D:
 	var sk: Skeleton3D = m.find_child("Skeleton3D", true, false)
 	root.set_meta("skeleton", sk)
 	root.set_meta("meshy", true)
+	_tone_materials(id, m)
 	# A plain "Head" marker at head height, for menus that frame the face.
 	if sk and sk.find_bone("Head") >= 0:
 		var mark := Node3D.new()
@@ -241,6 +269,11 @@ static func build_meshy(id: String, accent: Color) -> Node3D:
 			var a := _clip(id, kind)
 			if a:
 				lib.add_animation(kind, a)
+		if lib.has_animation("strafe"):
+			var key := id + "strafe_r"
+			if not _anims.has(key):
+				_anims[key] = _mirrored(lib.get_animation("strafe"))
+			lib.add_animation("strafe_r", _anims[key])
 		ap.add_animation_library("m", lib)
 		root.set_meta("anim", ap)
 	if sk and sk.find_bone("LeftArm") >= 0:
@@ -259,6 +292,30 @@ static func build_meshy(id: String, accent: Color) -> Node3D:
 		mi.name = "TeamBand"
 		band.add_child(mi)
 	return root
+
+
+## Meshy bakes near-pure white into cloth (chef whites, lab coat), which glows
+## under the maps' brighter lighting. Real cloth reflects about 80-85%, so the
+## albedo is toned down a little; the texture detail stays.
+static var _toned := {}
+const ALBEDO_TONE := 0.86
+
+
+static func _tone_materials(id: String, m: Node) -> void:
+	for n in m.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for i in mi.mesh.get_surface_count() if mi.mesh else 0:
+			var key := "%s/%s/%d" % [id, mi.name, i]
+			if not _toned.has(key):
+				var src := mi.get_active_material(i) as BaseMaterial3D
+				if src == null:
+					_toned[key] = null
+					continue
+				var mat := src.duplicate() as BaseMaterial3D
+				mat.albedo_color = Color(mat.albedo_color.r * ALBEDO_TONE, mat.albedo_color.g * ALBEDO_TONE, mat.albedo_color.b * ALBEDO_TONE, mat.albedo_color.a)
+				_toned[key] = mat
+			if _toned[key]:
+				mi.set_surface_override_material(i, _toned[key])
 
 
 static func build_blocky(id: String, accent: Color) -> Node3D:
