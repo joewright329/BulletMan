@@ -5,7 +5,8 @@ extends Node
 ## xvfb-run godot --path . --rendering-driver opengl3 res://tools/showcase.tscn -- \
 ##   --host --bot --bot-fill --fill-to=4 --lobby-wait=1 --kills=0 --time=0 --map=desert \
 ##   --scene=headshot --out=/tmp/showcase
-## Scenes: headshot, grenade, machete, paintball (add --mods=paintball), postmatch (add --kills=3).
+## Scenes: headshot, grenade, machete, paintball (add --mods=paintball), postmatch (add --kills=3),
+## guns (muzzle flashes and shell casings, several guns firing at a wall).
 
 const MainScene := preload("res://scenes/main.tscn")
 const Weapons := preload("res://scripts/weapons.gd")
@@ -83,6 +84,7 @@ func _ready() -> void:
 		"grenade": await grenade()
 		"machete": await machete()
 		"paintball": await paintball()
+		"guns": await guns()
 	get_tree().quit()
 
 
@@ -221,6 +223,15 @@ func headshot() -> void:
 	for w in [0.03, 0.12, 0.3, 0.6, 1.2]:
 		await get_tree().create_timer(w).timeout
 		shot("headshot")
+	# Walk up for a closer look at the body (the neck keeps pumping a few seconds).
+	var side: Vector3 = (lane[0] - lane[2]).normalized().cross(Vector3.UP)
+	var near: Vector3 = lane[2] + (lane[0] - lane[2]).normalized() * 2.2 + side * 1.2
+	place(m, near, lane[2])
+	await get_tree().create_timer(0.1).timeout
+	aim(m, lane[2] + Vector3(0, 0.3, 0))
+	for i in 4:
+		await get_tree().create_timer(0.35).timeout
+		shot("headshot_close")
 
 
 func grenade() -> void:
@@ -256,6 +267,8 @@ func grenade() -> void:
 		shot("grenade")
 	await settle(0.8)
 	shot("grenade_after")
+	await settle(1.5)
+	shot("grenade_smoke")
 
 
 func machete() -> void:
@@ -313,3 +326,31 @@ func paintball() -> void:
 	m.head.rotation.x = -0.05
 	await settle(0.4)
 	shot("paintball_wall")
+
+
+## Several guns fire down a lane: muzzle flashes, smoke and casings flying out.
+func guns() -> void:
+	var GunFx = load("res://scripts/art/gun_fx.gd")
+	if GunFx and "flash_time" in GunFx:
+		GunFx.flash_time = 0.5   # software rendering is slow: keep each flash up long enough to catch
+	take_all()
+	var lane := find_lane(6.0)
+	var m := me()
+	park([])
+	place(m, lane[0], lane[2])
+	for wid in ["rifle", "smg", "shotgun", "sniper", "pistol"]:
+		give(m, wid)
+		await settle(0.8)
+		aim(m, lane[2] + Vector3(0, 1.0, 0))
+		for k in 3:
+			m.bot.tap["fire"] = true
+			await get_tree().process_frame
+			await get_tree().process_frame
+			if k == 1:
+				shot("guns_" + wid)
+			await settle(0.12 if wid in ["rifle", "smg"] else 0.6)
+		await settle(0.25)
+		shot("guns_" + wid + "_after")
+		m.head.rotation.x = -0.75   # look down at the casings
+		await settle(0.6)
+		shot("guns_" + wid + "_floor")
