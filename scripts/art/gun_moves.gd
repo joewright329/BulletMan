@@ -240,14 +240,14 @@ func _draw_keys() -> Array:
 
 func _inspect_keys() -> Array:
 	var hand := "below" if _short else "fg"
-	# Turn the left side to you, then roll it over to show the top. The gun
+	# Turn the left side to you, then tip it up and over to show underneath. The gun
 	# pivots at the grip, so small turns already swing the barrel a long way.
 	return [
 		_k(0.0, Vector3.ZERO, Vector3.ZERO, 0.0, hand),
 		_k(0.18, Vector3(-0.07, 0.045, -0.03), Vector3(0.16, 0.42, -0.32), 0.0, hand),
 		_k(0.42, Vector3(-0.075, 0.05, -0.03), Vector3(0.12, 0.48, -0.36), 0.0, hand),
-		_k(0.60, Vector3(-0.05, 0.04, -0.02), Vector3(0.22, -0.12, 0.5), 0.0, hand, "", "flip"),
-		_k(0.82, Vector3(-0.05, 0.045, -0.02), Vector3(0.25, -0.15, 0.55), 0.0, hand),
+		_k(0.62, Vector3(-0.02, 0.06, -0.04), Vector3(0.38, 0.12, -0.6), 0.0, hand, "", "flip"),
+		_k(0.84, Vector3(-0.02, 0.065, -0.04), Vector3(0.42, 0.1, -0.64), 0.0, hand),
 		_k(1.0, Vector3.ZERO, Vector3.ZERO, 0.0, hand),
 	]
 
