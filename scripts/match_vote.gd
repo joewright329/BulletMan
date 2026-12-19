@@ -52,6 +52,14 @@ func _open(opts: Array) -> void:
 			func() -> void: cast(_rng.randi_range(0, opts.size() - 1)))
 
 
+## Host: someone joined (or rejoined) while a vote is open: show them the cards.
+func server_send_to(id: int) -> void:
+	if not multiplayer.is_server() or not is_open() or id == 1:
+		return
+	_open.rpc_id(id, options)
+	_sync.rpc_id(id, _counts(options.size()))
+
+
 ## Anyone: vote for option i (you can change your mind until it closes).
 func cast(i: int) -> void:
 	if not is_open() or i < 0 or i >= options.size():

@@ -213,6 +213,7 @@ func _cant_connect_text() -> String:
 func _on_welcomed(id: int) -> void:
 	if world and lobby.phase == "match":
 		_load_map.rpc_id(id, map_id)
+	vote.server_send_to(id)  # a vote for the next match is open: they get a say too
 	print("Peer %d joined" % id)
 
 
