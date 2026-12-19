@@ -25,6 +25,11 @@ uniform sampler2D under_tex : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2D under_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool has_under = false;   // a different texture on downward faces (ceilings)
 uniform float under_tile = 2.4;
+// Round 4 (Joe: "sharper close-up detail"): the surface's own texture again at a much finer,
+// rotated scale, as fine grain in brightness and bumps. Fades in only within a few metres.
+uniform float detail : hint_range(0.0, 1.0) = 0.4;
+uniform float detail_scale = 5.3;
+uniform float detail_near = 7.0;
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
@@ -77,6 +82,28 @@ void fragment() {
 	if (under) {
 		col = texture(under_tex, wuv / under_tile).rgb;
 		nm = texture(under_normal, wuv / under_tile).xyz * 2.0 - 1.0;
+	}
+	if (detail > 0.0) {
+		float near = 1.0 - smoothstep(detail_near * 0.4, detail_near, distance(world_pos, CAMERA_POSITION_WORLD));
+		if (near > 0.0) {
+			mat2 drot = mat2(vec2(0.6, -0.8), vec2(0.8, 0.6));
+			vec2 duv = drot * (under ? wuv / under_tile : uv) * detail_scale + vec2(0.13, 0.29);
+			vec3 dc;
+			vec3 davg;
+			vec3 dn;
+			if (under) {
+				dc = texture(under_tex, duv).rgb;
+				davg = textureLod(under_tex, duv, 8.0).rgb;
+				dn = texture(under_normal, duv).xyz * 2.0 - 1.0;
+			} else {
+				dc = texture(albedo_tex, duv).rgb;
+				davg = textureLod(albedo_tex, duv, 8.0).rgb;
+				dn = texture(normal_tex, duv).xyz * 2.0 - 1.0;
+			}
+			float dl = dot(dc, vec3(0.3, 0.5, 0.2)) / max(dot(davg, vec3(0.3, 0.5, 0.2)), 0.05);
+			col *= mix(1.0, clamp(dl, 0.6, 1.4), detail * near * 0.6);
+			nm = vec3(nm.xy + dn.xy * detail * near * 0.7, nm.z);
+		}
 	}
 	col *= (under ? vec3(1.0) : tint.rgb) * COLOR.rgb;
 	// Slow brightness/colour drift so big areas aren't flat.
