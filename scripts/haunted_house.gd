@@ -11,6 +11,7 @@ extends "res://scripts/art/map_kit.gd"
 ## shut, while a bookcase in the library and the back of the dining-room
 ## fireplace sink away to open secret passages. Then it settles back.
 
+const Atmos := preload("res://scripts/art/atmos.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 
 const HX := 12.0     # house half width
@@ -122,6 +123,9 @@ func _environment() -> void:
 	env.glow_intensity = 0.9
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
+	# map upgrade round 2 (loading art): cold moonlit mist
+	Atmos.air(env, {"density": 0.035, "albedo": Color(0.65, 0.72, 0.8), "anisotropy": 0.5, "length": 56.0, "sky": 0.3, "ambient": 0.35})
+	Atmos.grade(env, 0.7, 1.08)
 	we.environment = env
 	add_child(we)
 	moon = DirectionalLight3D.new()

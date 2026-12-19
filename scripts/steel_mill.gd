@@ -9,6 +9,7 @@ extends "res://scripts/art/map_kit.gd"
 ## channel burns, so the hall splits into three and the only way across is
 ## up on the catwalks or out through the yard.
 
+const Atmos := preload("res://scripts/art/atmos.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 
 const HX := 25.0     # hall half length (x)
@@ -115,6 +116,9 @@ func _environment() -> void:
 	env.glow_bloom = 0.1
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
+	# map upgrade round 2 (loading art): smoke and heat haze round the molten metal
+	Atmos.air(env, {"density": 0.03, "albedo": Color(0.7, 0.55, 0.45), "anisotropy": 0.6, "length": 56.0, "ambient": 0.2})
+	Atmos.grade(env, 0.85, 1.14, 0.85)
 	we.environment = env
 	add_child(we)
 	var sun := DirectionalLight3D.new()

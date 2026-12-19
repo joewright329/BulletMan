@@ -9,6 +9,7 @@ extends "res://scripts/art/map_kit.gd"
 ## lightning flashes, so the treehouse snipers lose their view and the fight
 ## closes in around the temple.
 
+const Atmos := preload("res://scripts/art/atmos.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 
 const T1 := 3.0      # temple first step height (tunnel runs underneath)
@@ -103,6 +104,9 @@ func _environment() -> void:
 	env.glow_intensity = 0.4
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
+	# map upgrade round 2 (loading art): green mist with sun shafts through the canopy
+	Atmos.air(env, {"density": 0.035, "albedo": Color(0.88, 0.9, 0.72), "anisotropy": 0.75, "length": 64.0, "sky": 0.5})
+	Atmos.grade(env, 0.78, 1.08)
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()

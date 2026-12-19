@@ -1463,7 +1463,7 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 	_hurt.rpc_id(owner_peer(), from)
 	var killed := health <= 0.0
 	if attacker != peer_id:
-		if not Net.is_ai(attacker):
+		if not Net.is_ai(attacker) and Net.player_names.has(attacker):  # not a player who has left
 			_hitmarker.rpc_id(attacker, killed)
 	if killed:
 		health = 0.0

@@ -15,6 +15,7 @@ const RM := preload("res://scripts/art/real_mat.gd")
 const Atmos := preload("res://scripts/art/atmos.gd")
 const Props := preload("res://scripts/art/props.gd")
 const Clutter := preload("res://scripts/art/clutter.gd")
+const LifeFx := preload("res://scripts/art/life_fx.gd")
 ## Photographic Meshy surfaces and props (map upgrade 2026-12-19); false = the old code-drawn look.
 const REAL := true
 
@@ -153,6 +154,7 @@ func _environment() -> void:
 
 
 var _light_n := 0
+var fx   # round 3: flickering tubes, drips, hum (LifeFx)
 
 
 func _ceiling_light(pos: Vector3) -> void:
@@ -160,8 +162,18 @@ func _ceiling_light(pos: Vector3) -> void:
 	if REAL and _light_n % 3 == 0:   # round 2: a dead tube, no light
 		box(self, pos + Vector3(0, 0.05, 0), Vector3(1.8, 0.08, 0.6), glow(Color(0.5, 0.52, 0.48), 0.0), false)
 		return
-	box(self, pos + Vector3(0, 0.05, 0), Vector3(1.8, 0.08, 0.6), glow(Color(0.92, 1.0, 0.9), 0.9 if REAL else 1.5), false)
+	var tube_m := glow(Color(0.92, 1.0, 0.9), 0.9 if REAL else 1.5)
 	var l := lamp(self, pos + Vector3(0, -0.4, 0), Color(0.92, 1.0, 0.9) if REAL else Color(1.0, 0.98, 0.94), 0.75 if REAL else 0.9, 9.0)
+	if REAL and (_light_n % 5 == 1 or _light_n % 11 == 4):   # round 3: a failing tube that stutters
+		if fx == null:
+			fx = LifeFx.new()
+			add_child(fx)
+		box(self, pos + Vector3(0, 0.06, 0), Vector3(1.8, 0.08, 0.6), tube_m, false)
+		fx.flicker(l, tube_m, "dying" if _light_n % 11 == 4 else "flicker")
+		if _light_n % 10 == 1:
+			fx.sound("hum", pos, -2.0, 8.0)
+		return
+	box(self, pos + Vector3(0, 0.05, 0), Vector3(1.8, 0.08, 0.6), tube_m, false)
 	lights.append(l)
 
 
@@ -251,6 +263,12 @@ func _atrium() -> void:
 	orb.radius = 1.1
 	orb.position = Vector3(0, 1.6, -1.5)
 	orb.material = glow(Color(0.95, 0.75, 0.3), 0.6)
+	if REAL:   # round 3: a tarnished bronze sculpture, not a glowing ball
+		var bronze := StandardMaterial3D.new()
+		bronze.albedo_color = Color(0.32, 0.25, 0.16)
+		bronze.metallic = 0.85
+		bronze.roughness = 0.55
+		orb.material = bronze
 	orb.use_collision = true
 	add_child(orb)
 	box(self, Vector3(0, 0.4, -1.5), Vector3(1.6, 0.8, 1.6), frame)
@@ -453,8 +471,8 @@ func _pickups() -> void:
 
 
 func _spawns() -> void:
-	for p in [Vector3(-14, 0.2, 12), Vector3(14, 0.2, 12), Vector3(-17.5, 0.2, -9), Vector3(17.5, 0.2, -8),
-			Vector3(-14, UP + 0.2, -9), Vector3(14, UP + 0.2, 9), Vector3(-3, UP + 0.2, -8), Vector3(3, UP + 0.2, 8.5)]:
+	for p in [Vector3(-14, 0.2, 12), Vector3(14, 0.2, 12), Vector3(-15.0, 0.2, -6), Vector3(17.5, 0.2, -8),
+			Vector3(-14, UP + 0.2, -8.3), Vector3(14, UP + 0.2, 8.3), Vector3(-3, UP + 0.2, -8), Vector3(3, UP + 0.2, 8.5)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)
 	for extra in [Vector3(1.0, 0.3, -14.0), Vector3(1.0, 0.3, 13.0), Vector3(11.5, 4.7, -6.5), Vector3(11.5, 0.3, 1.0)]:
@@ -488,3 +506,16 @@ func _clutter() -> void:
 	]
 	c.wall_decals = [["mould", 16, 1.0, 2.2, {"alpha": 0.5, "height": 0.6}], ["water", 14, 1.4, 2.4, {"alpha": 0.4, "height": 2.6}]]
 	add_child(c)
+	c.done.connect(_leaks.bind(c))
+
+
+## Round 3: the roof leaks. Drips fall from the ceiling onto some of the water stains.
+func _leaks(c: Node) -> void:
+	if fx == null:
+		fx = LifeFx.new()
+		add_child(fx)
+	var spots: Array = c.decal_spots.get("water", [])
+	for i in mini(6, spots.size()):
+		var p: Vector3 = spots[i]
+		var ceiling := UP - 0.05 if p.y < UP - 1.0 else TOP - 0.05
+		fx.drips(Vector3(p.x, ceiling, p.z), ceiling - p.y, i < 4)
