@@ -1,5 +1,9 @@
 extends RefCounted
 ## Weapon definitions. Damage numbers assume 70 shield + 45 health = 115 total.
+## Weapon balance pass (bot test round 3, 2026-12-19): rifle 7 -> 7.5 damage (a kill in
+## 16 hits, ~1.7 s, Joe's ~2 s target with misses), Longhorn 2.8 -> 2.4 shots a second (it
+## out-killed everything), Hornet 5.5 -> 6 damage, Shotgun 11 -> 12.5 damage and tighter
+## spread (a sure two-shot kill out to ~12 m), Twin Barrel slightly tighter.
 ## head_mult applies once the target's shield is down, or always if head_always.
 ## "scope": "sniper", "marksman" or "rail": aiming looks through that scope
 ##   (hud_scope.gd); guns without one raise to the eye with plain sights.
@@ -21,7 +25,7 @@ extends RefCounted
 const DATA := {
 	# ---- you spawn with these
 	"rifle": {
-		"name": "Assault Rifle", "auto": true, "rate": 9.0, "damage": 7.0, "pellets": 1,
+		"name": "Assault Rifle", "auto": true, "rate": 9.0, "damage": 7.5, "pellets": 1,
 		"spread": 0.016, "mag": 32, "reserve": 160, "reload": 2.0, "range": 150.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 0.75, "color": Color(0.35, 0.4, 0.35),
 	},
@@ -33,8 +37,8 @@ const DATA := {
 	},
 	# ---- everyday pickups
 	"shotgun": {
-		"name": "Shotgun", "auto": false, "rate": 1.1, "damage": 11.0, "pellets": 8,
-		"spread": 0.07, "mag": 6, "reserve": 18, "reload": 2.6, "range": 30.0,
+		"name": "Shotgun", "auto": false, "rate": 1.1, "damage": 12.5, "pellets": 8,
+		"spread": 0.06, "mag": 6, "reserve": 18, "reload": 2.6, "range": 30.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.55, 0.35, 0.2),
 	},
 	"burst": {
@@ -49,7 +53,7 @@ const DATA := {
 		"dual": true,
 	},
 	"hornet": {
-		"name": "Hornet Machine Pistol", "auto": true, "rate": 11.0, "damage": 5.5, "pellets": 1,
+		"name": "Hornet Machine Pistol", "auto": true, "rate": 11.0, "damage": 6.0, "pellets": 1,
 		"spread": 0.028, "mag": 30, "reserve": 150, "reload": 1.5, "range": 70.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.7, 0.6, 0.15),
 		"dual": true,
@@ -61,13 +65,13 @@ const DATA := {
 		"dual": true,
 	},
 	"longhorn": {
-		"name": "Longhorn Marksman", "auto": false, "rate": 2.8, "damage": 24.0, "pellets": 1,
+		"name": "Longhorn Marksman", "auto": false, "rate": 2.4, "damage": 24.0, "pellets": 1,
 		"spread": 0.0, "mag": 10, "reserve": 40, "reload": 2.2, "range": 250.0,
 		"head_mult": 2.5, "head_always": false, "scope": "marksman", "zoom": 0.45, "color": Color(0.5, 0.42, 0.3),
 	},
 	"twinbarrel": {
 		"name": "Twin Barrel", "auto": false, "rate": 3.0, "damage": 12.0, "pellets": 10,
-		"spread": 0.09, "mag": 2, "reserve": 16, "reload": 2.4, "range": 22.0,
+		"spread": 0.08, "mag": 2, "reserve": 16, "reload": 2.4, "range": 22.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.4, 0.25, 0.15),
 	},
 	"crossbow": {
