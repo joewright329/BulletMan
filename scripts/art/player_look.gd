@@ -17,6 +17,7 @@ const Ragdoll := preload("res://scripts/art/ragdoll.gd")
 const SurfaceFx := preload("res://scripts/art/surface_fx.gd")
 const Hats := preload("res://scripts/art/hats.gd")
 const GRIME := preload("res://shaders/battle_grime.gdshader")
+const SHIMMER := preload("res://shaders/shield_shimmer.gdshader")
 const Profile := preload("res://scripts/profile.gd")
 
 var p: Node3D
@@ -670,7 +671,10 @@ func _spawn_corpse(headshot: bool) -> void:
 	var root: Node = p.get_tree().current_scene
 	var body := Chars.build(_char_id, _color)
 	root.add_child(body)
-	_wear_grime(body, _grime.duplicate() if _grime else null)   # the body keeps its battle damage
+	var keep: ShaderMaterial = _grime.duplicate() if _grime else null
+	if keep:
+		keep.next_pass = null   # no shield on the dead
+	_wear_grime(body, keep)   # the body keeps its battle damage
 	body.global_transform = model.global_transform
 	body.scale = Vector3.ONE
 	var ap: AnimationPlayer = body.get_meta("anim") if body.has_meta("anim") else null
@@ -762,6 +766,9 @@ func _wear_grime(root: Node, mat: ShaderMaterial = null) -> void:
 		if _grime == null:
 			_grime = ShaderMaterial.new()
 			_grime.shader = GRIME
+			_shimmer = ShaderMaterial.new()
+			_shimmer.shader = SHIMMER
+			_grime.next_pass = _shimmer   # shield hits light up the same surfaces
 		mat = _grime
 	var sk: Skeleton3D = root.get_meta("skeleton") if root.has_meta("skeleton") else null
 	if sk:
@@ -770,6 +777,8 @@ func _wear_grime(root: Node, mat: ShaderMaterial = null) -> void:
 		if hb >= 0:
 			h = maxf((sk.global_transform * sk.get_bone_global_rest(hb)).origin.y - root.global_position.y, 0.8) + 0.25 if root.is_inside_tree() else 1.8
 		mat.set_shader_parameter("height", h)
+		if mat.next_pass is ShaderMaterial:
+			(mat.next_pass as ShaderMaterial).set_shader_parameter("height", h)
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		if mi.skin != null or str(mi.skeleton) != "":
@@ -805,6 +814,43 @@ func _update_grime(delta: float) -> void:
 	_dirt = clampf(_dirt, 0.0, 1.0)
 	_scorch = clampf(_scorch, 0.0, 1.0)
 	_grime.set_shader_parameter("dirt", _dirt)
+	if _shimmer:
+		if not shield_freeze:
+			_sh_hit = maxf(_sh_hit - delta * 4.0, 0.0)
+			_sh_pop = maxf(_sh_pop - delta * 2.2, 0.0)
+			if _sh_sweep < 1.3:
+				_sh_sweep += delta * 1.1
+		_shimmer.set_shader_parameter("hit", _sh_hit)
+		_shimmer.set_shader_parameter("pop", _sh_pop)
+		_shimmer.set_shader_parameter("sweep", _sh_sweep)
+
+
+## Shots hit this fighter's shield: the energy skin flares round the body, brightest
+## where it was hit (at, world space). burst = the shield just popped.
+## Returns false if this fighter has no model to draw it on (the caller falls back).
+func shield_hit(at: Vector3, burst := false, gold := false) -> bool:
+	if _shimmer == null or model == null or not is_instance_valid(model) or not model.has_meta("meshy"):
+		return false
+	var local := model.global_basis.inverse() * (at - model.global_position)
+	_shimmer.set_shader_parameter("hit_at", local)
+	_shimmer.set_shader_parameter("tint", Color(1.0, 0.75, 0.3) if gold else Color(0.45, 0.8, 1.0))
+	if burst:
+		_sh_pop = 1.0
+	_sh_hit = 1.0
+	return true
+
+
+## The shield started to refill: a band of light sweeps up from the feet.
+func shield_refill() -> void:
+	if _shimmer:
+		_sh_sweep = -0.1
+
+
+var _shimmer: ShaderMaterial = null
+var _sh_hit := 0.0
+var _sh_pop := 0.0
+var _sh_sweep := 1.3
+var shield_freeze := false   # test renders hold the effect still
 
 
 func _on_blast(pos: Vector3) -> void:
@@ -961,6 +1007,9 @@ func _update_fp_arms() -> void:
 	if not want:
 		if _fp:
 			_fp.visible = false
+		for g in _fp_gloves.values():
+			if is_instance_valid(g):
+				g.visible = false
 		_show_fp_prop("", Transform3D())
 		return
 	if _fp == null or _fp_id != _char_id:
@@ -973,6 +1022,9 @@ func _update_fp_arms() -> void:
 func _build_fp_arms() -> void:
 	if _fp:
 		_fp.queue_free()
+	for g in _fp_gloves.values():
+		if is_instance_valid(g):
+			g.queue_free()
 	_fp_id = _char_id
 	_fp = Chars.build(_char_id, _color)
 	_fp.name = "FirstPersonArms"
@@ -983,10 +1035,37 @@ func _build_fp_arms() -> void:
 	_fp_ids.clear()
 	for b in ["LeftArm", "LeftForeArm", "RightArm", "RightForeArm", "LeftHand", "RightHand", "Head", "Spine02"]:
 		_fp_ids[b] = sk.find_bone(b)
+	# Gloved hands (Meshy models) stand in for the fighter's own hands, which
+	# can't close round a grip (the rigs have no finger bones).
+	_fp_gloves = {}
+	for side in ["r", "l"]:
+		var path: String = GLOVES[side]
+		if not ResourceLoader.exists(path):
+			continue
+		var g: Node3D = (load(path) as PackedScene).instantiate()
+		g.name = "Glove_" + side
+		for n in g.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for si in mi.mesh.get_surface_count():   # leather, not chrome
+				var m := mi.mesh.surface_get_material(si) as StandardMaterial3D
+				if m:
+					m = m.duplicate()
+					m.metallic = 0.0
+					m.roughness = 0.8
+					m.metallic_texture = null
+					mi.set_surface_override_material(si, m)
+		head.add_child(g)
+		_fp_gloves[side] = g
 	for b in ["LeftHand", "RightHand"]:   # the copy is scaled up; keep hands gun-sized
 		var i := sk.find_bone(b)
 		if i >= 0:
-			sk.set_bone_pose_scale(i, Vector3.ONE * 0.8)
+			sk.set_bone_pose_scale(i, Vector3.ONE * (0.001 if _fp_gloves.size() == 2 else 0.8))
+	# Slimmer sleeves so they don't hide half the gun.
+	for b in ["LeftArm", "RightArm", "LeftForeArm", "RightForeArm"]:
+		var i := sk.find_bone(b)
+		if i >= 0:
+			sk.set_bone_pose_scale(i, Vector3(FP_SLEEVE, 1.0, FP_SLEEVE))
 	for b in FP_HIDE:
 		var i := sk.find_bone(b)
 		if i >= 0:
@@ -1015,8 +1094,45 @@ func _build_fp_arms() -> void:
 		_fp.position = FP_SHOULDERS - (rs + ls) * 0.5 * k
 
 
-const FP_REACH := 0.9
-const FP_SHOULDERS := Vector3(-0.03, -0.5, 0.02)
+const FP_REACH := 1.12
+const FP_SHOULDERS := Vector3(-0.03, -0.56, -0.06)
+const FP_SLEEVE := 0.66   # forearm thickness in first person
+const GLOVES := {
+	"r": "res://assets/characters/fp/glove_right_grip.glb",
+	"l": "res://assets/characters/fp/glove_left_support.glb",
+}
+const GLOVE_SIZE := 0.09
+# Where each glove sits on the gun, in the gun's own space (-Z forward):
+# the right fist on the pistol grip, the left hand cupped under the barrel
+# (its z is set by the gun's length). Tuned with tools/glove_fit.gd.
+const GLOVE_R := Vector3(0.0, -0.07, -0.05)
+const GLOVE_R_ROT := Vector3(-12, -90, 0)
+const GLOVE_L_ROT := Vector3(-90, -90, 0)
+const GLOVE_CUFF := {"r": Vector3(0.7, -0.1, 0.0), "l": Vector3(0.25, -0.45, 0.0)}
+var _fp_gloves := {}
+
+
+func _glove_basis(rot: Vector3) -> Basis:
+	return Basis.from_euler(rot * (PI / 180.0)).scaled(Vector3.ONE * GLOVE_SIZE)
+
+
+## Puts a glove on with basis b (world) so that its cuff is at the wrist `at`;
+## returns where the cuff ended up.
+func _glove_at_wrist(side: String, b: Basis, at: Vector3) -> void:
+	var g: Node3D = _fp_gloves.get(side)
+	if g == null or not is_instance_valid(g):
+		return
+	g.global_transform = Transform3D(b, at - b * (GLOVE_CUFF[side] as Vector3))
+	g.visible = true
+
+
+## Puts a glove on the gun (gun-space transform); returns its cuff (world).
+func _glove_on_gun(side: String, gt: Transform3D) -> Vector3:
+	var g: Node3D = _fp_gloves.get(side)
+	if g and is_instance_valid(g):
+		g.global_transform = gt
+		g.visible = true
+	return gt * (GLOVE_CUFF[side] as Vector3)
 
 
 func _pose_fp_arms() -> void:
@@ -1068,6 +1184,22 @@ func _pose_fp_arms() -> void:
 		var lb := lgm.global_basis.orthonormalized()
 		palm_dir = (-lb.z * 0.55 + lb.x * 0.65 - lb.y * 0.35).normalized()
 		fg = lgm.global_position - palm_dir * 0.05 - lb.y * 0.03
+	if _fp_gloves.size() == 2:
+		# Gloves sit on the gun; the arms reach for their cuffs.
+		var gt := gun.global_transform.orthonormalized()
+		grip = _glove_on_gun("r", gt * Transform3D(_glove_basis(GLOVE_R_ROT), GLOVE_R))
+		var lb_rot := _glove_basis(GLOVE_L_ROT)
+		if dual:
+			var mir := Basis.from_scale(Vector3(-1, 1, 1))
+			var lt := lgm.global_transform.orthonormalized()
+			fg = _glove_on_gun("l", lt * Transform3D(mir * _glove_basis(GLOVE_R_ROT), mir * GLOVE_R))
+		elif prop_kind == "" and not (m and m.position.z > -0.3) and (mv == null or float(mv.hand_w) <= 0.0):
+			var tip := -0.45
+			if m:
+				tip = minf(m.position.z, -0.15)
+			fg = _glove_on_gun("l", gt * Transform3D(lb_rot, Vector3(0.0, -0.01, tip * 0.28)))
+		else:
+			_glove_at_wrist("l", gt.basis * lb_rot, fg)
 	_two_bone(sk, ra, _fp_ids.get("RightForeArm", -1), to_sk * grip, to_sk.basis * (gbw.x * 0.6 - gbw.y))
 	_two_bone(sk, la, _fp_ids.get("LeftForeArm", -1), to_sk * fg, to_sk.basis * (-gbw.x * 0.6 - gbw.y))
 	var gb := (to_sk.basis * gbw).orthonormalized()
