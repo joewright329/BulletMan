@@ -1,7 +1,9 @@
 extends RefCounted
-## Keyboard and mouse controls. Each action has two slots (a main key and a
-## spare); players can change them on the Controls screen. Saved on this
-## computer in user://controls.cfg, so each player keeps their own.
+## Keyboard, mouse and controller controls. Each action has two keyboard/mouse
+## slots (a main key and a spare) and one controller button; players can change
+## them on the Controls screen. Saved on this computer in user://controls.cfg,
+## so each player keeps their own. The left stick always moves and the right
+## stick always looks (scripts/pad.gd); Start always pauses.
 
 const FILE := "user://controls.cfg"
 
@@ -42,6 +44,29 @@ const DEFAULTS := {
 	"voice_mic": ["key:%d" % KEY_M, ""],
 }
 
+## Controller buttons, Halo style: triggers shoot and throw, bumpers melee and
+## swap, click the left stick to crouch and the right stick to zoom.
+## "joy:N" is a button, "axis:N" a trigger pulled past halfway.
+const PAD_DEFAULTS := {
+	"move_forward": "", "move_back": "", "move_left": "", "move_right": "",  # left stick
+	"jump": "joy:%d" % JOY_BUTTON_A,
+	"sprint": "joy:%d" % JOY_BUTTON_B,
+	"crouch": "joy:%d" % JOY_BUTTON_LEFT_STICK,
+	"fire": "axis:%d" % JOY_AXIS_TRIGGER_RIGHT,
+	"zoom": "joy:%d" % JOY_BUTTON_RIGHT_STICK,
+	"reload": "joy:%d" % JOY_BUTTON_X,
+	"swap_weapon": "joy:%d" % JOY_BUTTON_LEFT_SHOULDER,
+	"interact": "joy:%d" % JOY_BUTTON_Y,
+	"melee": "joy:%d" % JOY_BUTTON_RIGHT_SHOULDER,
+	"grenade": "axis:%d" % JOY_AXIS_TRIGGER_LEFT,
+	"grenade_switch": "joy:%d" % JOY_BUTTON_DPAD_DOWN,
+	"ping": "joy:%d" % JOY_BUTTON_DPAD_UP,
+	"scoreboard": "joy:%d" % JOY_BUTTON_BACK,
+	"inspect": "joy:%d" % JOY_BUTTON_DPAD_LEFT,
+	"voice_mic": "joy:%d" % JOY_BUTTON_DPAD_RIGHT,
+}
+const PAD_RESERVED := [JOY_BUTTON_START, JOY_BUTTON_GUIDE]
+
 ## Keys nobody can take: Esc always pauses (and frees the mouse), F8 is music,
 ## F3 shows the frame counter.
 const RESERVED := [KEY_ESCAPE, KEY_F8, KEY_F3]
@@ -49,6 +74,12 @@ const RESERVED := [KEY_ESCAPE, KEY_F8, KEY_F3]
 static var bindings: Dictionary = {}   # action -> [slot 0, slot 1] as "key:N" / "mouse:N" / ""
 static var sensitivity := 1.0          # times the normal mouse speed (0.25 to 3)
 static var invert_y := false
+static var pad_bindings: Dictionary = {}  # action -> "joy:N" / "axis:N" / ""
+static var pad_sensitivity := 1.0         # controller look speed (0.25 to 3)
+static var pad_invert_y := false
+static var aim_assist := true             # controller only: slow-down and a slight pull on targets
+static var pad_vibration := true
+static var pad_active := false            # set by scripts/pad.gd: the controller was used last
 
 
 ## At start-up: read this computer's controls (or the defaults) and apply them.
@@ -62,12 +93,52 @@ static func load_and_apply() -> void:
 				bindings[a] = [str(v[0]), str(v[1])]
 		sensitivity = clampf(float(cfg.get_value("mouse", "sensitivity", 1.0)), 0.25, 3.0)
 		invert_y = bool(cfg.get_value("mouse", "invert_y", false))
+	_load_pad(cfg)
 	apply()
 	if not InputMap.has_action("pause"):
 		InputMap.add_action("pause")
+	InputMap.action_erase_events("pause")
 	var esc := InputEventKey.new()
 	esc.physical_keycode = KEY_ESCAPE
 	InputMap.action_add_event("pause", esc)
+	var start := InputEventJoypadButton.new()
+	start.button_index = JOY_BUTTON_START
+	InputMap.action_add_event("pause", start)
+	_pad_menus()
+
+
+static func _load_pad(cfg: ConfigFile) -> void:
+	pad_bindings = PAD_DEFAULTS.duplicate(true)
+	if not cfg.has_section("pad"):
+		return
+	for a in PAD_DEFAULTS.keys():
+		var v = cfg.get_value("pad", a, null)
+		if v is String:
+			pad_bindings[a] = v
+	pad_sensitivity = clampf(float(cfg.get_value("pad", "_sensitivity", 1.0)), 0.25, 3.0)
+	pad_invert_y = bool(cfg.get_value("pad", "_invert_y", false))
+	aim_assist = bool(cfg.get_value("pad", "_aim_assist", true))
+	pad_vibration = bool(cfg.get_value("pad", "_vibration", true))
+
+
+## Menus: D-pad or left stick moves, A picks, B goes back (any controller).
+static func _pad_menus() -> void:
+	var add := func(action: String, ev: InputEvent) -> void:
+		for e in InputMap.action_get_events(action):
+			if e.is_match(ev, true):
+				return
+		InputMap.action_add_event(action, ev)
+	for pair in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B], ["ui_up", JOY_BUTTON_DPAD_UP],
+			["ui_down", JOY_BUTTON_DPAD_DOWN], ["ui_left", JOY_BUTTON_DPAD_LEFT], ["ui_right", JOY_BUTTON_DPAD_RIGHT]]:
+		var b := InputEventJoypadButton.new()
+		b.button_index = pair[1]
+		add.call(pair[0], b)
+	for spec in [["ui_left", JOY_AXIS_LEFT_X, -1.0], ["ui_right", JOY_AXIS_LEFT_X, 1.0],
+			["ui_up", JOY_AXIS_LEFT_Y, -1.0], ["ui_down", JOY_AXIS_LEFT_Y, 1.0]]:
+		var m := InputEventJoypadMotion.new()
+		m.axis = spec[1]
+		m.axis_value = spec[2]
+		add.call(spec[0], m)
 
 
 static func save() -> void:
@@ -76,6 +147,12 @@ static func save() -> void:
 		cfg.set_value("bindings", a, bindings[a])
 	cfg.set_value("mouse", "sensitivity", sensitivity)
 	cfg.set_value("mouse", "invert_y", invert_y)
+	for a in pad_bindings.keys():
+		cfg.set_value("pad", a, pad_bindings[a])
+	cfg.set_value("pad", "_sensitivity", pad_sensitivity)
+	cfg.set_value("pad", "_invert_y", pad_invert_y)
+	cfg.set_value("pad", "_aim_assist", aim_assist)
+	cfg.set_value("pad", "_vibration", pad_vibration)
 	cfg.save(FILE)
 
 
@@ -90,6 +167,17 @@ static func apply() -> void:
 			var ev := to_event(str(code))
 			if ev:
 				InputMap.action_add_event(a, ev)
+		var pev := to_event(str(pad_bindings.get(a, "")))
+		if pev:
+			InputMap.action_add_event(a, pev)
+	# The left stick always moves (with a small dead zone, so gentle pushes walk).
+	for spec in [["move_left", JOY_AXIS_LEFT_X, -1.0], ["move_right", JOY_AXIS_LEFT_X, 1.0],
+			["move_forward", JOY_AXIS_LEFT_Y, -1.0], ["move_back", JOY_AXIS_LEFT_Y, 1.0]]:
+		var m := InputEventJoypadMotion.new()
+		m.axis = spec[1]
+		m.axis_value = spec[2]
+		InputMap.action_add_event(spec[0], m)
+		InputMap.action_set_deadzone(spec[0], 0.2)
 
 
 ## Put `code` in one slot of `action`. If another action already uses it, that
@@ -112,12 +200,80 @@ static func reset_defaults() -> void:
 	bindings = DEFAULTS.duplicate(true)
 	sensitivity = 1.0
 	invert_y = false
+	pad_bindings = PAD_DEFAULTS.duplicate(true)
+	pad_sensitivity = 1.0
+	pad_invert_y = false
+	aim_assist = true
+	pad_vibration = true
 	apply()
 	save()
 
 
-## The main key for an action, for on-screen hints: "[E]".
+## Put a controller button on `action`. If another action had it, that one
+## loses it (returns that action's label).
+static func bind_pad(action: String, code: String) -> String:
+	var moved_from := ""
+	if code != "":
+		for a in pad_bindings.keys():
+			if a != action and pad_bindings[a] == code:
+				pad_bindings[a] = ""
+				moved_from = label_of(a)
+	pad_bindings[action] = code
+	apply()
+	save()
+	return moved_from
+
+
+## "joy:0" or "axis:5" for a controller button or trigger; "" for anything
+## else (sticks, Start, the guide button).
+static func pad_code_of(event: InputEvent) -> String:
+	if event is InputEventJoypadButton and event.pressed:
+		return "" if event.button_index in PAD_RESERVED else "joy:%d" % event.button_index
+	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT] \
+			and event.axis_value > 0.6:
+		return "axis:%d" % event.axis
+	return ""
+
+
+## How a controller binding reads on screen, in Xbox or PlayStation names.
+static func pad_text(code: String) -> String:
+	var ps := _pad_style() == "PlayStation"
+	if code.begins_with("axis:"):
+		match int(code.substr(5)):
+			JOY_AXIS_TRIGGER_LEFT: return "L2" if ps else "LT"
+			JOY_AXIS_TRIGGER_RIGHT: return "R2" if ps else "RT"
+		return "Axis %s" % code.substr(5)
+	if code.begins_with("joy:"):
+		var names_x := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+			JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
+			JOY_BUTTON_LEFT_STICK: "Click LS", JOY_BUTTON_RIGHT_STICK: "Click RS",
+			JOY_BUTTON_BACK: "View", JOY_BUTTON_START: "Menu",
+			JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_DPAD_DOWN: "D-pad down",
+			JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_DPAD_RIGHT: "D-pad right",
+			JOY_BUTTON_MISC1: "Share", JOY_BUTTON_TOUCHPAD: "Touchpad"}
+		var names_ps := {JOY_BUTTON_A: "Cross", JOY_BUTTON_B: "Circle", JOY_BUTTON_X: "Square", JOY_BUTTON_Y: "Triangle",
+			JOY_BUTTON_LEFT_SHOULDER: "L1", JOY_BUTTON_RIGHT_SHOULDER: "R1",
+			JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3",
+			JOY_BUTTON_BACK: "Create", JOY_BUTTON_START: "Options"}
+		var b := int(code.substr(4))
+		if ps and names_ps.has(b):
+			return names_ps[b]
+		return names_x.get(b, "Button %d" % b)
+	return "-"
+
+
+static func _pad_style() -> String:
+	var loop := Engine.get_main_loop()
+	if loop is SceneTree and loop.root.has_node("Pad"):
+		return loop.root.get_node("Pad").style()
+	return "Xbox"
+
+
+## The main key for an action, for on-screen hints: "[E]" (or "[Y]" when
+## playing with a controller).
 static func hint(action: String) -> String:
+	if pad_active and str(pad_bindings.get(action, "")) != "":
+		return "[%s]" % pad_text(str(pad_bindings[action]))
 	var b: Array = bindings.get(action, DEFAULTS.get(action, ["", ""]))
 	var code: String = b[0] if b[0] != "" else b[1]
 	return "[%s]" % text_of(code)
@@ -141,6 +297,15 @@ static func code_of(event: InputEvent) -> String:
 
 
 static func to_event(code: String) -> InputEvent:
+	if code.begins_with("joy:"):
+		var jb := InputEventJoypadButton.new()
+		jb.button_index = int(code.substr(4)) as JoyButton
+		return jb
+	if code.begins_with("axis:"):
+		var jm := InputEventJoypadMotion.new()
+		jm.axis = int(code.substr(5)) as JoyAxis
+		jm.axis_value = 1.0
+		return jm
 	if code.begins_with("key:"):
 		var ev := InputEventKey.new()
 		ev.physical_keycode = int(code.substr(4))

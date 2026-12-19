@@ -179,6 +179,11 @@ func _process(delta: float) -> void:
 		_angle = sin(_t * 0.35) * 0.75
 	elif not _drag:
 		_angle += delta * ORBIT_SPEED
+		# A controller's right stick swings the camera round, like dragging.
+		for dev in Input.get_connected_joypads():
+			var rx := Input.get_joy_axis(dev, JOY_AXIS_RIGHT_X)
+			if absf(rx) > 0.2:
+				_angle -= rx * delta * 3.0
 	if _float:
 		_float.position.y = sin(_t * 1.6) * 0.04
 		_float.rotation.z = sin(_t * 0.9) * 0.05

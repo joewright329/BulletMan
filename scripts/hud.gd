@@ -307,6 +307,24 @@ func _aimed_player(dist: float) -> Node:
 	return hit["collider"]
 
 
+## Controller B: close the open screen, or leave the pause menu.
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventJoypadButton) or not event.is_action_pressed("ui_cancel"):
+		return
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Net.bot:
+		return
+	if controls_overlay.visible or graphics_overlay.visible or sound_overlay.visible or voice_overlay.visible:
+		controls_overlay.visible = false
+		graphics_overlay.visible = false
+		sound_overlay.visible = false
+		voice_overlay.visible = false
+	elif pause_panel.visible:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
 func is_pause_click(pos: Vector2) -> bool:
 	return controls_overlay.visible or graphics_overlay.visible or sound_overlay.visible or voice_overlay.visible or (pause_panel.visible and pause_panel.get_global_rect().has_point(pos))
 
@@ -349,7 +367,7 @@ func _build_pause(root: Control) -> void:
 	root.add_child(pause_panel)
 	var box := VBoxContainer.new()
 	pause_panel.add_child(box)
-	box.add_child(_label("Paused (click the game to resume)", 16))
+	box.add_child(_label("Paused (click or press Start to resume)", 16))
 	var resume := Button.new()
 	resume.text = "Resume"
 	resume.pressed.connect(func() -> void: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)

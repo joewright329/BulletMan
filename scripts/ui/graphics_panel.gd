@@ -40,7 +40,6 @@ func _ready() -> void:
 		b.toggle_mode = true
 		b.button_group = group
 		b.custom_minimum_size = Vector2(200, 52)
-		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(func() -> void:
 			Gfx.set_level(get_tree(), l)
 			_refresh())
@@ -71,7 +70,6 @@ func _ready() -> void:
 
 	_fps = CheckButton.new()
 	_fps.text = "SHOW FRAME COUNTER  (F3)"
-	_fps.focus_mode = Control.FOCUS_NONE
 	_fps.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_fps.toggled.connect(func(on: bool) -> void: Gfx.set_show_fps(get_tree(), on))
 	add_child(_fps)

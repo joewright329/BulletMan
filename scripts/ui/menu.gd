@@ -246,7 +246,7 @@ func _build_title() -> Control:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD
 	status.custom_minimum_size = Vector2(700, 0)
 	col.add_child(status)
-	_footer(s, "ENTER SELECT  ·  ESC BACK", "BUILD " + Version.BUILD.to_upper())
+	_footer(s, "ENTER / A SELECT  ·  ESC / B BACK", "BUILD " + Version.BUILD.to_upper())
 	return s
 
 
@@ -274,7 +274,7 @@ func _build_join() -> Control:
 		_join_after_pick = true
 		show_screen("chars"))
 	_menu_button(col, "BACK", func() -> void: show_screen("title"))
-	_footer(s, "ENTER SELECT  ·  ESC BACK", "")
+	_footer(s, "ENTER / A SELECT  ·  ESC / B BACK", "")
 	return s
 
 
@@ -370,7 +370,7 @@ func _build_chars() -> Control:
 	_wire_sounds(_lock_btn)
 	_lock_btn.visible = false
 	s.add_child(_lock_btn)
-	_footer(s, "ARROWS TO PICK  ·  DRAG TO SPIN  ·  ENTER TO LOCK IN  ·  ESC BACK", "")
+	_footer(s, "ARROWS / D-PAD TO PICK  ·  DRAG OR RIGHT STICK TO SPIN  ·  ENTER / A TO LOCK IN  ·  ESC / B BACK", "")
 	_pick(_picked, false)
 	return s
 
@@ -440,7 +440,7 @@ func _build_weapons() -> Control:
 	pv.add_child(_gun_list)
 	var lock := _menu_button(pv, "LOCK IN ▶", _lock_weapons)
 	lock.size_flags_horizontal = Control.SIZE_FILL
-	_footer(s, "ARROWS TO PICK  ·  DRAG TO SPIN  ·  ENTER TO LOCK IN  ·  ESC BACK", "")
+	_footer(s, "ARROWS / D-PAD TO PICK  ·  DRAG OR RIGHT STICK TO SPIN  ·  ENTER / A TO LOCK IN  ·  ESC / B BACK", "")
 	_pick_pack(0, false)
 	return s
 
