@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d3dl4rvs67i5i"
-path.s3tc="res://.godot/imported/pottery_1.webp-c3dac75eef8f25befdd9dfea29380d28.s3tc.ctex"
+path="res://.godot/imported/pottery_1.webp-c3dac75eef8f25befdd9dfea29380d28.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "26dca8f36dce2856b134ec05ac0a0e87"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/pottery_1.webp"
-dest_files=["res://.godot/imported/pottery_1.webp-c3dac75eef8f25befdd9dfea29380d28.s3tc.ctex"]
+dest_files=["res://.godot/imported/pottery_1.webp-c3dac75eef8f25befdd9dfea29380d28.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

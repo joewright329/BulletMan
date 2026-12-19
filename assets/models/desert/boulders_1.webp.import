@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://duvyuqkvjndss"
-path.s3tc="res://.godot/imported/boulders_1.webp-7d63694a58077fac85299f5ff249f12c.s3tc.ctex"
+path="res://.godot/imported/boulders_1.webp-7d63694a58077fac85299f5ff249f12c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "b536825a931fe1d2cbc59c8281c465df"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/boulders_1.webp"
-dest_files=["res://.godot/imported/boulders_1.webp-7d63694a58077fac85299f5ff249f12c.s3tc.ctex"]
+dest_files=["res://.godot/imported/boulders_1.webp-7d63694a58077fac85299f5ff249f12c.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

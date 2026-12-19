@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvuybd747t3gm"
-path.s3tc="res://.godot/imported/cart_1.webp-5f408298c14779744b7c33c40c323a04.s3tc.ctex"
+path="res://.godot/imported/cart_1.webp-5f408298c14779744b7c33c40c323a04.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "ab1143573e82e6dc8bfe210557b22fe0"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/mine/cart_1.webp"
-dest_files=["res://.godot/imported/cart_1.webp-5f408298c14779744b7c33c40c323a04.s3tc.ctex"]
+dest_files=["res://.godot/imported/cart_1.webp-5f408298c14779744b7c33c40c323a04.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

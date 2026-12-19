@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3sd21rqrsoe7"
-path.s3tc="res://.godot/imported/crystals_2.webp-757c5d4c9d985b90f1559d8ee14e34b3.s3tc.ctex"
+path="res://.godot/imported/crystals_2.webp-757c5d4c9d985b90f1559d8ee14e34b3.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "bab97d911d35e725c280a18bea87cdd0"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/mine/crystals_2.webp"
-dest_files=["res://.godot/imported/crystals_2.webp-757c5d4c9d985b90f1559d8ee14e34b3.s3tc.ctex"]
+dest_files=["res://.godot/imported/crystals_2.webp-757c5d4c9d985b90f1559d8ee14e34b3.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

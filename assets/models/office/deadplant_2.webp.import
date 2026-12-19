@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://qryooaydmqmf"
-path.s3tc="res://.godot/imported/deadplant_2.webp-489bf2d9ea824d7fb936a0a2ffee16a7.s3tc.ctex"
+path="res://.godot/imported/deadplant_2.webp-489bf2d9ea824d7fb936a0a2ffee16a7.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "316c60521f7d0cc220c1e4ddea0ff1e1"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/office/deadplant_2.webp"
-dest_files=["res://.godot/imported/deadplant_2.webp-489bf2d9ea824d7fb936a0a2ffee16a7.s3tc.ctex"]
+dest_files=["res://.godot/imported/deadplant_2.webp-489bf2d9ea824d7fb936a0a2ffee16a7.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

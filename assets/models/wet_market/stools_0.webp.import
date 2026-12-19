@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dae82o4hsqmbu"
-path.s3tc="res://.godot/imported/stools_0.webp-7854aff39fbd6aa85a6c4a9006896b27.s3tc.ctex"
+path="res://.godot/imported/stools_0.webp-7854aff39fbd6aa85a6c4a9006896b27.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "d7489ae01e387ea2763c28a0a3654b48"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/wet_market/stools_0.webp"
-dest_files=["res://.godot/imported/stools_0.webp-7854aff39fbd6aa85a6c4a9006896b27.s3tc.ctex"]
+dest_files=["res://.godot/imported/stools_0.webp-7854aff39fbd6aa85a6c4a9006896b27.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

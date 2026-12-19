@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6xcf6dkpya2c"
-path.s3tc="res://.godot/imported/fishrack_0.webp-16c5bc73b8dc0a2f1ff5dd608aa62820.s3tc.ctex"
+path="res://.godot/imported/fishrack_0.webp-16c5bc73b8dc0a2f1ff5dd608aa62820.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "27811ab1aa6f63ebb1a8b4b0c017bd95"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/wet_market/fishrack_0.webp"
-dest_files=["res://.godot/imported/fishrack_0.webp-16c5bc73b8dc0a2f1ff5dd608aa62820.s3tc.ctex"]
+dest_files=["res://.godot/imported/fishrack_0.webp-16c5bc73b8dc0a2f1ff5dd608aa62820.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -3,23 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjc1uhixfaq0a"
-path.s3tc="res://.godot/imported/iron.jpg-a41516ab0b06ef53ef96530a3b7c09c3.s3tc.ctex"
+path="res://.godot/imported/iron.jpg-a41516ab0b06ef53ef96530a3b7c09c3.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/mine/iron.jpg"
-dest_files=["res://.godot/imported/iron.jpg-a41516ab0b06ef53ef96530a3b7c09c3.s3tc.ctex"]
+dest_files=["res://.godot/imported/iron.jpg-a41516ab0b06ef53ef96530a3b7c09c3.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

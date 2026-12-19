@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://r6jfwce36r76"
-path.s3tc="res://.godot/imported/rocks_0.webp-b3a12f3b6956b464998cc4842d893d17.s3tc.ctex"
+path="res://.godot/imported/rocks_0.webp-b3a12f3b6956b464998cc4842d893d17.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "a5d4b30b666ee54ca66fb8052e94958f"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/rainforest/rocks_0.webp"
-dest_files=["res://.godot/imported/rocks_0.webp-b3a12f3b6956b464998cc4842d893d17.s3tc.ctex"]
+dest_files=["res://.godot/imported/rocks_0.webp-b3a12f3b6956b464998cc4842d893d17.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

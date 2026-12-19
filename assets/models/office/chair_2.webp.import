@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8hyu4xejgwxp"
-path.s3tc="res://.godot/imported/chair_2.webp-6648fc91d3224252d611ac110bb91adc.s3tc.ctex"
+path="res://.godot/imported/chair_2.webp-6648fc91d3224252d611ac110bb91adc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "4c8cdede8d3a6349304ba652168304fb"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/office/chair_2.webp"
-dest_files=["res://.godot/imported/chair_2.webp-6648fc91d3224252d611ac110bb91adc.s3tc.ctex"]
+dest_files=["res://.godot/imported/chair_2.webp-6648fc91d3224252d611ac110bb91adc.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dc2dbudy68cs2"
-path.s3tc="res://.godot/imported/foam_2.webp-a55ad8c3ae3e8ec9835d084c5682b7dd.s3tc.ctex"
+path="res://.godot/imported/foam_2.webp-a55ad8c3ae3e8ec9835d084c5682b7dd.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "1f7a4dcc084993058f778dbaa8828ad1"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/wet_market/foam_2.webp"
-dest_files=["res://.godot/imported/foam_2.webp-a55ad8c3ae3e8ec9835d084c5682b7dd.s3tc.ctex"]
+dest_files=["res://.godot/imported/foam_2.webp-a55ad8c3ae3e8ec9835d084c5682b7dd.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

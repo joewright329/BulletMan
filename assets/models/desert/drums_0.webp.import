@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ci16ktxp1jtbb"
-path.s3tc="res://.godot/imported/drums_0.webp-8962b1ff27f24aa66c53070aa379782f.s3tc.ctex"
+path="res://.godot/imported/drums_0.webp-8962b1ff27f24aa66c53070aa379782f.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "054e4ebe13d5649312d2b545a5de280f"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/drums_0.webp"
-dest_files=["res://.godot/imported/drums_0.webp-8962b1ff27f24aa66c53070aa379782f.s3tc.ctex"]
+dest_files=["res://.godot/imported/drums_0.webp-8962b1ff27f24aa66c53070aa379782f.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

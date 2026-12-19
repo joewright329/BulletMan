@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2rutq6j7lps6"
-path.s3tc="res://.godot/imported/ingots_0.webp-e94099e4903fa5b568187823bf632b30.s3tc.ctex"
+path="res://.godot/imported/ingots_0.webp-e94099e4903fa5b568187823bf632b30.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "79e6ddaf3c11660b4b753328ebb5e9eb"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/steel_mill/ingots_0.webp"
-dest_files=["res://.godot/imported/ingots_0.webp-e94099e4903fa5b568187823bf632b30.s3tc.ctex"]
+dest_files=["res://.godot/imported/ingots_0.webp-e94099e4903fa5b568187823bf632b30.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

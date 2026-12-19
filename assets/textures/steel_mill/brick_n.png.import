@@ -3,23 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dacurmk1p7g74"
-path.bptc="res://.godot/imported/brick_n.png-11de4bac51ee55f6ae09b37da9df1fff.bptc.ctex"
+path="res://.godot/imported/brick_n.png-11de4bac51ee55f6ae09b37da9df1fff.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/steel_mill/brick_n.png"
-dest_files=["res://.godot/imported/brick_n.png-11de4bac51ee55f6ae09b37da9df1fff.bptc.ctex"]
+dest_files=["res://.godot/imported/brick_n.png-11de4bac51ee55f6ae09b37da9df1fff.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=true
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

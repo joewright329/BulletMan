@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c3iqj7pu10kft"
-path.s3tc="res://.godot/imported/ceiling_1.webp-3c1b02c64e9259580938ab0f8924deba.s3tc.ctex"
+path="res://.godot/imported/ceiling_1.webp-3c1b02c64e9259580938ab0f8924deba.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "6258d0e598c99e6e508ba20f93205132"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/office/ceiling_1.webp"
-dest_files=["res://.godot/imported/ceiling_1.webp-3c1b02c64e9259580938ab0f8924deba.s3tc.ctex"]
+dest_files=["res://.godot/imported/ceiling_1.webp-3c1b02c64e9259580938ab0f8924deba.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

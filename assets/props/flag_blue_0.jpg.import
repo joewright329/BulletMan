@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://4hv1yagp8nlb"
-path.s3tc="res://.godot/imported/flag_blue_0.jpg-8eb4f1740ed9029a32648198f19c1024.s3tc.ctex"
+path="res://.godot/imported/flag_blue_0.jpg-8eb4f1740ed9029a32648198f19c1024.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "4ee17db89cf6b3f8740b207839888e6e"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props/flag_blue_0.jpg"
-dest_files=["res://.godot/imported/flag_blue_0.jpg-8eb4f1740ed9029a32648198f19c1024.s3tc.ctex"]
+dest_files=["res://.godot/imported/flag_blue_0.jpg-8eb4f1740ed9029a32648198f19c1024.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

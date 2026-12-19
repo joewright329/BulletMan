@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://darhnmqoxttds"
-path.s3tc="res://.godot/imported/crossbow_0.webp-aee3dc65aa8c55dd125c8a970eb4b73b.s3tc.ctex"
+path="res://.godot/imported/crossbow_0.webp-aee3dc65aa8c55dd125c8a970eb4b73b.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "f46f75be620c5017031a9f0e566e7eeb"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/crossbow_0.webp"
-dest_files=["res://.godot/imported/crossbow_0.webp-aee3dc65aa8c55dd125c8a970eb4b73b.s3tc.ctex"]
+dest_files=["res://.godot/imported/crossbow_0.webp-aee3dc65aa8c55dd125c8a970eb4b73b.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

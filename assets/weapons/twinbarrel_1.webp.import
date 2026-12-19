@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5fworvg4874y"
-path.s3tc="res://.godot/imported/twinbarrel_1.webp-b9e70e7486549a231fa75515f68e17fa.s3tc.ctex"
+path="res://.godot/imported/twinbarrel_1.webp-b9e70e7486549a231fa75515f68e17fa.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "3371860203c9cf2c7aab1fb35c508979"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/twinbarrel_1.webp"
-dest_files=["res://.godot/imported/twinbarrel_1.webp-b9e70e7486549a231fa75515f68e17fa.s3tc.ctex"]
+dest_files=["res://.godot/imported/twinbarrel_1.webp-b9e70e7486549a231fa75515f68e17fa.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

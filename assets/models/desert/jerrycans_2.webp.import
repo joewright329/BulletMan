@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c65cb5ih5fhnh"
-path.s3tc="res://.godot/imported/jerrycans_2.webp-8d73ab8386daa9a2cad97b5d09fc97c4.s3tc.ctex"
+path="res://.godot/imported/jerrycans_2.webp-8d73ab8386daa9a2cad97b5d09fc97c4.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "f83c8a54b14ef85b9578441758fef627"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/jerrycans_2.webp"
-dest_files=["res://.godot/imported/jerrycans_2.webp-8d73ab8386daa9a2cad97b5d09fc97c4.s3tc.ctex"]
+dest_files=["res://.godot/imported/jerrycans_2.webp-8d73ab8386daa9a2cad97b5d09fc97c4.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

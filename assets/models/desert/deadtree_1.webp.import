@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dioj5tsv1nylu"
-path.s3tc="res://.godot/imported/deadtree_1.webp-ccb415610e61326e8986bda480b5fd42.s3tc.ctex"
+path="res://.godot/imported/deadtree_1.webp-ccb415610e61326e8986bda480b5fd42.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "6c1982ce5c6f24a5427983a9b976e7e5"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/deadtree_1.webp"
-dest_files=["res://.godot/imported/deadtree_1.webp-ccb415610e61326e8986bda480b5fd42.s3tc.ctex"]
+dest_files=["res://.godot/imported/deadtree_1.webp-ccb415610e61326e8986bda480b5fd42.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

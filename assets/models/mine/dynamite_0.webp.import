@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://geo8xjfrpqg4"
-path.s3tc="res://.godot/imported/dynamite_0.webp-f1aa9daa926886f38794227f346ba588.s3tc.ctex"
+path="res://.godot/imported/dynamite_0.webp-f1aa9daa926886f38794227f346ba588.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "a06379335666ab3e3f321cf3b01764fe"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/mine/dynamite_0.webp"
-dest_files=["res://.godot/imported/dynamite_0.webp-f1aa9daa926886f38794227f346ba588.s3tc.ctex"]
+dest_files=["res://.godot/imported/dynamite_0.webp-f1aa9daa926886f38794227f346ba588.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

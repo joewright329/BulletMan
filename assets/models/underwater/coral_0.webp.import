@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bunepeyd84ovl"
-path.s3tc="res://.godot/imported/coral_0.webp-fee2c43ec43c01c990037be9ae32ca44.s3tc.ctex"
+path="res://.godot/imported/coral_0.webp-fee2c43ec43c01c990037be9ae32ca44.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "52d08de248f79971ae9d8f479a2e0d91"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/underwater/coral_0.webp"
-dest_files=["res://.godot/imported/coral_0.webp-fee2c43ec43c01c990037be9ae32ca44.s3tc.ctex"]
+dest_files=["res://.godot/imported/coral_0.webp-fee2c43ec43c01c990037be9ae32ca44.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

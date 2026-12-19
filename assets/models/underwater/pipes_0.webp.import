@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://omrqim2crphd"
-path.s3tc="res://.godot/imported/pipes_0.webp-269ac8fce68c81172fab83cebb2302f7.s3tc.ctex"
+path="res://.godot/imported/pipes_0.webp-269ac8fce68c81172fab83cebb2302f7.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "aaab1357f5b667106f82224333d05ac6"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/underwater/pipes_0.webp"
-dest_files=["res://.godot/imported/pipes_0.webp-269ac8fce68c81172fab83cebb2302f7.s3tc.ctex"]
+dest_files=["res://.godot/imported/pipes_0.webp-269ac8fce68c81172fab83cebb2302f7.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

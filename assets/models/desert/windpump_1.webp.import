@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ceytgyka8vu6l"
-path.s3tc="res://.godot/imported/windpump_1.webp-49e3f987c79ba72fa9c96ed509fe721b.s3tc.ctex"
+path="res://.godot/imported/windpump_1.webp-49e3f987c79ba72fa9c96ed509fe721b.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "414c34db693bacd327bc21a3465e0a05"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/windpump_1.webp"
-dest_files=["res://.godot/imported/windpump_1.webp-49e3f987c79ba72fa9c96ed509fe721b.s3tc.ctex"]
+dest_files=["res://.godot/imported/windpump_1.webp-49e3f987c79ba72fa9c96ed509fe721b.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

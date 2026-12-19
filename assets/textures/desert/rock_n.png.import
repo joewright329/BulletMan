@@ -3,23 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xfuqu21umc3k"
-path.bptc="res://.godot/imported/rock_n.png-f83a322f5f700f2f163fa21d3eef45e5.bptc.ctex"
+path="res://.godot/imported/rock_n.png-f83a322f5f700f2f163fa21d3eef45e5.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/desert/rock_n.png"
-dest_files=["res://.godot/imported/rock_n.png-f83a322f5f700f2f163fa21d3eef45e5.bptc.ctex"]
+dest_files=["res://.godot/imported/rock_n.png-f83a322f5f700f2f163fa21d3eef45e5.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=true
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

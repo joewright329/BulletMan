@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://deox3l3s7xwf2"
-path.s3tc="res://.godot/imported/console_1.webp-de152c214794d9866b06f807ad08cb6c.s3tc.ctex"
+path="res://.godot/imported/console_1.webp-de152c214794d9866b06f807ad08cb6c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "5ab9618e694f4df9cdf2b66b99a47d0d"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/underwater/console_1.webp"
-dest_files=["res://.godot/imported/console_1.webp-de152c214794d9866b06f807ad08cb6c.s3tc.ctex"]
+dest_files=["res://.godot/imported/console_1.webp-de152c214794d9866b06f807ad08cb6c.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

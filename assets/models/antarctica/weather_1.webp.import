@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xwgjmgox10ch"
-path.s3tc="res://.godot/imported/weather_1.webp-a3e681a82bbd0fdf7630c0c8974cf60f.s3tc.ctex"
+path="res://.godot/imported/weather_1.webp-a3e681a82bbd0fdf7630c0c8974cf60f.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "4e816618bcd24fc38119994d9ce5094f"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/antarctica/weather_1.webp"
-dest_files=["res://.godot/imported/weather_1.webp-a3e681a82bbd0fdf7630c0c8974cf60f.s3tc.ctex"]
+dest_files=["res://.godot/imported/weather_1.webp-a3e681a82bbd0fdf7630c0c8974cf60f.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

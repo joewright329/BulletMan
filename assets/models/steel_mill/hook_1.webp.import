@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4caic3gdw8w1"
-path.s3tc="res://.godot/imported/hook_1.webp-f34bdb935b05654e60c22fd9b337c299.s3tc.ctex"
+path="res://.godot/imported/hook_1.webp-f34bdb935b05654e60c22fd9b337c299.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "602ac57bdf27c2004dd89a9887a30d0b"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/steel_mill/hook_1.webp"
-dest_files=["res://.godot/imported/hook_1.webp-f34bdb935b05654e60c22fd9b337c299.s3tc.ctex"]
+dest_files=["res://.godot/imported/hook_1.webp-f34bdb935b05654e60c22fd9b337c299.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

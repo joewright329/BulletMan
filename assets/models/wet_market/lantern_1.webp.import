@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d4c52wpxg0a40"
-path.s3tc="res://.godot/imported/lantern_1.webp-dfb5edbef0eb715ca96c41d93bf4d506.s3tc.ctex"
+path="res://.godot/imported/lantern_1.webp-dfb5edbef0eb715ca96c41d93bf4d506.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "ed4cb097cbaa4b60117194e7f2696358"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/wet_market/lantern_1.webp"
-dest_files=["res://.godot/imported/lantern_1.webp-dfb5edbef0eb715ca96c41d93bf4d506.s3tc.ctex"]
+dest_files=["res://.godot/imported/lantern_1.webp-dfb5edbef0eb715ca96c41d93bf4d506.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

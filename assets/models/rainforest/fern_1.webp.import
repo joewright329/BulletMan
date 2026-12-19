@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b33ajiesyrof2"
-path.s3tc="res://.godot/imported/fern_1.webp-2fb95789e8ab80b6a40878e1ff62e182.s3tc.ctex"
+path="res://.godot/imported/fern_1.webp-2fb95789e8ab80b6a40878e1ff62e182.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "404b896aa930939adb5a0c26b38bbbf6"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/rainforest/fern_1.webp"
-dest_files=["res://.godot/imported/fern_1.webp-2fb95789e8ab80b6a40878e1ff62e182.s3tc.ctex"]
+dest_files=["res://.godot/imported/fern_1.webp-2fb95789e8ab80b6a40878e1ff62e182.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

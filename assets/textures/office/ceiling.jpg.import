@@ -3,23 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://capkbki84w0p"
-path.s3tc="res://.godot/imported/ceiling.jpg-d526c9fd92dc5c4a472f900133c22337.s3tc.ctex"
+path="res://.godot/imported/ceiling.jpg-d526c9fd92dc5c4a472f900133c22337.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/office/ceiling.jpg"
-dest_files=["res://.godot/imported/ceiling.jpg-d526c9fd92dc5c4a472f900133c22337.s3tc.ctex"]
+dest_files=["res://.godot/imported/ceiling.jpg-d526c9fd92dc5c4a472f900133c22337.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

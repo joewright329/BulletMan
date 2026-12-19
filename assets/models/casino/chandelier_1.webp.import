@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://tvtou5ab4klo"
-path.s3tc="res://.godot/imported/chandelier_1.webp-8ddd77331cde5e901fce6eb87b48091c.s3tc.ctex"
+path="res://.godot/imported/chandelier_1.webp-8ddd77331cde5e901fce6eb87b48091c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "7d7ba5ba8ac598384d7dd15baaba357e"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/casino/chandelier_1.webp"
-dest_files=["res://.godot/imported/chandelier_1.webp-8ddd77331cde5e901fce6eb87b48091c.s3tc.ctex"]
+dest_files=["res://.godot/imported/chandelier_1.webp-8ddd77331cde5e901fce6eb87b48091c.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

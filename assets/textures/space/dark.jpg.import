@@ -3,23 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://w4h1h0cih531"
-path.s3tc="res://.godot/imported/dark.jpg-954217032eb6cf7a89a3db7d8aa8f236.s3tc.ctex"
+path="res://.godot/imported/dark.jpg-954217032eb6cf7a89a3db7d8aa8f236.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/space/dark.jpg"
-dest_files=["res://.godot/imported/dark.jpg-954217032eb6cf7a89a3db7d8aa8f236.s3tc.ctex"]
+dest_files=["res://.godot/imported/dark.jpg-954217032eb6cf7a89a3db7d8aa8f236.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dp6drr7c8sbos"
-path.s3tc="res://.godot/imported/coils_0.webp-ca2bc1480ae5a70cb7a10e7ebf3765d3.s3tc.ctex"
+path="res://.godot/imported/coils_0.webp-ca2bc1480ae5a70cb7a10e7ebf3765d3.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "ccf4c2e7e69112d97c0a1c55400a099e"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/steel_mill/coils_0.webp"
-dest_files=["res://.godot/imported/coils_0.webp-ca2bc1480ae5a70cb7a10e7ebf3765d3.s3tc.ctex"]
+dest_files=["res://.godot/imported/coils_0.webp-ca2bc1480ae5a70cb7a10e7ebf3765d3.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

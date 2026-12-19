@@ -3,23 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://g5pw5txyv4dr"
-path.s3tc="res://.godot/imported/wall.jpg-6de6db936092f00fbde2c17ec05206d3.s3tc.ctex"
+path="res://.godot/imported/wall.jpg-6de6db936092f00fbde2c17ec05206d3.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/office/wall.jpg"
-dest_files=["res://.godot/imported/wall.jpg-6de6db936092f00fbde2c17ec05206d3.s3tc.ctex"]
+dest_files=["res://.godot/imported/wall.jpg-6de6db936092f00fbde2c17ec05206d3.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

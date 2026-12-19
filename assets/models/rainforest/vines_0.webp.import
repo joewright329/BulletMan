@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dp606634xjhxo"
-path.s3tc="res://.godot/imported/vines_0.webp-b635bf59dbb4c011fddd660fa6942037.s3tc.ctex"
+path="res://.godot/imported/vines_0.webp-b635bf59dbb4c011fddd660fa6942037.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "1bfda9f37de1c21a7157401e1934860e"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/rainforest/vines_0.webp"
-dest_files=["res://.godot/imported/vines_0.webp-b635bf59dbb4c011fddd660fa6942037.s3tc.ctex"]
+dest_files=["res://.godot/imported/vines_0.webp-b635bf59dbb4c011fddd660fa6942037.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

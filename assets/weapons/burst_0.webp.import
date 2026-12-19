@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqmaybarckuj6"
-path.s3tc="res://.godot/imported/burst_0.webp-bd8890b84aeefdcab700d9221dea5d5d.s3tc.ctex"
+path="res://.godot/imported/burst_0.webp-bd8890b84aeefdcab700d9221dea5d5d.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "9444896b17562bc2b87803c3ae4e2ba3"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/burst_0.webp"
-dest_files=["res://.godot/imported/burst_0.webp-bd8890b84aeefdcab700d9221dea5d5d.s3tc.ctex"]
+dest_files=["res://.godot/imported/burst_0.webp-bd8890b84aeefdcab700d9221dea5d5d.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

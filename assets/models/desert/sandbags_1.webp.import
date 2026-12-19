@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cr6rbjer5s44g"
-path.s3tc="res://.godot/imported/sandbags_1.webp-14f429a5fa93e96af7e27a526e696a14.s3tc.ctex"
+path="res://.godot/imported/sandbags_1.webp-14f429a5fa93e96af7e27a526e696a14.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "f1d49b10894c8e8eb06ff700ae3b84ee"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/sandbags_1.webp"
-dest_files=["res://.godot/imported/sandbags_1.webp-14f429a5fa93e96af7e27a526e696a14.s3tc.ctex"]
+dest_files=["res://.godot/imported/sandbags_1.webp-14f429a5fa93e96af7e27a526e696a14.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

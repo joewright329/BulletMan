@@ -3,23 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://npb1hojwi5cg"
-path.s3tc="res://.godot/imported/stone.jpg-e7943ba8b0e6f6c2f9587f1fc40fd71f.s3tc.ctex"
+path="res://.godot/imported/stone.jpg-e7943ba8b0e6f6c2f9587f1fc40fd71f.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/rainforest/stone.jpg"
-dest_files=["res://.godot/imported/stone.jpg-e7943ba8b0e6f6c2f9587f1fc40fd71f.s3tc.ctex"]
+dest_files=["res://.godot/imported/stone.jpg-e7943ba8b0e6f6c2f9587f1fc40fd71f.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

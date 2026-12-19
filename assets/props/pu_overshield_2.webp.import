@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cyfm0co3h5xos"
-path.s3tc="res://.godot/imported/pu_overshield_2.webp-5509800c37c52240fe6e700603cc180a.s3tc.ctex"
+path="res://.godot/imported/pu_overshield_2.webp-5509800c37c52240fe6e700603cc180a.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "6b2e35fc6881dbc3902dfbbfb2b9fb5e"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props/pu_overshield_2.webp"
-dest_files=["res://.godot/imported/pu_overshield_2.webp-5509800c37c52240fe6e700603cc180a.s3tc.ctex"]
+dest_files=["res://.godot/imported/pu_overshield_2.webp-5509800c37c52240fe6e700603cc180a.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

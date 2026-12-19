@@ -3,23 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dy408y6hh8yu5"
-path.bptc="res://.godot/imported/hut_n.png-8a7221b2c6460620c62b2cb4295a3736.bptc.ctex"
+path="res://.godot/imported/hut_n.png-8a7221b2c6460620c62b2cb4295a3736.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/antarctica/hut_n.png"
-dest_files=["res://.godot/imported/hut_n.png-8a7221b2c6460620c62b2cb4295a3736.bptc.ctex"]
+dest_files=["res://.godot/imported/hut_n.png-8a7221b2c6460620c62b2cb4295a3736.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=true
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

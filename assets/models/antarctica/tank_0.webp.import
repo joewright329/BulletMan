@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dg11x4r1nww3x"
-path.s3tc="res://.godot/imported/tank_0.webp-31f008fa15c74dc33e3437a99f3d398e.s3tc.ctex"
+path="res://.godot/imported/tank_0.webp-31f008fa15c74dc33e3437a99f3d398e.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "1be796b13e3ad06927adb2e60c43296f"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/antarctica/tank_0.webp"
-dest_files=["res://.godot/imported/tank_0.webp-31f008fa15c74dc33e3437a99f3d398e.s3tc.ctex"]
+dest_files=["res://.godot/imported/tank_0.webp-31f008fa15c74dc33e3437a99f3d398e.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

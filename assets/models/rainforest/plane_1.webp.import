@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dkul5q12d3rl"
-path.s3tc="res://.godot/imported/plane_1.webp-7a8ff454e6bdcf72455a76d3329b852a.s3tc.ctex"
+path="res://.godot/imported/plane_1.webp-7a8ff454e6bdcf72455a76d3329b852a.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "f3b25afffa623ddf96b48ed1530f2ce2"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/rainforest/plane_1.webp"
-dest_files=["res://.godot/imported/plane_1.webp-7a8ff454e6bdcf72455a76d3329b852a.s3tc.ctex"]
+dest_files=["res://.godot/imported/plane_1.webp-7a8ff454e6bdcf72455a76d3329b852a.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

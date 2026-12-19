@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6474binuicu1"
-path.s3tc="res://.godot/imported/generator_0.webp-8dd7ee7b2152628061fac60e5e576f95.s3tc.ctex"
+path="res://.godot/imported/generator_0.webp-8dd7ee7b2152628061fac60e5e576f95.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "9a707a6050c294161eac3a0ece5c722b"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/antarctica/generator_0.webp"
-dest_files=["res://.godot/imported/generator_0.webp-8dd7ee7b2152628061fac60e5e576f95.s3tc.ctex"]
+dest_files=["res://.godot/imported/generator_0.webp-8dd7ee7b2152628061fac60e5e576f95.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

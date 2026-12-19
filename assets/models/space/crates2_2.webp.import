@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxl0fisks1cix"
-path.s3tc="res://.godot/imported/crates2_2.webp-25522ee3130865207a0447549f04b36f.s3tc.ctex"
+path="res://.godot/imported/crates2_2.webp-25522ee3130865207a0447549f04b36f.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "351bd0c46ea37044dd29bb9234d9742b"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/space/crates2_2.webp"
-dest_files=["res://.godot/imported/crates2_2.webp-25522ee3130865207a0447549f04b36f.s3tc.ctex"]
+dest_files=["res://.godot/imported/crates2_2.webp-25522ee3130865207a0447549f04b36f.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

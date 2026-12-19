@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://elahtxbb72pi"
-path.s3tc="res://.godot/imported/prox_2.webp-746a197e4f8fe4eb3222373efb095167.s3tc.ctex"
+path="res://.godot/imported/prox_2.webp-746a197e4f8fe4eb3222373efb095167.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "070c465ba8155977bb06fac3c0886190"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/prox_2.webp"
-dest_files=["res://.godot/imported/prox_2.webp-746a197e4f8fe4eb3222373efb095167.s3tc.ctex"]
+dest_files=["res://.godot/imported/prox_2.webp-746a197e4f8fe4eb3222373efb095167.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -3,23 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bucdoafk43cmc"
-path.bptc="res://.godot/imported/floor_n.png-6508aa95915e9d231213916a8d0ed625.bptc.ctex"
+path="res://.godot/imported/floor_n.png-6508aa95915e9d231213916a8d0ed625.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/antarctica/floor_n.png"
-dest_files=["res://.godot/imported/floor_n.png-6508aa95915e9d231213916a8d0ed625.bptc.ctex"]
+dest_files=["res://.godot/imported/floor_n.png-6508aa95915e9d231213916a8d0ed625.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=true
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

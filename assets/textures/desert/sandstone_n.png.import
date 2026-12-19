@@ -3,23 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bed2j57mrppup"
-path.bptc="res://.godot/imported/sandstone_n.png-82c7d7cec065229ac2ad27ade45a2d0f.bptc.ctex"
+path="res://.godot/imported/sandstone_n.png-82c7d7cec065229ac2ad27ade45a2d0f.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/desert/sandstone_n.png"
-dest_files=["res://.godot/imported/sandstone_n.png-82c7d7cec065229ac2ad27ade45a2d0f.bptc.ctex"]
+dest_files=["res://.godot/imported/sandstone_n.png-82c7d7cec065229ac2ad27ade45a2d0f.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=true
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

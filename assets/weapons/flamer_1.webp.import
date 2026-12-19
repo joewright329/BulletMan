@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dj1t47rs1josb"
-path.s3tc="res://.godot/imported/flamer_1.webp-f82382369c9ea7e224c937208c64d6b5.s3tc.ctex"
+path="res://.godot/imported/flamer_1.webp-f82382369c9ea7e224c937208c64d6b5.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "3d53a89d33be437c8465a403bf5deda2"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/flamer_1.webp"
-dest_files=["res://.godot/imported/flamer_1.webp-f82382369c9ea7e224c937208c64d6b5.s3tc.ctex"]
+dest_files=["res://.godot/imported/flamer_1.webp-f82382369c9ea7e224c937208c64d6b5.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

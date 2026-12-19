@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dum3chj1kfvs3"
-path.s3tc="res://.godot/imported/rocks_1.webp-6e1cbec6dd41e455a01993daafa61c63.s3tc.ctex"
+path="res://.godot/imported/rocks_1.webp-6e1cbec6dd41e455a01993daafa61c63.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "373757852255c25df26fda3b154655bd"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/antarctica/rocks_1.webp"
-dest_files=["res://.godot/imported/rocks_1.webp-6e1cbec6dd41e455a01993daafa61c63.s3tc.ctex"]
+dest_files=["res://.godot/imported/rocks_1.webp-6e1cbec6dd41e455a01993daafa61c63.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

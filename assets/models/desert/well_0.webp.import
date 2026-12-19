@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://daqg8ya2rhdp2"
-path.s3tc="res://.godot/imported/well_0.webp-3baf4081d7c048d5c50976487db5b1ea.s3tc.ctex"
+path="res://.godot/imported/well_0.webp-3baf4081d7c048d5c50976487db5b1ea.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "e1fc26446fa51118c15b157090b4a031"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/well_0.webp"
-dest_files=["res://.godot/imported/well_0.webp-3baf4081d7c048d5c50976487db5b1ea.s3tc.ctex"]
+dest_files=["res://.godot/imported/well_0.webp-3baf4081d7c048d5c50976487db5b1ea.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

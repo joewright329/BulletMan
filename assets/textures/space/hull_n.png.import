@@ -3,23 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crg5cwo1v2sua"
-path.bptc="res://.godot/imported/hull_n.png-0c4deb085bccf9a19fc6f76cea97a2a1.bptc.ctex"
+path="res://.godot/imported/hull_n.png-0c4deb085bccf9a19fc6f76cea97a2a1.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/space/hull_n.png"
-dest_files=["res://.godot/imported/hull_n.png-0c4deb085bccf9a19fc6f76cea97a2a1.bptc.ctex"]
+dest_files=["res://.godot/imported/hull_n.png-0c4deb085bccf9a19fc6f76cea97a2a1.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=true
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

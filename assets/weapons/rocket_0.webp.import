@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bw05bf72dke2b"
-path.s3tc="res://.godot/imported/rocket_0.webp-626c1e6dba1b3e38ada45d8ffc3a519d.s3tc.ctex"
+path="res://.godot/imported/rocket_0.webp-626c1e6dba1b3e38ada45d8ffc3a519d.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "34e11e879650445cc952a0e2fd7d8271"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/rocket_0.webp"
-dest_files=["res://.godot/imported/rocket_0.webp-626c1e6dba1b3e38ada45d8ffc3a519d.s3tc.ctex"]
+dest_files=["res://.godot/imported/rocket_0.webp-626c1e6dba1b3e38ada45d8ffc3a519d.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

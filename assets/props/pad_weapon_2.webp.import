@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://st58tkqhnpvs"
-path.s3tc="res://.godot/imported/pad_weapon_2.webp-ea98ef3b4211b91187e76558b1fce3c8.s3tc.ctex"
+path="res://.godot/imported/pad_weapon_2.webp-ea98ef3b4211b91187e76558b1fce3c8.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "bf40616c5a8175c535412fd0bc4d6cdf"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props/pad_weapon_2.webp"
-dest_files=["res://.godot/imported/pad_weapon_2.webp-ea98ef3b4211b91187e76558b1fce3c8.s3tc.ctex"]
+dest_files=["res://.godot/imported/pad_weapon_2.webp-ea98ef3b4211b91187e76558b1fce3c8.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

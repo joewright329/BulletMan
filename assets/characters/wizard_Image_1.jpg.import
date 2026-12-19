@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bxk4piilb21q"
-path.s3tc="res://.godot/imported/wizard_Image_1.jpg-1ad8b90614a946f67b5737aa64cfd870.s3tc.ctex"
+path="res://.godot/imported/wizard_Image_1.jpg-1ad8b90614a946f67b5737aa64cfd870.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "fc71c05f7e4ea714e1b6c3f0b7a661a8"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/wizard_Image_1.jpg"
-dest_files=["res://.godot/imported/wizard_Image_1.jpg-1ad8b90614a946f67b5737aa64cfd870.s3tc.ctex"]
+dest_files=["res://.godot/imported/wizard_Image_1.jpg-1ad8b90614a946f67b5737aa64cfd870.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

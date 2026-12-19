@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxxd45vbf0du"
-path.s3tc="res://.godot/imported/rack_0.webp-485c095fe0c393cffb4cf2f477d8ca0a.s3tc.ctex"
+path="res://.godot/imported/rack_0.webp-485c095fe0c393cffb4cf2f477d8ca0a.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "7d721874bed8ed3d2567a2d08e3773c5"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/office/rack_0.webp"
-dest_files=["res://.godot/imported/rack_0.webp-485c095fe0c393cffb4cf2f477d8ca0a.s3tc.ctex"]
+dest_files=["res://.godot/imported/rack_0.webp-485c095fe0c393cffb4cf2f477d8ca0a.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

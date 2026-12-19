@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bcuwljyeui67f"
-path.s3tc="res://.godot/imported/wirefence_2.webp-4b4e030942723c286dda7557c20008d8.s3tc.ctex"
+path="res://.godot/imported/wirefence_2.webp-4b4e030942723c286dda7557c20008d8.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "6bd18250d9bbbb30ad917389d0a4bfd9"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/wirefence_2.webp"
-dest_files=["res://.godot/imported/wirefence_2.webp-4b4e030942723c286dda7557c20008d8.s3tc.ctex"]
+dest_files=["res://.godot/imported/wirefence_2.webp-4b4e030942723c286dda7557c20008d8.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

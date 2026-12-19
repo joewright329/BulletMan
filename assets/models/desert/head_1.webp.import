@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1yqnal7vrsp0"
-path.s3tc="res://.godot/imported/head_1.webp-380cc8ee59d1f76b769ccf65157beaba.s3tc.ctex"
+path="res://.godot/imported/head_1.webp-380cc8ee59d1f76b769ccf65157beaba.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "252ff904c0063688232aea1108e3c433"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/head_1.webp"
-dest_files=["res://.godot/imported/head_1.webp-380cc8ee59d1f76b769ccf65157beaba.s3tc.ctex"]
+dest_files=["res://.godot/imported/head_1.webp-380cc8ee59d1f76b769ccf65157beaba.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

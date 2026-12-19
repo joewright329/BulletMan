@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rojtxjb3urtu"
-path.s3tc="res://.godot/imported/valves_0.webp-758312b89afba1b79f3fbc2a84b2e2da.s3tc.ctex"
+path="res://.godot/imported/valves_0.webp-758312b89afba1b79f3fbc2a84b2e2da.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "7f803323ba592e1723ab1d0325110f8c"
@@ -15,14 +14,14 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/steel_mill/valves_0.webp"
-dest_files=["res://.godot/imported/valves_0.webp-758312b89afba1b79f3fbc2a84b2e2da.s3tc.ctex"]
+dest_files=["res://.godot/imported/valves_0.webp-758312b89afba1b79f3fbc2a84b2e2da.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
