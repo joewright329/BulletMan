@@ -184,8 +184,10 @@ static func build(id: String, accent: Color) -> Node3D:
 
 const MESHY_DIR := "res://assets/characters/"
 const MOVES := ["idle", "walk", "back", "strafe", "run", "sprint", "crouch", "crouchgun", "jump",
-	"throw", "melee", "reload", "hit", "hit2", "headhit", "headhit2", "die1", "die2", "die3", "laugh", "dance", "flaggrab"]
-const LOOPS := ["idle", "walk", "back", "strafe", "run", "sprint", "crouch", "crouchgun", "laugh", "dance"]
+	"throw", "melee", "reload", "hit", "hit2", "headhit", "headhit2", "die1", "die2", "die3", "laugh", "dance", "flaggrab",
+	"runfl", "runfr", "runbl", "runbr", "slide", "slide_r"]
+const LOOPS := ["idle", "walk", "back", "strafe", "run", "sprint", "crouch", "crouchgun", "laugh", "dance",
+	"runfl", "runfr", "runbl", "runbr"]
 static var _anims := {}
 
 
@@ -203,7 +205,7 @@ static func _clip(id: String, kind: String) -> Animation:
 			var looped := kind in LOOPS
 			a.loop_mode = Animation.LOOP_LINEAR if looped else Animation.LOOP_NONE
 			# Keep looping moves in place: drop sideways/forward drift of the hips.
-			for t in (a.get_track_count() if looped else 0):
+			for t in (a.get_track_count() if (looped or kind.begins_with("slide")) else 0):
 				if a.track_get_type(t) == Animation.TYPE_POSITION_3D and str(a.track_get_path(t)).ends_with(":Hips"):
 					var first: Vector3 = a.track_get_key_value(t, 0)
 					for k in a.track_get_key_count(t):

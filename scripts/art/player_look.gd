@@ -305,6 +305,10 @@ func _animate_meshy(delta: float, speed: float, grounded: bool) -> void:
 	_fade("crouch", 1.0 if crouching else 0.0, delta)
 	_tree.set("parameters/crouch_rate/scale", clampf(speed / 2.0, 0.0, 1.5) if speed > 0.3 else 0.0)
 	_fade("air", 1.0 if _air_t > 0.15 else 0.0, delta)
+	# Crouching at speed = a slide (others only see crouching + speed).
+	_fade("sliding", 1.0 if (crouching and speed > 4.5 and grounded) else 0.0, delta * 1.5)
+	if ap.has_animation("m/slide"):
+		_tree.set("parameters/slideseek/seek_request", ap.get_animation("m/slide").length * 0.4)
 	if ap.has_animation("m/jump"):
 		_tree.set("parameters/jumpseek/seek_request", ap.get_animation("m/jump").length * 0.45)
 	var hold := not sprinting
@@ -376,7 +380,8 @@ func _build_tree(ap: AnimationPlayer) -> void:
 	bs.min_space = Vector2(-1.0, -1.0)
 	bs.max_space = Vector2(1.0, 2.0)
 	var pts := {"idle": Vector2(0, 0), "walk": Vector2(0, 1), "run": Vector2(0, 2), "back": Vector2(0, -1),
-		"strafe": Vector2(-1, 0), "strafe_r": Vector2(1, 0)}
+		"strafe": Vector2(-1, 0), "strafe_r": Vector2(1, 0),
+		"runfl": Vector2(-1, 1.6), "runfr": Vector2(1, 1.6), "runbl": Vector2(-1, -1), "runbr": Vector2(1, -1)}
 	for k in pts:
 		if ap.has_animation("m/" + k):
 			bs.add_blend_point(_anim_node("m/" + k), pts[k], -1, StringName(k))
@@ -394,6 +399,16 @@ func _build_tree(ap: AnimationPlayer) -> void:
 		bt.connect_node(layer, 0, last)
 		bt.connect_node(layer, 1, layer + "_rate")
 		last = layer
+	for held in [["slide", "slideseek", "sliding"]]:
+		if not ap.has_animation("m/" + held[0]):
+			continue
+		bt.add_node(held[0] + "_anim", _anim_node("m/" + held[0]), Vector2(600, 300))
+		bt.add_node(held[1], AnimationNodeTimeSeek.new(), Vector2(800, 300))
+		bt.connect_node(held[1], 0, held[0] + "_anim")
+		bt.add_node(held[2], AnimationNodeBlend2.new(), Vector2(900, 0))
+		bt.connect_node(held[2], 0, last)
+		bt.connect_node(held[2], 1, held[1])
+		last = held[2]
 	if ap.has_animation("m/jump"):
 		bt.add_node("jump_anim", _anim_node("m/jump"), Vector2(600, 200))
 		bt.add_node("jumpseek", AnimationNodeTimeSeek.new(), Vector2(800, 200))
