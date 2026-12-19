@@ -34,6 +34,10 @@ const BOT_ROOMS := [Vector3(-24, 0, 16), Vector3(24, 0, -16)]
 const PT := preload("res://scripts/art/pixel_tex.gd")
 const DesertLife := preload("res://scripts/art/desert_life.gd")
 const Moods := preload("res://scripts/art/desert_moods.gd")
+const RM := preload("res://scripts/art/real_mat.gd")
+const Props := preload("res://scripts/art/props.gd")
+## Photographic Meshy surfaces and props instead of the code-drawn ones.
+const REAL := true
 
 var mood: Dictionary
 ## Screenshot spots for tools/look_test (the general views, then story close-ups).
@@ -64,6 +68,13 @@ func _ready() -> void:
 	accent = PT.material(PT.blocks(acc_ramp, mood.mortar, 14), 1.5)
 	var cloth_ramp := [mood.cloth.darkened(0.3), mood.cloth, mood.cloth.lightened(0.1)]
 	cloth = PT.material(PT.planks(cloth_ramp, mood.cloth.darkened(0.45), 15), 1.0)
+	if REAL:   # photographic surfaces (map upgrade, 2026-12-18)
+		sand = RM.surface("desert", "sand", 7.0, {"tint": Color(0.86, 0.82, 0.78), "two_scale": 0.8, "macro": 0.5, "grime": 0.0, "bump": 0.8,
+			"patch": "gravel", "patch_amount": 0.45, "patch_tile": 4.5})
+		stone = RM.surface("desert", "sandstone", 2.6, {"tint": Color(0.9, 0.87, 0.84), "cover": 0.7, "grime": 0.7})
+		dark = RM.surface("desert", "adobe", 3.0, {"cover": 0.6, "grime": 0.7})
+		accent = RM.surface("desert", "slabs", 2.2, {"tint": Color(0.82, 0.8, 0.78), "cover": 0.5, "grime": 0.6})
+		cloth = RM.surface("desert", "planks", 1.6, {"cover": 0.3, "grime": 0.3})
 	_environment()
 	_layout()
 	_dressing()
@@ -87,10 +98,13 @@ func _environment() -> void:
 	env.ambient_light_energy = mood.ambient
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 1.6
+	if mood.get("aces", false):
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.tonemap_white = 6.0
 	env.fog_enabled = true
 	env.fog_light_color = mood.fog_color
 	env.fog_density = mood.fog_density
-	env.fog_sky_affect = 0.35
+	env.fog_sky_affect = mood.get("fog_sky", 0.35)
 	env.glow_enabled = true
 	env.glow_intensity = 0.3
 	env.ssao_enabled = true
@@ -119,7 +133,7 @@ func _layout() -> void:
 	var h := SIZE / 2.0
 	# Ground runs on past the play area so the desert looks open.
 	_box(Vector3(0, -1, 0), Vector3(SIZE, 2, SIZE), sand)
-	_deco_box(Vector3(0, -1.02, 0), Vector3(400, 2, 400), sand)
+	_deco_box(Vector3(0, -1.02, 0), Vector3(1600, 2, 1600), sand)
 	# The edge is an invisible wall (40 m, out of reach from the 7 m towers);
 	# what players see there is a low, broken outer wall and dunes beyond.
 	for z in [-h, h]:
@@ -184,6 +198,8 @@ func _dressing() -> void:
 	var h := SIZE / 2.0
 	# Distant mesas beyond the walls give the horizon a shape.
 	var mesa_mat := PT.material(PT.plaster([mood.mesa.darkened(0.2), mood.mesa, mood.mesa.lightened(0.1)], mood.mesa.darkened(0.4), 21), 8.0)
+	if REAL:
+		mesa_mat = RM.surface("desert", "rock", 14.0, {"grime": 0.2, "macro": 0.5, "cover": 0.8})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	for i in 9:
@@ -197,6 +213,10 @@ func _dressing() -> void:
 		m.material = mesa_mat
 		m.position = Vector3(cos(ang) * dist, m.height / 2.0 - 1.0, sin(ang) * dist)
 		m.rotation_degrees.y = rng.randf_range(0, 60)
+		if REAL:
+			Props.place(self, "desert", "mesa", m.position - Vector3(0, m.height / 2.0, 0),
+				{"fit": Vector3(m.radius * 2.4, m.height * 1.1, m.radius * 2.4), "yaw": m.rotation_degrees.y * 6, "shadow": false})
+			continue
 		add_child(m)
 	# Faded cloth awnings on the ruined rooms and the central ruin.
 	var life: Node3D = DesertLife.new()
@@ -220,6 +240,10 @@ func _dressing() -> void:
 	# Low-poly cacti and rocks in corners where they don't block lines of fire.
 	var cactus := PT.material(PT.planks([Color("3d6b3a"), Color("4f8746"), Color("63a055")], Color("2b4d2a"), 22), 1.0)
 	for p in [Vector3(-37, 0, -20), Vector3(37, 0, 20), Vector3(-20, 0, -37), Vector3(20, 0, 37), Vector3(-37, 0, 26), Vector3(37, 0, -26)]:
+		if REAL:   # Meshy saguaro around the same solid trunk
+			_cactus_trunk(p)
+			Props.place(self, "desert", "cactus", p, {"height": rng.randf_range(3.6, 4.6), "yaw": rng.randf_range(0, 360)})
+			continue
 		_cactus(p, cactus)
 	for p in [Vector3(-36, 0, 12), Vector3(36, 0, -12), Vector3(10, 0, 37), Vector3(-10, 0, -37), Vector3(-28, 0, 36), Vector3(28, 0, -36)]:
 		var r := CSGSphere3D.new()
@@ -233,6 +257,63 @@ func _dressing() -> void:
 		r.collision_layer = 1
 		r.collision_mask = 0
 		add_child(r)
+		if REAL:   # Meshy boulders over the same (hidden, still solid) rock
+			r.visible = false
+			Props.place(self, "desert", "boulders", p - Vector3(0, r.scale.y * 0.9, 0),
+				{"fit": r.scale * Vector3(2.4, 2.0, 2.4), "yaw": rng.randf_range(0, 360), "tint": Color(0.8, 0.66, 0.52), "metal": false})
+
+	if REAL:
+		_real_props(rng)
+
+
+## Meshy props (map upgrade 2026-12-18). Set pieces stand just outside the edge,
+## seen over the low ruined wall; the few inside sit in dead corners with a
+## simple solid box so you can't walk through them.
+func _real_props(rng: RandomNumberGenerator) -> void:
+	# Outside the edge: a dead giant's ribs, a wrecked truck, an old windpump, junk.
+	Props.place(self, "desert", "bones", Vector3(-47, 0, 14), {"height": 6.5, "yaw": 70, "sink": 0.6, "metal": false})
+	Props.place(self, "desert", "truck", Vector3(46, 0, 8), {"height": 2.4, "yaw": -110, "sink": 0.25})
+	Props.place(self, "desert", "windpump", Vector3(14, 0, -48), {"height": 13.0, "yaw": 20})
+	Props.place(self, "desert", "windpump", Vector3(-28, 0, 50), {"height": 11.0, "yaw": 200})
+	for d in [[Vector3(44, 0, 12.5), 30.0], [Vector3(10, 0, -45), 80.0], [Vector3(-44, 0, -30), 0.0]]:
+		Props.place(self, "desert", "drums", d[0], {"height": 1.3, "yaw": d[1]})
+	for c in [[Vector3(-45, 0, 19), 10.0], [Vector3(-24, 0, 47), 60.0], [Vector3(30, 0, -46), 120.0]]:
+		Props.place(self, "desert", "crates", c[0], {"height": 2.0, "yaw": c[1], "metal": false})
+	Props.place(self, "desert", "deadtree", Vector3(-46, 0, -12), {"height": 6.0, "yaw": 40, "metal": false})
+	Props.place(self, "desert", "deadtree", Vector3(43, 0, 33), {"height": 5.0, "yaw": 160, "metal": false})
+	Props.place(self, "desert", "deadtree", Vector3(-12, 0, -46), {"height": 5.5, "yaw": 260, "metal": false})
+	# Dry scrub you can push through, and fallen rubble at the foot of walls (looks only).
+	for p in [Vector3(-6, 0, -35), Vector3(6, 0, 35), Vector3(-36, 0, -14), Vector3(36, 0, 14), Vector3(-15, 0, -14),
+			Vector3(15, 0, 14), Vector3(-35, 0, 10), Vector3(35, 0, -10), Vector3(22, 0, 30), Vector3(-22, 0, -30),
+			Vector3(-12, 0, 36), Vector3(12, 0, -36), Vector3(-44, 0, 4), Vector3(45, 0, -20), Vector3(5, 0, 45), Vector3(-30, 0, 45)]:
+		Props.place(self, "desert", "scrub", p, {"height": rng.randf_range(0.6, 1.1), "yaw": rng.randf_range(0, 360), "metal": false})
+	for r in [[Vector3(-38.3, 0, -2), 90.0], [Vector3(38.3, 0, 2), -90.0], [Vector3(-10, 0, -38.3), 0.0], [Vector3(10, 0, 38.3), 180.0],
+			[Vector3(-26, 0, -33.6), 0.0], [Vector3(26, 0, 33.6), 180.0], [Vector3(-29, 0, 11), 0.0], [Vector3(29, 0, -11), 180.0]]:
+		Props.place(self, "desert", "rubble", r[0], {"height": 0.55, "yaw": r[1], "metal": false})
+	# Inside, in dead corners: crates at the back of each ruined room, drums by the west tower.
+	_solid_prop("crates", Vector3(-27.25, 0, 12.75), Vector3(1.5, 2.0, 1.5), 0.0)
+	_solid_prop("crates", Vector3(27.25, 0, -12.75), Vector3(1.5, 2.0, 1.5), 180.0)
+	_solid_prop("drums", Vector3(-34.2, 0, -25.6), Vector3(1.8, 1.25, 1.6), 90.0)
+	_solid_prop("drums", Vector3(34.2, 0, 25.6), Vector3(1.8, 1.25, 1.6), -90.0)
+
+
+func _solid_prop(name: String, at: Vector3, size: Vector3, yaw: float) -> void:
+	var b := _box(at + Vector3(0, size.y / 2.0, 0), size, stone)
+	b.rotation_degrees.y = yaw
+	b.visible = false
+	Props.place(self, "desert", name, at, {"fit": size + Vector3(0.1, 0.0, 0.1), "yaw": yaw, "metal": name == "drums"})
+
+
+func _cactus_trunk(p: Vector3) -> void:
+	var trunk := CSGCylinder3D.new()
+	trunk.radius = 0.35
+	trunk.height = 3.2
+	trunk.position = p + Vector3(0, 1.6, 0)
+	trunk.use_collision = true
+	trunk.collision_layer = 1
+	trunk.collision_mask = 0
+	trunk.visible = false
+	add_child(trunk)
 
 
 ## Invisible solid wall: stops players, bullets and grenades at the map edge.
