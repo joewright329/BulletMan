@@ -62,6 +62,14 @@ const ASSIST_WINDOW := 8.0        # damage this recent counts as an assist
 const HAZARD_CREDIT := 6.0        # hurt this recently, then killed by the map: the kill is theirs
 const STEP_LENGTH := 2.4          # metres per footstep sound
 const WORLD_AND_PLAYERS := 1 | 2  # physics layers rays can hit
+const COYOTE_TIME := 0.1          # you can still jump this long after running off an edge
+const JUMP_BUFFER := 0.12         # a jump pressed this long before landing still happens
+const FIRE_BUFFER := 0.12         # a click during a gun's cooldown fires as soon as it's ready
+const LAND_MIN_AIR := 0.3         # the landing sound needs this long in the air...
+const LAND_MIN_FALL := 5.0        # ...or a fall at least this fast (m/s)
+const SPAWN_PROTECT := 1.0        # seconds a fresh spawn can't be hurt (ends when you fire)
+const HEAD_RADIUS := 0.28         # a shot counts as a headshot if it passes this close to the head
+const BACKSMACK_MULT := 10.0      # a plain melee from behind kills outright
 
 const COLORS := [
 	Color(0.95, 0.45, 0.15), Color(0.2, 0.75, 0.95),
@@ -168,6 +176,12 @@ const ADS_POS := Vector3(0.0, -0.11, -0.3)
 var ai := false               # a bot filling an empty slot, run by the host
 var shots_fired := 0
 var pickups_taken := 0
+var _coyote_t := 0.0
+var _jump_buf := 0.0
+var _fire_buf := 0.0
+var _air_t := 0.0
+var _wedged_t := 0.0
+var _protect_left := SPAWN_PROTECT  # host: spawn protection left
 
 
 ## Builds the node tree. Runs identically on every peer so node paths match.
@@ -329,7 +343,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_local_human():
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var sens := MOUSE_SENS * Keybinds.sensitivity * (camera.fov / BASE_FOV)
+		var sens := MOUSE_SENS * Keybinds.sensitivity * (minf(camera.fov, BASE_FOV) / BASE_FOV)  # zoom slows it, sprint doesn't
 		rotate_y(-event.relative.x * sens)
 		head.rotate_x(-event.relative.y * sens * (-1.0 if Keybinds.invert_y else 1.0))
 		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-89), deg_to_rad(89))
@@ -358,17 +372,26 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		return
 
-	var can_act := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or bot != null
-	if bot:
+	var frozen := Net.is_frozen()  # match start countdown: nobody moves or shoots yet
+	var can_act := (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or bot != null) and not frozen
+	if bot and not frozen:
 		bot.think(delta)
 
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
+	# Jump grace: a jump just after running off an edge, or pressed just before
+	# landing, still happens.
+	_coyote_t = COYOTE_TIME if is_on_floor() else maxf(_coyote_t - delta, 0.0)
+	_jump_buf = maxf(_jump_buf - delta, 0.0)
 	var input := Vector2.ZERO
 	if can_act:
 		input = bot.move if bot else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-		if _just("jump") and is_on_floor():
+		if _just("jump"):
+			_jump_buf = JUMP_BUFFER
+		if _jump_buf > 0.0 and _coyote_t > 0.0 and _launch_t <= 0.0:
 			velocity.y = JUMP_VELOCITY
+			_jump_buf = 0.0
+			_coyote_t = 0.0
 			_slide_t = 0.0  # jumping out of a slide keeps its speed
 			_fx_event.rpc("jump")
 	_update_crouch(can_act)
@@ -407,9 +430,23 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.x = move_toward(velocity.x, dir.x * speed, accel * delta)
 		velocity.z = move_toward(velocity.z, dir.z * speed, accel * delta)
+	var fall_speed := -velocity.y
+	var before_move := global_position
 	move_and_slide()
-	if is_on_floor() and not _was_on_floor:
+	# Safety net: wedged so tight that nothing moves (seen right after a spawn).
+	# Pop up a little and carry on.
+	if input.length() > 0.5 and global_position.distance_to(before_move) < 0.001 and not frozen:
+		_wedged_t += delta
+		if _wedged_t > 1.0:
+			_wedged_t = 0.0
+			var inward := Vector3(-global_position.x, 0, -global_position.z).normalized()
+			global_position += inward * 0.8 + Vector3.UP * 0.3
+	else:
+		_wedged_t = 0.0
+	# Landing sound only after a real fall, not every bump or stair.
+	if is_on_floor() and not _was_on_floor and (_air_t > LAND_MIN_AIR or fall_speed > LAND_MIN_FALL):
 		_fx_event.rpc("land")
+	_air_t = 0.0 if is_on_floor() else _air_t + delta
 	_was_on_floor = is_on_floor()
 
 	if global_position.y < -30.0:
@@ -834,13 +871,23 @@ func _handle_weapons() -> void:
 				_cooldown = 1.0 / float(d["rate"])
 			charge = 0.0
 		elif _just("fire") and int(st["mag"]) == 0:
+			if int(st["reserve"]) <= 0:
+				_dry_click()
 			_start_reload(d, st)
 	else:
-		var wants: bool = _held("fire") if bool(d["auto"]) else _just("fire")
+		# Semi-auto: a click made just before the gun is ready still fires.
+		if _just("fire"):
+			_fire_buf = FIRE_BUFFER
+		else:
+			_fire_buf = maxf(_fire_buf - dt, 0.0)
+		var wants: bool = _held("fire") if bool(d["auto"]) else _fire_buf > 0.0
 		if wants and wtype == "bouncer" and _own_live("bouncer"):
-			server_detonate.rpc_id(1, "bouncer")  # fire again: pop the one in the air
-			_cooldown = 0.3
+			if _just("fire"):
+				server_detonate.rpc_id(1, "bouncer")  # fire again: pop the one in the air
+				_cooldown = 0.3
+			_fire_buf = 0.0
 		elif wants and _cooldown <= 0.0 and _reload_left <= 0.0 and _spin >= float(d.get("spin_up", 0.0)):
+			_fire_buf = 0.0
 			if int(st["mag"]) > 0:
 				_cooldown = 1.0 / float(d["rate"])
 				_shoot(wid, st)
@@ -849,7 +896,14 @@ func _handle_weapons() -> void:
 					_burst_t = 0.07
 					_burst_wid = wid
 			else:
+				if _just("fire") and int(st["reserve"]) <= 0:
+					_dry_click()
 				_start_reload(d, st)
+
+	# Empty magazine: reload by itself once the last shot is out.
+	if int(st["mag"]) <= 0 and int(st["reserve"]) > 0 and _reload_left <= 0.0 and _cooldown <= 0.0 \
+			and _burst_left == 0 and charge <= 0.0 and not Weapons.is_melee(wid) and not guns_off:
+		_start_reload(d, st)
 
 	if _just("reload") and not Weapons.is_melee(wid) and int(st["mag"]) < int(d["mag"]):
 		_start_reload(d, st)
@@ -858,7 +912,8 @@ func _handle_weapons() -> void:
 		var look := _raycast(camera.global_position, camera.global_position - camera.global_transform.basis.z * 120.0)
 		if not look.is_empty():
 			Net.server_ping.rpc_id(1, look["position"])
-	if _just("melee") and _melee_cd <= 0.0:
+	# Holding two guns: no melee and no grenades (your hands are full).
+	if _just("melee") and _melee_cd <= 0.0 and left_wid == "":
 		_melee_cd = MELEE_COOLDOWN
 		_cooldown = maxf(_cooldown, 0.4)
 		_start_melee(wid if wtype == "melee" else "")
@@ -866,7 +921,7 @@ func _handle_weapons() -> void:
 	if _just("grenade_switch"):
 		_next_grenade_kind()
 
-	if _just("grenade") and _grenade_cd <= 0.0 and not Net.has_mod("melee_only"):
+	if _just("grenade") and _grenade_cd <= 0.0 and not Net.has_mod("melee_only") and left_wid == "":
 		if grenade_kind == "remote" and _own_live("remote"):
 			server_detonate.rpc_id(1, "remote")  # G again sets off your remote mines
 			_grenade_cd = 0.3
@@ -939,7 +994,7 @@ func _handle_left_gun(dt: float) -> void:
 			_left_cd = 1.0 / float(d["rate"])
 			shots_fired += 1
 			var origin := camera.global_position + camera.global_transform.basis.x * -0.15
-			server_fire.rpc_id(1, left_wid, origin, -camera.global_transform.basis.z)
+			_fire_gun(left_wid, origin, -camera.global_transform.basis.z, true)
 		elif int(left_ammo["reserve"]) > 0:
 			_left_reload = float(d["reload"])
 		elif int(left_ammo["mag"]) + int(left_ammo["reserve"]) <= 0:
@@ -981,7 +1036,78 @@ func is_left_reloading() -> bool:
 func _shoot(wid: String, st: Dictionary) -> void:
 	st["mag"] = int(st["mag"]) - 1
 	shots_fired += 1
-	server_fire.rpc_id(1, wid, camera.global_position, -camera.global_transform.basis.z)
+	_fire_gun(wid, camera.global_position, -camera.global_transform.basis.z, false)
+
+
+## Owner: pick where each pellet goes, show the shot on your own screen at once
+## (sound, flash, bullet trails), then tell the host.
+func _fire_gun(wid: String, origin: Vector3, dir: Vector3, left: bool) -> void:
+	var d := Weapons.def(wid)
+	var dirs := PackedVector3Array()
+	var spread := float(d.get("spread", 0.0))
+	for i in int(d.get("pellets", 1)):
+		dirs.append((dir + Vector3(randf_range(-spread, spread), randf_range(-spread, spread),
+			randf_range(-spread, spread))).normalized())
+	if _predicts_fx():
+		_reveal_t = 0.8
+		Net.weapon_fired.emit(peer_id, wid)
+		_muzzle_flash(left)
+		if not Weapons.type_of(wid) in ["rocket", "bolt", "bouncer", "rail", "flame"]:
+			for shot in dirs:
+				var to: Vector3 = origin + shot * float(d["range"])
+				var hit := _raycast(origin, to)
+				_draw_tracer(hit["position"] if hit else to, not hit.is_empty())
+	server_fire.rpc_id(1, wid, origin, dir, dirs)
+
+
+## True on the computer that plays this player itself: it shows its own shots
+## straight away, so the host's copies are skipped there.
+func _predicts_fx() -> bool:
+	return is_multiplayer_authority() and not ai
+
+
+## Local player only: the click of an empty gun.
+func _dry_click() -> void:
+	if is_local_human():
+		Net.dry_fired.emit(peer_id)  # audio.gd plays the click
+
+
+## A quick flash at the gun's muzzle (first person on your screen, in the hand for others).
+func _muzzle_flash(left := false) -> void:
+	if not is_inside_tree():
+		return
+	var at: Node3D = left_gun_mesh if left else gun_mesh
+	var offset := Vector3(0, 0, -0.25)
+	var look := get_node_or_null("Look")
+	if not left and look:
+		var g = look.get("gun")
+		if g is Node3D and is_instance_valid(g):
+			var m := (g as Node3D).get_node_or_null("Muzzle") as Node3D
+			if m:
+				at = m
+				offset = Vector3(0, 0, -0.03)
+	if at == null or not at.is_visible_in_tree():
+		return
+	var flash := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.16, 0.16)
+	flash.mesh = qm
+	var mat := _flat(Color(1.0, 0.82, 0.45), true)
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color.a = 0.9
+	flash.material_override = mat
+	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	at.add_child(flash)
+	flash.position = offset
+	flash.scale = Vector3.ONE * randf_range(0.8, 1.3)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.8, 0.5)
+	light.light_energy = 1.6
+	light.omni_range = 4.0
+	light.shadow_enabled = false
+	flash.add_child(light)
+	get_tree().create_timer(0.05).timeout.connect(flash.queue_free)
 
 
 func _switch_to(slot: int) -> void:
@@ -1072,12 +1198,13 @@ func _origin_ok(origin: Vector3) -> bool:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func server_fire(wid: String, origin: Vector3, dir: Vector3) -> void:
+func server_fire(wid: String, origin: Vector3, dir: Vector3, dirs := PackedVector3Array()) -> void:
 	if not _sender_is_owner() or not alive or not Weapons.has(wid) or not _origin_ok(origin):
 		return
 	var d := Weapons.def(wid)
 	var wtype := Weapons.type_of(wid)
 	dir = dir.normalized()
+	_protect_left = 0.0  # firing ends spawn protection
 	Net.stats.add(peer_id, "shots", 1)
 	_fx_fired.rpc(wid)
 	match wtype:
@@ -1091,9 +1218,16 @@ func server_fire(wid: String, origin: Vector3, dir: Vector3) -> void:
 			_server_rail(wid, d, origin, dir)
 			return
 	var landed := false
+	var spread := float(d["spread"])
+	# The shooter's own pellet directions, if they stay inside the gun's spread.
+	var use_dirs := dirs.size() == int(d["pellets"])
+	for v in dirs:
+		if v.normalized().dot(dir) < cos(spread * 1.8 + 0.002):
+			use_dirs = false
 	for i in int(d["pellets"]):
-		var spread := float(d["spread"])
 		var shot := (dir + Vector3(randf_range(-spread, spread), randf_range(-spread, spread), randf_range(-spread, spread))).normalized()
+		if use_dirs:
+			shot = dirs[i].normalized()
 		var to := origin + shot * float(d["range"])
 		var hit := _raycast(origin, to)
 		var end := to
@@ -1102,8 +1236,15 @@ func server_fire(wid: String, origin: Vector3, dir: Vector3) -> void:
 			var target = hit["collider"]
 			if target != self and target.has_method("server_take_damage"):
 				var dmg := float(d["damage"])
-				var zone := BIG_HEAD_ZONE if Net.has_mod("big_head") else HEAD_ZONE
-				var headshot: bool = end.y - target.global_position.y > target.body_height() - zone
+				var headshot := false
+				if Net.has_mod("big_head"):
+					headshot = end.y - target.global_position.y > target.body_height() - BIG_HEAD_ZONE
+				else:
+					# The shot has to pass close to the head itself, not clip a shoulder.
+					var head_c: Vector3 = target.global_position + Vector3.UP * (target.body_height() - 0.2)
+					var v := head_c - origin
+					var miss := (v - shot * v.dot(shot)).length()
+					headshot = miss < HEAD_RADIUS and end.y - target.global_position.y > target.body_height() - HEAD_ZONE
 				var bonus: bool = headshot and (bool(d["head_always"]) or target.shield <= 0.0) and float(d["head_mult"]) > 1.0
 				if bonus:
 					dmg *= float(d["head_mult"])
@@ -1188,11 +1329,12 @@ func _start_melee(wid: String) -> void:
 func server_melee(origin: Vector3, dir: Vector3, wid: String = "") -> void:
 	if not _sender_is_owner() or not alive or not _origin_ok(origin):
 		return
+	_protect_left = 0.0
 	if wid != "" and not (Weapons.has(wid) and Weapons.is_melee(wid)):
 		return
 	var damage := MELEE_DAMAGE
 	var reach := MELEE_RANGE
-	var back_mult := 1.0
+	var back_mult := BACKSMACK_MULT  # plain melee from behind: an instant kill
 	if wid != "":
 		var d := Weapons.def(wid)
 		damage = float(d["damage"])
@@ -1223,7 +1365,7 @@ func server_melee(origin: Vector3, dir: Vector3, wid: String = "") -> void:
 			damage *= back_mult
 		best.server_take_damage(damage, peer_id, {"w": wid if wid != "" else "melee", "back": back,
 			"from": origin, "dist": best_d, "melee": true})
-		_fx_shot.rpc(best.global_position + Vector3.UP * 1.1, true)
+		_fx_shot.rpc(best.global_position + Vector3.UP * 1.1, true, false)
 	else:
 		var hit := _raycast(origin, origin + dir * reach)
 		if hit:
@@ -1234,6 +1376,7 @@ func server_melee(origin: Vector3, dir: Vector3, wid: String = "") -> void:
 func server_throw(kind: String, origin: Vector3, dir: Vector3) -> void:
 	if not _sender_is_owner() or not alive or not _origin_ok(origin) or not Weapons.GRENADES.has(kind):
 		return
+	_protect_left = 0.0
 	dir = dir.normalized()
 	var speed := 15.0 if kind in ["frag", "sticky"] else 9.0  # mines are lobbed short
 	_spawn_grenade.rpc(kind, _new_thing_name(), origin + dir * 0.7, dir * speed + Vector3.UP * 3.0)
@@ -1292,6 +1435,8 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 	var atk: Node = Net.player_node(attacker)
 	if Net.same_team(attacker, peer_id):
 		return false  # no friendly fire in team modes
+	if _protect_left > 0.0 and attacker != peer_id:
+		return false  # just spawned
 	if Net.has_mod("one_hit") and amount > 0.0:
 		amount = 9999.0
 	# Golden Frying Pan in hand: shots (not blasts or melee) from behind bounce off it.
@@ -1430,6 +1575,7 @@ func server_give_powerup(kind: String) -> void:
 
 
 func _server_tick(delta: float) -> void:
+	_protect_left = maxf(_protect_left - delta, 0.0)
 	if alive and burn_left > 0.0:
 		_burn_acc += delta
 		if _burn_acc >= 0.25:
@@ -1484,6 +1630,7 @@ func _server_respawn() -> void:
 	shield = MAX_SHIELD
 	health = MAX_HEALTH
 	alive = true
+	_protect_left = SPAWN_PROTECT
 	_since_damage = 99.0
 	_damagers.clear()
 	camo_left = 0.0
@@ -1611,10 +1758,11 @@ func _hitmarker(kill: bool) -> void:
 ## Everyone: a shot went off (sound hook, and camo flickers).
 @rpc("any_peer", "call_local", "unreliable")
 func _fx_fired(wid: String) -> void:
-	if multiplayer.get_remote_sender_id() != 1:
-		return
+	if multiplayer.get_remote_sender_id() != 1 or _predicts_fx():
+		return  # the shooter already showed it
 	_reveal_t = 0.8
 	Net.weapon_fired.emit(peer_id, wid)
+	_muzzle_flash(false)
 
 
 ## Everyone: small events for sounds. Sent by the owner (or the host).
@@ -1732,9 +1880,16 @@ func _fx_flame(end: Vector3) -> void:
 
 
 @rpc("any_peer", "call_local", "unreliable")
-func _fx_shot(end: Vector3, impact: bool) -> void:
+func _fx_shot(end: Vector3, impact: bool, from_gun := true) -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
+	if from_gun and _predicts_fx():
+		return  # the shooter drew it already
+	_draw_tracer(end, impact)
+
+
+## A bullet trail from the gun to where the shot landed, and blood or dust there.
+func _draw_tracer(end: Vector3, impact: bool) -> void:
 	var start := head.global_transform * Vector3(0.26, -0.2, -0.75)
 	var length := start.distance_to(end)
 	if length < 0.1:
@@ -1832,3 +1987,4 @@ static func _flat(color: Color, unshaded := false) -> StandardMaterial3D:
 	if unshaded:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return m
+
