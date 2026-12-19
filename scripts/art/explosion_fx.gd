@@ -22,9 +22,11 @@ static func play(parent: Node, at: Vector3, radius: float) -> void:
 	_fireball(parent, at, k)
 	_sparks(parent, at, k)
 	# The smoke boils up as the fire burns out.
+	var ref: WeakRef = weakref(parent)
 	parent.get_tree().create_timer(0.3).timeout.connect(func() -> void:
-		if is_instance_valid(parent) and parent.is_inside_tree():
-			_smoke(parent, at, k))
+		var pn = ref.get_ref()
+		if pn and (pn as Node).is_inside_tree():
+			_smoke(pn, at, k))
 	_debris(parent, at, k, on_ground)
 	if on_ground:
 		_dust_ring(parent, ground["position"] + Vector3.UP * 0.35, k)

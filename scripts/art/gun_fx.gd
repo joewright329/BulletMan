@@ -114,10 +114,11 @@ static func eject(gun: Node3D, wid: String, carrier_velocity := Vector3.ZERO) ->
 		return
 	var c: Array = CASINGS[wid]
 	if float(c[1]) > 0.0:
-		var tree := gun.get_tree()
-		tree.create_timer(float(c[1])).timeout.connect(func() -> void:
-			if is_instance_valid(gun) and gun.is_inside_tree():
-				_eject_now(gun, String(c[0]), carrier_velocity))
+		var ref: WeakRef = weakref(gun)   # the gun may be dropped or swapped before the shell comes out
+		gun.get_tree().create_timer(float(c[1])).timeout.connect(func() -> void:
+			var g = ref.get_ref()
+			if g and (g as Node3D).is_inside_tree():
+				_eject_now(g, String(c[0]), carrier_velocity))
 	else:
 		_eject_now(gun, String(c[0]), carrier_velocity)
 
