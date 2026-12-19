@@ -22,6 +22,7 @@ func _ready() -> void:
 	anchor_bottom = 1.0
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Net.hit_confirmed.connect(func() -> void: _hit_t = HIT_TIME)
+	Net.hit_predicted.connect(func() -> void: _hit_t = HIT_TIME)
 	Net.kill_confirmed.connect(func() -> void: _kill_t = KILL_TIME)
 	Net.damage_taken.connect(_on_hurt)
 	# What your shot did: blue on shields, white on flesh, orange headshot, red kill.

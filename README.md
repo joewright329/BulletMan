@@ -184,3 +184,18 @@ xvfb-run godot --path . --rendering-driver opengl3 --resolution 1280x720 --fixed
 ```
 
 Add `BOT_DEBUG=1` in front of a command to print every spot where a bot gets stuck.
+
+Lag tests: `tools/lag_relay.py` sits between joiners and the host and adds ping, jitter, packet loss or a full outage (there is no `tc`/netem in the cloud container). `tools/lag_test.sh` runs a whole bot match through it:
+
+```
+PORT=25000 tools/lag_test.sh t200 200 5 30 casino team_deathmatch 100      # 200 ms, 5% loss, +/-30 ms
+RELAY_ARGS="--outage 45:57" PORT=25200 tools/lag_test.sh drop 80 1 5 desert team_deathmatch 120   # a 12 s Wi-Fi drop
+```
+
+## Lag and drop-outs
+
+- Joiners decide their own hits (the host checks them). The host remembers where everyone was over the last moment and checks a joiner's hit against where the target was when the joiner saw it (their round trip twice, plus the smoothing delay, up to 1 s). A shot, swing or throw that a joiner made just before dying on the host still counts (a trade).
+- Your own grenades, rockets, bolts and launcher rounds leave your hand at once, and a hit marker shows the moment your shot lands on your screen. The hit sound follows when the host confirms it.
+- The host sends a small heartbeat. If a joiner hears nothing for 1.5 s, a "connection problem" banner shows. A connection that stays silent is dropped after at most 8 s (ENet's default was 30 s).
+- A joiner who drops tries to reconnect for 40 s on their own (Esc gives up). The host keeps their kills, deaths, team, points, Gun Game step and stats under their name for the rest of the match, so rejoining by hand later also gets them back.
+- A host who leaves, ends the lobby or closes the window tells everyone first, so they go back to the title with a message. If the host's game crashes, joiners see the banner, try to reconnect, then go back to the title.

@@ -40,6 +40,16 @@ var lobby: Node
 var lobby_wait := 0.0  # bot host: seconds in the lobby before starting
 var _join_gen := 0     # stops an old join timeout firing on a newer attempt
 var _match_no := 0     # host: counts matches started from the lobby
+# Drop-outs: a joiner who loses the host tries to get back in for a while, then gives up.
+const RECONNECT_FOR := 40.0   # seconds of trying before going back to the title
+const RECONNECT_EVERY := 4.0  # a fresh attempt this often
+var _join_addr := ""          # the host we last joined (address and port)
+var _join_port := 0
+var _reconnecting := false
+var _reconnect_left := 0.0
+var _reconnect_gen := 0
+var _was_in := false          # joiner: got into the lobby or a match (so a drop is worth retrying)
+var _net_banner: Label        # "connection problem" over the game
 
 
 func _ready() -> void:
@@ -53,8 +63,14 @@ func _ready() -> void:
 	_build_menu()
 	_load_prefs()
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
-	multiplayer.connection_failed.connect(func() -> void: leave_match(_cant_connect_text()))
-	multiplayer.server_disconnected.connect(func() -> void: leave_match("The host left, so the game ended."))
+	multiplayer.connection_failed.connect(func() -> void:
+		if not _reconnecting:
+			leave_match(_cant_connect_text()))
+	multiplayer.server_disconnected.connect(_on_lost_host)
+	Net.host_ended.connect(func(host_name: String) -> void:
+		leave_match("%s closed the game, so it's over. Thanks for playing!" % host_name))
+	get_tree().set_auto_accept_quit(false)  # the host says goodbye before the window closes
+	_build_net_banner()
 	lobby.welcomed.connect(_on_welcomed)
 	lobby.rejected.connect(func(reason: String) -> void: leave_match(reason))
 	lobby.changed.connect(_on_lobby_changed)
@@ -182,6 +198,9 @@ func _on_join() -> void:
 	if err != OK:
 		menu.show_title("Couldn't start connecting (error %d). Check the address." % err)
 		return
+	_join_addr = addr
+	_join_port = port
+	_was_in = false
 	menu.show_loading("CONNECTING TO %s…" % addr, 0.4)
 	# Build the empty world now so the host's players can arrive; the map itself is
 	# added when the host says which one it is playing (_load_map).
@@ -212,6 +231,10 @@ func _on_welcomed(id: int) -> void:
 func _on_lobby_changed() -> void:
 	if multiplayer.is_server() or world == null:
 		return
+	_was_in = true
+	if _reconnecting:
+		_reconnecting = false
+		print("Reconnected to %s" % _join_addr)
 	if lobby.phase == "lobby" and not world.has_node("Map") and not menu.is_showing("lobby") and not menu.is_showing("chars"):
 		_set_buttons(true)
 		menu.show_lobby()
@@ -334,6 +357,8 @@ func _map_ready() -> void:
 		return
 	spawner.spawn({"id": id, "pos": pick_spawn_point(id)})
 	Net.server_player_ready(id)
+	for g in get_tree().get_nodes_in_group("drops"):  # guns lying on the floor (a rejoiner missed them)
+		Net._spawn_drop.rpc_id(id, String(g.name), g.weapon_id, g.mag, g.reserve, g.global_position)
 	for p in get_tree().get_nodes_in_group("pickups"):
 		p.server_send_state_to(id)
 	for p in get_tree().get_nodes_in_group("powerups"):
@@ -543,8 +568,105 @@ func pick_spawn_point(id: int = 0) -> Vector3:
 	return pick + Vector3(randf_range(-0.2, 0.2), 0.05, randf_range(-0.2, 0.2))
 
 
+## Joiner: the connection to the host is gone (their game closed without a goodbye,
+## or either internet dropped). Try to get back in; the host keeps our score.
+func _on_lost_host() -> void:
+	if not _was_in or _join_addr == "":
+		leave_match("The host left, so the game ended.")
+		return
+	print("Lost the host: reconnecting to %s:%d" % [_join_addr, _join_port])
+	_reconnecting = true
+	_reconnect_left = RECONNECT_FOR
+	_reconnect_gen += 1
+	_reconnect_loop(_reconnect_gen)
+
+
+func _reconnect_loop(gen: int) -> void:
+	while _reconnecting and gen == _reconnect_gen and _reconnect_left > 0.0:
+		_drop_world()
+		Net.leave()
+		lobby.reset()
+		menu.show()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		menu.show_loading("CONNECTION TO THE HOST LOST  ·  RECONNECTING… %d s  (Esc to give up)" % ceili(_reconnect_left),
+			1.0 - _reconnect_left / RECONNECT_FOR)
+		if Net.join(_join_addr, _join_port) == OK:
+			_start_world(false)
+		var waited := 0.0
+		while waited < RECONNECT_EVERY and _reconnecting and gen == _reconnect_gen:
+			await get_tree().create_timer(0.5).timeout
+			waited += 0.5
+			_reconnect_left -= 0.5
+			var p := multiplayer.multiplayer_peer
+			if p and not p is OfflineMultiplayerPeer and p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+				menu.show_loading("RECONNECTED  ·  GETTING BACK IN…", 0.9)
+				return  # the usual join flow takes over (lobby, or straight into the match)
+			menu.show_loading("CONNECTION TO THE HOST LOST  ·  RECONNECTING… %d s  (Esc to give up)" % ceili(maxf(_reconnect_left, 0.0)),
+				1.0 - _reconnect_left / RECONNECT_FOR)
+	if _reconnecting and gen == _reconnect_gen:
+		leave_match("Lost the connection to the host. They may have quit, or an internet connection dropped. "
+			+ "Check with them, then join again: you'll keep your score if the match is still on.")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _reconnecting and event.is_action_pressed("ui_cancel"):
+		leave_match("You stopped reconnecting.")
+		get_viewport().set_input_as_handled()
+
+
+func _drop_world() -> void:
+	if world:
+		world.queue_free()
+		world = null
+		players = null
+		spawner = null
+
+
+## The host closing the window: say goodbye first so friends aren't left frozen.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		quit_game()
+
+
+## Quit, saying goodbye first if we're hosting (so friends go back to the title at once).
+func quit_game() -> void:
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server() and not multiplayer.get_peers().is_empty():
+		Net.leave()
+		await get_tree().create_timer(0.7).timeout
+	get_tree().quit()
+
+
+## Over the game: a banner when the host has gone quiet (lag spike or a dropped connection).
+func _build_net_banner() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	_net_banner = Label.new()
+	_net_banner.text = "CONNECTION PROBLEM  ·  waiting for the host…"
+	_net_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_net_banner.add_theme_font_size_override("font_size", 22)
+	_net_banner.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	_net_banner.add_theme_color_override("font_outline_color", Color.BLACK)
+	_net_banner.add_theme_constant_override("outline_size", 6)
+	_net_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_net_banner.position.y = 90
+	_net_banner.visible = false
+	_net_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_net_banner)
+
+
+func _process(_delta: float) -> void:
+	if _net_banner:
+		var quiet := Net.host_silence()
+		_net_banner.visible = quiet > 1.5 and world != null
+		if _net_banner.visible:
+			_net_banner.text = "CONNECTION PROBLEM  ·  waiting for the host… %d s" % int(quiet)
+
+
 func leave_match(message: String) -> void:
 	print("Back to the title: ", message)
+	_reconnecting = false
+	_reconnect_gen += 1
 	_join_gen += 1
 	Net.leave()
 	lobby.reset()
@@ -578,7 +700,7 @@ func _bot_report_and_quit() -> void:
 		me.bot.print_report()
 	else:
 		print("BOT REPORT: %s never got into a match" % Net.local_name)
-	get_tree().quit()
+	quit_game()
 
 
 func _player_name() -> String:

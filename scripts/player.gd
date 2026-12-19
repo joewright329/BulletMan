@@ -406,6 +406,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if multiplayer.is_server():
 		_server_tick(delta)
+		_record_trail()
 	if not is_multiplayer_authority():
 		return
 
@@ -1200,7 +1201,12 @@ func _handle_weapons() -> void:
 			grenades[grenade_kind] = int(grenades[grenade_kind]) - 1
 			grenade_count = grenade_total()
 			_grenade_cd = GRENADE_COOLDOWN
-			server_throw.rpc_id(1, grenade_kind, camera.global_position, -camera.global_transform.basis.z)
+			var g_from := camera.global_position
+			var g_dir := -camera.global_transform.basis.z
+			var g_name := _predict_name()
+			if not multiplayer.is_server():  # a joiner sees their grenade leave the hand at once
+				_make_grenade(grenade_kind, g_name, g_from + g_dir * 0.7, throw_velocity(grenade_kind, g_dir))
+			server_throw.rpc_id(1, grenade_kind, g_from, g_dir, g_name)
 			_throw_t = 0.35
 			if int(grenades[grenade_kind]) == 0 and grenade_kind != "remote":
 				_next_grenade_kind()
@@ -1381,7 +1387,22 @@ func _fire_gun(wid: String, origin: Vector3, dir: Vector3, left: bool) -> void:
 		if not wtype in ["rocket", "bolt", "bouncer", "rail", "flame"]:
 			for i in ends.size():
 				_draw_tracer(ends[i], kinds[i] != 0)
-	server_fire.rpc_id(1, wid, origin, dir, dirs, kinds, ends, ids)
+	var thing := ""
+	if wtype in ["rocket", "bolt", "bouncer"]:
+		thing = _predict_name()
+		if not multiplayer.is_server():  # a joiner sees their rocket leave the barrel at once
+			var nd := dir.normalized()
+			if wtype == "bouncer":
+				_make_grenade("bouncer", thing, origin + nd * 0.7, nd * float(d["speed"]) + Vector3.UP * 2.0)
+			else:
+				_make_projectile(wid, thing, origin + nd * 0.8, nd * float(d["speed"]))
+	# Hit marker at once for a hit you saw (the host's answer brings the sound and kind).
+	if _predicts_fx() and not multiplayer.is_server():
+		for k in kinds:
+			if k >= 2:
+				Net.hit_predicted.emit()
+				break
+	server_fire.rpc_id(1, wid, origin, dir, dirs, kinds, ends, ids, thing)
 
 
 ## How much wider than normal your shots spread right now: automatic guns
@@ -1583,13 +1604,25 @@ func _sender_is_owner() -> bool:
 
 
 func _origin_ok(origin: Vector3) -> bool:
-	return origin.distance_to(global_position + Vector3.UP * EYE_HEIGHT) < 3.0
+	var eye := Vector3.UP * EYE_HEIGHT
+	if origin.distance_to(global_position + eye) < 3.0:
+		return true
+	if is_multiplayer_authority():
+		return false
+	# A joiner: where they last said they were, or anywhere they've been in the last
+	# moment (a shot resent after a lost packet arrives after newer position updates).
+	return origin.distance_to(net_pos + eye) < 3.0 or was_near(origin - eye, rewind_time() + 0.2, 3.0, 3.0, 3.0)
 
 
 @rpc("any_peer", "call_local", "reliable")
 func server_fire(wid: String, origin: Vector3, dir: Vector3, dirs := PackedVector3Array(),
-		kinds := PackedByteArray(), ends := PackedVector3Array(), ids := PackedInt32Array()) -> void:
-	if not _sender_is_owner() or not alive or not Weapons.has(wid) or not _origin_ok(origin):
+		kinds := PackedByteArray(), ends := PackedVector3Array(), ids := PackedInt32Array(), thing := "") -> void:
+	if not _sender_is_owner() or not _can_act_late() or not Weapons.has(wid):
+		return
+	if not _origin_ok(origin):
+		Net.audit_add("fire_origin_rejected")
+		if OS.has_environment("NET_DEBUG"):
+			print("NETDBG origin: %s origin %s, here %s, net_pos %s" % [Net.name_of(peer_id), origin, global_position, net_pos])
 		return
 	var d := Weapons.def(wid)
 	var wtype := Weapons.type_of(wid)
@@ -1599,10 +1632,10 @@ func server_fire(wid: String, origin: Vector3, dir: Vector3, dirs := PackedVecto
 	_fx_fired.rpc(wid)
 	match wtype:
 		"rocket", "bolt":
-			_spawn_projectile.rpc(wid, _new_thing_name(), origin + dir * 0.8, dir * float(d["speed"]))
+			_spawn_projectile.rpc(wid, _thing_name_from(thing), origin + dir * 0.8, dir * float(d["speed"]))
 			return
 		"bouncer":
-			_spawn_grenade.rpc("bouncer", _new_thing_name(), origin + dir * 0.7, dir * float(d["speed"]) + Vector3.UP * 2.0)
+			_spawn_grenade.rpc("bouncer", _thing_name_from(thing), origin + dir * 0.7, dir * float(d["speed"]) + Vector3.UP * 2.0)
 			return
 		"rail":
 			_server_rail(wid, d, origin, dir)
@@ -1617,6 +1650,8 @@ func server_fire(wid: String, origin: Vector3, dir: Vector3, dirs := PackedVecto
 			use_dirs = false
 	# What the shooter saw each pellet hit (they decide; we sanity-check).
 	var claimed := use_dirs and kinds.size() == pellets and ends.size() == pellets and ids.size() == pellets
+	if not use_dirs and dirs.size() == pellets:
+		Net.audit_add("claim_spread_rejected")
 	for i in pellets:
 		var shot := (dir + Vector3(randf_range(-spread, spread), randf_range(-spread, spread), randf_range(-spread, spread))).normalized()
 		if use_dirs:
@@ -1626,6 +1661,8 @@ func server_fire(wid: String, origin: Vector3, dir: Vector3, dirs := PackedVecto
 		var target: Node = null
 		var headshot := false
 		var decided := false
+		if claimed and not _claim_ok(origin, ends[i], d):
+			Net.audit_add("claim_wall_rejected")
 		if claimed and _claim_ok(origin, ends[i], d):
 			decided = true
 			end = ends[i]
@@ -1635,6 +1672,8 @@ func server_fire(wid: String, origin: Vector3, dir: Vector3, dirs := PackedVecto
 				headshot = kinds[i] == 3
 				if target == null:
 					decided = false  # not believable: check it ourselves
+				else:
+					Net.audit_add("claim_hit_accepted")
 		if not decided:
 			var hit := _raycast(origin, end)
 			impact = not hit.is_empty()
@@ -1678,17 +1717,64 @@ func _claim_ok(origin: Vector3, end: Vector3, d: Dictionary) -> bool:
 
 ## Host: the player the shooter says they hit, if that's believable: alive, an
 ## enemy, and close to where they are here (allowing for lag).
-const CLAIM_SLACK := 3.0
+## The shooter saw the target where it was a moment ago (their ping plus the smoothing
+## delay), so check against where the target was over that time (lag compensation).
+const CLAIM_SLACK := 1.5
 func _claimed_target(id: int, end: Vector3) -> Node:
 	var t: Node = Net.player_node(id)
 	if t == null or t == self or not t.alive or not t.has_method("server_take_damage"):
+		Net.audit_add("claim_target_already_dead")  # someone got there first: fair
 		return null
-	var base: Vector3 = t.global_position
-	if Vector2(end.x - base.x, end.z - base.z).length() > 0.6 + CLAIM_SLACK:
-		return null
-	if end.y < base.y - 0.6 - CLAIM_SLACK * 0.5 or end.y > base.y + 2.4 + CLAIM_SLACK * 0.5:
+	if not t.was_near(end, rewind_time(), 0.6 + CLAIM_SLACK, 0.6 + CLAIM_SLACK * 0.5, 2.4 + CLAIM_SLACK * 0.5):
+		if OS.has_environment("NET_DEBUG"):
+			print("NETDBG claim far: %s -> %s, end %s, target now %s, rewind %.2f, trail %d" % [Net.name_of(peer_id),
+				Net.name_of(id), end, t.global_position, rewind_time(), t._trail.size()])
+		Net.audit_add("claim_target_too_far")
 		return null
 	return t
+
+
+## Host: how far back this player's view of others is: their round trip plus the smoothing delay.
+## Twice the round trip: a shot whose packet was lost is sent again a round trip later.
+const MAX_REWIND := 1.0
+func rewind_time() -> float:
+	return clampf(Net.rtt_of(owner_peer()) * 2.0 + INTERP_DELAY + 0.15, 0.25, MAX_REWIND)
+
+
+## Host: a joiner's shot, swing or throw from just before they died here still counts
+## (they couldn't know yet): a trade, rather than the host's view always winning.
+var _died_at := -100.0
+func _can_act_late() -> bool:
+	if alive:
+		return true
+	var late := Time.get_ticks_msec() / 1000.0 - _died_at < rewind_time() and owner_peer() != 1
+	if late:
+		Net.audit_add("trade_allowed")
+	return late
+
+
+## Host: where this player has been over the last moments, [time, position], oldest first.
+var _trail: Array = []
+func _record_trail() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	_trail.append([now, global_position])
+	while _trail.size() > 2 and now - float(_trail[0][0]) > MAX_REWIND + 0.1:
+		_trail.pop_front()
+
+
+## Host: was this player within reach of a point at any time in the last `back` seconds?
+## flat: sideways distance; below/above: how far under the feet / over the feet it may be.
+func was_near(at: Vector3, back: float, flat: float, below: float, above: float) -> bool:
+	var now := Time.get_ticks_msec() / 1000.0
+	var spots: Array = [global_position]
+	for e in _trail:
+		if now - float(e[0]) <= back:
+			spots.append(e[1])
+	for b in spots:
+		var base: Vector3 = b
+		if Vector2(at.x - base.x, at.z - base.z).length() <= flat and at.y >= base.y - below and at.y <= base.y + above:
+			return true
+	return false
 
 
 ## Host: railgun beam. Goes through every player in line, stops at a wall.
@@ -1721,6 +1807,24 @@ func _server_rail(wid: String, d: Dictionary, origin: Vector3, dir: Vector3) -> 
 func _new_thing_name() -> String:
 	_next_thing += 1
 	return "T%d_%d" % [peer_id, _next_thing]
+
+
+## Owner: a name for a grenade or rocket we show before the host hears of it.
+var _next_predict := 0
+func _predict_name() -> String:
+	_next_predict += 1
+	return "P%d_%d" % [peer_id, _next_predict]
+
+
+## Host: use the owner's name for it (so their early copy lines up), if it's theirs and new.
+func _thing_name_from(thing: String) -> String:
+	if thing.begins_with("P%d_" % peer_id) and thing.length() < 24 and thing.substr(("P%d_" % peer_id).length()).is_valid_int() \
+			and not _fx_root().has_node(thing):
+		Net.audit_add("predicted_throw_or_shot")
+		return thing
+	if thing != "":
+		Net.audit_add("predicted_name_refused")
+	return _new_thing_name()
 
 
 ## Owner: swing, lunge at an enemy close in front, then ask the host to land the hit.
@@ -1776,7 +1880,10 @@ func _melee_pick(origin: Vector3, dir: Vector3, reach: float) -> int:
 
 @rpc("any_peer", "call_local", "reliable")
 func server_melee(origin: Vector3, dir: Vector3, wid: String = "", claim_id := 0) -> void:
-	if not _sender_is_owner() or not alive or not _origin_ok(origin):
+	if not _sender_is_owner() or not _can_act_late():
+		return
+	if not _origin_ok(origin):
+		Net.audit_add("melee_origin_rejected")
 		return
 	_protect_left = 0.0
 	if wid != "" and not (Weapons.has(wid) and Weapons.is_melee(wid)):
@@ -1812,10 +1919,15 @@ func server_melee(origin: Vector3, dir: Vector3, wid: String = "", claim_id := 0
 		if t and t != self and t.alive:
 			var chest: Vector3 = t.global_position + Vector3.UP * (t.body_height() - 0.7)
 			var q := PhysicsRayQueryParameters3D.create(origin, chest, 1)
-			if origin.distance_to(chest) < reach + 0.5 + CLAIM_SLACK * 0.5 \
+			# Close enough where they were when the swinger saw them (lag), or now.
+			var lift: Vector3 = Vector3.UP * float(t.body_height() - 0.7)
+			if t.was_near(origin - lift, rewind_time(), reach + 0.6, 1.2, 1.2) \
 					and get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 				best = t
 				best_d = origin.distance_to(chest)
+				Net.audit_add("melee_claim_used")
+		else:
+			Net.audit_add("melee_claim_rejected")
 	if best:
 		if OS.has_environment("BOT_DEBUG"):
 			print("melee hit %s -> %s at %.1f m" % [Net.name_of(peer_id), Net.name_of(best.peer_id), best_d])
@@ -1834,14 +1946,21 @@ func server_melee(origin: Vector3, dir: Vector3, wid: String = "", claim_id := 0
 
 
 @rpc("any_peer", "call_local", "reliable")
-func server_throw(kind: String, origin: Vector3, dir: Vector3) -> void:
-	if not _sender_is_owner() or not alive or not _origin_ok(origin) or not Weapons.GRENADES.has(kind):
+func server_throw(kind: String, origin: Vector3, dir: Vector3, thing := "") -> void:
+	if not _sender_is_owner() or not _can_act_late() or not Weapons.GRENADES.has(kind):
+		return
+	if not _origin_ok(origin):
+		Net.audit_add("throw_origin_rejected")
 		return
 	_protect_left = 0.0
 	dir = dir.normalized()
-	var speed := 15.0 if kind in ["frag", "sticky"] else 9.0  # mines are lobbed short
-	_spawn_grenade.rpc(kind, _new_thing_name(), origin + dir * 0.7, dir * speed + Vector3.UP * 3.0)
+	_spawn_grenade.rpc(kind, _thing_name_from(thing), origin + dir * 0.7, throw_velocity(kind, dir))
 	Net.stats.add(peer_id, "grenades", 1)
+
+
+static func throw_velocity(kind: String, dir: Vector3) -> Vector3:
+	var speed := 15.0 if kind in ["frag", "sticky"] else 9.0  # mines are lobbed short
+	return dir.normalized() * speed + Vector3.UP * 3.0
 
 
 ## Host: set off this player's own bouncer rounds or remote mines.
@@ -1944,6 +2063,7 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 	if killed:
 		health = 0.0
 		alive = false
+		_died_at = now
 		_sync_vitals.rpc(shield, health)
 		# Killed by the map (water, molten steel, a cart...) soon after someone hurt
 		# us: the kill goes to whoever hit us last, as if they knocked us in.
@@ -2384,6 +2504,12 @@ func _reset_grenades() -> void:
 func _spawn_projectile(wid: String, thing_name: String, pos: Vector3, vel: Vector3) -> void:
 	if multiplayer.get_remote_sender_id() != 1 or not Weapons.has(wid):
 		return
+	if _fx_root().has_node(thing_name):
+		return  # our own shot, already flying here since we fired it
+	_make_projectile(wid, thing_name, pos, vel)
+
+
+func _make_projectile(wid: String, thing_name: String, pos: Vector3, vel: Vector3) -> void:
 	var r := ProjectileScript.new()
 	r.name = thing_name
 	r.wid = wid
@@ -2491,6 +2617,12 @@ func _player_at(at: Vector3) -> Node:
 func _spawn_grenade(kind: String, thing_name: String, pos: Vector3, vel: Vector3) -> void:
 	if multiplayer.get_remote_sender_id() != 1 or not GrenadeScript.KINDS.has(kind):
 		return
+	if _fx_root().has_node(thing_name):
+		return  # our own throw, already in the air here
+	_make_grenade(kind, thing_name, pos, vel)
+
+
+func _make_grenade(kind: String, thing_name: String, pos: Vector3, vel: Vector3) -> void:
 	var g := GrenadeScript.new()
 	g.name = thing_name
 	g.kind = kind

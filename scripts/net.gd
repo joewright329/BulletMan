@@ -6,6 +6,7 @@ signal roster_changed
 signal kill_feed(text: String)
 signal match_over(winner_name: String)
 signal hit_confirmed
+signal hit_predicted                           # a joiner's own shot looked like a hit (instant marker)
 signal kill_confirmed                          # your shot or blast finished someone
 signal kill_detail(victim: int, how: String)   # who you just killed, and how: "head", "melee", "blast" or "" (killer's computer)
 signal medal_earned(medal: String)             # you earned a medal (HUD, sounds)
@@ -34,6 +35,7 @@ signal shield_recharging(peer_id: int)           # someone's shield started comi
 signal shield_full(peer_id: int)                 # someone's shield is full again (every peer)
 signal bullet_impact(position: Vector3, surface: String)  # a shot landed: "flesh", "shield" or "world"
 signal hit_landed(kind: String)                  # your shot landed: shield, shield_break, flesh, head, kill
+signal host_ended(host_name: String)             # joiner: the host closed the game on purpose
 
 const PORT := 24680
 const MAX_PLAYERS := 6  # the free Tailscale plan allows 6 people
@@ -119,6 +121,38 @@ const READY_TIMEOUT := 15.0        # the most the host waits for slow loaders
 var countdown_left := 0.0          # every peer counts down; players are frozen meanwhile
 var waiting_for_players := false   # host is waiting for everyone to finish loading the map
 var _waiting_ids: Array = []       # host: who hasn't finished loading yet
+# Drop-outs. Someone whose connection drops mid-match can join again with the same
+# name and carry on with their score, team and stats (host keeps them here meanwhile).
+var _away: Dictionary = {}         # host: lower-case name -> what they had when they dropped
+# Connection health. The host sends a small beat every BEAT_EVERY; a joiner that hasn't
+# heard one for a while shows a "connection problem" banner instead of a frozen game.
+const BEAT_EVERY := 0.25
+const ENET_TIMEOUT_MIN := 3000     # ms: how soon ENet may give up on a silent connection
+const ENET_TIMEOUT_MAX := 8000     # ms: the longest it waits (its default is 30 s of frozen game)
+var last_beat := 0.0               # joiner: when we last heard the host (seconds, ticks clock)
+var _beat_t := 0.0
+var heard: Dictionary = {}         # host: peer id -> when we last heard their beat
+var _closing_peer: MultiplayerPeer = null  # host leaving: the old connection, kept a moment to say goodbye
+var _closing_left := 0.0
+
+
+## Host, testing: how often players' hit claims were believed or turned down (lag checks).
+var audit: Dictionary = {}
+
+
+## Host: this player's round trip to the host, in seconds (0 for the host and bots).
+func rtt_of(id: int) -> float:
+	if id <= 1 or not multiplayer.has_multiplayer_peer():
+		return 0.0
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet == null:
+		return 0.0
+	var pp := enet.get_peer(id)
+	return float(pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)) / 1000.0 if pp else 0.0
+
+
+func audit_add(key: String) -> void:
+	audit[key] = int(audit.get(key, 0)) + 1
 
 
 func _ready() -> void:
@@ -149,16 +183,56 @@ func join(address: String, port: int = PORT) -> Error:
 	var err := peer.create_client(address, port)
 	if err != OK:
 		return err
+	var hp := peer.get_peer(1)
+	if hp:
+		hp.set_timeout(32, ENET_TIMEOUT_MIN, ENET_TIMEOUT_MAX)
 	multiplayer.multiplayer_peer = peer
 	_reset_state()
+	last_beat = Time.get_ticks_msec() / 1000.0
 	return OK
 
 
 func leave() -> void:
-	if multiplayer.multiplayer_peer:
-		multiplayer.multiplayer_peer.close()
+	var old := multiplayer.multiplayer_peer
+	var hosting := old is ENetMultiplayerPeer and multiplayer.is_server() \
+		and old.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and not multiplayer.get_peers().is_empty()
+	if hosting:
+		# Tell everyone first, so they go back to the title at once with a clear
+		# message (not a frozen game). The old connection stays open a moment so
+		# the message gets through even if a packet is lost, then closes.
+		_host_closing.rpc(local_name)
+		(old as ENetMultiplayerPeer).host.flush()
+		_closing_peer = old
+		_closing_left = 0.6
+	elif old:
+		old.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	_reset_state()
+
+
+@rpc("authority", "call_remote", "reliable")
+func _host_closing(host_name: String) -> void:
+	host_ended.emit(host_name)
+
+
+@rpc("authority", "call_remote", "unreliable")
+func _beat() -> void:
+	last_beat = Time.get_ticks_msec() / 1000.0
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func _beat_up() -> void:
+	if multiplayer.is_server():
+		heard[multiplayer.get_remote_sender_id()] = Time.get_ticks_msec() / 1000.0
+
+
+## Joiner: seconds since we last heard from the host (0 when hosting or offline).
+func host_silence() -> float:
+	var p := multiplayer.multiplayer_peer
+	if p == null or p is OfflineMultiplayerPeer or multiplayer.is_server() \
+			or p.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return 0.0
+	return Time.get_ticks_msec() / 1000.0 - last_beat
 
 
 ## The fighter a player picked in the menu ("sheriff", ...), or null.
@@ -171,6 +245,7 @@ func begin_match() -> void:
 	if not multiplayer.is_server():
 		return
 	_match_gen += 1
+	_away.clear()
 	for id in player_names.keys():
 		kills[id] = 0
 		deaths[id] = 0
@@ -233,6 +308,7 @@ func end_match_to_lobby() -> void:
 	if not multiplayer.is_server():
 		return
 	_match_gen += 1
+	_away.clear()
 	match_running = false
 	time_left = 0.0
 	_sync_clock.rpc(0.0)
@@ -622,6 +698,7 @@ func _reset_state() -> void:
 	waiting_for_players = false
 	match_running = true
 	_match_gen += 1
+	_away.clear()
 	stats.reset()
 
 
@@ -632,6 +709,9 @@ func _on_connected_to_server() -> void:
 
 func _on_peer_connected(id: int) -> void:
 	if multiplayer.is_server():
+		var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		if enet and enet.get_peer(id):
+			enet.get_peer(id).set_timeout(32, ENET_TIMEOUT_MIN, ENET_TIMEOUT_MAX)
 		_sync_settings.rpc_id(id, settings)
 		_sync_packs.rpc_id(id, player_packs)
 		_sync_teams.rpc_id(id, teams, team_scores)
@@ -640,9 +720,21 @@ func _on_peer_connected(id: int) -> void:
 
 
 func _on_peer_disconnected(id: int) -> void:
-	if not multiplayer.is_server():
+	heard.erase(id)
+	if not multiplayer.is_server() or not player_names.has(id):
 		return
+	_forget_peer(id)
+
+
+## Host: someone has gone (left, dropped, or came back on a new connection).
+func _forget_peer(id: int) -> void:
+	if in_match():
+		_remember_away(id)
+		server_announce("%s left the match (they keep their score if they rejoin)" % name_of(id))
 	player_names.erase(id)
+	if points.has(id):  # kept in _away; off the scoreboard meanwhile
+		points.erase(id)
+		_sync_points.rpc(points)
 	stats.forget(id)
 	kills.erase(id)
 	deaths.erase(id)
@@ -668,9 +760,29 @@ func _submit_name(n: String) -> void:
 	if clean.is_empty():
 		clean = "Player"
 	var id := multiplayer.get_remote_sender_id()
+	_drop_stale_twin(id, clean)
 	if not player_names.has(id) and player_names.size() >= MAX_PLAYERS:
 		_server_drop_bot_node(server_remove_bot())  # a person takes a bot's place
 	_register(id, clean)
+
+
+## Host: someone rejoined after a drop before we noticed their old connection had died.
+## If a player with the same name has gone quiet, that's them: retire the old one now so
+## their score carries over (instead of waiting for the old connection to time out).
+func _drop_stale_twin(id: int, n: String) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	for other in player_names.keys():
+		if int(other) > 1 and other != id and name_of(other).to_lower() == n.to_lower() \
+				and now - float(heard.get(other, 0.0)) > 2.0:
+			print("Peer %d came back as %d" % [other, id])
+			_forget_peer(other)
+			var main := get_tree().current_scene
+			var pl := player_node(other)
+			if pl:
+				pl.queue_free()
+			if main.get("lobby"):
+				main.lobby._on_peer_left(other)
+			multiplayer.multiplayer_peer.disconnect_peer(other)
 
 
 func _server_drop_bot_node(id: int) -> void:
@@ -686,7 +798,51 @@ func _server_refill_bots() -> void:
 		main.spawn_ai_players(server_fill_bots())
 
 
+## Host: is a match on (not the lobby)?
+func in_match() -> bool:
+	var main := get_tree().current_scene
+	var lobby: Node = main.get("lobby") if main else null
+	return lobby != null and str(lobby.get("phase")) == "match"
+
+
+## Host: someone left mid-match. Keep what they had, in case they come back.
+func _remember_away(id: int) -> void:
+	_away[name_of(id).to_lower()] = {"kills": int(kills.get(id, 0)), "deaths": int(deaths.get(id, 0)),
+		"team": teams.get(id, -1), "points": int(points.get(id, 0)), "gg": gg_level.get(id, -1),
+		"stats": stats.table.get(id, {}).duplicate(), "medals": stats.medal_counts.get(id, {}).duplicate(),
+		"gen": _match_gen}
+
+
+## Host: a player with this name dropped out of this match earlier: give them it all back.
+func _restore_away(id: int, n: String) -> bool:
+	var key := n.to_lower()
+	if id <= 0 or not _away.has(key) or int(_away[key]["gen"]) != _match_gen:
+		return false
+	for other in player_names.keys():
+		if other != id and name_of(other).to_lower() == key:
+			return false  # someone else is using that name right now
+	var a: Dictionary = _away[key]
+	_away.erase(key)
+	kills[id] = int(a["kills"])
+	deaths[id] = int(a["deaths"])
+	if int(a["team"]) >= 0:
+		teams[id] = int(a["team"])
+	if int(a["points"]) > 0:
+		points[id] = int(a["points"])
+		_sync_points.rpc(points)
+	if int(a["gg"]) >= 0:
+		gg_level[id] = int(a["gg"])
+		_sync_gun_game.rpc(gg_level)
+	if not (a["stats"] as Dictionary).is_empty():
+		stats.table[id] = a["stats"]
+		stats.medal_counts[id] = a["medals"]
+		stats.server_send()
+	return true
+
+
 func _register(id: int, n: String) -> void:
+	if _restore_away(id, n):
+		server_announce("%s is back" % n)
 	player_names[id] = n
 	kills[id] = int(kills.get(id, 0))
 	deaths[id] = int(deaths.get(id, 0))
@@ -776,6 +932,24 @@ func _sync_clock(t: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if _closing_peer:  # host just left: keep the old connection a moment so the goodbye gets through
+		_closing_peer.poll()
+		_closing_left -= delta
+		if _closing_left <= 0.0:
+			_closing_peer.close()
+			_closing_peer = null
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server() and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		_beat_t -= delta
+		if _beat_t <= 0.0:
+			_beat_t = BEAT_EVERY
+			if not multiplayer.get_peers().is_empty():
+				_beat.rpc()
+	elif multiplayer.has_multiplayer_peer() and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer \
+			and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		_beat_t -= delta
+		if _beat_t <= 0.0:
+			_beat_t = BEAT_EVERY
+			_beat_up.rpc_id(1)
 	countdown_left = maxf(countdown_left - delta, 0.0)
 	if time_left <= 0.0:
 		return
@@ -802,6 +976,7 @@ func _process(delta: float) -> void:
 func _server_restart_match(gen: int) -> void:
 	if not multiplayer.is_server() or gen != _match_gen:
 		return
+	_away.clear()
 	for id in kills.keys():
 		kills[id] = 0
 		deaths[id] = 0
