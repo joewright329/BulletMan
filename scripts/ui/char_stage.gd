@@ -136,9 +136,9 @@ func setup_weapons(ids: Array, dual := false, builder: Script = null, icon := fa
 		_place_camera()
 		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		return
-	_radius = 1.6
-	_height = 0.72
-	_target = Vector3(0, 0.36, 0)
+	_radius = 1.75
+	_height = 0.8
+	_target = Vector3(0, 0.44, 0)
 	_place_camera()
 	_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 

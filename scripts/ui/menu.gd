@@ -95,6 +95,10 @@ func show_screen(which: String) -> void:
 	if which == "lobby":
 		lobby_screen.refresh()
 	var first: Button = lobby_screen.main_button() if which == "lobby" else _first_button(_screens[which])
+	if which == "chars" and _picked < _tiles.size():
+		first = _tiles[_picked]   # keep the fighter you had, not the first tile
+	elif which == "weapons" and _pack_picked < _pack_tiles.size():
+		first = _pack_tiles[_pack_picked]
 	if first:
 		first.call_deferred("grab_focus")
 
@@ -255,7 +259,7 @@ func _build_chars() -> Control:
 	var pv := VBoxContainer.new()
 	panel.add_child(pv)
 	_big_stage = Stage.new()
-	_big_stage.custom_minimum_size = Vector2(640, 280)
+	_big_stage.custom_minimum_size = Vector2(640, 250)
 	_big_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pv.add_child(_big_stage)
 	_big_name = Look.heading("", 30)
@@ -322,7 +326,7 @@ func _build_weapons() -> Control:
 	var pv := VBoxContainer.new()
 	panel.add_child(pv)
 	_gun_stage = Stage.new()
-	_gun_stage.custom_minimum_size = Vector2(640, 240)
+	_gun_stage.custom_minimum_size = Vector2(640, 205)
 	_gun_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_gun_stage.set_meta("guns", guns)
 	pv.add_child(_gun_stage)
@@ -414,7 +418,6 @@ func _open_weapons(key: String) -> void:
 	var i := _pack_ids.find(str(lobby_screen.current(key)))
 	_pick_pack(maxi(i, 0), false)
 	show_screen("weapons")
-	_pack_tiles[maxi(i, 0)].call_deferred("grab_focus")
 
 
 func _pick_pack(i: int, play_sound := true) -> void:
