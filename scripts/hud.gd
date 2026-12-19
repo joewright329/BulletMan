@@ -17,6 +17,7 @@ var prompt_label: Label
 var pause_panel: PanelContainer
 var controls_overlay: Control
 var graphics_overlay: Control   # the Graphics screen, opened from the pause menu
+var sound_overlay: Control      # the Sound screen (music on/off, volumes), from the pause menu
 var voice_overlay: Control       # the Voice chat screen, opened from the pause menu
 var scope_view: Control         # hud_scope.gd   # the Controls screen, opened from the pause menu
 var _feed: Array[String] = []
@@ -243,8 +244,10 @@ func _process(delta: float) -> void:
 	if not paused:
 		controls_overlay.visible = false
 		graphics_overlay.visible = false
+		sound_overlay.visible = false
 		voice_overlay.visible = false
-	pause_panel.visible = paused and not controls_overlay.visible and not graphics_overlay.visible and not voice_overlay.visible
+	pause_panel.visible = paused and not controls_overlay.visible and not graphics_overlay.visible \
+			and not sound_overlay.visible and not voice_overlay.visible
 
 
 ## Match start: "WAITING FOR PLAYERS", then 3, 2, 1, GO! with a tick each second.
@@ -291,7 +294,7 @@ func _aimed_player(dist: float) -> Node:
 
 
 func is_pause_click(pos: Vector2) -> bool:
-	return controls_overlay.visible or graphics_overlay.visible or voice_overlay.visible or (pause_panel.visible and pause_panel.get_global_rect().has_point(pos))
+	return controls_overlay.visible or graphics_overlay.visible or sound_overlay.visible or voice_overlay.visible or (pause_panel.visible and pause_panel.get_global_rect().has_point(pos))
 
 
 func _on_feed(text: String) -> void:
@@ -356,6 +359,11 @@ func _build_pause(root: Control) -> void:
 	graphics.pressed.connect(func() -> void: graphics_overlay.visible = true)
 	box.add_child(graphics)
 	pause_panel.size.y += 36
+	var sound := Button.new()
+	sound.text = "Sound / music"
+	sound.pressed.connect(func() -> void: sound_overlay.visible = true)
+	box.add_child(sound)
+	pause_panel.size.y += 36
 	var voice := Button.new()
 	voice.text = "Voice chat"
 	voice.pressed.connect(func() -> void: voice_overlay.visible = true)
@@ -387,6 +395,18 @@ func _build_pause(root: Control) -> void:
 	var gpanel := preload("res://scripts/ui/graphics_panel.gd").new()
 	gpanel.closed.connect(func() -> void: graphics_overlay.visible = false)
 	gcenter.add_child(gpanel)
+	# The Sound screen, the same way.
+	sound_overlay = ColorRect.new()
+	(sound_overlay as ColorRect).color = Color(0.03, 0.02, 0.02, 0.92)
+	sound_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sound_overlay.visible = false
+	root.add_child(sound_overlay)
+	var scenter := CenterContainer.new()
+	scenter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sound_overlay.add_child(scenter)
+	var spanel := preload("res://scripts/ui/sound_panel.gd").new()
+	spanel.closed.connect(func() -> void: sound_overlay.visible = false)
+	scenter.add_child(spanel)
 	# The Voice chat screen, the same way.
 	voice_overlay = ColorRect.new()
 	(voice_overlay as ColorRect).color = Color(0.03, 0.02, 0.02, 0.92)
