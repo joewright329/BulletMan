@@ -126,6 +126,10 @@ func _make_ghost(id: int) -> void:
 	var col: Color = Net.team_color(id) if Net.team_of(id) >= 0 else cols[Net.slot_of(id) % cols.size()]
 	var model: Node3D = Chars.build(str(ch) if ch is String and ch != "" else "chef", col)
 	root.add_child(model)
+	var pn: Node = Net.player_node(id)   # wear the same hat as in the match
+	var look: Node = pn.get_node_or_null("Look") if pn else null
+	if look and str(look.get("_hat_id")) != "":
+		preload("res://scripts/art/hats.gd").put_on(model, str(look.get("_hat_id")))
 	var ap: AnimationPlayer = model.get_meta("anim") if model.has_meta("anim") else null
 	ghosts[id] = {"root": root, "model": model, "gun": null, "wid": "", "anim": ap, "playing": ""}
 
@@ -138,6 +142,9 @@ func _skip_shots_before(at: float) -> void:
 
 func _process(delta: float) -> void:
 	if done:
+		return
+	if not is_instance_valid(me):   # the match ended and its players went mid-replay
+		finish()
 		return
 	if me.has_method("_held") and me.is_local_human() and Input.is_action_just_pressed("fire"):
 		finish()  # skip

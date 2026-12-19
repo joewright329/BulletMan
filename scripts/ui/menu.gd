@@ -16,6 +16,9 @@ const Stage := preload("res://scripts/ui/char_stage.gd")
 const LobbyScreen := preload("res://scripts/ui/lobby_screen.gd")
 const Version := preload("res://scripts/version.gd")
 const Packs := preload("res://scripts/packs.gd")
+const Profile := preload("res://scripts/profile.gd")
+const Hats := preload("res://scripts/art/hats.gd")
+const ProfileScreen := preload("res://scripts/ui/profile_screen.gd")
 const GUNS_PATH := "res://scripts/art/weapon_models.gd"
 const CHARS_PATH := "res://scripts/art/characters.gd"
 const FALLBACK_IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken", "hitari", "wizard"]
@@ -69,6 +72,7 @@ func _ready() -> void:
 	theme = Look.make_theme()
 	_load_character_list()
 	_load_map_list()
+	Profile.hook(get_node_or_null("/root/Net"))   # every finished match adds to your profile
 	_click = _sound(Look.click_sound(), -4.0)
 	_tick = _sound(Look.tick_sound(), -14.0)
 	add_child(Look.backdrop())
@@ -88,6 +92,7 @@ func _ready() -> void:
 	_screens["loading"] = _build_loading()
 	_screens["controls"] = _build_controls()
 	_screens["graphics"] = _build_graphics()
+	_screens["profile"] = _build_profile()
 	_screens["sound"] = _build_sound()
 	for s in _screens.values():
 		add_child(s)
@@ -113,9 +118,13 @@ func show_screen(which: String) -> void:
 		_gun_stage.set_spinning(which == "weapons")
 	if which == "lobby":
 		lobby_screen.refresh()
+	if _profile_screen:
+		_profile_screen.shown(which == "profile", func() -> Node3D: return _make_model(_picked))
 	var first: Button = lobby_screen.main_button() if which == "lobby" else _first_button(_screens[which])
 	if which == "chars" and _picked < _tiles.size():
 		first = _tiles[_picked]   # keep the fighter you had, not the first tile
+	elif which == "profile" and _profile_screen.focus_button():
+		first = _profile_screen.focus_button()
 	elif which == "weapons" and _pack_picked < _pack_tiles.size():
 		first = _pack_tiles[_pack_picked]
 	if first:
@@ -217,9 +226,12 @@ func _build_title() -> Control:
 		_hosting = true
 		show_screen("chars"))
 	_menu_button(col, "JOIN A MATCH", func() -> void: show_screen("join"))
-	_menu_button(col, "CHARACTERS", func() -> void:
+	# Two half-width buttons a row, so every row fits.
+	var pair := _pair(col)
+	_menu_button(pair, "CHARACTERS", func() -> void:
 		_hosting = false
-		show_screen("chars"))
+		show_screen("chars")).custom_minimum_size.x = 196
+	_menu_button(pair, "PROFILE & HATS", func() -> void: show_screen("profile")).custom_minimum_size.x = 196
 	# Settings share one row so the column still fits a 720p window.
 	var settings := HBoxContainer.new()
 	settings.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -236,6 +248,14 @@ func _build_title() -> Control:
 	col.add_child(status)
 	_footer(s, "ENTER SELECT  ·  ESC BACK", "BUILD " + Version.BUILD.to_upper())
 	return s
+
+
+func _pair(col: Control) -> HBoxContainer:
+	var pair := HBoxContainer.new()
+	pair.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pair.add_theme_constant_override("separation", 8)
+	col.add_child(pair)
+	return pair
 
 
 func _build_join() -> Control:
@@ -445,6 +465,28 @@ func _build_graphics() -> Control:
 	return s
 
 
+var _profile_screen: Control
+
+
+func _build_profile() -> Control:
+	_profile_screen = ProfileScreen.new()
+	_profile_screen.button_hook = _wire_sounds
+	_profile_screen.closed.connect(func() -> void:
+		var l := _lobby_node()
+		if l:
+			l.send_look()   # everyone in the lobby sees the new hat
+		if _big_stage:
+			_big_stage.setup(_hatted(_make_model(_picked), Profile.hat()), false)
+		show_screen("title"))
+	return _profile_screen
+
+
+## A fighter model wearing a hat.
+func _hatted(model: Node3D, hat: String) -> Node3D:
+	Hats.put_on(model, hat)
+	return model
+
+
 func _build_sound() -> Control:
 	var s := _screen()
 	_header(s, "SOUND", "MUSIC · EFFECTS · VOICE  ·  SAVED ON THIS COMPUTER")
@@ -518,7 +560,7 @@ func _pick(i: int, play_sound := true) -> void:
 	for t in _tiles.size():
 		_tiles[t].set_pressed_no_signal(t == i)
 	if _big_stage:
-		_big_stage.setup(_make_model(i), false)
+		_big_stage.setup(_hatted(_make_model(i), Profile.hat()), false)
 	if _big_name:
 		_big_name.text = _char_names[i].to_upper()
 	if _from_lobby and is_showing("chars") and _lobby_node():
@@ -602,6 +644,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_lobby_node().set_pick("", false)
 		show_screen("lobby")
 		accept_event()
+	elif _screens["profile"].visible:
+		_profile_screen.close()
+		accept_event()
 	elif _screens["join"].visible or _screens["chars"].visible or _screens["controls"].visible \
 			or _screens["graphics"].visible or _screens["sound"].visible:
 		_join_after_pick = false
@@ -664,9 +709,11 @@ func _refresh_party() -> void:
 		card["fighter"].text = (_char_names[t] if t >= 0 else "").to_upper()
 		card["state"].text = "PICKING…" if picking else "LOCKED IN ✓"
 		card["state"].add_theme_color_override("font_color", Look.EMBER if picking else Color("8fd07a"))
-		if card["char"] != ch and t >= 0:
+		var hat: String = Profile.hat() if id == me else l.hat_of(id)
+		if (card["char"] != ch or card.get("hat", "") != hat) and t >= 0:
 			card["char"] = ch
-			card["stage"].setup(_make_model(t), false)
+			card["hat"] = hat
+			card["stage"].setup(_hatted(_make_model(t), hat), false)
 		card["stage"].set_spinning(true)
 
 

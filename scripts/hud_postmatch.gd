@@ -18,6 +18,8 @@ const WEAPON_NAMES := {"melee": "Melee", "grenade": "Frag Grenade", "sticky": "S
 
 var _ends_at := 0.0
 var _winner := ""
+const Profile := preload("res://scripts/profile.gd")
+const Hats := preload("res://scripts/art/hats.gd")
 var _mvp_stage: Control
 var _footer: Label
 
@@ -157,7 +159,12 @@ func _winner_panel(ids: Array) -> Control:
 	v.add_child(_mvp_stage)
 	var models: Array = []
 	for id in dancers:
-		models.append(Chars.build(_fighter_of(id), _colour_of(id)))
+		var m: Node3D = Chars.build(_fighter_of(id), _colour_of(id))
+		var pn: Node = Net.player_node(id)   # dancing in the hat they wore
+		var look: Node = pn.get_node_or_null("Look") if pn else null
+		if look and str(look.get("_hat_id")) != "":
+			Hats.put_on(m, str(look.get("_hat_id")))
+		models.append(m)
 	_mvp_stage.setup_group(models, DANCE)
 	_mvp_stage.set_spinning(true)
 	if team:
@@ -267,6 +274,19 @@ func _my_medals(me: int) -> Control:
 	var hl := Look.caption(head, 12, 3, Look.GOLD)
 	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	v.add_child(hl)
+	# What this match did for your profile: XP, a new rank, new hats.
+	var res: Dictionary = Profile.record_match(Net, _winner)
+	if not res.is_empty():
+		var bits := ["+%d XP" % int(res["xp"])]
+		if int(res["rank"]) > int(res["rank_before"]):
+			bits.append("RANK UP!  RANK %d · %s" % [int(res["rank"]), Profile.rank_name(int(res["rank"])).to_upper()])
+		else:
+			bits.append("RANK %d · %d XP TO GO" % [int(res["rank"]), Profile.xp_to_next()])
+		for h in res["new_hats"]:
+			bits.append("NEW HAT: " + str(Hats.NAMES.get(h, h)).to_upper())
+		var xl := Look.caption("  ·  ".join(bits), 13, 3, Color("8fd07a") if res["new_hats"].size() > 0 or int(res["rank"]) > int(res["rank_before"]) else Look.BONE)
+		xl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		v.add_child(xl)
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 6)
 	flow.add_theme_constant_override("v_separation", 6)

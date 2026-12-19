@@ -2,6 +2,7 @@ extends Node
 ## Dev helper: puts stand-in players dressed by player_look.gd (character + gun +
 ## walk/run/aim) in a map, moves some of them, and saves screenshots.
 ## xvfb-run godot --path . --rendering-driver opengl3 res://tools/char_test.tscn -- --out=/tmp/ct [--map=desert]
+## --hats=tophat,duck,...: the stand-ins wear these hats (one each, in order)
 const Maps := preload("res://scripts/maps.gd")
 const Look := preload("res://scripts/art/player_look.gd")
 const Chars := preload("res://scripts/art/characters.gd")
@@ -33,6 +34,10 @@ func _make(id: String, pos: Vector3, speed: float, aim: float, wid: String) -> v
 	s.reload()
 	var f: Node3D = s.new()
 	f.set_meta("character", id)
+	for a in OS.get_cmdline_user_args():   # --hats=tophat,duck,...: one per stand-in, in order
+		if a.begins_with("--hats="):
+			var hs := a.substr(7).split(",")
+			f.set_meta("hat", hs[fakes.size() % hs.size()])
 	add_child(f)
 	f.global_position = pos
 	f.rotation.y = -PI / 2   # players face -Z locally; this turns them to +X, towards the camera

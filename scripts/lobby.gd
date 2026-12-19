@@ -13,6 +13,8 @@ signal welcomed(id: int)              # host: a joiner passed the version check
 signal rejected(reason: String)       # joiner: the host turned us away
 
 const Version := preload("res://scripts/version.gd")
+const Profile := preload("res://scripts/profile.gd")
+const Hats := preload("res://scripts/art/hats.gd")
 const PING_EVERY := 1.5
 
 var phase := "lobby"                  # the host's phase: "lobby" or "match"
@@ -21,11 +23,18 @@ var pings: Dictionary = {}            # peer id -> round trip in ms (host measur
 var accepted: Dictionary = {}         # host only: peer ids that passed the hello
 var my_character := "sheriff"
 var picks: Dictionary = {}            # peer id -> fighter id they're looking at on character select (live cursors)
+var looks: Dictionary = {}            # peer id -> {"hat": hat id, "rank": int} (each player's profile)
 var _ping_t := 0.0
 
 
 func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_connected)
+	# The match just played goes into this player's profile; a new rank or hat
+	# is shown to everyone.
+	Profile.hook(Net)
+	Net.match_over.connect(func(w: String) -> void:
+		Profile.record_match(Net, w)
+		send_look())
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 
 
@@ -43,7 +52,47 @@ func host_opened() -> void:
 	accepted[1] = true
 	ready_ids[1] = true
 	Net.characters[1] = my_character
+	looks[1] = my_look()
 	_broadcast()
+
+
+## This player's hat and rank, from their profile on this computer.
+static func my_look() -> Dictionary:
+	return {"hat": Profile.hat(), "rank": Profile.rank()}
+
+
+## Tell everyone this player's hat/rank changed (new hat picked, ranked up).
+func send_look() -> void:
+	if multiplayer.multiplayer_peer == null or multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		return
+	if is_host():
+		looks[1] = my_look()
+		_broadcast()
+	elif multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		_set_look.rpc_id(1, my_look())
+
+
+func hat_of(id: int) -> String:
+	return str(looks.get(id, {}).get("hat", "none"))
+
+
+func rank_of(id: int) -> int:
+	return int(looks.get(id, {}).get("rank", 0))
+
+
+static func _clean_look(d: Variant) -> Dictionary:
+	if not d is Dictionary:
+		return {"hat": "none", "rank": 1}
+	var h := str(d.get("hat", "none"))
+	return {"hat": h if Hats.NAMES.has(h) else "none", "rank": clampi(int(d.get("rank", 1)), 1, 999)}
+
+
+@rpc("any_peer", "reliable")
+func _set_look(d: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if multiplayer.is_server() and accepted.has(id):
+		looks[id] = _clean_look(d)
+		_broadcast()
 
 
 func is_host() -> bool:
@@ -132,6 +181,7 @@ func host_set_phase(p: String) -> void:
 
 func _on_connected() -> void:
 	_hello.rpc_id(1, Version.BUILD, my_character)
+	_set_look.rpc_id(1, my_look())
 
 
 @rpc("any_peer", "reliable")
@@ -183,6 +233,7 @@ func _on_peer_left(id: int) -> void:
 	ready_ids.erase(id)
 	pings.erase(id)
 	picks.erase(id)
+	looks.erase(id)
 	Net.characters.erase(id)
 	if is_host():
 		_broadcast.call_deferred()  # not while ENet is still dropping the peer
@@ -193,12 +244,13 @@ func _on_peer_left(id: int) -> void:
 
 func _broadcast() -> void:
 	if is_host():
-		_sync.rpc(phase, ready_ids, Net.characters, pings)
+		_sync.rpc(phase, ready_ids, Net.characters, pings, looks)
 
 
 @rpc("authority", "call_local", "reliable")
-func _sync(p: String, r: Dictionary, c: Dictionary, pg: Dictionary) -> void:
+func _sync(p: String, r: Dictionary, c: Dictionary, pg: Dictionary, lk: Dictionary = {}) -> void:
 	phase = p
+	looks = lk
 	ready_ids = r
 	Net.characters = c
 	pings = pg

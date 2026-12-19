@@ -440,6 +440,8 @@ func refresh() -> void:
 			r["name"].text = Net.name_of(id).to_upper() + ("  (YOU)" if id == me else "")
 			var ch = Net.character_of(id)
 			r["fighter"].text = str(Chars.NAMES.get(ch, "")).to_upper() if ch != null else ""
+			if l.has_method("rank_of") and l.rank_of(id) > 0:   # rank from their profile
+				r["fighter"].text = "RANK %d  ·  %s" % [l.rank_of(id), r["fighter"].text]
 			if id == 1:
 				r["ping"].text = ""
 			else:
