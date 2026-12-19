@@ -3,6 +3,7 @@ extends PanelContainer
 ## as the post-match screen, with the winner and a few awards.
 
 const Stats := preload("res://scripts/match_stats.gd")
+const SpeakerIcon := preload("res://scripts/ui/speaker_icon.gd")
 const COLUMNS := [["Kills", "kills"], ["Deaths", "deaths"], ["Assists", "assists"], ["K/D", ""],
 	["Accuracy", ""], ["Headshots", "headshots"], ["Best spree", "best_spree"], ["Damage", "damage"], ["Medals", "medals"]]
 
@@ -79,7 +80,17 @@ func _rebuild() -> void:
 		var col := Color(1, 0.9, 0.6) if me else Color.WHITE
 		if Net.team_of(id) >= 0:
 			col = Net.team_color(id).lerp(Color.WHITE, 0.45 if me else 0.2)
-		_grid.add_child(_cell(Net.name_of(id), 18, col))
+		var who := HBoxContainer.new()  # speaker (talking / muted) and name
+		who.add_theme_constant_override("separation", 4)
+		who.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var spk: Control = SpeakerIcon.new()
+		spk.peer_id = id if int(id) > 0 and not Voice.others_online().is_empty() else 0
+		spk.tint = col
+		spk.custom_minimum_size = Vector2(22, 20)
+		spk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		who.add_child(spk)
+		who.add_child(_cell(Net.name_of(id), 18, col))
+		_grid.add_child(who)
 		for c in COLUMNS:
 			_grid.add_child(_cell(_value(id, c[0], c[1]), 18, col))
 	_awards.text = _award_text(ids) if post_match else "Hold Tab to see this during a match."
