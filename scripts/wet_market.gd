@@ -12,7 +12,9 @@ extends "res://scripts/art/map_kit.gd"
 
 const Loadout := preload("res://scripts/loadout.gd")
 const RM := preload("res://scripts/art/real_mat.gd")
+const Atmos := preload("res://scripts/art/atmos.gd")
 const Props := preload("res://scripts/art/props.gd")
+const Clutter := preload("res://scripts/art/clutter.gd")
 ## Photographic Meshy surfaces and props (map upgrade 2026-12-19); false = the old code-drawn look.
 const REAL := true
 
@@ -114,6 +116,8 @@ func _ready() -> void:
 	_lanterns()
 	_pickups()
 	_spawns()
+	if REAL:
+		_clutter()
 	train_stop(Vector3(-27.5, 0, -1), 0)  # Hitari-san's Line 9
 	phases = [["a_shut", 28.0], ["swap_to_b", 1.5], ["b_shut", 28.0], ["swap_to_a", 1.5]]
 	start_phases()
@@ -165,6 +169,21 @@ func _environment() -> void:
 		env.adjustment_saturation = 1.0
 		moon.light_energy = 0.35
 		env.fog_sky_affect = 0.25
+		# round 2 (loading art): a covered market hall by day. Hazy daylight falls through
+		# the skylights, steam and smoke hang under the roof, the lanterns glow red.
+		sm.sky_top_color = Color("8c8a84")
+		sm.sky_horizon_color = Color("c8b8a0")
+		sm.ground_horizon_color = Color("6a5a4a")
+		moon.rotation_degrees = Vector3(-62, 25, 0)
+		moon.light_color = Color(1.0, 0.9, 0.76)
+		moon.light_energy = 1.3
+		env.tonemap_exposure = 0.95
+		env.ambient_light_color = Color(0.82, 0.74, 0.66)
+		env.ambient_light_energy = 0.3
+		env.fog_light_color = Color(0.5, 0.42, 0.36)
+		env.fog_density = 0.008
+		Atmos.air(env, {"density": 0.03, "albedo": Color(0.9, 0.82, 0.74), "anisotropy": 0.7, "length": 56.0, "sky": 0.3, "ambient": 0.2})
+		Atmos.grade(env, 0.84, 1.08)
 
 
 func _ground() -> void:
@@ -280,7 +299,10 @@ func _shop(sx: float, sz: float) -> void:
 	box(self, Vector3(x0, SHOP_H + 0.55, cz), Vector3(0.3, 0.5, 10.4), mat)
 	box(self, Vector3(sx * 18.95, SHOP_H + 0.55, z1), Vector3(7.9, 0.5, 0.3), mat)
 	# stairs along the outer z side, low end near the square
-	wedge(self, Vector3(sx * 13.8, 0, sz * 24.0), Vector3(sx * 23.0, SHOP_H, sz * 24.0), 1.8, wood)
+	if REAL:
+		stairs(self, Vector3(sx * 13.8, 0, sz * 24.0), Vector3(sx * 23.0, SHOP_H, sz * 24.0), 1.8, wood, steel)
+	else:
+		wedge(self, Vector3(sx * 13.8, 0, sz * 24.0), Vector3(sx * 23.0, SHOP_H, sz * 24.0), 1.8, wood)
 	box(self, Vector3(sx * 25.0, SHOP_H - 0.15, sz * 24.0), Vector3(4.2, 0.3, 1.8), wood)
 	# shutters: NW and SE shops in group a, NE and SW in group b (opposite of the hall)
 	var g := "b" if sx * sz > 0 else "a"
@@ -551,3 +573,73 @@ func _spawns() -> void:
 		spawn(wing)
 	for extra in [Vector3(13.0, 0.2, -24.5), Vector3(-12.5, 0.2, 23.5), Vector3(28.0, 0.2, -24.5), Vector3(-11.0, 0.2, -8.0)]:
 		spawn(extra)
+
+
+## Round 2 (loading art): stacked fish crates, buckets, pallets and stools, wet floors,
+## litter and grime. Looks only; players pass through.
+func _clutter() -> void:
+	_roof()
+	var c := Clutter.new()
+	c.seed_ = 23
+	c.area = Rect2(-MX + 1, -MZ + 1, MX * 2 + 10, MZ * 2 - 2)
+	c.props = [
+		["wet_market", "crates", 14, {"height": 1.5}, "wall"],
+		["wet_market", "buckets", 10, {"height": 0.5}, "wall"],
+		["wet_market", "pallets", 6, {"height": 1.1, "metal": false, "tint": Color(1.6, 1.4, 1.2)}, "wall"],
+		["wet_market", "stools", 8, {"height": 0.55}, "floor"],
+		["wet_market", "fishcrate", 8, {"height": 0.45}, "wall"],
+	]
+	c.decals = [
+		["puddle", 26, 1.5, 3.0, {"alpha": 0.55}],
+		["grime", 26, 1.2, 2.6, {"alpha": 0.55}],
+		["leaves", 14, 1.2, 2.2, {"alpha": 0.8}],
+		["papers", 6, 0.8, 1.4, {"alpha": 0.7}],
+	]
+	c.wall_decals = [["mould", 14, 1.2, 2.4, {"alpha": 0.55, "height": 0.7}], ["water", 10, 1.4, 2.6, {"alpha": 0.4, "height": 2.4}],
+		["soot", 6, 1.4, 2.4, {"alpha": 0.4, "height": 3.0}]]
+	add_child(c)
+
+
+## Round 2 (loading art): the market is a covered hall. A steel truss roof high over
+## the whole square with skylight strips; the sun comes through them in shafts.
+## Looks only: it sits above anything you can reach, and nothing collides with it.
+func _roof() -> void:
+	const Y := 12.6
+	var roof := RM.surface("wet_market", "steel", 3.0, {"grime": 0.9, "tint": Color(0.5, 0.48, 0.46)})
+	var sky_glass := glass_mat(Color(0.85, 0.85, 0.8, 0.35))
+	sky_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# clerestory band from the facade tops up to the roof
+	for s in [-1.0, 1.0]:
+		box(self, Vector3(0, (10.0 + Y) / 2.0, s * (MZ + 0.5)), Vector3(MX * 2 + 2, Y - 10.0, 1), plaster2, false)
+		box(self, Vector3(s * (MX + 0.5), (10.0 + Y) / 2.0, 0), Vector3(1, Y - 10.0, MZ * 2 + 2), plaster, false)
+	# roof deck, broken by three skylight strips running east-west
+	var cuts := [[-MZ - 1.0, -16.0], [-12.0, -2.0], [2.0, 12.0], [16.0, MZ + 1.0]]
+	for c in cuts:
+		box(self, Vector3(0, Y + 0.15, (c[0] + c[1]) / 2.0), Vector3(MX * 2 + 2, 0.3, c[1] - c[0]), roof, false)
+	for z in [-14.0, 0.0, 14.0]:
+		box(self, Vector3(0, Y + 0.6, z), Vector3(MX * 2 + 2, 0.04, 4.0), sky_glass, false)
+		for x in range(-28, 29, 2):   # glazing bars
+			box(self, Vector3(x, Y + 0.6, z), Vector3(0.06, 0.08, 4.0), roof, false)
+		for s in [-1.0, 1.0]:   # skylight upstands
+			box(self, Vector3(0, Y + 0.35, z + s * 2.0), Vector3(MX * 2 + 2, 0.5, 0.1), roof, false)
+	# steel trusses spanning north-south every 6 m
+	for x in range(-27, 28, 6):
+		box(self, Vector3(x, Y - 1.6, 0), Vector3(0.22, 0.28, MZ * 2), roof, false)   # bottom chord
+		box(self, Vector3(x, Y - 0.1, 0), Vector3(0.22, 0.24, MZ * 2), roof, false)   # top chord
+		var z := -MZ + 0.5
+		var up := true
+		while z < MZ - 0.5:
+			box(self, Vector3(x, Y - 0.85, z), Vector3(0.12, 1.5, 0.12), roof, false)
+			var d := box(self, Vector3(x, Y - 0.85, z + 1.25), Vector3(0.1, 2.0, 0.1), roof, false)
+			d.rotation.x = (0.86 if up else -0.86)
+			up = not up
+			z += 2.5
+	# purlins along the roof between trusses
+	for z in range(-24, 25, 4):
+		box(self, Vector3(0, Y - 0.05, z), Vector3(MX * 2, 0.14, 0.14), roof, false)
+	# hanging industrial lamps under the trusses, dim and warm
+	for x in [-21.0, -9.0, 9.0, 21.0]:
+		for z in [-8.0, 8.0]:
+			box(self, Vector3(x, Y - 3.0, z), Vector3(0.03, 3.0, 0.03), roof, false)
+			box(self, Vector3(x, Y - 4.55, z), Vector3(0.6, 0.12, 0.6), roof, false)
+			lamp(self, Vector3(x, Y - 4.8, z), Color(1.0, 0.8, 0.55), 0.9, 12.0)

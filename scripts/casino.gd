@@ -16,7 +16,9 @@ extends "res://scripts/art/map_kit.gd"
 
 const Loadout := preload("res://scripts/loadout.gd")
 const RM := preload("res://scripts/art/real_mat.gd")
+const Atmos := preload("res://scripts/art/atmos.gd")
 const Props := preload("res://scripts/art/props.gd")
+const Clutter := preload("res://scripts/art/clutter.gd")
 ## Photographic Meshy surfaces and props (map upgrade 2026-12-19); false = the old code-drawn look.
 const REAL := true
 
@@ -64,6 +66,8 @@ var wall_m: Material
 var dark: Material
 var felt: Material
 var neon: Array[StandardMaterial3D] = []
+var neon_k := 0.4 if REAL else 1.0   # round 2: dimmer, dusty neon like the loading art
+var amb_base := 0.35
 var screens: Array[StandardMaterial3D] = []
 var reels: Array[StandardMaterial3D] = []
 var main_lights: Array[Light3D] = []
@@ -86,7 +90,7 @@ func _ready() -> void:
 	felt = PT.material(PT.sand([Color("1a6a3a"), Color("1e7442"), Color("166034")], 175), 1.0)
 	if REAL:
 		carpet = RM.surface("casino", "carpet", 3.0, {"grime": 0.2, "macro": 0.3})
-		gold = RM.surface("casino", "gold", 1.5, {"grime": 0.3, "roughness": 0.45})
+		gold = RM.surface("casino", "gold", 1.5, {"grime": 0.7, "roughness": 0.5, "tint": Color(0.62, 0.52, 0.42)})   # round 2: tarnished
 		wall_m = RM.surface("casino", "wall", 2.5, {"grime": 0.5})
 		dark = RM.surface("casino", "dark", 2.0, {"grime": 0.3, "roughness": 0.5})
 		felt = RM.surface("casino", "felt", 1.5, {"grime": 0.1})
@@ -102,6 +106,8 @@ func _ready() -> void:
 	_confetti()
 	_pickups()
 	_spawns()
+	if REAL:
+		_clutter()
 	train_stop(Vector3(-23, 0, 8), 0)  # Hitari-san's Line 9
 	phases = [["floor1", 25.0], ["jackpot", 15.0], ["floor2", 25.0], ["security", 15.0], ["floor3", 25.0], ["blackout", 12.0]]
 	start_phases()
@@ -133,13 +139,21 @@ func _environment() -> void:
 		env.fog_light_color = Color(0.22, 0.14, 0.1)
 		env.fog_density = 0.012
 		env.glow_intensity = 0.8
+		# round 2 (loading art): dim, smoky, warm; light hangs in the air round the chandeliers
+		env.tonemap_exposure = 1.05
+		amb_base = 0.24
+		env.ambient_light_energy = amb_base
+		Atmos.air(env, {"density": 0.035, "albedo": Color(0.85, 0.7, 0.58), "anisotropy": 0.65, "length": 48.0, "ambient": 0.15})
+		Atmos.grade(env, 0.82, 1.06)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
 
 func _neon(col: Color, energy := 3.0) -> StandardMaterial3D:
-	var m := glow(col, energy)
+	var m := glow(col, energy * neon_k)
+	if REAL:   # round 2: tubes read as dusty glass, not solid paint
+		m.albedo_color = col * 0.35
 	neon.append(m)
 	return m
 
@@ -167,7 +181,7 @@ func _shell() -> void:
 			box(self, Vector3(0, y, s * (CZ - 0.28)), Vector3(CX * 2 - 1, 0.15, 0.05), m, false)
 			box(self, Vector3(s * (CX - 0.28), y, 0), Vector3(0.05, 0.15, CZ * 2 - 1), m, false)
 		i += 1
-	for k in 5:
+	for k in (0 if REAL else 5):   # no ceiling neon in the upgraded look
 		var z := -16.0 + k * 8.0
 		box(self, Vector3(0, CH - 0.05, z), Vector3(CX * 2 - 2, 0.06, 0.2), _neon(NEON_COLS[k % 5], 2.0), false)
 	# main lights and disco lights
@@ -195,9 +209,18 @@ func _shell() -> void:
 	pool.height = 0.1
 	pool.position = Vector3(0, 0.72, 14.5)
 	pool.material = glow(Color(0.2, 0.7, 1.0), 1.0)
+	if REAL:   # round 2: dark still water, not a glowing slab
+		var w := StandardMaterial3D.new()
+		w.albedo_color = Color(0.03, 0.06, 0.07)
+		w.roughness = 0.04
+		w.metallic_specular = 1.0
+		w.emission_enabled = true
+		w.emission = Color(0.1, 0.35, 0.45)
+		w.emission_energy_multiplier = 0.25
+		pool.material = w
 	add_child(pool)
 	box(self, Vector3(0, 1.6, 14.5), Vector3(0.5, 2.2, 0.5), gold)
-	box(self, Vector3(0, 2.9, 14.5), Vector3(1.2, 0.3, 1.2), _neon(Color(1.0, 0.85, 0.2), 3.0), false)
+	box(self, Vector3(0, 2.9, 14.5), Vector3(1.2, 0.3, 1.2), gold if REAL else _neon(Color(1.0, 0.85, 0.2), 3.0), false)
 
 
 func _roulette() -> void:
@@ -210,6 +233,10 @@ func _roulette() -> void:
 	st.use_collision = true
 	add_child(st)
 	for s in [-1.0, 1.0]:
+		if REAL:   # round 2: real steps up to the stage (same slope underneath)
+			stairs(self, Vector3(0, 0, s * (STAGE_R + 2.0)), Vector3(0, STAGE_H, s * (STAGE_R - 0.6)), 3.0, gold)
+			stairs(self, Vector3(s * (STAGE_R + 2.0), 0, 0), Vector3(s * (STAGE_R - 0.6), STAGE_H, 0), 3.0, gold)
+			continue
 		wedge(self, Vector3(0, 0, s * (STAGE_R + 2.0)), Vector3(0, STAGE_H, s * (STAGE_R - 0.6)), 3.0, gold)
 		wedge(self, Vector3(s * (STAGE_R + 2.0), 0, 0), Vector3(s * (STAGE_R - 0.6), STAGE_H, 0), 3.0, gold)
 	# the wheel: a slowly spinning disc of red and black pockets (looks only, you stand on the stage)
@@ -298,7 +325,10 @@ func _bar_and_vip() -> void:
 	# VIP balcony over the west side, with two stairs and railings
 	box(self, Vector3(-(CX + 18.0) / 2.0, VIP - 0.15, 0), Vector3(CX - 18.0, 0.3, CZ * 2), carpet)
 	for s in [-1.0, 1.0]:
-		wedge(self, Vector3(-16.6, 0, s * 12.0), Vector3(-16.6, VIP, s * 1.0), 2.2, gold)
+		if REAL:
+			stairs(self, Vector3(-16.6, 0, s * 12.0), Vector3(-16.6, VIP, s * 1.0), 2.2, carpet, gold)
+		else:
+			wedge(self, Vector3(-16.6, 0, s * 12.0), Vector3(-16.6, VIP, s * 1.0), 2.2, gold)
 		box(self, Vector3(-18.0, VIP + 0.5, s * 11.5), Vector3(0.12, 1.0, 17.0), gold)
 	box(self, Vector3(-18.05, VIP - 0.4, 0), Vector3(0.15, 0.5, CZ * 2), _neon(Color(1.0, 0.2, 0.6), 2.5), false)
 	# VIP sofas and a private card table
@@ -351,7 +381,10 @@ func _cashier_and_vault() -> void:
 func _show_stage() -> void:
 	box(self, Vector3(0, 0.6, -17.5), Vector3(20.0, 1.2, 4.0), dark)
 	for s in [-1.0, 1.0]:
-		wedge(self, Vector3(s * 13.5, 0, -17.5), Vector3(s * 9.9, 1.2, -17.5), 2.4, dark)
+		if REAL:
+			stairs(self, Vector3(s * 13.5, 0, -17.5), Vector3(s * 9.9, 1.2, -17.5), 2.4, dark)
+		else:
+			wedge(self, Vector3(s * 13.5, 0, -17.5), Vector3(s * 9.9, 1.2, -17.5), 2.4, dark)
 	# giant slot machine on the north wall with three reels
 	box(self, Vector3(0, 5.0, -CZ + 0.4), Vector3(9.0, 5.0, 0.4), gold, false)
 	for k in 3:
@@ -447,14 +480,14 @@ func _on_phase(state: String, frac: float, delta: float) -> void:
 	# lights: blackout leaves only neon and disco
 	for l in main_lights:
 		l.light_energy = float(_main_base[l]) * (0.05 if blackout else 1.0)
-	env.ambient_light_energy = 0.06 if blackout else 0.35
+	env.ambient_light_energy = 0.06 if blackout else amb_base
 	for k in disco.size():
 		var d: OmniLight3D = disco[k]
 		d.light_energy = 2.5 if blackout or jackpot else 0.0
 		d.light_color = NEON_COLS[(k + int(t * 3.0)) % 5]
 	var pulse := 2.5 + 1.0 * sin(t * (8.0 if blackout or jackpot else 2.0))
 	for m in neon:
-		m.emission_energy_multiplier = pulse * (1.6 if blackout else 1.0)
+		m.emission_energy_multiplier = pulse * (1.6 if blackout else 1.0) * neon_k
 	if security and multiplayer.has_multiplayer_peer() and multiplayer.is_server():
 		_zap(delta)
 
@@ -503,9 +536,39 @@ func _pickups() -> void:
 
 
 func _spawns() -> void:
-	for p in [Vector3(-20, 0.2, 18), Vector3(20, 0.2, 18), Vector3(-22.5, 0.2, -15), Vector3(10, 0.2, -17),
+	for p in [Vector3(-20, 0.2, 18), Vector3(20, 0.2, 18), Vector3(-22.5, 0.2, -15), Vector3(6, 0.2, -13),
 			Vector3(-8, 0.2, 16), Vector3(8, 0.2, 2), Vector3(-22, VIP + 0.2, -2), Vector3(-8, 0.2, -4)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)
 	for extra in [Vector3(23.5, 0.2, 7.0), Vector3(10.0, 0.2, 19.0), Vector3(-14.0, 0.2, -18.5), Vector3(-18.5, 0.2, -9.5)]:
 		spawn(extra)
+
+
+## Round 2 (loading art): chairs round the card tables, stools at the bar, marble columns
+## on the walls, spilled chips and stained carpet. Looks only; players pass through.
+func _clutter() -> void:
+	for p in [Vector3(-6, 0, 10), Vector3(6, 0, 10), Vector3(-6, 0, -10), Vector3(6, 0, -10), Vector3(-19, 0, 15), Vector3(19, 0, 15)]:
+		for k in 5:
+			var a: float = TAU * (k + 0.5) / 6.0 + p.x
+			var at: Vector3 = p + Vector3(cos(a), 0, sin(a)) * 1.85
+			Props.place(self, "casino", "chair", at, {"height": 1.0, "yaw": rad_to_deg(atan2(-cos(a), -sin(a))) + 180.0 + randf_range(-15, 15), "metal": false})
+	var z := -8.0
+	while z <= 8.0:
+		Props.place(self, "casino", "stool", Vector3(-19.6, 0, z), {"height": 1.1, "yaw": randf_range(0, 360)})
+		z += 1.6
+	for x in [-12.0, -4.0, 4.0, 12.0]:
+		for s in [-1.0, 1.0]:
+			Props.place(self, "casino", "column", Vector3(x, 0, s * (CZ - 0.75)), {"fit": Vector3(1.1, CH, 1.1)})
+	var c := Clutter.new()
+	c.seed_ = 13
+	c.area = Rect2(-CX + 1, -CZ + 1, CX * 2 - 2, CZ * 2 - 2)
+	c.levels = [0.0, VIP]
+	c.props = [["casino", "chair", 7, {"height": 1.0, "metal": false}, "floor"]]
+	c.decals = [
+		["grime", 26, 1.2, 2.6, {"alpha": 0.45}],
+		["water", 12, 0.8, 1.6, {"alpha": 0.4}],
+		["chips", 14, 0.7, 1.1, {"alpha": 1.0}],
+		["papers", 8, 0.8, 1.4, {"alpha": 0.8}],
+	]
+	c.wall_decals = [["water", 10, 1.4, 2.4, {"alpha": 0.35, "height": 3.0}], ["mould", 6, 1.0, 1.8, {"alpha": 0.35, "height": 0.6}]]
+	add_child(c)
