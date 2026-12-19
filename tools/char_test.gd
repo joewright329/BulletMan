@@ -85,6 +85,10 @@ func _ready() -> void:
 				"flag_walk": vel[i] = Vector3(2.5, 0, 0)
 				"strafe_r": vel[i] = Vector3(0, 0, -2.5)
 				"diagonal": vel[i] = Vector3(2.0, 0, 2.0)
+				"run_fl": vel[i] = Vector3(4.6, 0, -4.6)
+				"run_fr": vel[i] = Vector3(4.6, 0, 4.6)
+				"run_bl": vel[i] = Vector3(-3.0, 0, -3.0)
+				"slide": vel[i] = Vector3(7.0, 0, 0); f.crouching = true; f.body_mesh.scale.y = 0.6; f.body_mesh.position.y = 0.54
 				"run_throw", "run_melee": vel[i] = Vector3(6.5, 0, 0)
 				"aim_up": f.head.rotation.x = 0.6
 				"aim_down": f.head.rotation.x = -0.6
