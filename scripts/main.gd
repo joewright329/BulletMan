@@ -21,6 +21,8 @@ const KothScript := preload("res://scripts/koth.gd")
 const OddballScript := preload("res://scripts/oddball.gd")
 const LaunchersScript := preload("res://scripts/launchers.gd")
 const Gfx := preload("res://scripts/gfx.gd")
+const VoteScript := preload("res://scripts/match_vote.gd")
+const Playlists := preload("res://scripts/playlists.gd")
 const PREFS := "user://prefs.cfg"
 const BALANCE_VERSION := 2  # bump when default match settings change (see _load_prefs)
 const JOIN_TIMEOUT := 12.0
@@ -37,6 +39,7 @@ var buttons: Array[Button] = []
 var bot_time := 0.0
 var map_id: String = Maps.DEFAULT  # the host picks it; joiners are told by the host
 var lobby: Node
+var vote: Node  # match_vote.gd: the vote for the next match
 var lobby_wait := 0.0  # bot host: seconds in the lobby before starting
 var _join_gen := 0     # stops an old join timeout firing on a newer attempt
 var _match_no := 0     # host: counts matches started from the lobby
@@ -50,6 +53,9 @@ func _ready() -> void:
 	lobby = LobbyScript.new()
 	lobby.name = "Lobby"
 	add_child(lobby)
+	vote = VoteScript.new()
+	vote.name = "MatchVote"
+	add_child(vote)
 	_build_menu()
 	_load_prefs()
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -105,6 +111,8 @@ func _handle_cmdline() -> void:
 			Net.settings["bot_fill"] = true
 		elif a.begins_with("--points="):  # King of the Hill / Oddball points to win
 			Net.settings["points_to_win"] = int(a.substr(9))
+		elif a.begins_with("--playlist="):  # custom, quick, team, ffa
+			Net.settings["playlist"] = a.substr(11)
 		elif a.begins_with("--mode="):  # deathmatch, team_deathmatch, ctf, koth, team_koth, oddball, team_oddball, gungame
 			Net.settings.merge(Net.with_mode_defaults({"mode": a.substr(7)}), true)
 		elif a.begins_with("--captures="):
@@ -205,6 +213,7 @@ func _cant_connect_text() -> String:
 func _on_welcomed(id: int) -> void:
 	if world and lobby.phase == "match":
 		_load_map.rpc_id(id, map_id)
+	vote.server_send_to(id)  # a vote for the next match is open: they get a say too
 	print("Peer %d joined" % id)
 
 
@@ -246,7 +255,7 @@ func start_match() -> void:
 
 
 ## Host: end the match (or the post-match screen) and take everyone to the lobby.
-func back_to_lobby() -> void:
+func back_to_lobby(next_queued := false) -> void:
 	if not multiplayer.is_server() or world == null:
 		return
 	for id in Net.ai_ids():
@@ -261,7 +270,7 @@ func back_to_lobby() -> void:
 		for p in players.get_children():
 			p.queue_free()
 	print("Back to the lobby")
-	if Net.bot:  # playtest bot host: go again
+	if Net.bot and not next_queued:  # playtest bot host: go again
 		await get_tree().create_timer(maxf(lobby_wait, 2.0)).timeout
 		start_match()
 
@@ -298,13 +307,48 @@ func _left_match(id: int = 0) -> void:
 		p.queue_free()
 
 
+## Host: is there a vote for the next match? (A party playlist, or the host chose it.)
+func voting() -> bool:
+	return Playlists.is_party(str(Net.settings.get("playlist", "custom"))) \
+		or str(Net.settings.get("after_match", "lobby")) == "vote"
+
+
 func _on_match_over(_winner: String) -> void:
+	if multiplayer.is_server() and voting():
+		_run_vote()
+		return
 	if not multiplayer.is_server() or str(Net.settings.get("after_match", "lobby")) == "again":
 		return
 	var n := _match_no
 	await get_tree().create_timer(Net.RESTART_DELAY - 1.0).timeout  # before Net's own restart
 	if world and n == _match_no and lobby.phase == "match" and not Net.match_running:
 		back_to_lobby()
+
+
+## Host: offer three next matches on the post-match screen, then play the winner.
+func _run_vote() -> void:
+	var n := _match_no
+	var players_n: int = lobby.accepted.size()
+	if bool(Net.settings.get("bot_fill", false)):
+		players_n = maxi(players_n, mini(Net.test_fill_to, Net.MAX_PLAYERS))
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var opts: Array = Playlists.options(str(Net.settings.get("playlist", "custom")), map_id, Net.mode(),
+		players_n >= 4, Net.MODES, rng)
+	vote.server_open(opts, Net.ai_ids())
+	await get_tree().create_timer(Net.RESTART_DELAY - 1.0).timeout  # before Net's own restart
+	if world == null or n != _match_no or lobby.phase != "match" or Net.match_running:
+		return
+	var won: Dictionary = vote.server_close()
+	if won.is_empty():
+		back_to_lobby()
+		return
+	Net.settings["map"] = str(won["map"])
+	Net.apply_settings({"map": str(won["map"]), "mode": str(won["mode"])})
+	await back_to_lobby(true)
+	await get_tree().create_timer(2.0).timeout
+	if world and lobby.phase == "lobby":
+		start_match()
 
 
 ## Joiner: the host tells us its map. Build it, then tell the host we are ready.
