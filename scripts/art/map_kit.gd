@@ -390,8 +390,11 @@ func dress(n: Node3D, kit: String, prop: String, opts := {}) -> Node3D:
 	if (size.x > size.z * 1.15 and b.size.z > b.size.x * 1.15) or (size.z > size.x * 1.15 and b.size.x > b.size.z * 1.15):
 		fit = Vector3(fit.z, fit.y, fit.x)
 		yaw += 90.0
+	if opts.has("h"):   # a taller (looks-only) prop over a low block, e.g. a four-poster over a bed
+		fit.y = float(opts.h)
 	var o := opts.duplicate()
 	o.erase("grow")
+	o.erase("h")
 	o.fit = fit
 	o.yaw = yaw
 	n.visible = false

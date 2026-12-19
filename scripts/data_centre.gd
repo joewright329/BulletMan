@@ -14,6 +14,12 @@ extends "res://scripts/art/map_kit.gd"
 const Nav := preload("res://scripts/bot_nav.gd")
 const Atmos := preload("res://scripts/art/atmos.gd")
 const Loadout := preload("res://scripts/loadout.gd")
+const RM := preload("res://scripts/art/real_mat.gd")
+const Props := preload("res://scripts/art/props.gd")
+const Clutter := preload("res://scripts/art/clutter.gd")
+const LifeFx := preload("res://scripts/art/life_fx.gd")
+const SoundZones := preload("res://scripts/art/sound_zones.gd")
+const REAL := true   # batch 3: photo surfaces and Meshy props
 
 const HX := 30.0     # building half length
 const HZ := 20.0     # building half width
@@ -70,12 +76,20 @@ func _ready() -> void:
 	dark = PT.material(PT.metal([Color("2e3238"), Color("363a40"), Color("3e4248")], Color("1a1c20"), 94), 2.0)
 	pipe = PT.material(PT.metal([Color("3a6a8a"), Color("427494"), Color("4a7e9e")], Color("22404e"), 95), 1.0)
 	stripe = PT.material(PT.hazard(), 1.0)
+	if REAL:
+		tile = RM.surface("data_centre", "tile", 3.0, {"grime": 0.3})
+		wall_m = RM.surface("data_centre", "wall", 3.0, {"grime": 0.4})
+		rack = RM.surface("data_centre", "rack", 1.2, {"grime": 0.2})
+		dark = RM.surface("data_centre", "dark", 2.0, {"grime": 0.4})
+		pipe = RM.surface("data_centre", "pipe", 2.0, {"grime": 0.5})
 	_environment()
 	_shell()
 	_racks()
 	_cooling()
 	_noc()
 	_shutters()
+	if REAL:
+		_clutter()
 	_pickups()
 	_spawns()
 	train_stop(Vector3(-28.5, 0, 6), 0)  # Hitari-san's Line 9
@@ -104,6 +118,14 @@ func _environment() -> void:
 	Atmos.air(env, {"density": 0.03, "albedo": Color(0.55, 0.72, 1.0), "anisotropy": 0.5, "length": 48.0, "ambient": 0.25})
 	Atmos.grade(env, 0.85, 1.06)
 	we.environment = env
+	Atmos.gi(env)   # round 4 standard: bounce light
+	Atmos.soften.call_deferred(self)   # soft shadows
+	SoundZones.add(self, [
+		{"at": Vector3(25, NOC_Y + 1.8, -13), "size": Vector3(9.5, 3.6, 13.5), "echo": "room", "wet": 0.25, "music": -4.0, "muffle": 3000.0},
+		{"at": Vector3(-25, HH / 2.0, 0), "size": Vector3(10, HH, HZ * 2), "echo": "hall", "wet": 0.4, "music": -3.0},
+		{"at": Vector3(25, HH / 2.0, 0), "size": Vector3(10, HH, HZ * 2), "echo": "hall", "wet": 0.35},
+		{"at": Vector3(0, HH / 2.0, 0), "size": Vector3(WING * 2, HH, HZ * 2), "echo": "room", "wet": 0.35},
+	])   # echo and music by area
 	add_child(we)
 
 
@@ -166,27 +188,41 @@ func _racks() -> void:
 		for sg in segs:
 			var x0: float = sg[0]
 			var x1: float = sg[1]
-			box(h, Vector3((x0 + x1) / 2.0, RACK_H / 2.0, z), Vector3(x1 - x0, RACK_H, 1.2), rack)
+			var rb := box(h, Vector3((x0 + x1) / 2.0, RACK_H / 2.0, z), Vector3(x1 - x0, RACK_H, 1.2), rack)
+			if REAL:
+				_rack_row(h, rb, x0, x1, z)
 			box(h, Vector3((x0 + x1) / 2.0, RACK_H + 0.05, z), Vector3(x1 - x0, 0.1, 1.3), dark)
 			# blinking LED strips on both faces
 			for f in [-1.0, 1.0]:
 				var m := glow(Color(0.2, 0.9, 1.0) if int(z) % 2 else Color(0.3, 1.0, 0.45), 2.0)
 				leds.append(m)
-				for y in [0.6, 1.3, 2.0]:
-					box(h, Vector3((x0 + x1) / 2.0, y, z + f * 0.61), Vector3(x1 - x0 - 0.4, 0.05, 0.02), m, false)
+				for y in ([0.35, 2.3] if REAL else [0.6, 1.3, 2.0]):   # real racks: thin status rails top and bottom
+					box(h, Vector3((x0 + x1) / 2.0, y, z + f * 0.61), Vector3(x1 - x0 - 0.4, 0.012 if REAL else 0.05, 0.02), m, false)
 	# a few crash carts and a toppled rack in the aisles (low cover)
 	for p in [Vector3(-12, 0, -7), Vector3(10, 0, 7), Vector3(-2, 0, 11), Vector3(14, 0, -11)]:
-		box(h, p + Vector3(0, 0.5, 0), Vector3(1.0, 1.0, 0.6), dark)
-	box(h, Vector3(0, 0.45, 2.0), Vector3(3.2, 0.9, 1.2), rack)
-	box(h, Vector3(-10, 0.45, -1.6), Vector3(1.4, 0.9, 1.4), dark)
+		var cc := box(h, p + Vector3(0, 0.5, 0), Vector3(1.0, 1.0, 0.6), dark)
+		if REAL:
+			dress(cc, "data_centre", "trolley")
+	var tr := box(h, Vector3(0, 0.45, 2.0), Vector3(3.2, 0.9, 1.2), rack)
+	var pb := box(h, Vector3(-10, 0.45, -1.6), Vector3(1.4, 0.9, 1.4), dark)
+	if REAL and Props.scene("data_centre", "rack") != null:   # a toppled rack pair lying on its back
+		var tb: AABB = Props.bounds("data_centre", "rack")
+		if tb.size.x >= tb.size.z:
+			tr.visible = false
+			var t := Props.place(h, "data_centre", "rack", Vector3(1.6, 0.45, 2.0), {"fit": Vector3(0.9, 3.2, 1.2)})
+			t.rotation_degrees.z = 90.0
+	if REAL:
+		dress(pb, "data_centre", "pallet")
 
 
 func _cooling() -> void:
 	var h := holder("Cooling", Vector3(-25, 0, 0))
 	# chiller units (big cover blocks) and tanks
 	for z in [-12.0, -4.0, 6.0]:
-		box(h, Vector3(1.0, 1.4, z), Vector3(4.0, 2.8, 3.0), pipe)
-		box(h, Vector3(1.0, 2.9, z), Vector3(3.0, 0.2, 2.0), dark, false)
+		var ch := box(h, Vector3(1.0, 1.4, z), Vector3(4.0, 2.8, 3.0), pipe)
+		var cl := box(h, Vector3(1.0, 2.9, z), Vector3(3.0, 0.2, 2.0), dark, false)
+		if REAL and dress(ch, "data_centre", "chiller") != null:
+			cl.visible = false
 	for z in [-16.5, 13.5]:
 		var t := CSGCylinder3D.new()
 		t.radius = 1.4
@@ -217,15 +253,26 @@ func _noc() -> void:
 	box(h, Vector3(22.9, NOC_Y + 0.5, -6.35), Vector3(3.6, 1.0, 0.12), dark)  # railing beside the stairs
 	box(h, Vector3(28.5, NOC_Y + 0.5, -6.35), Vector3(2.4, 1.0, 0.12), dark)
 	# control desks and a wall of screens
-	box(h, Vector3(22.2, NOC_Y + 0.45, -13.0), Vector3(1.0, 0.9, 8.0), dark)
-	box(h, Vector3(26.0, NOC_Y + 0.45, -16.0), Vector3(4.0, 0.9, 1.0), dark)
+	var d1 := box(h, Vector3(22.2, NOC_Y + 0.45, -13.0), Vector3(1.0, 0.9, 8.0), dark)
+	var d2 := box(h, Vector3(26.0, NOC_Y + 0.45, -16.0), Vector3(4.0, 0.9, 1.0), dark)
+	if REAL and Props.scene("data_centre", "desk") != null:   # three desks along the long block, facing the room
+		d1.visible = false
+		var db: AABB = Props.bounds("data_centre", "desk")
+		var long_x := db.size.x >= db.size.z
+		for i in 3:
+			var c := Vector3(22.2, NOC_Y, -13.0 - 8.0 / 3.0 + i * 8.0 / 3.0)
+			Props.place(h, "data_centre", "desk", c, {"fit": Vector3(2.6, 0.9, 1.0) if long_x else Vector3(1.0, 0.9, 2.6), "yaw": 90.0 if long_x else 0.0})
+			Props.place(h, "data_centre", "chair", c + Vector3(1.1, 0, 0.3), {"height": 1.1, "yaw": 80.0 + i * 25.0})
+		dress(d2, "data_centre", "desk")
 	var scr := glow(Color(0.25, 0.7, 1.0), 1.6)
 	leds.append(scr)
 	box(h, Vector3(HX - 0.3, NOC_Y + 2.0, -13.0), Vector3(0.1, 2.0, 9.0), scr, false)
 	_light(h, Vector3(25, NOC_Y + 3.0, -13), Color(0.8, 0.9, 1.0), 1.0, 9.0)
 	# loading dock below: crates, a pallet jack and the roll-up door
 	for p in [Vector3(23, 0, 3), Vector3(27.5, 0, 12), Vector3(22.5, 0, 16), Vector3(28.9, 0, -1)]:
-		box(h, p + Vector3(0, 0.6, 0), Vector3(1.6, 1.2, 1.6), PT.material(PT.planks([Color("8a6a44"), Color("94744c")], Color("4a3a22"), 96), 1.0))
+		var dk := box(h, p + Vector3(0, 0.6, 0), Vector3(1.6, 1.2, 1.6), PT.material(PT.planks([Color("8a6a44"), Color("94744c")], Color("4a3a22"), 96), 1.0))
+		if REAL:
+			dress(dk, "data_centre", "pallet", {"metal": false})
 	box(h, Vector3(HX - 0.3, 2.0, 10.0), Vector3(0.1, 4.0, 6.0), stripe, false)
 	_light(h, Vector3(25, HH - 1.5, 10), Color(1.0, 0.92, 0.8), 1.2, 12.0, true)
 
@@ -337,3 +384,51 @@ func _spawns() -> void:
 	# extra spawns for 6 players (tools/spawn_finder)
 	for extra in [Vector3(22.0, 0.2, -18.5), Vector3(-14.0, 0.2, 19.0), Vector3(11.5, 0.2, 7.0), Vector3(5.5, 0.2, -8.0)]:
 		spawn(extra)
+
+
+# ---------------------------------------------------------------- batch 3 dressing (looks only)
+
+## A rack row block (still solid) shown as real cabinets: back-to-back pairs facing both aisles.
+func _rack_row(h: Node3D, rb: CSGBox3D, x0: float, x1: float, z: float) -> void:
+	if Props.scene("data_centre", "rack") == null:
+		return
+	rb.visible = false
+	var b: AABB = Props.bounds("data_centre", "rack")
+	var wide_x := b.size.x >= b.size.z
+	var n := maxi(1, int(round((x1 - x0) / 1.2)))
+	var w := (x1 - x0) / float(n)
+	for i in n:
+		var x := x0 + w * (i + 0.5)
+		for f in [-1.0, 1.0]:
+			var yaw := (0.0 if f > 0.0 else 180.0) + (0.0 if wide_x else 90.0)
+			var fit := Vector3(w, RACK_H, 0.6) if wide_x else Vector3(0.6, RACK_H, w)
+			Props.place(h, "data_centre", "rack", Vector3(x, 0, z + f * 0.3), {"fit": fit, "yaw": yaw})
+
+
+func _clutter() -> void:
+	var c := Clutter.new()
+	c.seed_ = 101
+	c.area = Rect2(-HX + 1, -HZ + 1, HX * 2 - 2, HZ * 2 - 2)
+	c.levels = [0.0, NOC_Y]
+	c.props = [
+		["data_centre", "ups", 4, {"height": 2.0}, "wall"],
+		["data_centre", "pipes", 4, {"height": 2.6}, "wall"],
+		["data_centre", "vent", 3, {"height": 1.4}, "wall"],
+		["data_centre", "cables", 6, {"height": 0.35}, "floor"],
+		["data_centre", "chair", 3, {"height": 1.1}, "floor"],
+	]
+	c.decals = [
+		["grime", 20, 1.0, 2.2, {"alpha": 0.35}],
+		["dustprints", 18, 1.0, 2.0, {"alpha": 0.4}],
+		["water", 8, 1.0, 2.0, {"alpha": 0.35}],
+	]
+	add_child(c)
+	var fx: Node3D = LifeFx.new()
+	add_child(fx)
+	for z in [-12.0, -4.0, 6.0]:
+		fx.steam(Vector3(-24, 3.2, z), 1.2, Color(0.85, 0.92, 1.0, 0.14), false)   # cold mist off the chillers
+		fx.sound("fan", Vector3(-24, 3.0, z), -6.0, 12.0)
+	for x in [-10.0, 10.0]:
+		fx.sound("hum", Vector3(x, 1.5, 0), -4.0, 10.0)
+	if lights.size() > 4:
+		fx.flicker(lights[4], null, "flicker")
