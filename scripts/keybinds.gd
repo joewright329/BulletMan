@@ -18,7 +18,7 @@ const ACTIONS := [
 	["melee", "Melee"], ["grenade", "Throw grenade / set off mines"],
 	["grenade_switch", "Next grenade kind"], ["ping", "Ping a spot for your team"],
 	["scoreboard", "Scoreboard (hold)"], ["inspect", "Inspect gun"],
-	["voice_mic", "Voice chat mic on / off"],
+	["voice_mic", "Voice chat mic on / off"], ["emote", "Taunt (wave, shrug, bow, fist pump)"],
 ]
 
 ## Built-in controls: two slots per action, "" for none.
@@ -42,6 +42,7 @@ const DEFAULTS := {
 	"scoreboard": ["key:%d" % KEY_TAB, ""],
 	"inspect": ["key:%d" % KEY_T, ""],
 	"voice_mic": ["key:%d" % KEY_M, ""],
+	"emote": ["key:%d" % KEY_B, ""],
 }
 
 ## Controller buttons, Halo style: triggers shoot and throw, bumpers melee and
@@ -64,6 +65,7 @@ const PAD_DEFAULTS := {
 	"scoreboard": "joy:%d" % JOY_BUTTON_BACK,
 	"inspect": "joy:%d" % JOY_BUTTON_DPAD_LEFT,
 	"voice_mic": "joy:%d" % JOY_BUTTON_DPAD_RIGHT,
+	"emote": "",   # no free button on a pad; bind one in Controls
 }
 const PAD_RESERVED := [JOY_BUTTON_START, JOY_BUTTON_GUIDE]
 

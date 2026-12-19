@@ -103,7 +103,7 @@ func _ready() -> void:
 		for i in states.size():
 			var lk: Node = fakes[i].get_node("Look")
 			match states[i]:
-				"melee", "throw", "reload": lk.action(states[i])
+				"melee", "throw", "reload", "wave", "shrug", "bow", "fistpump": lk.action(states[i])
 				"run_throw": lk.action("throw")
 				"run_melee": lk.action("melee")
 				"hit": lk.add_stain(fakes[i].global_position + Vector3(0, 1.1, 0), Vector3(-1, 0, 0))
@@ -131,6 +131,9 @@ func _ready() -> void:
 				if st in ["run_throw", "run_melee", "throw", "melee", "reload"]:
 					fakes[i].get_node("Look").action(st.replace("run_", ""))
 					hold_for = 0.3
+				if st in ["wave", "shrug", "bow", "fistpump"]:
+					fakes[i].get_node("Look").action(st)
+					hold_for = {"wave": 1.2, "shrug": 0.9, "bow": 1.8, "fistpump": 0.7}[st]
 				while t1 < hold_for:
 					var fp3: Vector3 = fakes[i].global_position
 					c3.look_at_from_position(fp3 + Vector3(2.6, 1.5, 1.4), fp3 + Vector3(0, 0.95, 0))

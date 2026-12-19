@@ -247,7 +247,8 @@ var _land := 0.0
 const UPPER := ["Spine01", "Spine02", "neck", "Head", "headfront", "head_end", "LeftShoulder", "LeftArm",
 	"LeftForeArm", "LeftHand", "RightShoulder", "RightArm", "RightForeArm", "RightHand"]
 
-const ONESHOT_TIME := {"throw": 0.7, "melee": 0.55, "reload": 1.2, "hit": 0.35, "hit2": 0.35, "headhit": 0.4, "headhit2": 0.4, "jump": 0.6, "flaggrab": 0.5}
+const ONESHOT_TIME := {"throw": 0.7, "melee": 0.55, "reload": 1.2, "hit": 0.35, "hit2": 0.35, "headhit": 0.4, "headhit2": 0.4, "jump": 0.6, "flaggrab": 0.5,
+	"wave": 3.0, "shrug": 2.0, "bow": 4.0, "fistpump": 1.5}
 
 
 func _hook_net() -> void:
@@ -259,6 +260,8 @@ func _hook_net() -> void:
 	net.melee_swung.connect(func(pid: int) -> void: if mine.call(pid): action("melee"))
 	net.reload_started.connect(func(pid: int, _w: String) -> void: if mine.call(pid): action("reload"))
 	net.jumped.connect(func(pid: int) -> void: if mine.call(pid): action("jump"))
+	if net.has_signal("emoted"):
+		net.emoted.connect(func(pid: int, move: String) -> void: if mine.call(pid): action(move))
 	# A grenade appearing with this player as its thrower = a throw.
 	get_tree().node_added.connect(func(n: Node) -> void:
 		if n is RigidBody3D and n.get("thrower") != null and n.get("kind") != null and n.get("thrower") == p.get("peer_id"):

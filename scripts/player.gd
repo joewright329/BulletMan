@@ -984,6 +984,9 @@ func _update_gun_moves(delta: float, sprint: float) -> void:
 	elif not reloading and _vm_reload_seen:
 		gun_moves.cancel("reload")   # finished or cut short: springs carry it home
 	_vm_reload_seen = reloading
+	if alive and _just("emote"):
+		_emote_i += 1
+		_fx_emote.rpc(EMOTES[_emote_i % EMOTES.size()])
 	if alive and _just("inspect") and not reloading and ads <= 0.01 and _swap_t <= 0.0 and not Weapons.is_melee(wid):
 		gun_moves.inspect(gun_len, short)
 	if ads > 0.05 or not alive:
@@ -2740,6 +2743,19 @@ func _make_grenade(kind: String, thing_name: String, pos: Vector3, vel: Vector3)
 	_fx_root().add_child(g)
 	g.global_position = pos
 	g.linear_velocity = vel
+
+
+## Taunts, in the order the emote key cycles through them.
+const EMOTES := ["wave", "shrug", "bow", "fistpump"]
+var _emote_i := -1
+
+
+## Everyone: this player taunts (their body plays the move; others see it).
+@rpc("any_peer", "call_local", "reliable")
+func _fx_emote(move: String) -> void:
+	if multiplayer.get_remote_sender_id() != owner_peer() or not move in EMOTES:
+		return
+	Net.emoted.emit(peer_id, move)
 
 
 ## Everyone: the gun jabs forward so a melee is visible.

@@ -10,7 +10,7 @@ const Stage := preload("res://scripts/ui/char_stage.gd")
 const Chars := preload("res://scripts/art/characters.gd")
 const Weapons := preload("res://scripts/weapons.gd")
 ## The winners' move: the dance if the characters have it, else the cheer.
-const DANCE := ["m/dance", "m/laugh", "m/idle"]
+const DANCE := ["m/victory", "m/dance", "m/laugh", "m/idle"]   # victory pose, then the dance
 const SHOW_FOR := 14.0   # seconds, matches the host's trip back to the lobby
 ## Kill causes that aren't guns in weapons.gd.
 const WEAPON_NAMES := {"melee": "Melee", "grenade": "Frag Grenade", "sticky": "Sticky Grenade",
