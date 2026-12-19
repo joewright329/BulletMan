@@ -11,7 +11,7 @@ FORCE=0
 [ "${1:-}" = "--force" ] && FORCE=1
 
 # The newest release's tag, from the redirect of /releases/latest (no API limits).
-TAG="$(curl -fsSI "https://github.com/$REPO/releases/latest" | tr -d '\r' | awk -F/ 'tolower($0) ~ /^location:/ {print $NF}')"
+TAG="$(curl -fsSI "https://github.com/$REPO/releases/latest" | tr -d '\r' | awk -F/ 'tolower($0) ~ /^location:/ {print $NF}' || true)"
 if [ -z "$TAG" ] || [ "$TAG" = "releases" ] || [ "$TAG" = "latest" ]; then
 	echo "No release found for $REPO"
 	exit 0

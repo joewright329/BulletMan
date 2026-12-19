@@ -106,6 +106,9 @@ func _apply_match_defaults() -> void:
 	var mode := str(m["mode"])
 	if Net.MODES.has(mode):
 		s["mode"] = mode
+	for k in m.keys():  # any other match setting (time_limit, kills_to_win, modifiers...)
+		if Net.DEFAULT_SETTINGS.has(k) and not s.has(k) and k != "mode":
+			s[k] = m[k]
 	var map := str(m["map"])
 	var maps: Array = Maps.MAPS.keys()
 	s["map"] = map if maps.has(map) else maps.pick_random()

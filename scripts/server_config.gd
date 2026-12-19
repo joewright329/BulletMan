@@ -21,6 +21,8 @@ const DEFAULT_SERVERS: Array = []    # ["host:port"]
 ## "host:port" of every known server, for the open-match list (asks each one every cycle).
 static func server_addresses() -> Array:
 	var out: Array = []
+	if OS.has_environment("BM_SERVERS"):  # testing: BM_SERVERS=127.0.0.1:25720,other:24680
+		out.append_array(Array(OS.get_environment("BM_SERVERS").split(",", false)))
 	for s in known_servers():
 		var a := str(s.get("address", ""))
 		if a != "" and not a in out:

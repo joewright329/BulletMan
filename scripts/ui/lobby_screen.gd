@@ -494,8 +494,9 @@ func refresh() -> void:
 			r["panel"].modulate = Color(1, 1, 1, 0.45)
 			r["voice"].peer_id = 0
 			r["swatch"].color = Look.IRON
-			r["name"].text = "BOT" if bots else "OPEN SLOT"
-			r["fighter"].text = "FILLS THIS SLOT" if bots else "WAITING…"
+			var bot_here: bool = bots and (not server or i < l.fill_to)  # a server fills up to its own count
+			r["name"].text = "BOT" if bot_here else "OPEN SLOT"
+			r["fighter"].text = "FILLS THIS SLOT" if bot_here else "WAITING…"
 			r["ping"].text = ""
 			_state(r, "", Look.DUST)
 	_refresh_address(host)
@@ -575,7 +576,9 @@ func _refresh_address(host: bool) -> void:
 			addr = enet.get_peer(1).get_remote_address()
 		_address.text = addr if addr != "" else Net.name_of(1)
 		var ms := int(_lobby().pings.get(multiplayer.get_unique_id(), -1))
-		_address_note.text = "" if ms < 0 else ("YOUR PING TO THE HOST: %d MS" % ms
+		if _lobby().dedicated:
+			_address_title.text = "YOU'RE ON THE SERVER"
+		_address_note.text = "" if ms < 0 else ("YOUR PING TO THE %s: %d MS" % ["SERVER" if _lobby().dedicated else "HOST", ms]
 			+ ("  (GOOD)" if ms < 80 else ("  (OK)" if ms < 150 else "  (LAGGY: EXPECT HICCUPS)")))
 		_copy.visible = false
 		return

@@ -31,6 +31,7 @@ var _ping_t := 0.0
 var dedicated := false
 var server_name := ""
 var leader_id := 0                    # peer id of the party leader (0: none / not a server)
+var fill_to := 6                      # server: bots fill up to this many players
 var auto_start_in := -1.0             # seconds until the server starts by itself (-1: not counting)
 var password := ""                    # server only: joiners must send this (empty: no password)
 var join_order: Array = []            # server only: accepted people, oldest first (picks the next leader)
@@ -350,7 +351,7 @@ func _broadcast() -> void:
 func server_info() -> Dictionary:
 	if not dedicated:
 		return {}
-	return {"name": server_name, "leader": leader_id, "auto": auto_start_in}
+	return {"name": server_name, "leader": leader_id, "auto": auto_start_in, "fill": Net.test_fill_to}
 
 
 @rpc("authority", "call_local", "reliable")
@@ -360,6 +361,7 @@ func _sync(p: String, r: Dictionary, c: Dictionary, pg: Dictionary, lk: Dictiona
 		server_name = str(srv.get("name", ""))
 		leader_id = int(srv.get("leader", 0))
 		auto_start_in = float(srv.get("auto", -1.0))
+		fill_to = int(srv.get("fill", Net.MAX_PLAYERS))
 	phase = p
 	looks = lk
 	ready_ids = r

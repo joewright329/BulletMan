@@ -225,7 +225,8 @@ func _on_host() -> void:
 		menu.show_title("Couldn't host (error %d). Is another copy of BulletMan already hosting on this computer?" % err)
 		return
 	Net.apply_settings({})  # map pack etc. for this session
-	finder.open_beacon(Net.test_port)  # friends' Join screens list this match
+	if not Net.dedicated:  # (a dedicated server answers the list itself: server_discovery.gd)
+		finder.open_beacon(Net.test_port)  # friends' Join screens list this match
 	lobby.my_character = test_character if test_character != "" else menu.picked_character()
 	lobby.host_opened()
 	_start_world(false)
@@ -321,6 +322,8 @@ func _on_lobby_changed() -> void:
 func start_match() -> void:
 	if not multiplayer.is_server() or world == null or lobby.phase == "match":
 		return
+	if Net.dedicated and Net.human_ids().is_empty():
+		return  # a server with nobody on it waits (a vote can finish just after everyone left)
 	map_id = str(Net.settings.get("map", Maps.DEFAULT))
 	if not Maps.MAPS.has(map_id):
 		map_id = Maps.DEFAULT
