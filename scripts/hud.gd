@@ -15,7 +15,8 @@ var score_label: Label
 var center_label: Label
 var prompt_label: Label
 var pause_panel: PanelContainer
-var controls_overlay: Control   # the Controls screen, opened from the pause menu
+var controls_overlay: Control
+var scope_view: Control         # hud_scope.gd   # the Controls screen, opened from the pause menu
 var _feed: Array[String] = []
 var _feed_timer := 0.0
 var _hit_timer := 0.0
@@ -28,6 +29,10 @@ func _ready() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	# Scope view first, so the rest of the HUD stays on top of it.
+	scope_view = preload("res://scripts/hud_scope.gd").new()
+	scope_view.player = player
+	root.add_child(scope_view)
 
 	shield_bar = _bar(Color(0.3, 0.75, 1.0), player.MAX_SHIELD)
 	shield_bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -59,6 +64,10 @@ func _ready() -> void:
 	ammo_label.position = Vector2(-620, -90)
 	ammo_label.size = Vector2(600, 70)
 	root.add_child(ammo_label)
+	ammo_label.visible = false  # replaced by the ammo counter (hud_ammo.gd)
+	var ammo_counter := preload("res://scripts/hud_ammo.gd").new()
+	ammo_counter.player = player
+	root.add_child(ammo_counter)
 
 	feed_label = _label("", 18)
 	feed_label.position = Vector2(20, 20)
@@ -144,6 +153,7 @@ func _process(delta: float) -> void:
 
 	_hit_timer -= delta
 	crosshair.modulate = Color(1, 0.25, 0.2) if _hit_timer > 0.0 else Color(1, 1, 1, 0.85)
+	crosshair.visible = not scope_view.visible  # the scope has its own reticle
 
 	_feed_timer -= delta
 	if _feed_timer <= 0.0 and not _feed.is_empty():

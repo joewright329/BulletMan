@@ -622,6 +622,38 @@ func match_goal_text() -> String:
 	return ", ".join(parts) + ("  ·  " + ", ".join(mods) if not mods.is_empty() else "")
 
 
+## Host: a dead player's gun lands on the floor (dropped_gun.gd), on every peer.
+var _drop_n := 0
+
+
+func server_spawn_drop(wid: String, mag: int, reserve: int, at: Vector3) -> void:
+	if not multiplayer.is_server():
+		return
+	_drop_n += 1
+	# Keep the floor tidy: at most 12 dropped guns, the oldest goes first.
+	var drops := get_tree().get_nodes_in_group("drops").filter(func(g) -> bool: return g.available)
+	if drops.size() >= 12:
+		drops[0].server_take()
+	_spawn_drop.rpc("Drop%d" % _drop_n, wid, mag, reserve, at)
+
+
+@rpc("authority", "call_local", "reliable")
+func _spawn_drop(id: String, wid: String, mag: int, reserve: int, at: Vector3) -> void:
+	var world: Node = get_tree().current_scene.get("world")
+	var map: Node = world.get_node_or_null("Map") if world else null
+	if map == null or map.has_node(id):
+		return
+	var g := preload("res://scripts/dropped_gun.gd").new()
+	g.setup(id, wid, mag, reserve, _floor_under(at))
+	map.add_child(g)
+
+
+func _floor_under(at: Vector3) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = get_tree().current_scene.get_viewport().world_3d.direct_space_state
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 1.0, at + Vector3.DOWN * 30.0, 1))
+	return hit["position"] if not hit.is_empty() else at
+
+
 ## Ping: mark a spot for your team (in Free for All only you see it).
 const PING_TIME := 6.0
 

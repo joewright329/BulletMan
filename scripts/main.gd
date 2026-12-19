@@ -68,8 +68,6 @@ func _handle_cmdline() -> void:
 			name_edit.text = a.substr(7)
 		elif a == "--bot":
 			Net.bot = true
-		elif a == "--ctl-shot":
-			add_child(load("res://tools/_ctl_shot.gd").new())
 		elif a == "--weapon-test":  # testing: the weapon test range (tools/weapon_test.gd)
 			add_child(load("res://tools/weapon_test.gd").new())
 			return

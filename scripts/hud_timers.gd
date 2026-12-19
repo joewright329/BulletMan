@@ -33,7 +33,7 @@ func _process(_delta: float) -> void:
 		lines.append("  ".join(mine))
 	var coming: Array[String] = []
 	for p in get_tree().get_nodes_in_group("pickups"):
-		if p.is_power() and not p.available:
+		if p.is_power() and not p.available and not p.has_method("is_drop"):
 			coming.append("%s %s" % [p.display_name(), _clock(p.seconds_left())])
 	# Power-ups only show for their last 30 seconds, to keep this short.
 	for p in get_tree().get_nodes_in_group("powerups"):

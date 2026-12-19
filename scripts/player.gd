@@ -159,6 +159,11 @@ var dead_at := 0.0
 var _killcam: Camera3D = null
 var _killcam_hid: Node3D = null  # the killer whose name tag we hid (huge up close)
 var _launch_t := 0.0          # flying off a jump pad: keep its throw until we land
+var ammo_picked := 0          # rounds taken from dropped guns (bot report)
+var _floor_t := 0.0
+var ads := 0.0                # 0 = gun at the hip, 1 = raised to the eye (aiming)
+const ADS_SPEED := 12.0
+const ADS_POS := Vector3(0.0, -0.11, -0.3)
 var ai := false               # a bot filling an empty slot, run by the host
 var shots_fired := 0
 var pickups_taken := 0
@@ -411,6 +416,10 @@ func _physics_process(delta: float) -> void:
 	elif is_on_floor():
 		_dbg_last = global_position
 
+	_floor_t -= delta
+	if _floor_t <= 0.0:
+		_floor_t = 0.2
+		_check_floor_ammo()
 	if can_act:
 		_handle_weapons()
 	else:
@@ -573,6 +582,8 @@ func body_height() -> float:
 func _process(delta: float) -> void:
 	if not alive and _killcam:
 		_update_killcam(delta)
+	if is_local_human():
+		_update_ads(delta)
 	# Power-up timers.
 	camo_left = maxf(camo_left - delta, 0.0)
 	speed_left = maxf(speed_left - delta, 0.0)
@@ -639,6 +650,27 @@ func _footsteps(_delta: float) -> void:
 		Net.footstep.emit(peer_id, "default")
 
 
+## Aiming: raise the gun to your eye. Scoped guns then show the scope instead.
+func _update_ads(delta: float) -> void:
+	var want := 1.0 if _zoomed and alive else 0.0
+	var before := ads
+	ads = move_toward(ads, want, ADS_SPEED * delta * (1.0 if want > ads else 1.6))
+	if ads == 0.0 and before == 0.0:
+		return
+	if _gun_rest == Vector3.ZERO:
+		_gun_rest = gun_mesh.position
+	var t := ads * ads * (3.0 - 2.0 * ads)  # ease in and out
+	gun_mesh.position = _gun_rest.lerp(ADS_POS, t)
+	gun_mesh.rotation.z = sin(t * PI) * 0.12  # a little tilt as it comes up
+	# Through a scope you see the scope, not the gun.
+	gun_mesh.visible = not (scope_kind() != "" and ads > 0.85)
+
+
+## "sniper", "marksman", "rail", or "" for guns you aim with plain sights.
+func scope_kind() -> String:
+	return str(Weapons.def(weapons[active]).get("scope", ""))
+
+
 func _update_fov(delta: float) -> void:
 	var target := BASE_FOV
 	if _zoomed:
@@ -655,6 +687,78 @@ func _just(action: String) -> bool:
 
 func _held(action: String) -> bool:
 	return bot.held(action) if bot else Input.is_action_pressed(action)
+
+
+## Ammo from guns on the floor. The most you can carry of a gun is a full
+## magazine plus its full reserve (weapons.gd).
+func ammo_room(wid: String) -> int:
+	if not ammo.has(wid) or Weapons.unlimited(wid) or Weapons.is_melee(wid):
+		return 0
+	var d := Weapons.def(wid)
+	return maxi(0, int(d["mag"]) + int(d["reserve"]) - int(ammo[wid]["mag"]) - int(ammo[wid]["reserve"]))
+
+
+func _add_rounds(wid: String, n: int) -> void:
+	if not ammo.has(wid) or n <= 0:
+		return
+	var d := Weapons.def(wid)
+	var st: Dictionary = ammo[wid]
+	st["reserve"] = mini(int(st["reserve"]) + n, int(d["mag"]) + int(d["reserve"]) - int(st["mag"]))
+	ammo_picked += n
+
+
+## Owner: dying drops the gun in your hands, with its rounds, for others to take.
+func _drop_gun_on_death() -> void:
+	var wid: String = weapons[active]
+	var st: Dictionary = ammo.get(wid, {"mag": 0, "reserve": 0})
+	if Weapons.unlimited(wid) and not Weapons.is_melee(wid):
+		return
+	if not Weapons.is_melee(wid) and int(st["mag"]) + int(st["reserve"]) <= 0:
+		return
+	server_drop_gun.rpc_id(1, wid, int(st["mag"]), int(st["reserve"]), global_position)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func server_drop_gun(wid: String, mag: int, reserve: int, at: Vector3) -> void:
+	if not _sender_is_owner() or alive or not wid in weapons or at.distance_to(global_position) > 4.0 or at.y < -20.0:
+		return
+	var d := Weapons.def(wid)
+	Net.server_spawn_drop(wid, clampi(mag, 0, int(d["mag"])), clampi(reserve, 0, int(d["reserve"])), at)
+
+
+## Owner: standing on a dropped gun you already carry takes its rounds.
+func _check_floor_ammo() -> void:
+	for g in get_tree().get_nodes_in_group("drops"):
+		if g.available and g.weapon_id in weapons and global_position.distance_to(g.global_position) < g.WALK_OVER:
+			var room := ammo_room(g.weapon_id)
+			if room > 0:
+				server_take_floor_ammo.rpc_id(1, String(g.name), room)
+				return
+
+
+@rpc("any_peer", "call_local", "reliable")
+func server_take_floor_ammo(drop_name: String, room: int) -> void:
+	if not _sender_is_owner() or not alive:
+		return
+	for g in get_tree().get_nodes_in_group("drops"):
+		if String(g.name) == drop_name and g.available and global_position.distance_to(g.global_position) < g.WALK_OVER + 0.8:
+			var take: int = g.server_give_rounds(room)
+			if take > 0:
+				_take_rounds.rpc_id(owner_peer(), g.weapon_id, take)
+			return
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _take_rounds(wid: String, n: int) -> void:
+	if multiplayer.get_remote_sender_id() == 1:
+		_add_rounds(wid, n)
+		_fx_event.rpc("pick", wid)
+
+
+## 0 when a reload starts, 1 when it's done (for the ammo counter).
+func reload_progress() -> float:
+	var total := float(Weapons.def(weapons[active]).get("reload", 1.0))
+	return clampf(1.0 - _reload_left / maxf(total, 0.01), 0.0, 1.0)
 
 
 func _tick_reload(delta: float) -> void:
@@ -1152,8 +1256,13 @@ func server_pickup(pickup_name: String, dual: bool = false) -> void:
 			p = node
 	if p == null or not p.available or p.global_position.distance_to(global_position) > 3.0:
 		return
+	var m := -1
+	var r := -1
+	if p.has_method("is_drop"):  # a gun someone dropped: it has what they left in it
+		m = int(p.mag)
+		r = int(p.reserve)
 	p.server_take()
-	_give_weapon.rpc_id(owner_peer(), p.weapon_id, dual)
+	_give_weapon.rpc_id(owner_peer(), p.weapon_id, dual, m, r)
 	_fx_event.rpc("pick", p.weapon_id)
 
 
@@ -1407,6 +1516,8 @@ func _set_dead(killer: int = 0, how: String = "") -> void:
 	dead_at = Time.get_ticks_msec() / 1000.0
 	if is_local_human():
 		_start_killcam()
+	if is_multiplayer_authority():
+		_drop_gun_on_death()
 	visible = false
 	collision_layer = 0
 	Net.player_died.emit(peer_id)
@@ -1445,21 +1556,27 @@ func _respawn(pos: Vector3) -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _give_weapon(wid: String, dual: bool = false) -> void:
+func _give_weapon(wid: String, dual: bool = false, mag: int = -1, reserve: int = -1) -> void:
 	if multiplayer.get_remote_sender_id() != 1 or not Weapons.has(wid):
 		return
 	var d := Weapons.def(wid)
+	var dropped := mag >= 0  # from a dropped gun: only what was left in it
 	if dual and can_dual(wid):
 		_set_left(wid)
+		if dropped:
+			left_ammo = {"mag": mag, "reserve": reserve}
 		pickups_taken += 1
 		return
 	if wid in weapons:
-		var st: Dictionary = ammo[wid]
-		st["reserve"] = int(d["reserve"])
-		st["mag"] = int(d["mag"])
+		if dropped:
+			_add_rounds(wid, mag + reserve)
+		else:
+			var st: Dictionary = ammo[wid]
+			st["reserve"] = int(d["reserve"])
+			st["mag"] = int(d["mag"])
 		return
 	weapons[active] = wid
-	ammo[wid] = {"mag": int(d["mag"]), "reserve": int(d["reserve"])}
+	ammo[wid] = {"mag": mag, "reserve": reserve} if dropped else {"mag": int(d["mag"]), "reserve": int(d["reserve"])}
 	_reload_left = 0.0
 	pickups_taken += 1
 	_set_zoom(false)
