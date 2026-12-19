@@ -338,10 +338,13 @@ func _find_glass() -> void:
 		var src := b.material as BaseMaterial3D
 		if not shine.has(src):
 			var m2 := src.duplicate() as BaseMaterial3D
-			m2.albedo_color = Color(0.75, 0.88, 0.95, maxf(src.albedo_color.a, 0.24))
+			m2.albedo_color = Color(0.75, 0.88, 0.95, maxf(src.albedo_color.a, 0.32))
 			m2.roughness = 0.04
 			m2.metallic = 0.5
 			m2.metallic_specular = 0.9
+			m2.albedo_texture = _glint_tex()   # soft diagonal glints, so it reads as glass
+			m2.uv1_triplanar = true
+			m2.uv1_scale = Vector3.ONE * 0.35
 			shine[src] = m2
 		b.material = shine[src]
 		var i := items.size()
@@ -657,6 +660,27 @@ func _set_alive(i: int, on: bool) -> void:
 			var n := body.get_node_or_null(k)
 			if n:
 				n.queue_free()
+
+
+static var _glint: Texture2D
+static func _glint_tex() -> Texture2D:
+	if _glint:
+		return _glint
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0.55))
+	g.add_point(0.12, Color(1, 1, 1, 1.0))
+	g.add_point(0.22, Color(1, 1, 1, 0.5))
+	g.add_point(0.55, Color(1, 1, 1, 0.45))
+	g.add_point(0.62, Color(1, 1, 1, 0.85))
+	g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0.55))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.width = 128
+	gt.height = 128
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(1, 1)
+	_glint = gt
+	return gt
 
 
 static var _scorch: Texture2D

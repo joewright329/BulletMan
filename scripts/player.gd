@@ -2387,6 +2387,11 @@ func _server_respawn() -> void:
 func _sync_vitals(s: float, h: float) -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
+	var lost := (shield + health) - (s + h)
+	if lost > 0.5 and alive and h > 0.0 and is_local_human() and (bot == null or bot.get_script() != BotScript):
+		var nudge := recoil.flinch(lost, s > 0.0)   # flinch when shot (scripts/recoil.gd)
+		head.rotation.x = clampf(head.rotation.x + deg_to_rad(nudge.x), deg_to_rad(-89), deg_to_rad(89))
+		rotate_y(-deg_to_rad(nudge.y))
 	shield = s
 	health = h
 

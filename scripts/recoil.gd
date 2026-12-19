@@ -73,6 +73,23 @@ func shot(wid: String, ads: float, dual: bool) -> Vector2:
 	return step
 
 
+## Flinch (Joe, 2026-12-19): getting shot nudges your view a little, Halo-style. Same for
+## everyone: bigger with more damage, much smaller while your shield holds, never more
+## than a degree and a half, and most of it eases back. Returns the nudge (up, right).
+const FLINCH_MAX := 1.5
+const FLINCH_SHIELD := 0.35   # how much of it you feel while shielded
+func flinch(damage: float, shielded: bool) -> Vector2:
+	if _off or damage <= 0.0:
+		return Vector2.ZERO
+	var k := clampf(damage / 40.0, 0.15, 1.0) * (FLINCH_SHIELD if shielded else 1.0)
+	var step := Vector2(randf_range(0.5, 1.0), randf_range(-0.6, 0.6)) * FLINCH_MAX * k
+	_debt += step * 0.75
+	_since = 0.0
+	jolt = minf(jolt + 0.25 * k, 1.0)
+	jolt_roll = randf_range(-1.5, 1.5) * k
+	return step
+
+
 ## You moved your aim yourself (degrees, + = up). Pulling down against the climb pays it
 ## off, so letting go afterwards doesn't drag your aim down past where you put it.
 func absorb(up_deg: float) -> void:
