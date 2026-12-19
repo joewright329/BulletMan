@@ -19,6 +19,7 @@ const RM := preload("res://scripts/art/real_mat.gd")
 const Atmos := preload("res://scripts/art/atmos.gd")
 const Props := preload("res://scripts/art/props.gd")
 const Clutter := preload("res://scripts/art/clutter.gd")
+const LifeFx := preload("res://scripts/art/life_fx.gd")
 ## Photographic Meshy surfaces and props (map upgrade 2026-12-19); false = the old code-drawn look.
 const REAL := true
 
@@ -293,8 +294,11 @@ func _slots() -> void:
 			for zs in [[-15.0, -5.0], [5.0, 15.0]]:
 				var z: float = zs[0]
 				while z <= zs[1]:
-					_slot_machine(Vector3(sx * x - 0.5, 0, z), 90.0)
-					_slot_machine(Vector3(sx * x + 0.5, 0, z), -90.0)
+					# layout fix (playtest 2026-12-19): the east outer row's north end sat in the
+					# vault wall and boxed in the foot of the show-stage stair, so it starts later
+					if not (sx > 0.0 and x > 14.0 and z < -11.0):
+						_slot_machine(Vector3(sx * x - 0.5, 0, z), 90.0)
+						_slot_machine(Vector3(sx * x + 0.5, 0, z), -90.0)
 					z += 1.25
 
 
@@ -572,3 +576,20 @@ func _clutter() -> void:
 	]
 	c.wall_decals = [["water", 10, 1.4, 2.4, {"alpha": 0.35, "height": 3.0}], ["mould", 6, 1.0, 1.8, {"alpha": 0.35, "height": 0.6}]]
 	add_child(c)
+	# round 3: slot jingles along the rows, cigarette smoke over the card tables, ceiling fans
+	# turning in the smoke, a leak over the fountain, two dying neon tubes
+	var fx := LifeFx.new()
+	add_child(fx)
+	for p in [Vector3(-12.5, 1.5, -10), Vector3(12.5, 1.5, 10), Vector3(-12.5, 1.5, 10), Vector3(12.5, 1.5, -10)]:
+		fx.sound("slots", p, -4.0, 12.0)
+	for p in [Vector3(-6, 1.0, 10), Vector3(6, 1.0, -10), Vector3(19, 1.0, 15)]:
+		fx.steam(p, 0.5, Color(0.75, 0.72, 0.7, 0.16), false)
+	var fan_m := RM.surface("casino", "gold", 1.0, {"grime": 0.8, "tint": Color(0.45, 0.38, 0.3)})
+	for p in [Vector3(-8, CH - 0.5, -3), Vector3(8, CH - 0.5, 3), Vector3(-8, CH - 0.5, 14), Vector3(8, CH - 0.5, -14)]:
+		fx.fan(p - Vector3(0, 0.5, 0), fan_m, 1.8, 2.2)
+	fx.drips(Vector3(1.4, CH - 0.05, 14.0), CH - 0.75)
+	var nk := 0
+	for m in neon:
+		if nk == 3 or nk == 9:
+			fx.flicker(null, m, "flicker")
+		nk += 1

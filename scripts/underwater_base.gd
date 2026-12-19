@@ -10,6 +10,7 @@ extends "res://scripts/art/map_kit.gd"
 ## (N, E, S, W) 26 m out, joined to the centre by glass tunnels, and four corner
 ## rooms joined to the pods by glass tunnels, making an outer ring.
 
+const Atmos := preload("res://scripts/art/atmos.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 const POD_DIST := 26.0
 const CORNER := 23.5
@@ -116,6 +117,11 @@ func _environment() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 0.9
 	var we := WorldEnvironment.new()
+	# map upgrade round 2 (loading art): murky teal water with light shafts from above
+	env.ambient_light_color = Color(0.32, 0.6, 0.55)
+	env.fog_light_color = Color(0.04, 0.24, 0.24)
+	Atmos.air(env, {"density": 0.06, "albedo": Color(0.3, 0.65, 0.6), "emission": Color(0.0, 0.07, 0.07), "anisotropy": 0.8, "length": 48.0, "ambient": 0.4})
+	Atmos.grade(env, 0.8, 1.08)
 	we.environment = env
 	add_child(we)
 	# Sunlight filtering down through the sea.
