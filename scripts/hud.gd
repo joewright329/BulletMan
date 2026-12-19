@@ -114,6 +114,7 @@ func _ready() -> void:
 	root.add_child(preload("res://scripts/hud_medals.gd").new())
 	root.add_child(preload("res://scripts/hud_postmatch.gd").new())
 	root.add_child(preload("res://scripts/hud_scoreboard.gd").new())
+	root.add_child(preload("res://scripts/hud_confirm.gd").new())  # "KILLED ..." under the crosshair
 
 	_build_pause(root)
 
