@@ -8,3 +8,5 @@
 assets/audio/**/*.ogg !filter !diff !merge binary
 assets/audio/**/*.wav !filter !diff !merge binary
 assets/characters/**/*.glb !filter !diff !merge binary
+assets/props/**/*.glb !filter !diff !merge binary
+assets/props/*.glb !filter !diff !merge binary

@@ -184,7 +184,7 @@ static func build(id: String, accent: Color) -> Node3D:
 
 const MESHY_DIR := "res://assets/characters/"
 const MOVES := ["idle", "walk", "back", "strafe", "run", "sprint", "crouch", "crouchgun", "jump",
-	"throw", "melee", "reload", "hit", "hit2", "headhit", "headhit2", "die1", "die2", "die3", "laugh"]
+	"throw", "melee", "reload", "hit", "hit2", "headhit", "headhit2", "die1", "die2", "die3", "laugh", "flaggrab"]
 const LOOPS := ["idle", "walk", "back", "strafe", "run", "sprint", "crouch", "crouchgun", "laugh"]
 static var _anims := {}
 

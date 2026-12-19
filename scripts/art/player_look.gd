@@ -205,7 +205,7 @@ var _oneshot_left := 0.0
 var _air_t := 0.0
 var _hooked := false
 
-const ONESHOT_TIME := {"throw": 0.7, "melee": 0.55, "reload": 1.2, "hit": 0.35, "hit2": 0.35, "headhit": 0.4, "headhit2": 0.4, "jump": 0.6}
+const ONESHOT_TIME := {"throw": 0.7, "melee": 0.55, "reload": 1.2, "hit": 0.35, "hit2": 0.35, "headhit": 0.4, "headhit2": 0.4, "jump": 0.6, "flaggrab": 0.5}
 
 
 func _hook_net() -> void:
@@ -329,7 +329,15 @@ func _animate_meshy(delta: float, speed: float, grounded: bool) -> void:
 		var grip := rs + Vector3(width * 0.42, -reach * 0.36, 0) + fwd * reach * 0.42
 		var support := grip + fwd * reach * 0.55 + Vector3(width * 0.06, reach * 0.08, 0)
 		_two_bone(sk, ra, _skel_ids.get("RightForeArm", -1), grip, Vector3(-0.6, -1, -0.2))
-		_two_bone(sk, la, _skel_ids.get("LeftForeArm", -1), support, Vector3(0.6, -1, -0.2))
+		if not _carrying():
+			_two_bone(sk, la, _skel_ids.get("LeftForeArm", -1), support, Vector3(0.6, -1, -0.2))
+	if _carrying() and la >= 0:
+		# Flag over the left shoulder: hand just in front of the shoulder.
+		var ls := sk.get_bone_global_pose(la).origin
+		var reach := _arm_len(sk, la) + _arm_len(sk, _skel_ids.get("LeftForeArm", -1))
+		var hand_at := ls + Vector3(0.05, -reach * 0.15, reach * 0.42)
+		_two_bone(sk, la, _skel_ids.get("LeftForeArm", -1), hand_at, Vector3(0.7, -1, -0.3))
+		_place_flag(sk)
 	_place_gun(sk)
 	var hb: int = _skel_ids.get("Head", -1)
 	if hb >= 0:
@@ -506,3 +514,41 @@ func _spawn_corpse(headshot: bool) -> void:
 	tw.tween_interval(7.0)
 	tw.tween_property(body, "position:y", body.position.y - 1.2, 2.0)
 	tw.tween_callback(body.queue_free)
+
+
+# ---------------------------------------------------------------- flag carry
+# Capture the Flag (scripts/ctf.gd) calls carry_flag() every frame while this
+# player has the flag; the character then holds it over the left shoulder.
+var _flag: Node3D = null
+var _flag_frame := -10
+
+
+## Returns false when the character can't hold it (own first-person view, or a
+## blocky model): the caller then places the flag itself.
+func carry_flag(flag: Node3D) -> bool:
+	var body: MeshInstance3D = p.get("body_mesh")
+	if model == null or not model.has_meta("meshy") or body == null or not body.is_visible_in_tree():
+		return false
+	_flag = flag
+	_flag_frame = Engine.get_process_frames()
+	return true
+
+
+func _carrying() -> bool:
+	return _flag != null and is_instance_valid(_flag) and Engine.get_process_frames() - _flag_frame <= 2
+
+
+## Pole in the left hand, leaning back over the shoulder, cloth trailing behind.
+func _place_flag(sk: Skeleton3D) -> void:
+	var lh := sk.find_bone("LeftHand")
+	if lh < 0:
+		return
+	var hand := (sk.global_transform * sk.get_bone_global_pose(lh)).origin
+	var b := p.global_basis.orthonormalized()
+	var up := (b.y * 0.8 + b.z * 0.55 + b.x * -0.15).normalized()   # +Z is behind the player
+	var side := b.x
+	var fwd := side.cross(up).normalized()
+	var basis := Basis(fwd.cross(up).normalized(), up, fwd)
+	# Cloth (+X of the flag) should trail behind: turn it to face backwards.
+	basis = basis.rotated(up, PI * 0.5)
+	_flag.global_transform = Transform3D(basis, hand - up * 0.8)
