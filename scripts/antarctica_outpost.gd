@@ -96,6 +96,7 @@ func _ready() -> void:
 	_snowfall()
 	if REAL:
 		_set_pieces()
+		_audit_props()
 		_clutter()
 	_pickups()
 	_spawns()
@@ -545,6 +546,30 @@ func _set_pieces() -> void:
 	rng.seed = 77
 	for p in ring_points(41.0, 41.0, 3.0, 14.0, 12, 78):   # ice and rock out past the edge
 		Props.place(self, "antarctica", "ice" if rng.randf() < 0.55 else "rocks", p, {"height": rng.randf_range(1.5, 4.0), "yaw": rng.randf() * 360.0, "metal": false})
+
+
+## Audit 2 (2026-12-19): set dressing so the outpost stops reading as bare boxes on snow.
+## Looks only: heating pipes on the outside walls, antennas on the roofs, and station
+## modules, fuel tanks, supply stacks and ice slabs out past the edge of play.
+func _audit_props() -> void:
+	if Props.scene("antarctica", "ap_pipes") == null:
+		return
+	for z in [-LAB_Z - 0.45, LAB_Z + 0.45]:   # pipe runs along the lab's long walls
+		Props.place(self, "antarctica", "ap_pipes", Vector3(-2.5, 0.5, z), {"fit": Vector3(5.0, 1.7, 0.4), "yaw": 0.0 if z > 0 else 180.0, "metal": false})
+	for s in [1.0, -1.0]:
+		Props.place(self, "antarctica", "ap_pipes", Vector3(s * HUT_X, 0.5, -4.4), {"fit": Vector3(4.0, 1.5, 0.35), "yaw": 180.0, "metal": false})
+		Props.place(self, "antarctica", "ap_antenna", Vector3(s * (HUT_X - 2.5), 4.3, -2.0), {"height": 4.5, "yaw": s * 30.0})
+	Props.place(self, "antarctica", "ap_antenna", Vector3(-4.0, LAB_H, -2.5), {"height": 6.5, "yaw": 10.0})
+	for spot in [[Vector3(-47, 0, -6), 80.0], [Vector3(46, 0, -28), -100.0], [Vector3(-30, 0, 47), 10.0], [Vector3(14, 0, 47), 170.0]]:
+		Props.place(self, "antarctica", "ap_shed", spot[0], {"height": 3.4, "yaw": spot[1]})
+	for spot in [[Vector3(46, 0, 34), 20.0], [Vector3(-45, 0, 24), 100.0], [Vector3(-12, 0, -47), 0.0]]:
+		Props.place(self, "antarctica", "ap_tank", spot[0], {"height": 3.0, "yaw": spot[1], "metal": false})
+	for spot in [[Vector3(44, 0, 8), 60.0], [Vector3(-44, 0, -32), -20.0], [Vector3(30, 0, 46), 0.0], [Vector3(-46, 0, 40), 45.0]]:
+		Props.place(self, "antarctica", "ap_crates", spot[0], {"height": 1.8, "yaw": spot[1], "metal": false})
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91
+	for p in ring_points(41.0, 41.0, 8.0, 24.0, 10, 92):   # tall broken ice slabs out on the sheet
+		Props.place(self, "antarctica", "ap_iceblock", p, {"height": rng.randf_range(3.0, 7.0), "yaw": rng.randf() * 360.0, "metal": false, "tint": Color(0.62, 0.66, 0.7), "sink": 0.6})
 
 
 func _clutter() -> void:
