@@ -25,6 +25,7 @@ func _ready() -> void:
 	var train := false
 	var extra_views := []
 	var only := []
+	var fx := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -35,6 +36,8 @@ func _ready() -> void:
 		elif a.begins_with("--view="):   # one extra camera: --view=x,y,z,tx,ty,tz (repeatable)
 			var v := a.substr(7).split_floats(",")
 			extra_views.append([Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5])])
+		elif a == "--fx":   # fire a spread of shots at the world in each view (surface_fx test)
+			fx = true
 		elif a.begins_with("--only="):   # render just these look_views, e.g. --only=0,2
 			for k in a.substr(7).split(","):
 				only.append(int(k))
@@ -83,6 +86,21 @@ func _ready() -> void:
 		cam.look_at_from_position(views[i][0], views[i][1])
 		for f in 12:
 			await get_tree().process_frame
+		if fx:
+			var SFx = load("res://scripts/art/surface_fx.gd")
+			var space := cam.get_world_3d().direct_space_state
+			var vs := get_viewport().get_visible_rect().size
+			for gy in 3:
+				for gx in 5:
+					var sp := Vector2(vs.x * (0.15 + 0.175 * gx), vs.y * (0.3 + 0.22 * gy))
+					var o := cam.project_ray_origin(sp)
+					var q := PhysicsRayQueryParameters3D.create(o, o + cam.project_ray_normal(sp) * 60.0)
+					q.collision_mask = 1
+					var h := space.intersect_ray(q)
+					if not h.is_empty():
+						SFx.hit(self, o, h.position)
+			for f in 5:
+				await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png("%s/%s_%s_%d.png" % [out, Maps.chosen(), mood, i])
 	if not only.is_empty():   # quick look: just the chosen views
 		get_tree().quit()

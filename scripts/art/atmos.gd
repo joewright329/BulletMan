@@ -26,3 +26,63 @@ static func grade(env: Environment, saturation: float, contrast := 1.05, brightn
 	env.adjustment_saturation = saturation
 	env.adjustment_contrast = contrast
 	env.adjustment_brightness = brightness
+
+
+## Round 4 (Joe: "better lighting"): small-scale bounce light (SSIL) and contact
+## shadows (SSAO detail) so corners, props and floors sit together instead of floating,
+## plus softer shadow filtering. SDFGI was tried and replaced the maps' ambient light
+## (rooms went near black), so the bounce stays screen-space. Skipped with --low-light.
+static func gi(env: Environment, opts := {}) -> void:
+	if "--low-light" in OS.get_cmdline_user_args():
+		return
+	env.ssil_enabled = true
+	env.ssil_intensity = opts.get("ssil", 1.4)
+	env.ssil_radius = opts.get("ssil_radius", 4.0)
+	env.ssil_sharpness = 0.9
+	env.ssao_enabled = true
+	env.ssao_radius = opts.get("ao_radius", 1.4)
+	env.ssao_intensity = max(env.ssao_intensity, opts.get("ao", 2.2))
+	env.ssao_detail = 0.8
+	env.ssao_light_affect = opts.get("ao_light", 0.2)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
+	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
+
+
+## Soft shadow edges on every light under root: a wider sun disc, lamp bulbs with size.
+## Also turns shadows on for up to max_shadows lamps, spread out across the map, so each
+## area gets a lamp that throws real shadows (rooms read as solid). Call deferred, once the
+## map has built its lights.
+static func soften(root: Node, max_shadows := 10, sun_deg := 1.2, bulb := 0.12) -> void:
+	if "--low-light" in OS.get_cmdline_user_args():
+		return
+	var lamps: Array = []
+	for n in root.find_children("*", "Light3D", true, false):
+		var l := n as Light3D
+		if l is DirectionalLight3D:
+			l.light_angular_distance = sun_deg
+			l.shadow_blur = 1.5
+			continue
+		l.light_size = bulb
+		l.shadow_blur = 1.2
+		if l.shadow_enabled:
+			max_shadows -= 1
+		elif l.light_energy >= 0.6 and l.visible:
+			lamps.append(l)
+	# farthest-point pick: each new shadow lamp is the one furthest from those already chosen
+	var chosen: Array = []
+	while max_shadows > 0 and not lamps.is_empty():
+		var best: Light3D = null
+		var best_d := -1.0
+		for c in lamps:
+			var lc := c as Light3D
+			var d := 1e9
+			for k in chosen:
+				d = min(d, lc.global_position.distance_to((k as Light3D).global_position))
+			if d > best_d:
+				best_d = d
+				best = lc
+		lamps.erase(best)
+		chosen.append(best)
+		best.shadow_enabled = true
+		best.shadow_bias = 0.06
+		max_shadows -= 1

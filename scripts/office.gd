@@ -13,6 +13,7 @@ extends "res://scripts/art/map_kit.gd"
 const Loadout := preload("res://scripts/loadout.gd")
 const RM := preload("res://scripts/art/real_mat.gd")
 const Atmos := preload("res://scripts/art/atmos.gd")
+const SoundZones := preload("res://scripts/art/sound_zones.gd")
 const Props := preload("res://scripts/art/props.gd")
 const Clutter := preload("res://scripts/art/clutter.gd")
 const LifeFx := preload("res://scripts/art/life_fx.gd")
@@ -33,7 +34,9 @@ const WZ := 7.0      # east wing half depth
 const WING_DOOR_Z := 2.0
 
 ## Team bases (Capture the Flag; team sides split around these).
-const FLAG_BASES := [Vector3(-14, 0.2, 12), Vector3(17.5, 0.2, -8)]
+## Round 4 (Joe): flags further apart. Red in the lobby corner, blue in the east wing
+## mail room (two ways in: the wing door and the archive stair). Was 37 m apart, now 49 m.
+const FLAG_BASES := [Vector3(-17, 0.2, 12), Vector3(29.5, 0.2, -3)]
 
 const BOT_ROUTES := {
 	"lobby": [Vector3(-10, 0, 11), Vector3(10, 0, 11)],
@@ -66,6 +69,7 @@ var frame: Material
 var blind_m: Material
 var glass: StandardMaterial3D
 var blinds: Array = []   # [CSGBox3D, top_y, full height]
+var light_k := 1.0   # round 4: REAL look boosts the tubes (ambient is lower)
 var lights: Array[Light3D] = []
 var env: Environment
 
@@ -124,6 +128,14 @@ func _environment() -> void:
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
 	we.environment = env
+	Atmos.gi(env)   # round 4: bounce light
+	Atmos.soften.call_deferred(self)   # round 4: soft shadows
+	SoundZones.add(self, [
+		{"at": Vector3(-17.8, 4.5, -8.5), "size": Vector3(3.5, 9, 10), "echo": "stair", "wet": 0.55, "music": -5.0, "muffle": 2500.0},
+		{"at": Vector3(26, UP + 2.2, 0), "size": Vector3(12, 4.4, 14), "echo": "room", "wet": 0.3, "music": -8.0, "muffle": 1200.0},
+		{"at": Vector3(26, 2.2, 0), "size": Vector3(12, 4.4, 14), "echo": "room", "wet": 0.35, "music": -6.0, "muffle": 1800.0},
+		{"at": Vector3(0, 4.5, 0), "size": Vector3(40, 9, 30), "echo": "room", "wet": 0.18},
+	])   # round 4: echo and music by area
 	add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-30, -50, 0)
@@ -147,7 +159,8 @@ func _environment() -> void:
 		sun.light_color = Color(0.92, 0.95, 0.86)
 		sun.light_energy = 0.9
 		env.ambient_light_color = Color(0.78, 0.84, 0.74)
-		env.ambient_light_energy = 0.24
+		env.ambient_light_energy = 0.15   # round 4: less flat fill, lamps do more
+		light_k = 1.35
 		env.tonemap_exposure = 0.82
 		Atmos.air(env, {"density": 0.025, "albedo": Color(0.82, 0.86, 0.78), "anisotropy": 0.55, "length": 48.0, "ambient": 0.2})
 		Atmos.grade(env, 0.72, 1.08)
@@ -442,7 +455,7 @@ func _on_phase(state: String, frac: float, _delta: float) -> void:
 		bl.size.y = h
 		bl.position.y = float(b[1]) - h / 2.0
 	for l in lights:
-		l.light_energy = lerpf(0.9, 0.6, down)
+		l.light_energy = lerpf(0.9, 0.6, down) * light_k
 
 
 # ---------------------------------------------------------------- pickups and spawns
