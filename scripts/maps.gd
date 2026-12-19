@@ -20,6 +20,7 @@ const MAPS := {
 const NAMES := {"desert": "Desert Ruins", "underwater": "Sunken Base", "space": "Orbital Station", "rainforest": "Jungle Temple", "antarctica": "Polar Outpost", "steel_mill": "Foundry", "data_centre": "Server Farm", "mine": "Deep Shaft", "wet_market": "Lantern Market", "haunted_house": "Hollow Manor", "office": "Head Office", "beach": "Sunny Lagoon", "casino": "High Roller"}
 const DEFAULT := "desert"
 const LightPass := preload("res://scripts/art/light_pass.gd")
+const TrimKit := preload("res://scripts/art/trim_kit.gd")
 
 
 static func chosen() -> String:
@@ -32,4 +33,5 @@ static func chosen() -> String:
 static func build(id: String) -> Node3D:
 	var m: Node3D = (MAPS.get(id, MAPS[DEFAULT]) as GDScript).new()
 	LightPass.attach(m, id if MAPS.has(id) else DEFAULT)   # reflections, bloom, exposure, gun fill
+	TrimKit.attach(m, id if MAPS.has(id) else DEFAULT)     # skirting, mouldings, posts, caps, pipes
 	return m

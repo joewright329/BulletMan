@@ -84,7 +84,7 @@ func _ready() -> void:
 	if REAL:
 		steel = RM.surface("steel_mill", "dark", 2.0, {"grime": 0.5, "tint": Color(1.35, 1.32, 1.3)})
 		dark = RM.surface("steel_mill", "dark", 2.5, {"grime": 0.6})
-		brick = RM.surface("steel_mill", "brick", 4.0, {"grime": 0.8, "macro": 0.6})
+		brick = RM.surface("steel_mill", "brick", 4.0, {"grime": 0.9, "macro": 0.85, "patch": "concrete", "patch_amount": 0.4, "patch_tile": 5.0})   # levelling: breaks up the repeat
 		floor_m = RM.surface("steel_mill", "floor", 1.5, {"grime": 0.4})
 		concrete = RM.surface("steel_mill", "concrete", 5.0, {"two_scale": 0.6, "grime": 0.6, "tint": Color(0.62, 0.6, 0.58)})
 		rust = RM.surface("steel_mill", "rust", 3.0, {"grime": 0.7, "tint": Color(0.62, 0.52, 0.48)})

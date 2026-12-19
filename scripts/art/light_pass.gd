@@ -21,15 +21,15 @@ const Gfx := preload("res://scripts/gfx.gd")
 const TUNE := {
 	"desert": {"probe": [Vector3(0, 9, 0), Vector3(110, 20, 110), false], "fill": 0.25},
 	"underwater": {"exposure": 1.3, "fog": 0.55, "probe": [Vector3(0, 3, 0), Vector3(66, 10, 66), true], "fill": 0.7},
-	"space": {"exposure": 1.05, "aces": 6.0, "probe": [Vector3(0, 6, 0), Vector3(84, 14, 28), true], "fill": 0.35},
+	"space": {"exposure": 0.86, "contrast": 1.12, "aces": 6.0, "probe": [Vector3(0, 6, 0), Vector3(84, 14, 28), true], "fill": 0.35},
 	"rainforest": {"probe": [Vector3(0, 8, 0), Vector3(80, 18, 80), false], "fill": 0.35},
-	"antarctica": {"exposure": 0.62, "probe": [Vector3(0, 8, 0), Vector3(90, 18, 90), false], "fill": 0.25},
+	"antarctica": {"exposure": 0.58, "contrast": 1.15, "saturation": 1.06, "probe": [Vector3(0, 8, 0), Vector3(90, 18, 90), false], "fill": 0.25},
 	"steel_mill": {"probe": [Vector3(0, 6, 0), Vector3(80, 14, 80), true], "fill": 0.5},
 	"data_centre": {"exposure": 0.9, "probe": [Vector3(0, 5, 0), Vector3(70, 12, 70), true], "fill": 0.4},
-	"mine": {"probe": [Vector3(0, 5, 0), Vector3(80, 16, 80), true], "fill": 0.6},
+	"mine": {"exposure": 1.45, "fog": 0.6, "ambient": 1.6, "probe": [Vector3(0, 5, 0), Vector3(80, 16, 80), true], "fill": 0.6},
 	"wet_market": {"exposure": 0.92, "probe": [Vector3(5, 6, -4), Vector3(82, 13, 56), true], "fill": 0.35},
 	"haunted_house": {"probe": [Vector3(0, 5, 0), Vector3(60, 12, 60), true], "fill": 0.6},
-	"office": {"exposure": 0.95, "probe": [Vector3(6, 4.5, 0), Vector3(66, 9.5, 31), true], "fill": 0.45},
+	"office": {"exposure": 1.22, "ambient": 1.25, "probe": [Vector3(6, 4.5, 0), Vector3(66, 9.5, 31), true], "fill": 0.45},
 	"beach": {"probe": [Vector3(0, 8, 0), Vector3(90, 18, 90), false], "fill": 0.2},
 	"casino": {"exposure": 1.15, "probe": [Vector3(0, 5, 0), Vector3(51, 10, 41), true], "fill": 0.75},
 }
@@ -96,6 +96,15 @@ func _ready() -> void:
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
 		env.tonemap_white = float(_tune["aces"])
 	env.tonemap_exposure *= float(_tune.get("exposure", 1.0))
+	env.ambient_light_energy *= float(_tune.get("ambient", 1.0))
+	if _tune.has("contrast") or _tune.has("saturation"):   # levelling pass: flat maps get some punch
+		if not env.adjustment_enabled:
+			env.adjustment_enabled = true
+			env.adjustment_brightness = 1.0
+			env.adjustment_contrast = 1.0
+			env.adjustment_saturation = 1.0
+		env.adjustment_contrast *= float(_tune.get("contrast", 1.0))
+		env.adjustment_saturation *= float(_tune.get("saturation", 1.0))
 	if env.volumetric_fog_enabled and _tune.has("fog"):
 		env.volumetric_fog_density *= float(_tune["fog"])
 	if env.fog_enabled and _tune.has("fog"):

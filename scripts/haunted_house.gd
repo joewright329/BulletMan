@@ -546,7 +546,7 @@ func _pickups() -> void:
 
 func _spawns() -> void:
 	for p in [Vector3(-22, 0.2, 22), Vector3(22, 0.2, 22), Vector3(-22, 0.2, -18), Vector3(22, 0.2, -10),
-			Vector3(-8, 0.2, -6.5), Vector3(8, 0.2, 6.0), Vector3(-9, UP + 0.2, 2.5), Vector3(9, UP + 0.2, -2.5)]:
+			Vector3(-8, 0.2, -6.5), Vector3(8, 0.2, 5.0), Vector3(-9, UP + 0.2, 2.5), Vector3(9, UP + 0.2, -2.5)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)
 	for wing in [Vector3(-19.5, 0.2, 2.0), Vector3(-15.5, UP + 0.2, -4.5)]:   # conservatory and terrace
