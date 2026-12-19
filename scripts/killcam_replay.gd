@@ -8,6 +8,9 @@ extends Node3D
 const Recorder := preload("res://scripts/replay_recorder.gd")
 const Chars := preload("res://scripts/art/characters.gd")
 const Guns := preload("res://scripts/art/weapon_models.gd")
+const GunFx := preload("res://scripts/art/gun_fx.gd")
+const HitFx := preload("res://scripts/art/hit_fx.gd")
+const MenuLook := preload("res://scripts/ui/menu_look.gd")
 const LENGTH := 4.0        # seconds replayed at most
 const SLOW_LAST := 0.8     # the last this many seconds play at half speed
 const MIN_LENGTH := 1.0
@@ -74,27 +77,21 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)
-	_banner = Label.new()
-	_banner.text = "KILLCAM"
-	_banner.add_theme_font_size_override("font_size", 30)
-	_banner.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
-	_banner.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	_banner.add_theme_constant_override("outline_size", 6)
-	_banner.position = Vector2(28, 64)
+	_banner = MenuLook.heading("KILLCAM", 34)  # the menus' gold Cinzel title
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_banner.position = Vector2(28, 58)
 	layer.add_child(_banner)
-	var how := Label.new()
+	var how := MenuLook.caption("", 20, 3, Color(0.92, 0.9, 0.85), MenuLook.sans(600))
+	how.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var wid := str(me.get("killed_with"))
 	var wname := str(load("res://scripts/weapons.gd").def(wid).get("name", "")) if Weapons_has(wid) else ""
-	how.text = Net.name_of(killer_id) + ("  ·  " + wname if wname != "" else "")
-	how.add_theme_font_size_override("font_size", 22)
+	how.text = (Net.name_of(killer_id) + ("  ·  " + wname if wname != "" else "")).to_upper()
 	how.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	how.add_theme_constant_override("outline_size", 5)
-	how.position = Vector2(30, 104)
+	how.position = Vector2(30, 106)
 	layer.add_child(how)
-	var skip := Label.new()
-	skip.text = "Fire to skip"
-	skip.add_theme_font_size_override("font_size", 15)
-	skip.modulate = Color(1, 1, 1, 0.6)
+	var skip := MenuLook.caption("FIRE TO SKIP", 14, 3, Color(1, 1, 1), MenuLook.sans(500))
+	skip.modulate = Color(1, 1, 1, 0.85)
 	skip.anchor_left = 1.0
 	skip.anchor_right = 1.0
 	skip.anchor_top = 1.0
@@ -208,6 +205,13 @@ func _play_shots() -> void:
 			continue
 		var from: Vector3 = s[3]
 		var dir: Vector3 = s[4]
+		# The stand-in's gun fires: flash, smoke and a spent casing (gun_fx.gd).
+		var g: Dictionary = ghosts.get(int(s[1]), {})
+		var gun: Node3D = g.get("gun")
+		if gun and is_instance_valid(gun) and gun.is_visible_in_tree():
+			var muzzle: Node3D = gun.find_child("Muzzle", true, false)
+			GunFx.muzzle(muzzle if muzzle else gun, Vector3(0, 0, -0.02), str(s[2]))
+			GunFx.eject(gun, str(s[2]))
 		var space := get_world_3d().direct_space_state
 		var q := PhysicsRayQueryParameters3D.create(from + dir * 0.5, from + dir * 120.0, 1)
 		var hit := space.intersect_ray(q)
@@ -219,31 +223,43 @@ func _play_shots() -> void:
 			var along := (body - from).dot(dir)
 			if along > 0.0 and along < from.distance_to(to) and (from + dir * along).distance_to(body) < 0.8:
 				to = from + dir * along
-		_tracer(from + dir * 0.6, to)
+				# A puff of the right colour on the stand-in (alien blue, fish yellow...).
+				var ch = Net.character_of(me.peer_id)
+				HitFx.blood(self, to, dir, 0.6, HitFx.blood_color(str(ch) if ch != null else ""))
+		var start := from + dir * 0.6
+		if gun and is_instance_valid(gun):
+			var muzzle2: Node3D = gun.find_child("Muzzle", true, false)
+			start = (muzzle2 if muzzle2 else gun).global_position
+		_tracer(start, to)
 
 
+## A tracer like the live game's (player.gd _draw_tracer): a thin glowing streak.
 func _tracer(a: Vector3, b: Vector3) -> void:
+	var length := a.distance_to(b)
+	if length < 0.1:
+		return
 	var m := MeshInstance3D.new()
-	var im := ImmediateMesh.new()
-	im.surface_begin(Mesh.PRIMITIVE_LINES)
-	im.surface_add_vertex(a)
-	im.surface_add_vertex(b)
-	im.surface_end()
-	m.mesh = im
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.025, 0.025, length)
+	m.mesh = bm
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color = Color(1.0, 0.85, 0.4, 0.9)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.85, 0.4)
+	mat.emission_energy_multiplier = 3.0
 	m.material_override = mat
 	add_child(m)
-	_tracers.append([m, 0.25])
+	m.global_transform = Transform3D(Basis.looking_at((b - a).normalized(), Vector3.UP), (a + b) * 0.5)
+	_tracers.append([m, 0.12])
 
 
 func _update_tracers(delta: float) -> void:
 	for tr in _tracers:
 		tr[1] -= delta
 		var m: MeshInstance3D = tr[0]
-		(m.material_override as StandardMaterial3D).albedo_color.a = clampf(float(tr[1]) / 0.25, 0.0, 1.0) * 0.9
+		(m.material_override as StandardMaterial3D).albedo_color.a = clampf(float(tr[1]) / 0.12, 0.0, 1.0) * 0.9
 		if float(tr[1]) <= 0.0:
 			m.queue_free()
 	_tracers = _tracers.filter(func(tr) -> bool: return float(tr[1]) > 0.0)
