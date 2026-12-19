@@ -469,7 +469,10 @@ func _stalls() -> void:
 		var cart := box(self, Vector3(sx * 22.0, 0.55, sx * 3.0), Vector3(1.4, 1.1, 2.2), wood)  # hand cart
 		if REAL:
 			cart.visible = false
-			Props.place(self, "wet_market", "cart", Vector3(sx * 22.0, 0, sx * 3.0), {"fit": Vector3(2.2, 1.15, 1.4), "yaw": 90.0 * sx})
+			if sx < 0.0:   # round 3: a noodle cart with its steaming pot, over the same solid cart
+				Props.place(self, "wet_market", "noodlecart", Vector3(sx * 22.0, 0, sx * 3.0), {"fit": Vector3(2.2, 2.3, 1.4), "yaw": 90.0})
+			else:
+				Props.place(self, "wet_market", "cart", Vector3(sx * 22.0, 0, sx * 3.0), {"fit": Vector3(2.2, 1.15, 1.4), "yaw": 90.0 * sx})
 		for p in [Vector3(sx * 24.0, 0, -10.0), Vector3(sx * 20.5, 0, 10.5)]:
 			var fb := box(self, p + Vector3(0, 0.4, 0), Vector3(1.6, 0.8, 1.0), steel)  # polystyrene fish boxes
 			if REAL:
@@ -481,7 +484,8 @@ func _stalls() -> void:
 			var fc := box(self, Vector3(sx * 22.5, 0.3, z), Vector3(1.2, 0.6, 0.8), wood)
 			if REAL:
 				fc.visible = false
-				Props.place(self, "wet_market", "fishcrate", Vector3(sx * 22.5, 0, z), {"fit": Vector3(1.2, 0.65, 0.8), "metal": false})
+				# round 3: crabs and lobsters on ice on the east side
+				Props.place(self, "wet_market", "crabcrates" if sx > 0.0 else "fishcrate", Vector3(sx * 22.5, 0, z), {"fit": Vector3(1.2, 0.65, 0.8), "metal": false})
 				continue
 			box(self, Vector3(sx * 22.5, 0.62, z), Vector3(1.1, 0.05, 0.7), ice, false)
 			for k in 3:
@@ -645,6 +649,7 @@ func _clutter() -> void:
 		["wet_market", "pallets", 6, {"height": 1.1, "metal": false, "tint": Color(1.6, 1.4, 1.2)}, "wall"],
 		["wet_market", "stools", 8, {"height": 0.55}, "floor"],
 		["wet_market", "fishcrate", 8, {"height": 0.45}, "wall"],
+		["wet_market", "fishrack", 4, {"height": 2.0, "metal": false}, "wall"],
 	]
 	c.decals = [
 		["puddle", 26, 1.5, 3.0, {"alpha": 0.55}],
@@ -661,9 +666,9 @@ func _clutter() -> void:
 	add_child(fx)
 	for ln in lantern_nodes:
 		fx.sway(ln, 5.0, 1.0)
-	for p in [Vector3(-6, 1.0, -4.5), Vector3(6, 1.0, 4.5), Vector3(-22, 1.2, -6), Vector3(22, 1.2, 6)]:
+	for p in [Vector3(-6, 1.0, -4.5), Vector3(6, 1.0, 4.5), Vector3(-22, 1.5, 3.0), Vector3(22, 1.2, 6)]:
 		fx.steam(p, 0.9)
-	fx.sound("sizzle", Vector3(-22, 1.2, -6), -4.0, 10.0)
+	fx.sound("sizzle", Vector3(-22, 1.2, 3.0), -4.0, 10.0)
 	for p in [Vector3(-9, 12.5, -14), Vector3(13, 12.5, 0), Vector3(-17, 12.5, 14), Vector3(5, 12.5, -14), Vector3(-3, 12.5, 14)]:
 		fx.drips(p, 12.5, true)
 	for p in [Vector3(-21, 8.0, -8), Vector3(21, 8.0, 8), Vector3(-9, 8.0, 8), Vector3(9, 8.0, -8)]:

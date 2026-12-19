@@ -220,8 +220,14 @@ func _shell() -> void:
 		w.emission_energy_multiplier = 0.25
 		pool.material = w
 	add_child(pool)
-	box(self, Vector3(0, 1.6, 14.5), Vector3(0.5, 2.2, 0.5), gold)
-	box(self, Vector3(0, 2.9, 14.5), Vector3(1.2, 0.3, 1.2), gold if REAL else _neon(Color(1.0, 0.85, 0.2), 3.0), false)
+	var pillar := box(self, Vector3(0, 1.6, 14.5), Vector3(0.5, 2.2, 0.5), gold)
+	if REAL:   # round 3: a Meshy fountain over the same solid ring and pillar
+		ring.visible = false
+		pillar.visible = false
+		pool.visible = false
+		Props.place(self, "casino", "fountain", Vector3(0, 0, 14.5), {"fit": Vector3(5.4, 4.2, 5.4)})
+		return
+	box(self, Vector3(0, 2.9, 14.5), Vector3(1.2, 0.3, 1.2), _neon(Color(1.0, 0.85, 0.2), 3.0), false)
 
 
 func _roulette() -> void:
@@ -246,7 +252,9 @@ func _roulette() -> void:
 	add_child(wheel)
 	var red := glow(Color(0.9, 0.1, 0.15), 0.5)
 	var black := glow(Color(0.05, 0.05, 0.06), 0.0)
-	for k in 16:
+	if REAL:   # round 3: a giant Meshy roulette wheel, turning
+		Props.place(wheel, "casino", "roulette", Vector3.ZERO, {"fit": Vector3(9.0, 1.1, 9.0), "sink": 0.1})
+	for k in (0 if REAL else 16):
 		var a := k * TAU / 16.0
 		var seg := box(wheel, Vector3(cos(a) * 3.2, 0, sin(a) * 3.2), Vector3(2.4, 0.04, 1.2), red if k % 2 else black, false)
 		seg.rotation.y = -a
@@ -257,7 +265,10 @@ func _roulette() -> void:
 	hub.material = gold
 	hub.use_collision = true
 	add_child(hub)
-	box(self, Vector3(0, STAGE_H + 1.3, 0), Vector3(0.25, 0.8, 0.25), gold)
+	var spindle := box(self, Vector3(0, STAGE_H + 1.3, 0), Vector3(0.25, 0.8, 0.25), gold)
+	if REAL:
+		hub.visible = false
+		spindle.visible = false
 	# chandelier above
 	if REAL:
 		var ch := Props.place(self, "casino", "chandelier", Vector3(0, CH - 4.6, 0), {"height": 4.4, "shadow": false})
@@ -325,7 +336,11 @@ func _bar_and_vip() -> void:
 	# bar under the balcony: counter, glowing bottle shelves
 	box(self, Vector3(-20.5, 0.55, 0), Vector3(1.0, 1.1, 18.0), gold)
 	for z in [-6.0, 0.0, 6.0]:
-		box(self, Vector3(-CX + 0.6, 1.8, z), Vector3(0.6, 1.6, 4.0), _neon(NEON_COLS[int(absf(z)) % 5], 1.2), false)
+		if not REAL:
+			box(self, Vector3(-CX + 0.6, 1.8, z), Vector3(0.6, 1.6, 4.0), _neon(NEON_COLS[int(absf(z)) % 5], 1.2), false)
+	if REAL:   # round 3: a Meshy bar back of dusty bottles along the wall under the balcony
+		for z in [-6.0, 0.0, 6.0]:
+			Props.place(self, "casino", "barback", Vector3(-CX + 0.65, 0, z), {"fit": Vector3(5.8, 3.4, 0.9), "yaw": 90.0, "metal": false})
 	# VIP balcony over the west side, with two stairs and railings
 	box(self, Vector3(-(CX + 18.0) / 2.0, VIP - 0.15, 0), Vector3(CX - 18.0, 0.3, CZ * 2), carpet)
 	for s in [-1.0, 1.0]:

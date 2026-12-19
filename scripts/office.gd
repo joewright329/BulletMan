@@ -497,6 +497,9 @@ func _clutter() -> void:
 		["office", "filing", 8, {"height": 1.35}, "wall"],
 		["office", "cooler", 3, {"height": 1.3}, "wall"],
 		["office", "debris", 12, {"height": 0.15, "metal": false}, "floor"],
+		["office", "ceiling", 4, {"height": 0.7, "metal": false}, "floor"],
+		["office", "copier", 3, {"height": 1.3}, "wall"],
+		["office", "vending", 2, {"height": 1.9}, "wall"],
 	]
 	c.decals = [
 		["papers", 70, 0.8, 1.6, {"alpha": 0.95}],

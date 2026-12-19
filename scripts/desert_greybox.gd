@@ -325,6 +325,11 @@ func _clutter() -> void:
 	# the old water tower, a landmark over the north wall like in the loading art
 	Props.place(self, "desert", "watertower", Vector3(-22, 0, -51), {"height": 15.0, "yaw": 25})
 	Props.place(self, "desert", "watertower", Vector3(50, 0, 40), {"height": 12.0, "yaw": 200})
+	# round 3 set pieces, out past the edge where everyone can see them: a crashed army
+	# helicopter, the old well by the tents, a giant carved head the sand is giving back
+	Props.place(self, "desert", "heli", Vector3(30, 0, -47.5), {"height": 5.5, "yaw": 160, "sink": 0.3, "tint": Color(0.72, 0.68, 0.58)})
+	Props.place(self, "desert", "well", Vector3(45, 0, -14), {"height": 2.6, "yaw": 70, "metal": false})
+	Props.place(self, "desert", "head", Vector3(-6, 0, 48.5), {"height": 6.0, "yaw": 190, "sink": 0.9, "metal": false, "tint": Color(0.92, 0.82, 0.72)})
 	var c := Clutter.new()
 	c.seed_ = 31
 	c.area = Rect2(-40, -40, 80, 80)
