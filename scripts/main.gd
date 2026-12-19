@@ -86,6 +86,8 @@ func _handle_cmdline() -> void:
 		# Custom game (host): --kills=10 --time=5 --respawn=2 --mods=one_hit,big_head
 		# --map-pack=snipers --start-pack=marksman --player-packs --no-powerups --no-grenades
 		# Your own start pack when players pick: --pack=brawler
+		elif a.begins_with("--bot-skill="):  # easy / normal / hard
+			Net.settings["bot_skill"] = a.get_slice("=", 1)
 		elif a == "--bot-fill":  # bots fill the empty slots (run here, on the host)
 			Net.settings["bot_fill"] = true
 		elif a.begins_with("--mode="):  # deathmatch, team_deathmatch, ctf

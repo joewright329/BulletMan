@@ -67,6 +67,7 @@ const DEFAULT_SETTINGS := {
 	"start_pack": "classic",  # Packs.START_PACKS: what you spawn with
 	"player_packs": false,    # each player picks their own start pack
 	"modifiers": [],          # any of Packs.MODIFIERS: one_hit, melee_only, paintball, big_head
+	"bot_skill": "normal",    # easy / normal / hard: how well bots play (bot.gd SKILLS)
 }
 ## Deaths the map deals out (no point lost; the last person to hurt you gets the kill).
 const HAZARD_DEATHS := ["fall", "drown", "molten", "cart", "cold", "laser"]
