@@ -50,11 +50,23 @@ jobs:
           BUILD="$(cat "$RUNNER_TEMP/out/BUILD")"
           case "$BUILD" in *+*) echo "Build $BUILD isn't a clean commit"; exit 1;; esac
           TAG="build-$BUILD"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists"
-            exit 0
+          OUT="$RUNNER_TEMP/out"
+          # A draft first, then each zip on its own with retries (big uploads can time out),
+          # and only then the release goes live as the newest one.
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "BulletMan $BUILD" \
+              --notes "Download BulletMan at https://joewright329.github.io/bulletman/ . Mac: BulletMan-Mac.zip. Windows: BulletMan-Windows.zip. The cloud server installs BulletMan-Server-Linux.zip by itself."
           fi
-          gh release create "$TAG" --target "$GITHUB_SHA" --latest --title "BulletMan $BUILD" \
-            --notes "Download BulletMan at https://joewright329.github.io/bulletman/ . Mac: BulletMan-Mac.zip. Windows: BulletMan-Windows.zip. The cloud server installs BulletMan-Server-Linux.zip by itself." \
-            "$RUNNER_TEMP/out/BulletMan-Mac.zip" "$RUNNER_TEMP/out/BulletMan-Windows.zip" "$RUNNER_TEMP/out/BulletMan-Server-Linux.zip"
+          for f in BulletMan-Server-Linux.zip BulletMan-Windows.zip BulletMan-Mac.zip; do
+            for try in 1 2 3 4 5; do
+              if gh release upload "$TAG" "$OUT/$f" --clobber; then
+                echo "Uploaded $f"
+                break
+              fi
+              [ "$try" = 5 ] && { echo "Couldn't upload $f"; exit 1; }
+              echo "Upload of $f failed (try $try): retrying"
+              sleep $((try * 15))
+            done
+          done
+          gh release edit "$TAG" --draft=false --latest
           echo "Published $TAG"
