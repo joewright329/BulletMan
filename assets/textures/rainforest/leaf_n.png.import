@@ -3,26 +3,27 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://djod2a721hl3y"
-path="res://.godot/imported/leaf_n.png-9cbf461c59b8031582200ba0a1e12870.ctex"
+path.bptc="res://.godot/imported/leaf_n.png-9cbf461c59b8031582200ba0a1e12870.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/rainforest/leaf_n.png"
-dest_files=["res://.godot/imported/leaf_n.png-9cbf461c59b8031582200ba0a1e12870.ctex"]
+dest_files=["res://.godot/imported/leaf_n.png-9cbf461c59b8031582200ba0a1e12870.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=false
 mipmaps/limit=-1
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

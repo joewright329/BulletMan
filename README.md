@@ -78,6 +78,19 @@ There are no ammo packs. Each gun has its own magazine and spare rounds (`weapon
 | Scoreboard | Hold Tab |
 | Pause | Esc |
 | Music on / off | F8 |
+| Frame counter on / off | F3 |
+
+## Graphics
+
+The **Graphics** screen (title menu, or Esc then Graphics in a match) has Low, Medium and High, a render resolution slider (50 to 100%) and the frame counter. Changes show straight away, even mid-match, and are saved on that computer (`scripts/gfx.gd`, `user://graphics.cfg`). First run picks Medium on Apple Silicon Macs and PCs, Low on Intel Macs.
+
+- **Low**: no reflections, bounce light, contact shadows, volumetric fog (plain distance fog instead) or bloom; only the sun casts shadows; no MSAA (FXAA); renders at 60% and upscales with FSR; half the effects particles and shells.
+- **Medium**: contact shadows (cheap), coarser volumetric fog, reflection probe, bloom, the 4 most spread-out shadow lamps; MSAA 2x; 80% with FSR; three quarters of the effects.
+- **High**: the full look: screen-space reflections, bounce light, every shadow lamp, MSAA 4x + SMAA, full resolution, all effects.
+
+Each map's lighting is built at High (`scripts/art/light_pass.gd`), then `Gfx.apply_map` turns it down. Command line: `--gfx=low|medium|high`, `--fps` (counter on); the old `--low-light` means Low. Check the levels live: `godot --path . -- --host --bot --map=wet_market --gfx-bench=/tmp/shots` prints frames per second for each (`tools/gfx_bench.gd`).
+
+3D textures use GPU compression (`tools/vram_textures.py`, run by `tools/build_release.sh`): a much smaller download and far less graphics memory.
 
 ## Custom games
 

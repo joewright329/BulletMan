@@ -19,7 +19,8 @@ mkdir -p "$TMP/src/BulletMan"
 git ls-files -z --cached --others --exclude-standard | grep -zv '^builds/' | xargs -0 -I{} cp --parents {} "$TMP/src/BulletMan/"
 (cd "$TMP/src" && zip -qr "$TMP/BulletMan.zip" BulletMan)
 
-# Game builds.
+# Game builds. 3D textures use GPU compression (smaller download, less graphics memory).
+python3 tools/vram_textures.py
 godot --headless --path . --import >/dev/null 2>&1 || true
 godot --headless --path . --export-release "macOS" "$TMP/BulletMan-Mac.zip" >/dev/null 2>&1
 mkdir -p "$TMP/win/BulletMan-Windows"
