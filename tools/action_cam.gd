@@ -8,6 +8,8 @@ extends Node
 ##   --host --bot --bot-fill --fill-to=4 --lobby-wait=1 --kills=0 --bot-time=200 --map=desert \
 ##   --action-cam=/tmp/action
 ## Env: ACTION_MAX=shots per match (24), ACTION_GAP=seconds between shots (3).
+## ACTION_LAZY=1 draws frames only when a shot is taken (run with --fixed-fps 60): with
+## software rendering the match then plays at full speed between shots.
 
 var out := ""
 var main: Node
@@ -23,6 +25,8 @@ var _pending: Array = []        # [time_left, label]
 var _melee_at: Dictionary = {}  # peer -> time of their last swing
 var _now := 0.0
 var map_id := ""
+var lazy := false
+var _shield_shots := 0
 
 
 func _ready() -> void:
@@ -30,6 +34,9 @@ func _ready() -> void:
 	max_shots = int(OS.get_environment("ACTION_MAX")) if OS.has_environment("ACTION_MAX") else 24
 	gap = float(OS.get_environment("ACTION_GAP")) if OS.has_environment("ACTION_GAP") else 3.0
 	DirAccess.make_dir_recursive_absolute(out)
+	lazy = OS.get_environment("ACTION_LAZY") == "1"
+	if lazy:
+		RenderingServer.render_loop_enabled = false
 	cam.fov = 70.0
 	cam.near = 0.05
 	add_child(cam)
@@ -155,6 +162,13 @@ func _on_boom(at: Vector3) -> void:
 
 
 func _shoot_soon(after: float, label: String) -> void:
+	if label == "shield-break":
+		# Filler only: never crowd out kills, melees and blasts.
+		if shots >= max_shots or _now - _last_shot < gap * 3.0 or _shield_shots >= max_shots / 4:
+			return
+		_shield_shots += 1
+		_pending.append([after, label])
+		return
 	if shots >= max_shots or _now - _last_shot < gap and not label.ends_with("-after"):
 		return
 	if not label.ends_with("-after"):
@@ -166,7 +180,12 @@ func _save(label: String) -> void:
 	if shots >= max_shots:
 		return
 	shots += 1
-	await RenderingServer.frame_post_draw
+	if lazy:
+		RenderingServer.render_loop_enabled = true
+		for i in 5:
+			await RenderingServer.frame_post_draw
+	else:
+		await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	var who := Net.name_of(subject.peer_id) if subject and is_instance_valid(subject) else "?"
 	var wid := ""
@@ -174,4 +193,6 @@ func _save(label: String) -> void:
 		wid = str(subject.weapons[subject.active])
 	var f := "%s/%s_%02d_%s_%s_%s.png" % [out, map_id, shots, label, mode, wid]
 	img.save_png(f)
+	if lazy and _pending.is_empty():
+		RenderingServer.render_loop_enabled = false
 	print("ACTION %s (%s, %s)" % [f, who, wid])

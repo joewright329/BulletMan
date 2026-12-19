@@ -5,6 +5,7 @@ extends Node
 
 const Maps := preload("res://scripts/maps.gd")
 const STEP := 0.5
+const Nav := preload("res://scripts/bot_nav.gd")
 
 
 func _ready() -> void:
@@ -68,7 +69,38 @@ func _ready() -> void:
 				y = h2["position"].y
 				from = y - 0.3
 			low.append(y)
-	var data := {"map": id, "name": Maps.NAMES.get(id, id), "x0": lo.x, "z0": lo.z, "step": STEP, "nx": nx, "nz": nz,
+	# Walkable floor: the bot navmesh, keeping only polygons a player can reach
+	# from a spawn (rock tops and closed-off roofs drop out).
+	Nav.ensure(map)
+	var waited := 0
+	while not Nav._ready_now() and waited < 3000:
+		await get_tree().physics_frame
+		waited += 1
+	for i in 10:
+		await get_tree().physics_frame
+	var navpolys: Array = []
+	if Nav._ready_now():
+		var nm: NavigationMesh = Nav._region.navigation_mesh
+		var verts := nm.get_vertices()
+		var starts: Array = []
+		for s in marks["spawns"]:
+			starts.append(Nav.snap(Vector3(s[0], s[1], s[2])))
+		for pi in nm.get_polygon_count():
+			var idx := nm.get_polygon(pi)
+			var poly: Array = []
+			var c := Vector3.ZERO
+			for k in idx:
+				poly.append([snappedf(verts[k].x, 0.05), snappedf(verts[k].y, 0.05), snappedf(verts[k].z, 0.05)])
+				c += verts[k]
+			c /= float(idx.size())
+			var ok := false
+			for st in starts:
+				var pth := Nav.path(st, c)
+				if pth.size() > 0 and pth[pth.size() - 1].distance_to(c) < 0.6:
+					ok = true
+					break
+			navpolys.append({"p": poly, "ok": ok})
+	var data := {"map": id, "nav": navpolys, "name": Maps.NAMES.get(id, id), "x0": lo.x, "z0": lo.z, "step": STEP, "nx": nx, "nz": nz,
 		"top": Array(top), "low": Array(low), "marks": marks}
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	f.store_string(JSON.stringify(data))

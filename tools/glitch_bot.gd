@@ -323,7 +323,12 @@ func _run_test(delta: float) -> void:
 					_add("TUNNEL", pos, {"from": _prev_pos, "collider": _path_of(hit["collider"])})
 					break
 	if OS.has_environment("GLITCH_TRACE"):
-		print("TRACE d%d v%d t%.2f pos %s vel %s floor %s wall %s" % [_dir_i, _variant, _test_t, str(pos), str(p.velocity), p.is_on_floor(), p.is_on_wall()])
+		var cols := []
+		for ci in p.get_slide_collision_count():
+			var cc: KinematicCollision3D = p.get_slide_collision(ci)
+			var co = cc.get_collider()
+			cols.append("%s n%s at %s size %s y%.3f" % [_path_of(co), str(cc.get_normal()), str(co.global_position) if co is Node3D else "", str(co.get("size")), cc.get_position().y])
+		print("TRACE d%d v%d t%.2f pos %s vel %s floor %s wall %s ceil %s %s" % [_dir_i, _variant, _test_t, str(pos), str(p.velocity), p.is_on_floor(), p.is_on_wall(), p.is_on_ceiling(), str(cols)])
 	_prev_pos = pos
 	if p.is_on_floor() and pos.y > _cur.y + 0.6:
 		var fl := _floor_under(pos)

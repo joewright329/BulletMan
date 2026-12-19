@@ -515,8 +515,11 @@ func _physics_process(delta: float) -> void:
 		_wedged_t += delta
 		if _wedged_t > 1.0:
 			_wedged_t = 0.0
-			var inward := Vector3(-global_position.x, 0, -global_position.z).normalized()
-			global_position += inward * 0.8 + Vector3.UP * 0.3
+			# Someone running straight into a wall isn't stuck: leave them be.
+			# Otherwise pop free, but never through a wall (bot test round 3:
+			# the old pop carried players through thin walls and shutters).
+			if not is_on_wall():
+				_unwedge()
 	else:
 		_wedged_t = 0.0
 	# Landing sound only after a real fall, not every bump or stair.
@@ -711,6 +714,29 @@ func _update_crouch(can_act: bool) -> void:
 
 ## Steps: walking into a lip or stair up to STEP_MAX high lifts you onto it
 ## instead of stopping you dead.
+## Pop a stuck player (up a little, toward the middle of the map, or any open
+## way) to a spot that no wall separates them from. Checked with rays, which
+## still work when the capsule itself is caught on the floor's mesh.
+func _unwedge() -> void:
+	var space := get_world_3d().direct_space_state
+	var at := global_position
+	var inward := Vector3(-at.x, 0, -at.z).normalized()
+	var tries: Array = [inward * 0.8, inward * 0.4]
+	for i in 8:
+		tries.append(Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0) * 0.6)
+	for off in tries:
+		var clear := true
+		for h in [0.45, 1.0, 1.5]:
+			var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * h, at + off * 1.5 + Vector3.UP * h, 1)
+			q.exclude = [get_rid()]
+			if not space.intersect_ray(q).is_empty():
+				clear = false
+				break
+		if clear:
+			global_position = at + off + Vector3.UP * 0.3
+			return
+
+
 func _try_step_up(flat_vel: Vector3, delta: float) -> void:
 	if not is_on_floor() or not is_on_wall() or flat_vel.length() < 0.5:
 		return
