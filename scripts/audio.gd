@@ -27,7 +27,8 @@ const RELOADS := {
 	"sniper": "reload_sniper", "rocket": "reload_heavy", "harpoon": "reload_heavy", "bouncer": "reload_heavy",
 	"crossbow": "reload_crossbow", "minigun": "reload_motor", "flamer": "reload_motor", "railgun": "reload_energy",
 }
-const MODE_LINES := {"deathmatch": "free_for_all", "team_deathmatch": "team_deathmatch", "ctf": "capture_the_flag"}
+const MODE_LINES := {"deathmatch": "free_for_all", "team_deathmatch": "team_deathmatch", "ctf": "capture_the_flag",
+	"koth": "king_of_the_hill", "team_koth": "team_king_of_the_hill", "oddball": "oddball", "team_oddball": "team_oddball"}
 const MUSIC_DB := -9.0
 const FADE := 1.2
 const POOL := 24
@@ -226,7 +227,8 @@ func _on_medal(medal: String) -> void:
 
 func _on_match_started(mode: String) -> void:
 	_ann_queue.clear()
-	announce(str(MODE_LINES.get(mode, "free_for_all")))
+	if MODE_LINES.has(mode):  # no line recorded yet for the newer modes
+		announce(str(MODE_LINES[mode]))
 	if not _has_countdown:
 		announce("go")
 
@@ -249,8 +251,21 @@ func _on_match_over(winner: String) -> void:
 		announce("defeat")
 
 
-## Capture the Flag lines come through the kill feed ("Ana took the Red flag!").
+## Capture the Flag, King of the Hill and Oddball lines come through the kill feed
+## ("Ana took the Red flag!", "The hill has moved!", "Ana has the ball!").
 func _on_feed(text: String) -> void:
+	if "hill has moved" in text:
+		announce("hill_moved")
+		return
+	if " has the ball" in text:
+		announce("ball_taken")
+		return
+	if "dropped the ball" in text:
+		announce("ball_dropped")
+		return
+	if "ball has reset" in text:
+		announce("ball_reset")
+		return
 	if not "flag" in text:
 		return
 	var me := multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
