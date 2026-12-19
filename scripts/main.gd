@@ -154,6 +154,8 @@ func _handle_cmdline() -> void:
 			Net.settings["player_packs"] = true
 		elif a == "--no-powerups":
 			Net.settings["powerups"] = false
+		elif a == "--no-weather":  # testing: weather and timed map events off
+			Net.settings["weather"] = false
 		elif a == "--no-grenades":
 			Net.settings["grenade_pickups"] = false
 			Net.settings["start_grenades"] = 0
@@ -163,6 +165,10 @@ func _handle_cmdline() -> void:
 			var gb: Node = load("res://tools/gfx_bench.gd").new()
 			gb.folder = a.get_slice("=", 1) if "=" in a else ""
 			add_child(gb)
+		elif a.begins_with("--action-cam="):  # testing: screenshots of the action in a bot match (tools/action_cam.gd)
+			var ac: Node = load("res://tools/action_cam.gd").new()
+			ac.out = a.get_slice("=", 1)
+			add_child(ac)
 		elif a.begins_with("--shots="):  # dev helper: save screenshots to this folder
 			_take_shots(a.substr(8))
 	if bot_time > 0.0:

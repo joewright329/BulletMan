@@ -180,6 +180,8 @@ var _dbg_last := Vector3.ZERO
 var _mantle_cd := 0.0
 var mantles := 0              # for the bot report
 var launches := 0             # jump pads and teleporters used
+var _pos_log_t := 0.0             # playtest heatmaps (bots): seconds to the next POSLOG line
+var _ttk_first: Dictionary = {}   # balance runs (bots): attacker -> [time of first hit, weapon]
 var killed_by := 0            # who killed us last (for the killcam and HUD)
 var killed_with := ""
 var dead_at := 0.0
@@ -382,7 +384,8 @@ func _ready() -> void:
 		hud = HudScript.new()
 		add_child(hud)
 		if Net.bot:
-			bot = BotScript.new()
+			# Testing: GLITCH_HUNT=1 swaps in the glitch hunter (tools/glitch_bot.gd)
+			bot = load("res://tools/glitch_bot.gd").new() if OS.has_environment("GLITCH_HUNT") else BotScript.new()
 			bot.name = "Bot"
 			add_child(bot)
 		else:
@@ -2182,6 +2185,8 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 	var now := Time.get_ticks_msec() / 1000.0
 	if attacker != peer_id:
 		_damagers[attacker] = now
+		if Net.bot and not _ttk_first.has(attacker):
+			_ttk_first[attacker] = [now, str(cause.get("w", "?"))]  # balance runs: time to kill
 		Net.stats.add(attacker, "damage", int(round(amount)))
 	var from: Vector3 = cause.get("from", atk.global_position if atk else global_position)
 	_hurt.rpc_id(owner_peer(), from)
@@ -2214,6 +2219,10 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 			if attacker != peer_id:
 				cause["pushed"] = true
 		_set_dead.rpc(attacker, str(cause.get("w", "")))
+		if Net.bot and _ttk_first.has(attacker):  # balance runs: first hit to kill, by that attacker
+			print("TTKLOG %s %.2f %s %s" % [str(cause.get("w", "?")), now - float(_ttk_first[attacker][0]),
+				str(_ttk_first[attacker][1]), "head" if cause.get("head", false) else "body"])
+		_ttk_first.clear()
 		var assists: Array = []
 		for id in _damagers.keys():
 			if id != attacker and now - float(_damagers[id]) < ASSIST_WINDOW:
@@ -2309,6 +2318,11 @@ func server_give_powerup(kind: String) -> void:
 
 
 func _server_tick(delta: float) -> void:
+	if Net.bot and alive and Net.match_running:  # playtest heatmaps: where everyone spends time
+		_pos_log_t -= delta
+		if _pos_log_t <= 0.0:
+			_pos_log_t = 1.0
+			print("POSLOG %.1f %d %.1f %.1f %.1f" % [Time.get_ticks_msec() / 1000.0, peer_id, global_position.x, global_position.y, global_position.z])
 	_protect_left = maxf(_protect_left - delta, 0.0)
 	if alive and burn_left > 0.0:
 		_burn_acc += delta
@@ -2327,6 +2341,7 @@ func _server_tick(delta: float) -> void:
 				_vitals_dirty = true
 				if shield >= MAX_SHIELD:
 					_recharging = false
+					_ttk_first.clear()
 					_fx_shield.rpc("full")
 			elif health < MAX_HEALTH:
 				health = minf(MAX_HEALTH, health + HEALTH_RATE * delta)
@@ -2452,6 +2467,8 @@ func _respawn(pos: Vector3) -> void:
 	visible = true
 	_last_step_pos = pos
 	Net.player_spawned.emit(peer_id)
+	if Net.bot and multiplayer.is_server():  # playtest logs: spawn kills and spawn camps
+		print("SPAWNLOG %.1f %d %.1f %.1f %.1f" % [Time.get_ticks_msec() / 1000.0, peer_id, pos.x, pos.y, pos.z])
 	if is_local_human():
 		_end_killcam()
 	if is_multiplayer_authority():

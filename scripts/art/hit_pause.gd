@@ -13,15 +13,17 @@ var _hold := 0.0
 var _kind := ""
 var _hooked := false
 var _rng := RandomNumberGenerator.new()
+var _player: WeakRef = null
 
 
 ## Called every frame by the local player's viewmodel. True while the view is held still.
 func step(delta: float, player: Node) -> bool:
 	if not _hooked:
 		_hooked = true
-		Net.kill_detail.connect(func(_victim: int, how: String) -> void:
-			if is_instance_valid(player) and player.is_inside_tree():
-				start(how, player))
+		# A method (not a lambda holding the player): the hook goes away with this
+		# player, instead of piling up a dead one every match (bot test round 3).
+		_player = weakref(player)
+		Net.kill_detail.connect(_on_kill_detail)
 	offset = offset.move_toward(Vector2.ZERO, delta * 0.6)
 	if _hold <= 0.0:
 		return false
@@ -32,6 +34,12 @@ func step(delta: float, player: Node) -> bool:
 		cam.h_offset = offset.x + _rng.randf_range(-s, s)
 		cam.v_offset = offset.y + _rng.randf_range(-s, s)
 	return true
+
+
+func _on_kill_detail(_victim: int, how: String) -> void:
+	var player: Node = _player.get_ref() if _player else null
+	if player and player.is_inside_tree():
+		start(how, player)
 
 
 func start(how: String, player: Node) -> void:

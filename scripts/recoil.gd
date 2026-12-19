@@ -8,7 +8,9 @@ extends RefCounted
 ##    and what you pulled back is not given back twice.
 ##  - Kick: the camera jolts (view only, your aim doesn't move): a little on light guns,
 ##    a hard shove on power weapons. Read by player._update_viewmodel.
-## Numbers are degrees. These are first-pass values; the weapon balance pass tunes them.
+## Numbers are degrees. Weapon balance pass (bot test round 3): a fast gun that never
+## gets a gap long enough to settle (SMG, Hornet, Minigun) used to climb 3-4 degrees over
+## one kill, which pulls the aim over a head at 20 m; now about 1-1.5 degrees, like the rifle.
 
 # up: climb per shot. side: sideways steps, played in order and repeated (+ = right).
 # settle: how much of the climb comes back when you stop (0..1). back: settle speed (deg/s).
@@ -16,10 +18,10 @@ extends RefCounted
 # shot before the pattern starts again from the top.
 const PATTERNS := {
 	"rifle": {"up": 0.32, "side": [0.0, 0.06, 0.1, 0.12, 0.08, 0.0, -0.1, -0.16, -0.16, -0.1, 0.0, 0.1], "settle": 0.8, "back": 9.0, "kick": 0.12, "roll": 0.4},
-	"smg": {"up": 0.2, "side": [0.14, -0.12, 0.16, -0.14, 0.12, -0.16], "settle": 0.85, "back": 10.0, "kick": 0.08, "roll": 0.3},
-	"hornet": {"up": 0.24, "side": [-0.12, 0.16, -0.1, 0.18], "settle": 0.85, "back": 10.0, "kick": 0.08, "roll": 0.3},
+	"smg": {"up": 0.07, "side": [0.14, -0.12, 0.16, -0.14, 0.12, -0.16], "settle": 0.85, "back": 10.0, "kick": 0.08, "roll": 0.3},
+	"hornet": {"up": 0.13, "side": [-0.12, 0.16, -0.1, 0.18], "settle": 0.85, "back": 10.0, "kick": 0.08, "roll": 0.3},
 	"burst": {"up": 0.42, "side": [0.04, 0.08, 0.1], "settle": 0.9, "back": 12.0, "kick": 0.16, "roll": 0.5, "reset": 0.2},
-	"minigun": {"up": 0.06, "side": [0.05], "settle": 0.7, "back": 6.0, "kick": 0.06, "roll": 0.2},
+	"minigun": {"up": 0.03, "side": [0.025], "settle": 0.7, "back": 6.0, "kick": 0.06, "roll": 0.2},
 	"flamer": {"up": 0.02, "side": [0.0], "settle": 1.0, "back": 6.0, "kick": 0.03, "roll": 0.0},
 	"pistol": {"up": 0.9, "side": [0.15, -0.1], "settle": 0.95, "back": 14.0, "kick": 0.22, "roll": 0.8},
 	"revolver": {"up": 2.4, "side": [0.35], "settle": 0.95, "back": 12.0, "kick": 0.5, "roll": 1.6},
