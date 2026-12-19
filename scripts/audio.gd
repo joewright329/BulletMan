@@ -32,7 +32,8 @@ const RELOADS := {
 	"crossbow": "reload_crossbow", "minigun": "reload_motor", "flamer": "reload_motor", "railgun": "reload_energy",
 }
 const MODE_LINES := {"deathmatch": "free_for_all", "team_deathmatch": "team_deathmatch", "ctf": "capture_the_flag",
-	"koth": "king_of_the_hill", "team_koth": "team_king_of_the_hill", "oddball": "oddball", "team_oddball": "team_oddball"}
+	"koth": "king_of_the_hill", "team_koth": "team_king_of_the_hill", "oddball": "oddball", "team_oddball": "team_oddball",
+	"gungame": "gun_game"}
 const MUSIC_DB := -9.0
 const FADE := 1.2
 const POOL := 24
@@ -191,6 +192,10 @@ func _hook_net() -> void:
 			play(key, -6.0))
 	if not _has_hit_landed:
 		Net.hit_confirmed.connect(func() -> void: play("hit_marker", -8.0))
+	_hook("gun_game_changed", _on_gun_game)
+	Net.kill_detail.connect(func(victim: int, how: String) -> void:
+		if how == "melee":
+			_beat_down[victim] = Time.get_ticks_msec())
 	_hook("dry_fired", func(id: int) -> void: play_at_player("dry_fire", id, -6.0))
 	_hook("shield_broken", func(id: int) -> void: play_at_player("shield_broken", id, -2.0))
 	_hook("shield_recharging", func(id: int) -> void: play_at_player("shield_recharging", id, -10.0 if _is_me(id) else -14.0))
@@ -222,6 +227,48 @@ func _on_step(id: int, surface: String) -> void:
 	if not _sfx.has(key):
 		key = "footstep_%d" % _step_i
 	play_at_player(key, id, -10.0 if _is_me(id) else -3.0)
+
+
+# ---------------- gun game ----------------
+
+var _gg_last := {}       # peer -> ladder step at the last sync
+var _beat_down := {}     # peer you just beat down -> when (msec)
+
+
+## Gun Game ladder moved (every peer). Your own step up, the last weapon, being
+## knocked back, knocking someone else back, and a warning when anyone else
+## reaches the last weapon.
+func _on_gun_game() -> void:
+	var levels: Dictionary = Net.get("gg_level") if Net.get("gg_level") != null else {}
+	var last := _gg_last_step()
+	var me := multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	var now := Time.get_ticks_msec()
+	for id in levels:
+		var lvl := int(levels[id])
+		var was := int(_gg_last.get(id, 0))
+		if lvl == was:
+			continue
+		if id == me:
+			if lvl < was:
+				announce("knocked_back")
+			elif last > 0 and lvl == last:
+				announce("final_weapon")
+			else:
+				announce("level_up")
+		elif lvl < was and now - int(_beat_down.get(id, -100000)) < 3000:
+			announce("humiliation")
+			_beat_down.erase(id)
+		elif last > 0 and lvl == last and lvl > was:
+			announce("pan_warning")
+	_gg_last = levels.duplicate()
+
+
+func _gg_last_step() -> int:
+	const PATH := "res://scripts/gun_game.gd"
+	if not ResourceLoader.exists(PATH):
+		return -1
+	var gg = load(PATH)
+	return int(gg.steps()) - 1 if gg and gg.has_method("steps") else -1
 
 
 # ---------------- announcer ----------------
@@ -257,6 +304,8 @@ func _on_medal(medal: String) -> void:
 
 func _on_match_started(mode: String) -> void:
 	_ann_queue.clear()
+	_gg_last.clear()
+	_beat_down.clear()
 	if MODE_LINES.has(mode):  # no line recorded yet for the newer modes
 		announce(str(MODE_LINES[mode]))
 	if not _has_countdown:
