@@ -138,6 +138,7 @@ func _ready() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	rv.add_child(scroll)
 	_medals = HFlowContainer.new()
 	_medals.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -145,7 +146,7 @@ func _ready() -> void:
 	_medals.add_theme_constant_override("v_separation", 6)
 	scroll.add_child(_medals)
 
-	var foot := Look.caption("ARROWS TO BROWSE  ·  ENTER TO WEAR  ·  DRAG TO SPIN  ·  ESC BACK", 14, 4)
+	var foot := Look.caption("ARROWS / D-PAD TO BROWSE  ·  ENTER / A TO WEAR  ·  DRAG OR RIGHT STICK TO SPIN  ·  ESC / B BACK", 14, 4)
 	foot.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	foot.offset_left = 40
 	foot.offset_top = -36

@@ -22,7 +22,6 @@ func _ready() -> void:
 
 	_music_on = CheckButton.new()
 	_music_on.text = "MUSIC ON  (F8)"
-	_music_on.focus_mode = Control.FOCUS_NONE
 	_music_on.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_music_on.toggled.connect(func(on: bool) -> void: Audio.set_music_on(on))
 	add_child(_music_on)
@@ -62,7 +61,6 @@ func _slider(key: String, title: String, lo: float, hi: float, changed: Callable
 	s.step = 0.05
 	s.custom_minimum_size = Vector2(300, 24)
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	s.focus_mode = Control.FOCUS_NONE
 	s.value_changed.connect(func(v: float) -> void:
 		changed.call(v)
 		_label(key))

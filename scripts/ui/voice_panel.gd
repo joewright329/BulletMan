@@ -37,7 +37,6 @@ func _ready() -> void:
 	_mic_btn = Button.new()
 	_mic_btn.custom_minimum_size = Vector2(360, 48)
 	_mic_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_mic_btn.focus_mode = Control.FOCUS_NONE
 	_mic_btn.pressed.connect(func() -> void: Voice.toggle_mic())
 	add_child(_mic_btn)
 
@@ -57,7 +56,6 @@ func _ready() -> void:
 	_gate_btn = Button.new()
 	_gate_btn.custom_minimum_size = Vector2(300, 34)
 	_gate_btn.add_theme_font_size_override("font_size", 17)
-	_gate_btn.focus_mode = Control.FOCUS_NONE
 	_gate_btn.pressed.connect(func() -> void:
 		Voice.set_gate(GATES[(GATES.find(Voice.gate) + 1) % GATES.size()])
 		_refresh())
@@ -132,7 +130,6 @@ func _slider_row(lo: float, hi: float, changed: Callable) -> Label:
 	s.step = 0.05
 	s.custom_minimum_size = Vector2(300, 24)
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	s.focus_mode = Control.FOCUS_NONE
 	s.value_changed.connect(changed)
 	h.add_child(s)
 	var pad := Control.new()
@@ -171,7 +168,6 @@ func _refresh_players() -> void:
 		h.add_child(icon)
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(420, 36)
-		b.focus_mode = Control.FOCUS_NONE
 		var muted: bool = Voice.is_muted(id)
 		b.text = "%s  ·  %s" % [Net.name_of(id).to_upper(), "MUTED (CLICK TO UNMUTE)" if muted else "CLICK TO MUTE"]
 		if muted:

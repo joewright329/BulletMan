@@ -36,6 +36,12 @@ const MANTLE_MIN := 0.7      # ledges this high (from your feet) up to MANTLE_MA
 const MANTLE_MAX := 2.1
 const MANTLE_REACH := 0.75   # how far in front of you the ledge can be
 const MOUSE_SENS := 0.0022
+# Controller aim assist (controller players only, scripts/pad.gd): looking
+# slows down over an enemy, and moving or aiming near one pulls a little toward them.
+const ASSIST_RANGE := 45.0
+const ASSIST_RADIUS := 1.1        # metres around the enemy's chest that count as "near"
+const ASSIST_SLOW := 0.45         # look speed right on target (1 = no slow-down)
+const ASSIST_PULL := 0.7          # radians a second of pull at full stick, right next to the target
 const EYE_HEIGHT := 1.6
 const BASE_FOV := 75.0
 
@@ -164,6 +170,7 @@ var _zoomed := false
 var stamina := STAMINA_MAX
 var sprinting := false
 var _stamina_wait := 0.0
+var _pad_sprint := false          # controller: one press of sprint keeps you running while the stick is forward
 var _sprint_locked := false       # after running dry or firing: let go of Shift to sprint again
 var bot: Node = null          # playtest bot driving this player, if any
 var _dbg_last := Vector3.ZERO
@@ -395,7 +402,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		head.rotate_x(-event.relative.y * sens * (-1.0 if Keybinds.invert_y else 1.0))
 		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-89), deg_to_rad(89))
 	elif event.is_action_pressed("pause"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		# Start on a controller pauses and, pressed again on the pause menu, resumes.
+		if event is InputEventJoypadButton and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
+				and hud and hud.pause_panel.visible:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			_cooldown = maxf(_cooldown, 0.25)
+		else:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		if hud and not hud.is_pause_click(event.position):
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -630,7 +644,11 @@ func _try_mantle() -> void:
 ## Sprint: hold Shift while moving forward. Runs out after STAMINA_MAX seconds,
 ## refills after a short rest. Running dry means letting go of Shift first.
 func _update_sprint(delta: float, can_act: bool, input: Vector2) -> void:
-	var wants := can_act and _held("sprint")
+	if bot == null and Pad.using_pad and can_act and _just("sprint"):
+		_pad_sprint = true
+	if not can_act or input.y > -0.3 or not Pad.using_pad:
+		_pad_sprint = false
+	var wants := can_act and (_held("sprint") or _pad_sprint)
 	if not wants:
 		_sprint_locked = false
 	sprinting = wants and not _sprint_locked and input.y < -0.3 and stamina > 0.0 and not _zoomed \
@@ -758,6 +776,7 @@ func _process(delta: float) -> void:
 	if not alive and _killcam:
 		_update_killcam(delta)
 	if is_local_human():
+		_pad_look(delta)
 		_update_ads(delta)
 		_update_viewmodel(delta)
 	# Power-up timers.
@@ -987,13 +1006,100 @@ func _update_fov(delta: float) -> void:
 	camera.fov = lerpf(camera.fov, target, 1.0 - exp(-ZOOM_SPEED * delta))
 
 
-## Input from the keyboard and mouse, or from the playtest bot.
+## Input from the keyboard and mouse or a controller, or from the playtest bot.
+## Controller, dual-wielding: the grenade trigger fires the left gun (no
+## grenades with both hands full, as with the keyboard).
 func _just(action: String) -> bool:
-	return bot.just(action) if bot else Input.is_action_just_pressed(action)
+	if bot:
+		return bot.just(action)
+	if action == "zoom" and left_wid != "" and Pad.using_pad and Input.is_action_just_pressed("grenade"):
+		return true
+	return Input.is_action_just_pressed(action)
 
 
 func _held(action: String) -> bool:
-	return bot.held(action) if bot else Input.is_action_pressed(action)
+	if bot:
+		return bot.held(action)
+	if action == "zoom" and left_wid != "" and Pad.using_pad and Input.is_action_pressed("grenade"):
+		return true
+	return Input.is_action_pressed(action)
+
+
+## Right stick looking, with aim assist. Every frame, for the local player.
+func _pad_look(delta: float) -> void:
+	if bot or not alive or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	var look := Pad.look_delta(delta)
+	var assist_on := Keybinds.aim_assist and Pad.using_pad
+	var target := _assist_target() if assist_on else Vector3.INF
+	var turn := Vector2.ZERO   # this frame's turn from the stick: x left, y up
+	if look != Vector2.ZERO:
+		var zoom := minf(camera.fov, BASE_FOV) / BASE_FOV  # zoomed in: finer
+		look *= zoom
+		if target != Vector3.INF:
+			look *= lerpf(ASSIST_SLOW, 1.0, _assist_miss(target))
+		turn = Vector2(-look.x, -look.y * (-1.0 if Keybinds.pad_invert_y else 1.0))
+		rotate_y(turn.x)
+		head.rotate_x(turn.y)
+		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-89), deg_to_rad(89))
+		_look_acc += look
+	# The pull: only while you push a stick, and gentler the further off you are.
+	if target != Vector3.INF:
+		var push := Pad.stick_activity()
+		var miss := _assist_miss(target)
+		if push > 0.05 and miss < 1.0:
+			var to := (target - camera.global_position).normalized()
+			var fwd := -camera.global_transform.basis.z
+			var yaw_err := atan2(-to.x, -to.z) - atan2(-fwd.x, -fwd.z)
+			yaw_err = wrapf(yaw_err, -PI, PI)
+			var pitch_err := asin(clampf(to.y, -1.0, 1.0)) - asin(clampf(fwd.y, -1.0, 1.0))
+			var step := ASSIST_PULL * push * (1.0 - miss) * delta
+			# Never fight the player: no pull against the way they are turning.
+			if turn.x == 0.0 or signf(turn.x) == signf(yaw_err):
+				rotate_y(clampf(yaw_err, -step, step))
+			if turn.y == 0.0 or signf(turn.y) == signf(pitch_err):
+				head.rotate_x(clampf(pitch_err, -step * 0.6, step * 0.6))
+			head.rotation.x = clampf(head.rotation.x, deg_to_rad(-89), deg_to_rad(89))
+
+
+## The enemy chest nearest the crosshair that aim assist may help with, or
+## Vector3.INF. Skips teammates, the dead and the camouflaged, and anyone behind a wall.
+func _assist_target() -> Vector3:
+	var from := camera.global_position
+	var fwd := -camera.global_transform.basis.z
+	var best := Vector3.INF
+	var best_miss := 1.0
+	for other in get_tree().get_nodes_in_group("players"):
+		if other == self or not other.alive or Net.same_team(peer_id, other.peer_id) or other.is_camo():
+			continue
+		var chest: Vector3 = other.global_position + Vector3.UP * (1.15 if not other.crouching else 0.8)
+		var dist := from.distance_to(chest)
+		if dist > ASSIST_RANGE or dist < 0.5 or fwd.dot((chest - from) / dist) < 0.5:
+			continue
+		var miss := _assist_miss(chest)
+		if miss < best_miss:
+			# Chest in view, or just the head over low cover.
+			var head_pt: Vector3 = other.global_position + Vector3.UP * (1.55 if not other.crouching else 1.1)
+			for pt in [chest, head_pt]:
+				var q := PhysicsRayQueryParameters3D.create(from, pt, WORLD_AND_PLAYERS, [get_rid()])
+				var hit := get_world_3d().direct_space_state.intersect_ray(q)
+				if hit.is_empty() or hit["collider"] == other:
+					best = pt
+					best_miss = _assist_miss(pt)
+					break
+	return best
+
+
+## How far the crosshair is from a target: 0 dead on, 1 at the edge of the
+## assist zone or beyond. The zone is a fixed size in metres, so it shrinks with distance.
+func _assist_miss(target: Vector3) -> float:
+	var from := camera.global_position
+	var to := target - from
+	var dist := to.length()
+	var fwd := -camera.global_transform.basis.z
+	var off := (to - fwd * fwd.dot(to)).length()   # metres from the aim line, at the target
+	var radius := ASSIST_RADIUS * clampf(1.0 + (20.0 - dist) / 40.0, 0.75, 1.4)
+	return clampf(off / radius, 0.0, 1.0) if fwd.dot(to) > 0.0 else 1.0
 
 
 ## Ammo from guns on the floor. The most you can carry of a gun is a full
@@ -1378,6 +1484,8 @@ func _fire_gun(wid: String, origin: Vector3, dir: Vector3, left: bool) -> void:
 			gun_moves.cancel("inspect")
 			gun_moves.fire(float(d["damage"]) * pellets / 45.0 if wtype != "rocket" and wtype != "bouncer" else 1.3,
 				ads, bool(d.get("auto", false)))
+			var kick := clampf(float(d["damage"]) * pellets / 90.0, 0.1, 1.0)
+			Pad.rumble(kick * 0.6, kick * 0.5, 0.06 + kick * 0.1)
 		if not wtype in ["rocket", "bolt", "bouncer", "rail", "flame"]:
 			for i in ends.size():
 				_draw_tracer(ends[i], kinds[i] != 0)
@@ -2159,6 +2267,7 @@ func _set_dead(killer: int = 0, how: String = "") -> void:
 	dead_at = Time.get_ticks_msec() / 1000.0
 	if is_local_human():
 		_start_killcam()
+		Pad.rumble(0.7, 1.0, 0.45)
 	if is_multiplayer_authority():
 		_drop_gun_on_death()
 	visible = false

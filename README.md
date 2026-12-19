@@ -80,6 +80,28 @@ There are no ammo packs. Each gun has its own magazine and spare rounds (`weapon
 | Music on / off | F8 |
 | Frame counter on / off | F3 |
 
+### Controllers
+
+Xbox, PlayStation and most other controllers work, wired or Bluetooth, on Mac and Windows (`scripts/pad.gd`). Plug in and play: controller and keyboard players can share a match. The game notices which you used last and shows that device's buttons in on-screen hints (Xbox or PlayStation names).
+
+| Action | Controller (Xbox / PlayStation) |
+| --- | --- |
+| Move / look | Left stick / right stick |
+| Fire / grenade | RT / LT (R2 / L2) |
+| Melee / swap weapon | RB / LB (R1 / L1) |
+| Jump | A (Cross) |
+| Sprint (one press, runs while the stick is forward) | B (Circle) |
+| Reload / pick up (hold: dual-wield) | X / Y (Square / Triangle) |
+| Crouch / slide | Click the left stick |
+| Zoom | Click the right stick |
+| Fire the left gun while dual-wielding | LT (L2) |
+| Ping / next grenade / inspect / mic on-off | D-pad up / down / left / right |
+| Scoreboard / pause | View / Menu (Create / Options) |
+
+Every button but the sticks and Start can be changed in the CONTROLLER column of the Controls screen, which also has controller look speed, invert look, aim assist and rumble. **Aim assist** (controller only, on by default): looking slows over an enemy, and while you push a stick near one the aim drifts slightly toward them; it never pulls against the way you are turning, and ignores teammates, camouflaged players and anyone behind cover. Menus: D-pad or left stick moves, A picks, B goes back; in a match, Start pauses and Start or B resumes. Names and join addresses still need the keyboard.
+
+Test: `xvfb-run -a godot --path . --rendering-driver opengl3 -- --pad-test --host --fill-to=2 --bot-fill --map=desert` fakes controller input and prints PASS/FAIL for remapping, menus, stick look, aim assist and pausing (`tools/pad_test.gd`; `PAD_SHOT=<folder>` also saves pictures of the Controls screen and lobby).
+
 ## Graphics
 
 The **Graphics** screen (title menu, or Esc then Graphics in a match) has Low, Medium and High, a render resolution slider (50 to 100%) and the frame counter. Changes show straight away, even mid-match, and are saved on that computer (`scripts/gfx.gd`, `user://graphics.cfg`). First run picks Medium on Apple Silicon Macs and PCs, Low on Intel Macs.
