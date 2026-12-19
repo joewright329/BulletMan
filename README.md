@@ -66,6 +66,7 @@ There are no ammo packs. Each gun has its own magazine and spare rounds (`weapon
 | Fire / zoom | Left mouse / hold right mouse |
 | Swap weapon | Q |
 | Reload | R |
+| Inspect your gun | T |
 | Melee | V or F |
 | Grenade / set off remote mines | G |
 | Next grenade kind | X |
@@ -107,6 +108,7 @@ The host's settings live in `Net.settings` (set them with `Net.apply_settings({.
 | `scripts/hud.gd` | HUD and pause menu |
 | `scripts/grenade.gd` / `scripts/pickup.gd` | Grenades, mines, launcher rounds; weapon pickups (pools, power timers) |
 | `scripts/desert_greybox.gd` | The grey-box Desert map |
+| `scripts/art/gun_moves.gd` | First-person gun moves: draw, reload (per gun type), inspect, recoil springs and weight |
 | `scripts/audio.gd` | Autoload `Audio`: menu and per-map music, sound effects (hooked to `Net` signals) |
 
 ## Music and sound
@@ -152,6 +154,12 @@ Weapon test range (checks every weapon and grenade does damage, the harpoon pull
 
 ```
 godot --headless --path . -- --weapon-test
+```
+
+Film the first-person gun (draw, fire, reload, inspect, walk, strafe, jump, turn) for each gun with Movie Maker; it prints the frame each part starts on:
+
+```
+xvfb-run godot --path . --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 30 --write-movie /tmp/fp.avi -- --map=desert --fp-anim --guns=rifle,pistol,shotgun
 ```
 
 Add `BOT_DEBUG=1` in front of a command to print every spot where a bot gets stuck.
