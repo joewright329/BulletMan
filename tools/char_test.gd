@@ -70,7 +70,9 @@ func _ready() -> void:
 		var who := "chef"
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--char="): who = a.substr(7)
-		var states := ["idle", "walk", "back", "strafe", "sprint", "crouch", "melee", "throw", "reload", "hit", "headhit", "dead_head", "flag", "flag_walk", "flag_red"]
+		var states := ["idle", "walk", "back", "strafe", "sprint", "crouch", "melee", "throw", "reload", "hit", "headhit", "dead_head", "flag", "flag_walk", "flag_red", "strafe_r", "diagonal", "run_throw", "run_melee", "aim_up", "aim_down"]
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--states="): states = Array(a.substr(9).split(","))
 		for i in states.size():
 			_make(who, Vector3(-24 + (i / 6) * 3.0, 0, ((i % 6) - 2.5) * 1.6), 0.0, 0.0, "assault_rifle")
 			var f: Node = fakes[i]
@@ -79,8 +81,13 @@ func _ready() -> void:
 				"back": vel[i] = Vector3(-2.0, 0, 0)
 				"strafe": vel[i] = Vector3(0, 0, 2.5)
 				"sprint": vel[i] = Vector3(8.0, 0, 0); f.sprinting = true
-				"crouch": f.crouching = true; f.body_mesh.scale.y = 0.6
+				"crouch": f.crouching = true; f.body_mesh.scale.y = 0.6; f.body_mesh.position.y = 0.54
 				"flag_walk": vel[i] = Vector3(2.5, 0, 0)
+				"strafe_r": vel[i] = Vector3(0, 0, -2.5)
+				"diagonal": vel[i] = Vector3(2.0, 0, 2.0)
+				"run_throw", "run_melee": vel[i] = Vector3(6.5, 0, 0)
+				"aim_up": f.head.rotation.x = 0.6
+				"aim_down": f.head.rotation.x = -0.6
 			var lbl := Label3D.new(); lbl.text = states[i]; lbl.font_size = 64; lbl.pixel_size = 0.004
 			lbl.position = f.position + Vector3(0, 2.2, 0); lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(lbl)
 		for fr in 20: await get_tree().process_frame
@@ -88,10 +95,15 @@ func _ready() -> void:
 			var lk: Node = fakes[i].get_node("Look")
 			match states[i]:
 				"melee", "throw", "reload": lk.action(states[i])
+				"run_throw": lk.action("throw")
+				"run_melee": lk.action("melee")
 				"hit": lk.add_stain(fakes[i].global_position + Vector3(0, 1.1, 0), Vector3(-1, 0, 0))
 				"headhit": lk.add_stain(fakes[i].global_position + Vector3(0, 1.7, 0), Vector3(-1, 0, 0))
 				"dead_head":
 					lk.add_stain(fakes[i].global_position + Vector3(0, 1.7, 0), Vector3(-1, 0, 0))
+					fakes[i].alive = false; fakes[i].visible = false
+				"dead_body":
+					lk.add_stain(fakes[i].global_position + Vector3(0, 1.1, 0), Vector3(0, 0, 1))
 					fakes[i].alive = false; fakes[i].visible = false
 		for i in states.size():
 			if str(states[i]).begins_with("flag"):
@@ -100,6 +112,24 @@ func _ready() -> void:
 				fl.scale = Vector3.ONE * 1.26; fl.position = Vector3(0.47, 1.2, 0)
 				flags[i] = holder
 		var c3 := Camera3D.new(); c3.fov = 55; add_child(c3)
+		if "--each" in OS.get_cmdline_user_args():   # one close shot per state, 3/4 front
+			for i in states.size():
+				var t1 := 0.0
+				var hold_for := 0.7
+				var st := str(states[i])
+				if st.begins_with("dead"):
+					hold_for = 1.4
+				if st in ["run_throw", "run_melee", "throw", "melee", "reload"]:
+					fakes[i].get_node("Look").action(st.replace("run_", ""))
+					hold_for = 0.3
+				while t1 < hold_for:
+					var fp3: Vector3 = fakes[i].global_position
+					c3.look_at_from_position(fp3 + Vector3(2.6, 1.5, 1.4), fp3 + Vector3(0, 0.95, 0))
+					await get_tree().process_frame
+					t1 += get_process_delta_time()
+				get_viewport().get_texture().get_image().save_png("%s/each_%02d_%s.png" % [out, i, states[i]])
+			get_tree().quit()
+			return
 		for shot in [["moves_a", 0.25, Vector3(-13.5, 2.4, 0.0), Vector3(-22.5, 0.9, 0.0)], ["moves_b", 0.6, Vector3(-13.5, 2.4, 0.0), Vector3(-22.5, 0.9, 0.0)],
 				["flag_front", 0.9, Vector3(-14.5, 1.8, -1.5), Vector3(-18, 1.2, -2.4)], ["flag_side", 1.2, Vector3(-18, 1.6, -7.0), Vector3(-18, 1.2, -2.4)]]:
 			c3.look_at_from_position(shot[2], shot[3])
