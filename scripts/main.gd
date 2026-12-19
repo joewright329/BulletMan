@@ -74,6 +74,9 @@ func _handle_cmdline() -> void:
 		elif a == "--weapon-test":  # testing: the weapon test range (tools/weapon_test.gd)
 			add_child(load("res://tools/weapon_test.gd").new())
 			return
+		elif a == "--fp-anim":  # testing: films the first-person gun (tools/fp_anim.gd)
+			add_child(load("res://tools/fp_anim.gd").new())
+			return
 		elif a.begins_with("--loadout="):  # testing: spawn with a random (or given) weapon
 			Net.test_loadout = a.substr(10)
 		elif a.begins_with("--port="):  # testing: host on another port

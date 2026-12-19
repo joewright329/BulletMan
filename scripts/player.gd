@@ -11,6 +11,7 @@ signal viewmodel_posed
 const HudScript := preload("res://scripts/hud.gd")
 const Keybinds := preload("res://scripts/keybinds.gd")
 const Look := preload("res://scripts/art/player_look.gd")
+const GunMoves := preload("res://scripts/art/gun_moves.gd")
 const BotScript := preload("res://scripts/bot.gd")
 const GrenadeScript := preload("res://scripts/grenade.gd")
 const ProjectileScript := preload("res://scripts/projectile.gd")
@@ -194,7 +195,9 @@ var _bob_t := 0.0
 var _bob_amt := 0.0
 var _look_acc := Vector2.ZERO     # mouse movement since last frame (for gun sway)
 var _sway := Vector2.ZERO
-var _kick := 0.0
+var gun_moves := GunMoves.new()   # weight, recoil, draw/reload/inspect moves (read by player_look)
+var _vm_swap_seen := 0.0
+var _vm_reload_seen := false
 var _sprint_amt := 0.0
 var _swap_t := 0.0
 var _throw_t := 0.0
@@ -883,27 +886,15 @@ func _update_viewmodel(delta: float) -> void:
 	pos.y += _sway.y * 0.08 * calm
 	rot.y -= _sway.x * 0.6 * calm
 	rot.x -= _sway.y * 0.4 * calm
-	# Kick from firing.
-	_kick = move_toward(_kick, 0.0, delta * (5.0 + _kick * 10.0))
-	pos.z += _kick * 0.05 * (1.0 - ads * 0.5)
-	pos.y += _kick * 0.012
-	rot.x += _kick * 0.10 * (1.0 - ads * 0.5)
 	# Sprint: gun lowered and angled.
 	_sprint_amt = move_toward(_sprint_amt, 1.0 if sprinting and alive else 0.0, delta * 6.0)
 	var sp := _sprint_amt * _sprint_amt * (3.0 - 2.0 * _sprint_amt)
 	pos += Vector3(-0.03, -0.05, 0.03) * sp
 	rot += Vector3(-0.25, 0.35, 0.15) * sp
-	# Swap: the new gun rises into view.
-	_swap_t = maxf(_swap_t - delta, 0.0)
-	var sw := _swap_t / SWAP_TIME
-	sw = sw * sw
-	pos.y -= 0.22 * sw
-	rot.x -= 0.7 * sw
-	# Reload: tip it over and back.
-	if _reload_left > 0.0:
-		var r := sin(reload_progress() * PI)
-		pos.y -= 0.05 * r
-		rot += Vector3(-0.2, 0.0, 0.55) * r
+	# Draw, reload and inspect moves, recoil and weight (scripts/art/gun_moves.gd).
+	_update_gun_moves(delta, sp)
+	pos += gun_moves.pos
+	rot += gun_moves.rot
 	# Grenade throw: duck the gun out of the way.
 	_throw_t = maxf(_throw_t - delta, 0.0)
 	var th := sin(clampf(1.0 - _throw_t / 0.35, 0.0, 1.0) * PI) if _throw_t > 0.0 else 0.0
@@ -920,7 +911,7 @@ func _update_viewmodel(delta: float) -> void:
 	# Landing: camera and gun dip, then recover.
 	_land_t = maxf(_land_t - delta, 0.0)
 	var dip := sin((1.0 - _land_t / 0.28) * PI) * _land_amp if _land_t > 0.0 else 0.0
-	pos.y -= dip * 0.5
+	pos.y -= dip * 0.25
 	camera.position.y = -dip
 	# Shake (projection offset only, so your aim doesn't move).
 	_shake = move_toward(_shake, 0.0, delta * 2.5)
@@ -936,6 +927,31 @@ func _update_viewmodel(delta: float) -> void:
 	viewmodel_posed.emit()
 
 
+## Starts the gun's keyed moves when a swap or reload begins, then steps them.
+func _update_gun_moves(delta: float, sprint: float) -> void:
+	var gun_len := 0.6
+	var muzzle := gun_mesh.find_child("Muzzle", true, false) as Node3D
+	if muzzle:
+		gun_len = -muzzle.position.z
+	var short := gun_len < 0.3
+	var wid: String = weapons[active]
+	if _swap_t > _vm_swap_seen + 0.001:   # a gun was just drawn (swap, pickup or spawn)
+		gun_moves.draw(gun_len, short, SWAP_TIME * 1.45)
+	_swap_t = maxf(_swap_t - delta, 0.0)
+	_vm_swap_seen = _swap_t
+	var reloading := _reload_left > 0.0
+	if reloading and not _vm_reload_seen:
+		gun_moves.reload(wid, gun_len, short, float(Weapons.def(wid).get("reload", 1.5)))
+	elif not reloading and _vm_reload_seen:
+		gun_moves.cancel("reload")   # finished or cut short: springs carry it home
+	_vm_reload_seen = reloading
+	if alive and _just("inspect") and not reloading and ads <= 0.01 and _swap_t <= 0.0 and not Weapons.is_melee(wid):
+		gun_moves.inspect(gun_len, short)
+	if ads > 0.05 or not alive:
+		gun_moves.cancel("inspect")
+	gun_moves.step(delta, global_basis.inverse() * velocity, is_on_floor(), ads, sprint)
+
+
 ## "sniper", "marksman", "rail", or "" for guns you aim with plain sights.
 func scope_kind() -> String:
 	return str(Weapons.def(weapons[active]).get("scope", ""))
@@ -947,6 +963,8 @@ func _update_fov(delta: float) -> void:
 		target *= float(Weapons.def(weapons[active])["zoom"])
 	elif sprinting:
 		target *= 1.08
+	if not _zoomed:
+		target -= gun_moves.view_punch   # a heavy shot punches the view in a little
 	camera.fov = lerpf(camera.fov, target, 1.0 - exp(-ZOOM_SPEED * delta))
 
 
@@ -1334,7 +1352,9 @@ func _fire_gun(wid: String, origin: Vector3, dir: Vector3, left: bool) -> void:
 		Net.weapon_fired.emit(peer_id, wid)
 		_muzzle_flash(left)
 		if is_local_human():
-			_kick = minf(_kick + clampf(float(d["damage"]) * pellets / 45.0, 0.15, 1.2), 1.6)
+			gun_moves.cancel("inspect")
+			gun_moves.fire(float(d["damage"]) * pellets / 45.0 if wtype != "rocket" and wtype != "bouncer" else 1.3,
+				ads, bool(d.get("auto", false)))
 		if wtype != "flame":
 			for i in ends.size():
 				_draw_tracer(ends[i], kinds[i] != 0)
