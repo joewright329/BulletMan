@@ -89,6 +89,7 @@ const DEFAULT_SETTINGS := {
 	"modifiers": [],          # any of Packs.MODIFIERS: one_hit, melee_only, paintball, big_head
 	"bot_skill": "normal",    # easy / normal / hard: how well bots play (bot.gd SKILLS)
 	"motion_tracker": true,   # the radar: enemies who move fast or fire show as red dots
+	"weather": true,          # timed weather and events on the maps (looks and sound only)
 }
 ## Deaths the map deals out (no point lost; the last person to hurt you gets the kill).
 const HAZARD_DEATHS := ["fall", "drown", "molten", "cart", "cold", "laser"]

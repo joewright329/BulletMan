@@ -15,6 +15,7 @@ extends Node
 
 const Atmos := preload("res://scripts/art/atmos.gd")
 const Gfx := preload("res://scripts/gfx.gd")
+const BakedGI := preload("res://scripts/art/baked_gi.gd")
 
 ## Per map: exposure (multiplier), aces (switch to ACES with this white), fog (volumetric
 ## fog density multiplier), probe [centre, size, interior], fill (gun fill light energy).
@@ -29,9 +30,15 @@ const TUNE := {
 	"mine": {"exposure": 1.45, "fog": 0.6, "ambient": 1.6, "probe": [Vector3(0, 5, 0), Vector3(80, 16, 80), true], "fill": 0.6},
 	"wet_market": {"exposure": 0.92, "probe": [Vector3(5, 6, -4), Vector3(82, 13, 56), true], "fill": 0.35},
 	"haunted_house": {"probe": [Vector3(0, 5, 0), Vector3(60, 12, 60), true], "fill": 0.6},
-	"office": {"exposure": 1.22, "ambient": 1.25, "probe": [Vector3(6, 4.5, 0), Vector3(66, 9.5, 31), true], "fill": 0.45},
+	"office": {"exposure": 1.22, "ambient": 1.25, "gi": 0.55, "probe": [Vector3(6, 4.5, 0), Vector3(66, 9.5, 31), true], "fill": 0.45},
 	"beach": {"probe": [Vector3(0, 8, 0), Vector3(90, 18, 90), false], "fill": 0.2},
 	"casino": {"exposure": 1.15, "probe": [Vector3(0, 5, 0), Vector3(51, 10, 41), true], "fill": 0.75},
+}
+
+## Photo skies (next round, 2026-12-19): [texture in assets/textures/sky, horizon_v, energy].
+const SKY := {
+	"desert": [0.49, 1.0], "rainforest": [0.5, 0.95], "beach": [0.77, 1.0],
+	"antarctica": [0.47, 0.9], "haunted_house": [0.46, 1.1], "steel_mill": [0.49, 0.9],
 }
 
 var map_id := ""
@@ -59,6 +66,17 @@ func _ready() -> void:
 		break
 	if env == null:
 		return
+	if SKY.has(map_id) and env.sky and not OS.get_cmdline_user_args().has("--old-sky"):
+		var sk: Array = SKY[map_id]
+		var sm := ShaderMaterial.new()
+		sm.shader = preload("res://shaders/photo_sky.gdshader")
+		sm.set_shader_parameter("sky_tex", load("res://assets/textures/sky/%s.jpg" % map_id))
+		sm.set_shader_parameter("horizon_v", sk[0])
+		sm.set_shader_parameter("energy", sk[1])
+		env.sky.sky_material = sm
+		# let the photo show through the haze instead of fogging it out
+		env.fog_sky_affect = minf(env.fog_sky_affect, 0.35)
+		env.volumetric_fog_sky_affect = minf(env.volumetric_fog_sky_affect, 0.35)
 	# reflections
 	env.ssr_enabled = true
 	env.ssr_max_steps = 48
@@ -81,6 +99,9 @@ func _ready() -> void:
 	probe.mesh_lod_threshold = 4.0
 	map.add_child(probe)
 	probe.global_position = pr[0]
+	# baked bounce light over the same box, on indoor maps (High graphics)
+	if pr[2] or _tune.has("gi"):
+		BakedGI.attach(map, pr[0], pr[1], float(_tune.get("gi", 1.0)))
 	# bounce light and soft shadow lamps where a map hasn't had them yet
 	if not env.ssil_enabled:
 		Atmos.gi(env)

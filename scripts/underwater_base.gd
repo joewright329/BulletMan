@@ -333,6 +333,8 @@ func _centre() -> void:
 	water_mat.emission = Color(0.02, 0.12, 0.15)
 	water_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	water.material_override = water_mat
+	if REAL:   # next round: ripples, murky depth, refraction and foam at the pit walls
+		water.material_override = preload("res://scripts/art/water.gd").material("pit")
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	c.add_child(water)
 	_set_water(WATER_LOW)
