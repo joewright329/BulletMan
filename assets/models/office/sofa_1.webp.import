@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ba0i6dv3nqha0"
-path="res://.godot/imported/sofa_1.webp-04c2a15e529fcb25d3dbbee7a072fd22.ctex"
+path.s3tc="res://.godot/imported/sofa_1.webp-04c2a15e529fcb25d3dbbee7a072fd22.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b675f88d4120332274ed5e5138642f5e"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/office/sofa_1.webp"
-dest_files=["res://.godot/imported/sofa_1.webp-04c2a15e529fcb25d3dbbee7a072fd22.ctex"]
+dest_files=["res://.godot/imported/sofa_1.webp-04c2a15e529fcb25d3dbbee7a072fd22.s3tc.ctex"]
 
 [params]
 

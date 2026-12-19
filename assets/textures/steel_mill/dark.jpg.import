@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://donlhn2j2fg7i"
-path="res://.godot/imported/dark.jpg-26b5b93b185102813263920fc475b732.ctex"
+path.s3tc="res://.godot/imported/dark.jpg-26b5b93b185102813263920fc475b732.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/steel_mill/dark.jpg"
-dest_files=["res://.godot/imported/dark.jpg-26b5b93b185102813263920fc475b732.ctex"]
+dest_files=["res://.godot/imported/dark.jpg-26b5b93b185102813263920fc475b732.s3tc.ctex"]
 
 [params]
 

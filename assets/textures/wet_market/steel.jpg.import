@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dacnm2mg1itlj"
-path="res://.godot/imported/steel.jpg-5952df547022967b0ec05b5721ca38cd.ctex"
+path.s3tc="res://.godot/imported/steel.jpg-5952df547022967b0ec05b5721ca38cd.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/wet_market/steel.jpg"
-dest_files=["res://.godot/imported/steel.jpg-5952df547022967b0ec05b5721ca38cd.ctex"]
+dest_files=["res://.godot/imported/steel.jpg-5952df547022967b0ec05b5721ca38cd.s3tc.ctex"]
 
 [params]
 

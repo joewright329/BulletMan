@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjjvmrw07h16n"
-path="res://.godot/imported/hornet_0.webp-8462c02fd7e03f73ce24c74b328a1a0f.ctex"
+path.s3tc="res://.godot/imported/hornet_0.webp-8462c02fd7e03f73ce24c74b328a1a0f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4c4bbee6812620753526936e867a89df"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/hornet_0.webp"
-dest_files=["res://.godot/imported/hornet_0.webp-8462c02fd7e03f73ce24c74b328a1a0f.ctex"]
+dest_files=["res://.godot/imported/hornet_0.webp-8462c02fd7e03f73ce24c74b328a1a0f.s3tc.ctex"]
 
 [params]
 

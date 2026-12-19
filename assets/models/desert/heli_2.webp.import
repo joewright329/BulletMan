@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cgjvc56bvv43n"
-path="res://.godot/imported/heli_2.webp-f040d7cc3358e580e4e4d03a475191e0.ctex"
+path.s3tc="res://.godot/imported/heli_2.webp-f040d7cc3358e580e4e4d03a475191e0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "56f06828b5622fd3e168019b35184d58"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/heli_2.webp"
-dest_files=["res://.godot/imported/heli_2.webp-f040d7cc3358e580e4e4d03a475191e0.ctex"]
+dest_files=["res://.godot/imported/heli_2.webp-f040d7cc3358e580e4e4d03a475191e0.s3tc.ctex"]
 
 [params]
 

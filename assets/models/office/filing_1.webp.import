@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bog2ckvftfl5j"
-path="res://.godot/imported/filing_1.webp-c79cf43916b92ed9cbe28a5dfb04be1b.ctex"
+path.s3tc="res://.godot/imported/filing_1.webp-c79cf43916b92ed9cbe28a5dfb04be1b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8efbf3a35b443cc75065609211eb75ec"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/office/filing_1.webp"
-dest_files=["res://.godot/imported/filing_1.webp-c79cf43916b92ed9cbe28a5dfb04be1b.ctex"]
+dest_files=["res://.godot/imported/filing_1.webp-c79cf43916b92ed9cbe28a5dfb04be1b.s3tc.ctex"]
 
 [params]
 

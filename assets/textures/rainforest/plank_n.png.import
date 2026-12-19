@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://sfewqtxc1oqp"
-path="res://.godot/imported/plank_n.png-0773c079186f6e34274c9144c2300584.ctex"
+path.bptc="res://.godot/imported/plank_n.png-0773c079186f6e34274c9144c2300584.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/rainforest/plank_n.png"
-dest_files=["res://.godot/imported/plank_n.png-0773c079186f6e34274c9144c2300584.ctex"]
+dest_files=["res://.godot/imported/plank_n.png-0773c079186f6e34274c9144c2300584.bptc.ctex"]
 
 [params]
 

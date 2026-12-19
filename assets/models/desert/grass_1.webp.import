@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bws2xeab1fev4"
-path="res://.godot/imported/grass_1.webp-010c707d31e62b315eb7930289e8bdde.ctex"
+path.s3tc="res://.godot/imported/grass_1.webp-010c707d31e62b315eb7930289e8bdde.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "65d0ee214fa3f881ddf9373b05d56ee0"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/grass_1.webp"
-dest_files=["res://.godot/imported/grass_1.webp-010c707d31e62b315eb7930289e8bdde.ctex"]
+dest_files=["res://.godot/imported/grass_1.webp-010c707d31e62b315eb7930289e8bdde.s3tc.ctex"]
 
 [params]
 

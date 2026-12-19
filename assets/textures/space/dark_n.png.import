@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvevjou5rjb7y"
-path="res://.godot/imported/dark_n.png-8a1e959ee9c9896ed6da9608ce5d1523.ctex"
+path.bptc="res://.godot/imported/dark_n.png-8a1e959ee9c9896ed6da9608ce5d1523.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/space/dark_n.png"
-dest_files=["res://.godot/imported/dark_n.png-8a1e959ee9c9896ed6da9608ce5d1523.ctex"]
+dest_files=["res://.godot/imported/dark_n.png-8a1e959ee9c9896ed6da9608ce5d1523.bptc.ctex"]
 
 [params]
 

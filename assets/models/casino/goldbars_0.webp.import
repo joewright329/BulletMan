@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ctrseyy242sba"
-path="res://.godot/imported/goldbars_0.webp-7e17c786a672ea3b7d0ef57484f4ddc8.ctex"
+path.s3tc="res://.godot/imported/goldbars_0.webp-7e17c786a672ea3b7d0ef57484f4ddc8.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b38722a8009e171a4ccd503550563781"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/casino/goldbars_0.webp"
-dest_files=["res://.godot/imported/goldbars_0.webp-7e17c786a672ea3b7d0ef57484f4ddc8.ctex"]
+dest_files=["res://.godot/imported/goldbars_0.webp-7e17c786a672ea3b7d0ef57484f4ddc8.s3tc.ctex"]
 
 [params]
 

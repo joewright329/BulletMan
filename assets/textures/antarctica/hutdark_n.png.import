@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2a6jnt7xwj8s"
-path="res://.godot/imported/hutdark_n.png-b24f3708898c2229b25462f6ec6644a1.ctex"
+path.bptc="res://.godot/imported/hutdark_n.png-b24f3708898c2229b25462f6ec6644a1.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/antarctica/hutdark_n.png"
-dest_files=["res://.godot/imported/hutdark_n.png-b24f3708898c2229b25462f6ec6644a1.ctex"]
+dest_files=["res://.godot/imported/hutdark_n.png-b24f3708898c2229b25462f6ec6644a1.bptc.ctex"]
 
 [params]
 

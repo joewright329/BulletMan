@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cq1n8e50xyd8t"
-path="res://.godot/imported/dustprints.png-798e85e08b9bd6a8e3ec1625c2c268ac.ctex"
+path.s3tc="res://.godot/imported/dustprints.png-798e85e08b9bd6a8e3ec1625c2c268ac.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/decals/dustprints.png"
-dest_files=["res://.godot/imported/dustprints.png-798e85e08b9bd6a8e3ec1625c2c268ac.ctex"]
+dest_files=["res://.godot/imported/dustprints.png-798e85e08b9bd6a8e3ec1625c2c268ac.s3tc.ctex"]
 
 [params]
 

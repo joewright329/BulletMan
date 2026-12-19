@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1nu5y0svvr2x"
-path="res://.godot/imported/cables_2.webp-8c2aa65db1dc861ac3499d2f9e0949ae.ctex"
+path.s3tc="res://.godot/imported/cables_2.webp-8c2aa65db1dc861ac3499d2f9e0949ae.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c2487ab555f8c3bb7e58899836436ef3"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/space/cables_2.webp"
-dest_files=["res://.godot/imported/cables_2.webp-8c2aa65db1dc861ac3499d2f9e0949ae.ctex"]
+dest_files=["res://.godot/imported/cables_2.webp-8c2aa65db1dc861ac3499d2f9e0949ae.s3tc.ctex"]
 
 [params]
 

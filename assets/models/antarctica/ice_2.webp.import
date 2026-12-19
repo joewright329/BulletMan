@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://epwbavjfpq37"
-path="res://.godot/imported/ice_2.webp-d3f660cc52502f8a6123c635c331ddec.ctex"
+path.s3tc="res://.godot/imported/ice_2.webp-d3f660cc52502f8a6123c635c331ddec.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "614b092828c5954e9f4f008ab5f986a7"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/antarctica/ice_2.webp"
-dest_files=["res://.godot/imported/ice_2.webp-d3f660cc52502f8a6123c635c331ddec.ctex"]
+dest_files=["res://.godot/imported/ice_2.webp-d3f660cc52502f8a6123c635c331ddec.s3tc.ctex"]
 
 [params]
 

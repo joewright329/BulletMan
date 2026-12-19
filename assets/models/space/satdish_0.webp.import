@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jo5gfcxbwd7"
-path="res://.godot/imported/satdish_0.webp-82cc8798c2f4ca855cc24bdc859cfec8.ctex"
+path.s3tc="res://.godot/imported/satdish_0.webp-82cc8798c2f4ca855cc24bdc859cfec8.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a9dea31eb5749c56082d0b606f71bfc2"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/space/satdish_0.webp"
-dest_files=["res://.godot/imported/satdish_0.webp-82cc8798c2f4ca855cc24bdc859cfec8.ctex"]
+dest_files=["res://.godot/imported/satdish_0.webp-82cc8798c2f4ca855cc24bdc859cfec8.s3tc.ctex"]
 
 [params]
 

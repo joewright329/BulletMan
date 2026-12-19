@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1f67udfrwyyx"
-path="res://.godot/imported/mud.jpg-a38b500321f09eb8d80d4ed5dd20ad7b.ctex"
+path.s3tc="res://.godot/imported/mud.jpg-a38b500321f09eb8d80d4ed5dd20ad7b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/rainforest/mud.jpg"
-dest_files=["res://.godot/imported/mud.jpg-a38b500321f09eb8d80d4ed5dd20ad7b.ctex"]
+dest_files=["res://.godot/imported/mud.jpg-a38b500321f09eb8d80d4ed5dd20ad7b.s3tc.ctex"]
 
 [params]
 

@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bbah0ftcnqp87"
-path="res://.godot/imported/adobe.jpg-d93fb8a4053811ccab3fc8a7ee3dfe7b.ctex"
+path.s3tc="res://.godot/imported/adobe.jpg-d93fb8a4053811ccab3fc8a7ee3dfe7b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/desert/adobe.jpg"
-dest_files=["res://.godot/imported/adobe.jpg-d93fb8a4053811ccab3fc8a7ee3dfe7b.ctex"]
+dest_files=["res://.godot/imported/adobe.jpg-d93fb8a4053811ccab3fc8a7ee3dfe7b.s3tc.ctex"]
 
 [params]
 

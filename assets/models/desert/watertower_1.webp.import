@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6vn6tlc0y3co"
-path="res://.godot/imported/watertower_1.webp-379bed5f8ca9d61e33aedc2b0f925511.ctex"
+path.s3tc="res://.godot/imported/watertower_1.webp-379bed5f8ca9d61e33aedc2b0f925511.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "222ce757cb17035d608e20c13bc497f9"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/watertower_1.webp"
-dest_files=["res://.godot/imported/watertower_1.webp-379bed5f8ca9d61e33aedc2b0f925511.ctex"]
+dest_files=["res://.godot/imported/watertower_1.webp-379bed5f8ca9d61e33aedc2b0f925511.s3tc.ctex"]
 
 [params]
 

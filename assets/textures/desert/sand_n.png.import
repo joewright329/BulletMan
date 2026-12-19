@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://biv8qcwu2fckc"
-path="res://.godot/imported/sand_n.png-acb21d9dff67fbeb104c10870c0cb367.ctex"
+path.bptc="res://.godot/imported/sand_n.png-acb21d9dff67fbeb104c10870c0cb367.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/desert/sand_n.png"
-dest_files=["res://.godot/imported/sand_n.png-acb21d9dff67fbeb104c10870c0cb367.ctex"]
+dest_files=["res://.godot/imported/sand_n.png-acb21d9dff67fbeb104c10870c0cb367.bptc.ctex"]
 
 [params]
 

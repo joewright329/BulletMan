@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqv4dqh4f8wtg"
-path="res://.godot/imported/drums_2.webp-ecb7b9b9263b667acbd502549c134c38.ctex"
+path.s3tc="res://.godot/imported/drums_2.webp-ecb7b9b9263b667acbd502549c134c38.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bf37fbe3f640fa0e2704edd68271ac8f"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/antarctica/drums_2.webp"
-dest_files=["res://.godot/imported/drums_2.webp-ecb7b9b9263b667acbd502549c134c38.ctex"]
+dest_files=["res://.godot/imported/drums_2.webp-ecb7b9b9263b667acbd502549c134c38.s3tc.ctex"]
 
 [params]
 

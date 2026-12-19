@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhgkeo7mffnd"
-path="res://.godot/imported/stool_2.webp-c86a2ae67fb05b1f2ccc5a6d50316c9a.ctex"
+path.s3tc="res://.godot/imported/stool_2.webp-c86a2ae67fb05b1f2ccc5a6d50316c9a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d6fbaa213ce5b8205713428c8cc04e44"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/casino/stool_2.webp"
-dest_files=["res://.godot/imported/stool_2.webp-c86a2ae67fb05b1f2ccc5a6d50316c9a.ctex"]
+dest_files=["res://.godot/imported/stool_2.webp-c86a2ae67fb05b1f2ccc5a6d50316c9a.s3tc.ctex"]
 
 [params]
 

@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cmwy1t3exnsk1"
-path="res://.godot/imported/leaf.jpg-bfb54e8a145157b89b2a09a92965d68e.ctex"
+path.s3tc="res://.godot/imported/leaf.jpg-bfb54e8a145157b89b2a09a92965d68e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/rainforest/leaf.jpg"
-dest_files=["res://.godot/imported/leaf.jpg-bfb54e8a145157b89b2a09a92965d68e.ctex"]
+dest_files=["res://.godot/imported/leaf.jpg-bfb54e8a145157b89b2a09a92965d68e.s3tc.ctex"]
 
 [params]
 

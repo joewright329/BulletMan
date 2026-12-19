@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dy408y6hh8yu5"
-path="res://.godot/imported/hut_n.png-8a7221b2c6460620c62b2cb4295a3736.ctex"
+path.bptc="res://.godot/imported/hut_n.png-8a7221b2c6460620c62b2cb4295a3736.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/antarctica/hut_n.png"
-dest_files=["res://.godot/imported/hut_n.png-8a7221b2c6460620c62b2cb4295a3736.ctex"]
+dest_files=["res://.godot/imported/hut_n.png-8a7221b2c6460620c62b2cb4295a3736.bptc.ctex"]
 
 [params]
 

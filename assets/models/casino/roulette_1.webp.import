@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqduj2fpp6qvs"
-path="res://.godot/imported/roulette_1.webp-c0274b3d4a0d9c1ee1152efe98d5e85a.ctex"
+path.s3tc="res://.godot/imported/roulette_1.webp-c0274b3d4a0d9c1ee1152efe98d5e85a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "03003ee41d68e0f5ff82c393d9f68566"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/casino/roulette_1.webp"
-dest_files=["res://.godot/imported/roulette_1.webp-c0274b3d4a0d9c1ee1152efe98d5e85a.ctex"]
+dest_files=["res://.godot/imported/roulette_1.webp-c0274b3d4a0d9c1ee1152efe98d5e85a.s3tc.ctex"]
 
 [params]
 

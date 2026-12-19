@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://nhjb12trnr1n"
-path="res://.godot/imported/businessman_Image_2.jpg-aa129c9d5c5629239d124687cf2ca965.ctex"
+path.s3tc="res://.godot/imported/businessman_Image_2.jpg-aa129c9d5c5629239d124687cf2ca965.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9621a69726f435730ff34c516e5af617"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/businessman_Image_2.jpg"
-dest_files=["res://.godot/imported/businessman_Image_2.jpg-aa129c9d5c5629239d124687cf2ca965.ctex"]
+dest_files=["res://.godot/imported/businessman_Image_2.jpg-aa129c9d5c5629239d124687cf2ca965.s3tc.ctex"]
 
 [params]
 

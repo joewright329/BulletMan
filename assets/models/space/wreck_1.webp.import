@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ctaqd0f3i8tsr"
-path="res://.godot/imported/wreck_1.webp-89e01a013f5772d31934530fc38ced5f.ctex"
+path.s3tc="res://.godot/imported/wreck_1.webp-89e01a013f5772d31934530fc38ced5f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "45b4ba9aeb37834065f7de44e8fbc92b"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/space/wreck_1.webp"
-dest_files=["res://.godot/imported/wreck_1.webp-89e01a013f5772d31934530fc38ced5f.ctex"]
+dest_files=["res://.godot/imported/wreck_1.webp-89e01a013f5772d31934530fc38ced5f.s3tc.ctex"]
 
 [params]
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bhfifrviryc2t"
-path="res://.godot/imported/weather_2.webp-a70f01ccfda607f4f9e4d1530868b45f.ctex"
+path.s3tc="res://.godot/imported/weather_2.webp-a70f01ccfda607f4f9e4d1530868b45f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "137a8e388a5b438f2eb6516e15fac249"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/antarctica/weather_2.webp"
-dest_files=["res://.godot/imported/weather_2.webp-a70f01ccfda607f4f9e4d1530868b45f.ctex"]
+dest_files=["res://.godot/imported/weather_2.webp-a70f01ccfda607f4f9e4d1530868b45f.s3tc.ctex"]
 
 [params]
 

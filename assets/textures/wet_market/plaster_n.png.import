@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bg2j23wqe3h3q"
-path="res://.godot/imported/plaster_n.png-5b3faa73a91b33cad9e8321cf833afc8.ctex"
+path.bptc="res://.godot/imported/plaster_n.png-5b3faa73a91b33cad9e8321cf833afc8.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/wet_market/plaster_n.png"
-dest_files=["res://.godot/imported/plaster_n.png-5b3faa73a91b33cad9e8321cf833afc8.ctex"]
+dest_files=["res://.godot/imported/plaster_n.png-5b3faa73a91b33cad9e8321cf833afc8.bptc.ctex"]
 
 [params]
 

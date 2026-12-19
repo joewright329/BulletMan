@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://mqro7gd8b3d0"
-path="res://.godot/imported/locker_0.webp-89ce1cb80ca0d3077ec5c4e2fa6bff5f.ctex"
+path.s3tc="res://.godot/imported/locker_0.webp-89ce1cb80ca0d3077ec5c4e2fa6bff5f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6ffc5227d7205354ec4cf3b80d52dabe"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/underwater/locker_0.webp"
-dest_files=["res://.godot/imported/locker_0.webp-89ce1cb80ca0d3077ec5c4e2fa6bff5f.ctex"]
+dest_files=["res://.godot/imported/locker_0.webp-89ce1cb80ca0d3077ec5c4e2fa6bff5f.s3tc.ctex"]
 
 [params]
 

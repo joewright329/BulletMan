@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c33pcladjwp4k"
-path="res://.godot/imported/cylinders_1.webp-fdf1b5dbde93acae29306cfa1e262f84.ctex"
+path.s3tc="res://.godot/imported/cylinders_1.webp-fdf1b5dbde93acae29306cfa1e262f84.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "10c4c9a44f13a336b86a3d012d95e4b9"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/steel_mill/cylinders_1.webp"
-dest_files=["res://.godot/imported/cylinders_1.webp-fdf1b5dbde93acae29306cfa1e262f84.ctex"]
+dest_files=["res://.godot/imported/cylinders_1.webp-fdf1b5dbde93acae29306cfa1e262f84.s3tc.ctex"]
 
 [params]
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3wsj3lawakvl"
-path="res://.godot/imported/pad_jump_2.webp-b2a68511192be5fc832f1f12c5e6d9db.ctex"
+path.s3tc="res://.godot/imported/pad_jump_2.webp-b2a68511192be5fc832f1f12c5e6d9db.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "92ad4962b382338781a254bd79df99f8"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props/pad_jump_2.webp"
-dest_files=["res://.godot/imported/pad_jump_2.webp-b2a68511192be5fc832f1f12c5e6d9db.ctex"]
+dest_files=["res://.godot/imported/pad_jump_2.webp-b2a68511192be5fc832f1f12c5e6d9db.s3tc.ctex"]
 
 [params]
 

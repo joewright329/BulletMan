@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://brebpkrageyix"
-path="res://.godot/imported/bush_2.webp-57a0edee466131865b2cc2e2de8601e1.ctex"
+path.s3tc="res://.godot/imported/bush_2.webp-57a0edee466131865b2cc2e2de8601e1.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a7aeb1f878cc3ba159c81d42b16b65be"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/rainforest/bush_2.webp"
-dest_files=["res://.godot/imported/bush_2.webp-57a0edee466131865b2cc2e2de8601e1.ctex"]
+dest_files=["res://.godot/imported/bush_2.webp-57a0edee466131865b2cc2e2de8601e1.s3tc.ctex"]
 
 [params]
 

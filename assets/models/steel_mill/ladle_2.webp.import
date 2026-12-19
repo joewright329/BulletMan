@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dsfy5snnbfbmq"
-path="res://.godot/imported/ladle_2.webp-0efbed22cf41744fce8a8aba2eba11c0.ctex"
+path.s3tc="res://.godot/imported/ladle_2.webp-0efbed22cf41744fce8a8aba2eba11c0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "39a333b612a2d871a85b56dd0d9885a0"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/steel_mill/ladle_2.webp"
-dest_files=["res://.godot/imported/ladle_2.webp-0efbed22cf41744fce8a8aba2eba11c0.ctex"]
+dest_files=["res://.godot/imported/ladle_2.webp-0efbed22cf41744fce8a8aba2eba11c0.s3tc.ctex"]
 
 [params]
 

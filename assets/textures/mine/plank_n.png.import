@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0qb1v7o1f8fu"
-path="res://.godot/imported/plank_n.png-3dcd8a2fc05a5e528280cffaffb5fd5f.ctex"
+path.bptc="res://.godot/imported/plank_n.png-3dcd8a2fc05a5e528280cffaffb5fd5f.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/mine/plank_n.png"
-dest_files=["res://.godot/imported/plank_n.png-3dcd8a2fc05a5e528280cffaffb5fd5f.ctex"]
+dest_files=["res://.godot/imported/plank_n.png-3dcd8a2fc05a5e528280cffaffb5fd5f.bptc.ctex"]
 
 [params]
 

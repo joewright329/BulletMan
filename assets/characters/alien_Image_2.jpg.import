@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d37ywl8di0yey"
-path="res://.godot/imported/alien_Image_2.jpg-75fcf66448dfe6ee5dd52ec5613ddb7f.ctex"
+path.s3tc="res://.godot/imported/alien_Image_2.jpg-75fcf66448dfe6ee5dd52ec5613ddb7f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0a6ff9e0fac0d3acce175bff36404035"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/alien_Image_2.jpg"
-dest_files=["res://.godot/imported/alien_Image_2.jpg-75fcf66448dfe6ee5dd52ec5613ddb7f.ctex"]
+dest_files=["res://.godot/imported/alien_Image_2.jpg-75fcf66448dfe6ee5dd52ec5613ddb7f.s3tc.ctex"]
 
 [params]
 

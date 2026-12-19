@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7ah84uvqrm35"
-path="res://.godot/imported/tarp_r_n.png-a4dff37a4e52c7e74f429960a4d846a8.ctex"
+path.bptc="res://.godot/imported/tarp_r_n.png-a4dff37a4e52c7e74f429960a4d846a8.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/wet_market/tarp_r_n.png"
-dest_files=["res://.godot/imported/tarp_r_n.png-a4dff37a4e52c7e74f429960a4d846a8.ctex"]
+dest_files=["res://.godot/imported/tarp_r_n.png-a4dff37a4e52c7e74f429960a4d846a8.bptc.ctex"]
 
 [params]
 

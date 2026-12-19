@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dv1eh38lgc4x5"
-path="res://.godot/imported/sniper_2.webp-db0e512b6de6230777b92f744b655fbf.ctex"
+path.s3tc="res://.godot/imported/sniper_2.webp-db0e512b6de6230777b92f744b655fbf.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a88cba4439cfa0b2e9ffd8e7fcac264e"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/sniper_2.webp"
-dest_files=["res://.godot/imported/sniper_2.webp-db0e512b6de6230777b92f744b655fbf.ctex"]
+dest_files=["res://.godot/imported/sniper_2.webp-db0e512b6de6230777b92f744b655fbf.s3tc.ctex"]
 
 [params]
 

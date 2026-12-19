@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://mtka44dn7qdh"
-path="res://.godot/imported/ammocrates_1.webp-2b816de3a5f46dd2f518bcba890363d7.ctex"
+path.s3tc="res://.godot/imported/ammocrates_1.webp-2b816de3a5f46dd2f518bcba890363d7.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6be9db14edf8e5c9985592f06ecbc897"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/ammocrates_1.webp"
-dest_files=["res://.godot/imported/ammocrates_1.webp-2b816de3a5f46dd2f518bcba890363d7.ctex"]
+dest_files=["res://.godot/imported/ammocrates_1.webp-2b816de3a5f46dd2f518bcba890363d7.s3tc.ctex"]
 
 [params]
 

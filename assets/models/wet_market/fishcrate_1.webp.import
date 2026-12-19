@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://e3t56dkwcdif"
-path="res://.godot/imported/fishcrate_1.webp-ac0e3f9a30c83bdecd7c7d15caf8f10a.ctex"
+path.s3tc="res://.godot/imported/fishcrate_1.webp-ac0e3f9a30c83bdecd7c7d15caf8f10a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "55958378b55442f6eed5b1bb1b584de8"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/wet_market/fishcrate_1.webp"
-dest_files=["res://.godot/imported/fishcrate_1.webp-ac0e3f9a30c83bdecd7c7d15caf8f10a.ctex"]
+dest_files=["res://.godot/imported/fishcrate_1.webp-ac0e3f9a30c83bdecd7c7d15caf8f10a.s3tc.ctex"]
 
 [params]
 

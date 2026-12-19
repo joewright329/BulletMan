@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cs1dgmraqohny"
-path="res://.godot/imported/water.png-208df450ad3f3a6c734d9e3892c53de7.ctex"
+path.s3tc="res://.godot/imported/water.png-208df450ad3f3a6c734d9e3892c53de7.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/decals/water.png"
-dest_files=["res://.godot/imported/water.png-208df450ad3f3a6c734d9e3892c53de7.ctex"]
+dest_files=["res://.godot/imported/water.png-208df450ad3f3a6c734d9e3892c53de7.s3tc.ctex"]
 
 [params]
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnch67ijbddx4"
-path="res://.godot/imported/barback_0.webp-0b86039963c44d7324a177ffbe8af2d7.ctex"
+path.s3tc="res://.godot/imported/barback_0.webp-0b86039963c44d7324a177ffbe8af2d7.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3051da406e3d83a59c0f5f993ea0169b"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/casino/barback_0.webp"
-dest_files=["res://.godot/imported/barback_0.webp-0b86039963c44d7324a177ffbe8af2d7.ctex"]
+dest_files=["res://.godot/imported/barback_0.webp-0b86039963c44d7324a177ffbe8af2d7.s3tc.ctex"]
 
 [params]
 

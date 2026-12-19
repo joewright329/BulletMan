@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dbxfc01mr3ect"
-path="res://.godot/imported/fountain_1.webp-fe0bbfdb431cbf4a67f74ca634592c28.ctex"
+path.s3tc="res://.godot/imported/fountain_1.webp-fe0bbfdb431cbf4a67f74ca634592c28.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b6b4c492d87848492463348259974e13"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/casino/fountain_1.webp"
-dest_files=["res://.godot/imported/fountain_1.webp-fe0bbfdb431cbf4a67f74ca634592c28.ctex"]
+dest_files=["res://.godot/imported/fountain_1.webp-fe0bbfdb431cbf4a67f74ca634592c28.s3tc.ctex"]
 
 [params]
 

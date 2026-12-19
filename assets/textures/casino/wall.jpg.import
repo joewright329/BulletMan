@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ignvwd6xknh6"
-path="res://.godot/imported/wall.jpg-3098e664a0f5736882c2e731b057a57a.ctex"
+path.s3tc="res://.godot/imported/wall.jpg-3098e664a0f5736882c2e731b057a57a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/casino/wall.jpg"
-dest_files=["res://.godot/imported/wall.jpg-3098e664a0f5736882c2e731b057a57a.ctex"]
+dest_files=["res://.godot/imported/wall.jpg-3098e664a0f5736882c2e731b057a57a.s3tc.ctex"]
 
 [params]
 

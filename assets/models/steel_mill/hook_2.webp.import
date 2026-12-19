@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://du2n738fone0d"
-path="res://.godot/imported/hook_2.webp-2c846c200484d0bc83c2566823ebe32e.ctex"
+path.s3tc="res://.godot/imported/hook_2.webp-2c846c200484d0bc83c2566823ebe32e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "aa1bc22a5d5fc997e564741f3f42bf0b"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/steel_mill/hook_2.webp"
-dest_files=["res://.godot/imported/hook_2.webp-2c846c200484d0bc83c2566823ebe32e.ctex"]
+dest_files=["res://.godot/imported/hook_2.webp-2c846c200484d0bc83c2566823ebe32e.s3tc.ctex"]
 
 [params]
 

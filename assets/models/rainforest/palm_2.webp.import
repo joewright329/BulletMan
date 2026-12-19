@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqq7miwpccb37"
-path="res://.godot/imported/palm_2.webp-67d923e6c20f3a6c72909abdf833a581.ctex"
+path.s3tc="res://.godot/imported/palm_2.webp-67d923e6c20f3a6c72909abdf833a581.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9c341c84b49dee203c161b03e26be4a0"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/rainforest/palm_2.webp"
-dest_files=["res://.godot/imported/palm_2.webp-67d923e6c20f3a6c72909abdf833a581.ctex"]
+dest_files=["res://.godot/imported/palm_2.webp-67d923e6c20f3a6c72909abdf833a581.s3tc.ctex"]
 
 [params]
 

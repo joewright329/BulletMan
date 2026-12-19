@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckesolx120310"
-path="res://.godot/imported/puddle.png-f31c0d389b6d6028353e5f46bf3263b0.ctex"
+path.s3tc="res://.godot/imported/puddle.png-f31c0d389b6d6028353e5f46bf3263b0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/decals/puddle.png"
-dest_files=["res://.godot/imported/puddle.png-f31c0d389b6d6028353e5f46bf3263b0.ctex"]
+dest_files=["res://.godot/imported/puddle.png-f31c0d389b6d6028353e5f46bf3263b0.s3tc.ctex"]
 
 [params]
 

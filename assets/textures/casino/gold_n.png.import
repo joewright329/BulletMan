@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jsfdw6qraube"
-path="res://.godot/imported/gold_n.png-c3f90a1bf81aba6bab3191615845dfdd.ctex"
+path.bptc="res://.godot/imported/gold_n.png-c3f90a1bf81aba6bab3191615845dfdd.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/casino/gold_n.png"
-dest_files=["res://.godot/imported/gold_n.png-c3f90a1bf81aba6bab3191615845dfdd.ctex"]
+dest_files=["res://.godot/imported/gold_n.png-c3f90a1bf81aba6bab3191615845dfdd.bptc.ctex"]
 
 [params]
 

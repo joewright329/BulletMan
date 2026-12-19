@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://npb1hojwi5cg"
-path="res://.godot/imported/stone.jpg-e7943ba8b0e6f6c2f9587f1fc40fd71f.ctex"
+path.s3tc="res://.godot/imported/stone.jpg-e7943ba8b0e6f6c2f9587f1fc40fd71f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/rainforest/stone.jpg"
-dest_files=["res://.godot/imported/stone.jpg-e7943ba8b0e6f6c2f9587f1fc40fd71f.ctex"]
+dest_files=["res://.godot/imported/stone.jpg-e7943ba8b0e6f6c2f9587f1fc40fd71f.s3tc.ctex"]
 
 [params]
 

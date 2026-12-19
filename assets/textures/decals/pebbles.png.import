@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bepstgodlb2uo"
-path="res://.godot/imported/pebbles.png-947fb218ca32dc45130613de2294ced6.ctex"
+path.s3tc="res://.godot/imported/pebbles.png-947fb218ca32dc45130613de2294ced6.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/decals/pebbles.png"
-dest_files=["res://.godot/imported/pebbles.png-947fb218ca32dc45130613de2294ced6.ctex"]
+dest_files=["res://.godot/imported/pebbles.png-947fb218ca32dc45130613de2294ced6.s3tc.ctex"]
 
 [params]
 

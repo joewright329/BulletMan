@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5io8gye0ucqk"
-path="res://.godot/imported/cart_2.webp-081cd95b8cb50e1e940b420ca58918e9.ctex"
+path.s3tc="res://.godot/imported/cart_2.webp-081cd95b8cb50e1e940b420ca58918e9.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a8d4613a86bd9d571026034c40c461a7"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/wet_market/cart_2.webp"
-dest_files=["res://.godot/imported/cart_2.webp-081cd95b8cb50e1e940b420ca58918e9.ctex"]
+dest_files=["res://.godot/imported/cart_2.webp-081cd95b8cb50e1e940b420ca58918e9.s3tc.ctex"]
 
 [params]
 

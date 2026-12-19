@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7xap6r35qjvw"
-path="res://.godot/imported/sand_n.png-07ae50d3bbf89092997acbd329cf2fab.ctex"
+path.bptc="res://.godot/imported/sand_n.png-07ae50d3bbf89092997acbd329cf2fab.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/underwater/sand_n.png"
-dest_files=["res://.godot/imported/sand_n.png-07ae50d3bbf89092997acbd329cf2fab.ctex"]
+dest_files=["res://.godot/imported/sand_n.png-07ae50d3bbf89092997acbd329cf2fab.bptc.ctex"]
 
 [params]
 

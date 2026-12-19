@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddqb7327eh7vb"
-path="res://.godot/imported/crates_0.webp-a417b7fa8f02c130469726c63975b613.ctex"
+path.s3tc="res://.godot/imported/crates_0.webp-a417b7fa8f02c130469726c63975b613.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3ceed8f3fb275948b63d6039efc29f7a"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/crates_0.webp"
-dest_files=["res://.godot/imported/crates_0.webp-a417b7fa8f02c130469726c63975b613.ctex"]
+dest_files=["res://.godot/imported/crates_0.webp-a417b7fa8f02c130469726c63975b613.s3tc.ctex"]
 
 [params]
 

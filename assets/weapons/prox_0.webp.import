@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cfohs4l75wpe4"
-path="res://.godot/imported/prox_0.webp-0134288e44f32745823dc23fc46d4cee.ctex"
+path.s3tc="res://.godot/imported/prox_0.webp-0134288e44f32745823dc23fc46d4cee.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1092e04b10b6de78afce8ef78f75ebc0"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/prox_0.webp"
-dest_files=["res://.godot/imported/prox_0.webp-0134288e44f32745823dc23fc46d4cee.ctex"]
+dest_files=["res://.godot/imported/prox_0.webp-0134288e44f32745823dc23fc46d4cee.s3tc.ctex"]
 
 [params]
 

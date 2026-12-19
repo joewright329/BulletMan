@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2nrn6rgnqtj8"
-path="res://.godot/imported/meeting_2.webp-f0a25ca99aaaadab00b18d4bb8b287cb.ctex"
+path.s3tc="res://.godot/imported/meeting_2.webp-f0a25ca99aaaadab00b18d4bb8b287cb.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8987ab976bf79b94d7512c665d0a1d04"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/office/meeting_2.webp"
-dest_files=["res://.godot/imported/meeting_2.webp-f0a25ca99aaaadab00b18d4bb8b287cb.ctex"]
+dest_files=["res://.godot/imported/meeting_2.webp-f0a25ca99aaaadab00b18d4bb8b287cb.s3tc.ctex"]
 
 [params]
 

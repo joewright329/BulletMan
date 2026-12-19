@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1pkcauact78p"
-path="res://.godot/imported/wood.jpg-169865577b6312b7b2c5ff9a59b27236.ctex"
+path.s3tc="res://.godot/imported/wood.jpg-169865577b6312b7b2c5ff9a59b27236.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/wet_market/wood.jpg"
-dest_files=["res://.godot/imported/wood.jpg-169865577b6312b7b2c5ff9a59b27236.ctex"]
+dest_files=["res://.godot/imported/wood.jpg-169865577b6312b7b2c5ff9a59b27236.s3tc.ctex"]
 
 [params]
 

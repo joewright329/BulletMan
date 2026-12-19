@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://qml6mtfow4sg"
-path="res://.godot/imported/harpoon_1.webp-2f9ed590f94026adbab5393c51b53224.ctex"
+path.s3tc="res://.godot/imported/harpoon_1.webp-2f9ed590f94026adbab5393c51b53224.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "efafa587ce8e1aa9ad16ccbfc09ebfbd"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/harpoon_1.webp"
-dest_files=["res://.godot/imported/harpoon_1.webp-2f9ed590f94026adbab5393c51b53224.ctex"]
+dest_files=["res://.godot/imported/harpoon_1.webp-2f9ed590f94026adbab5393c51b53224.s3tc.ctex"]
 
 [params]
 

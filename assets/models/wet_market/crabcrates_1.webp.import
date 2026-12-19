@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crt8ebekkv8bl"
-path="res://.godot/imported/crabcrates_1.webp-f8294f3971cc9d966ee341d7b5ecf86b.ctex"
+path.s3tc="res://.godot/imported/crabcrates_1.webp-f8294f3971cc9d966ee341d7b5ecf86b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "620acda0a2eb8dd9901fe5861cc1449a"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/wet_market/crabcrates_1.webp"
-dest_files=["res://.godot/imported/crabcrates_1.webp-f8294f3971cc9d966ee341d7b5ecf86b.ctex"]
+dest_files=["res://.godot/imported/crabcrates_1.webp-f8294f3971cc9d966ee341d7b5ecf86b.s3tc.ctex"]
 
 [params]
 

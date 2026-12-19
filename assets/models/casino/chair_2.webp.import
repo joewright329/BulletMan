@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://db7e0pqcdynxy"
-path="res://.godot/imported/chair_2.webp-902adcdfa14076691e82cf5f95659af3.ctex"
+path.s3tc="res://.godot/imported/chair_2.webp-902adcdfa14076691e82cf5f95659af3.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2169d81cf690884f013caa7072c9be2d"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/casino/chair_2.webp"
-dest_files=["res://.godot/imported/chair_2.webp-902adcdfa14076691e82cf5f95659af3.ctex"]
+dest_files=["res://.godot/imported/chair_2.webp-902adcdfa14076691e82cf5f95659af3.s3tc.ctex"]
 
 [params]
 

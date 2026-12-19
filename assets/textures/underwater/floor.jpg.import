@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvoq75ahd7idy"
-path="res://.godot/imported/floor.jpg-422926abd147ed1c6343afdaeb19cbbd.ctex"
+path.s3tc="res://.godot/imported/floor.jpg-422926abd147ed1c6343afdaeb19cbbd.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/underwater/floor.jpg"
-dest_files=["res://.godot/imported/floor.jpg-422926abd147ed1c6343afdaeb19cbbd.ctex"]
+dest_files=["res://.godot/imported/floor.jpg-422926abd147ed1c6343afdaeb19cbbd.s3tc.ctex"]
 
 [params]
 

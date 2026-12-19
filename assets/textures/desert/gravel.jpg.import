@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cmgx55cbqf8iu"
-path="res://.godot/imported/gravel.jpg-cb6e25e674cfab49101c55de579e8467.ctex"
+path.s3tc="res://.godot/imported/gravel.jpg-cb6e25e674cfab49101c55de579e8467.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/desert/gravel.jpg"
-dest_files=["res://.godot/imported/gravel.jpg-cb6e25e674cfab49101c55de579e8467.ctex"]
+dest_files=["res://.godot/imported/gravel.jpg-cb6e25e674cfab49101c55de579e8467.s3tc.ctex"]
 
 [params]
 

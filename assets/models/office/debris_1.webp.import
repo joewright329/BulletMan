@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dcg1wl2qf54bu"
-path="res://.godot/imported/debris_1.webp-11926412a0f84391d586920d02ad4b4c.ctex"
+path.s3tc="res://.godot/imported/debris_1.webp-11926412a0f84391d586920d02ad4b4c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7855e6546d8573de7e00ffb2d0f5f895"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/office/debris_1.webp"
-dest_files=["res://.godot/imported/debris_1.webp-11926412a0f84391d586920d02ad4b4c.ctex"]
+dest_files=["res://.godot/imported/debris_1.webp-11926412a0f84391d586920d02ad4b4c.s3tc.ctex"]
 
 [params]
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dx1nu8hoxe445"
-path="res://.godot/imported/hitari_Image_2.jpg-c3438e5957b028c470114d47689f0f5f.ctex"
+path.s3tc="res://.godot/imported/hitari_Image_2.jpg-c3438e5957b028c470114d47689f0f5f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4d6bcf7be6633e1ad58896dfe8368bc3"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/hitari_Image_2.jpg"
-dest_files=["res://.godot/imported/hitari_Image_2.jpg-c3438e5957b028c470114d47689f0f5f.ctex"]
+dest_files=["res://.godot/imported/hitari_Image_2.jpg-c3438e5957b028c470114d47689f0f5f.s3tc.ctex"]
 
 [params]
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1vwdwg7br138"
-path="res://.godot/imported/pu_overshield_1.webp-ae131a47e4c825b9045ef3a7ceaaa343.ctex"
+path.s3tc="res://.godot/imported/pu_overshield_1.webp-ae131a47e4c825b9045ef3a7ceaaa343.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d70e4a6d15918362c551e96bb3e5ea14"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props/pu_overshield_1.webp"
-dest_files=["res://.godot/imported/pu_overshield_1.webp-ae131a47e4c825b9045ef3a7ceaaa343.ctex"]
+dest_files=["res://.godot/imported/pu_overshield_1.webp-ae131a47e4c825b9045ef3a7ceaaa343.s3tc.ctex"]
 
 [params]
 

@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bucdoafk43cmc"
-path="res://.godot/imported/floor_n.png-6508aa95915e9d231213916a8d0ed625.ctex"
+path.bptc="res://.godot/imported/floor_n.png-6508aa95915e9d231213916a8d0ed625.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/antarctica/floor_n.png"
-dest_files=["res://.godot/imported/floor_n.png-6508aa95915e9d231213916a8d0ed625.ctex"]
+dest_files=["res://.godot/imported/floor_n.png-6508aa95915e9d231213916a8d0ed625.bptc.ctex"]
 
 [params]
 

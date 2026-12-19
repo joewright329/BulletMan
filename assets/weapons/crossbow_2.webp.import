@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0kj70r50hgjq"
-path="res://.godot/imported/crossbow_2.webp-e14bfdd00398c3aa89d27fab30f36ccf.ctex"
+path.s3tc="res://.godot/imported/crossbow_2.webp-e14bfdd00398c3aa89d27fab30f36ccf.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0bdecf96922e8729925debf009213e8f"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/crossbow_2.webp"
-dest_files=["res://.godot/imported/crossbow_2.webp-e14bfdd00398c3aa89d27fab30f36ccf.ctex"]
+dest_files=["res://.godot/imported/crossbow_2.webp-e14bfdd00398c3aa89d27fab30f36ccf.s3tc.ctex"]
 
 [params]
 

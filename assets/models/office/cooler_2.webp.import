@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwdvb8of6qkwy"
-path="res://.godot/imported/cooler_2.webp-e1420ff4d27b0ee34f7eab1ec765e54c.ctex"
+path.s3tc="res://.godot/imported/cooler_2.webp-e1420ff4d27b0ee34f7eab1ec765e54c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7f0a1ef71e31a778b7a81a9a96da6afa"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/office/cooler_2.webp"
-dest_files=["res://.godot/imported/cooler_2.webp-e1420ff4d27b0ee34f7eab1ec765e54c.ctex"]
+dest_files=["res://.godot/imported/cooler_2.webp-e1420ff4d27b0ee34f7eab1ec765e54c.s3tc.ctex"]
 
 [params]
 

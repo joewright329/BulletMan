@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwigwmhbl6qwa"
-path="res://.godot/imported/pulpit_0.webp-7dfbe6354f7a6eef3860e820e68c7e39.ctex"
+path.s3tc="res://.godot/imported/pulpit_0.webp-7dfbe6354f7a6eef3860e820e68c7e39.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7b475e2fe7c5feaeacaa494f96d51481"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/steel_mill/pulpit_0.webp"
-dest_files=["res://.godot/imported/pulpit_0.webp-7dfbe6354f7a6eef3860e820e68c7e39.ctex"]
+dest_files=["res://.godot/imported/pulpit_0.webp-7dfbe6354f7a6eef3860e820e68c7e39.s3tc.ctex"]
 
 [params]
 

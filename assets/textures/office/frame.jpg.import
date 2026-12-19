@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dkd2bf68ystmr"
-path="res://.godot/imported/frame.jpg-7e771983500ba9e28912bc1c669084ae.ctex"
+path.s3tc="res://.godot/imported/frame.jpg-7e771983500ba9e28912bc1c669084ae.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/office/frame.jpg"
-dest_files=["res://.godot/imported/frame.jpg-7e771983500ba9e28912bc1c669084ae.ctex"]
+dest_files=["res://.godot/imported/frame.jpg-7e771983500ba9e28912bc1c669084ae.s3tc.ctex"]
 
 [params]
 

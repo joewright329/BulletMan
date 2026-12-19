@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://7tom5u8pxkj"
-path="res://.godot/imported/trim_n.png-5fdc0ff070dc1d75e609bee363c644d9.ctex"
+path.bptc="res://.godot/imported/trim_n.png-5fdc0ff070dc1d75e609bee363c644d9.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/underwater/trim_n.png"
-dest_files=["res://.godot/imported/trim_n.png-5fdc0ff070dc1d75e609bee363c644d9.ctex"]
+dest_files=["res://.godot/imported/trim_n.png-5fdc0ff070dc1d75e609bee363c644d9.bptc.ctex"]
 
 [params]
 

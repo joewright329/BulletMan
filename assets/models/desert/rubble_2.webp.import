@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://be6ny20ng6iyn"
-path="res://.godot/imported/rubble_2.webp-e6d772799cfb32b3c24c53da4ad2ed94.ctex"
+path.s3tc="res://.godot/imported/rubble_2.webp-e6d772799cfb32b3c24c53da4ad2ed94.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3324f9de71fcb19705ef9f70b5fa518d"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/rubble_2.webp"
-dest_files=["res://.godot/imported/rubble_2.webp-e6d772799cfb32b3c24c53da4ad2ed94.ctex"]
+dest_files=["res://.godot/imported/rubble_2.webp-e6d772799cfb32b3c24c53da4ad2ed94.s3tc.ctex"]
 
 [params]
 

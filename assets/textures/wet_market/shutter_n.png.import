@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjysce6w6yath"
-path="res://.godot/imported/shutter_n.png-abb5c164dafeefec7314c501d0b43710.ctex"
+path.bptc="res://.godot/imported/shutter_n.png-abb5c164dafeefec7314c501d0b43710.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/wet_market/shutter_n.png"
-dest_files=["res://.godot/imported/shutter_n.png-abb5c164dafeefec7314c501d0b43710.ctex"]
+dest_files=["res://.godot/imported/shutter_n.png-abb5c164dafeefec7314c501d0b43710.bptc.ctex"]
 
 [params]
 

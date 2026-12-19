@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d2ta8iyl4wd80"
-path="res://.godot/imported/moon.jpg-bda95ad5633e3f65511fcead2ffda3ac.ctex"
+path.s3tc="res://.godot/imported/moon.jpg-bda95ad5633e3f65511fcead2ffda3ac.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/space/moon.jpg"
-dest_files=["res://.godot/imported/moon.jpg-bda95ad5633e3f65511fcead2ffda3ac.ctex"]
+dest_files=["res://.godot/imported/moon.jpg-bda95ad5633e3f65511fcead2ffda3ac.s3tc.ctex"]
 
 [params]
 

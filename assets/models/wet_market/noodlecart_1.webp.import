@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvn5n65jslkwx"
-path="res://.godot/imported/noodlecart_1.webp-3ee139593c2d7a94b6084f2233ed923b.ctex"
+path.s3tc="res://.godot/imported/noodlecart_1.webp-3ee139593c2d7a94b6084f2233ed923b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "14d00f7ee8c2634b76f420d8ca2781b3"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/wet_market/noodlecart_1.webp"
-dest_files=["res://.godot/imported/noodlecart_1.webp-3ee139593c2d7a94b6084f2233ed923b.ctex"]
+dest_files=["res://.godot/imported/noodlecart_1.webp-3ee139593c2d7a94b6084f2233ed923b.s3tc.ctex"]
 
 [params]
 

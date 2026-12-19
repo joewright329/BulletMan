@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgi43r5uf065w"
-path="res://.godot/imported/revolver_0.webp-e82bddc19efb10f68b1db682ae152935.ctex"
+path.s3tc="res://.godot/imported/revolver_0.webp-e82bddc19efb10f68b1db682ae152935.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0fe909053c61481b43dc0cffbc10b139"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/revolver_0.webp"
-dest_files=["res://.godot/imported/revolver_0.webp-e82bddc19efb10f68b1db682ae152935.ctex"]
+dest_files=["res://.godot/imported/revolver_0.webp-e82bddc19efb10f68b1db682ae152935.s3tc.ctex"]
 
 [params]
 

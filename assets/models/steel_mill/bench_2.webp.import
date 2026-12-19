@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://st17djctlsad"
-path="res://.godot/imported/bench_2.webp-d582935d4fde06e6dda89e35895175c2.ctex"
+path.s3tc="res://.godot/imported/bench_2.webp-d582935d4fde06e6dda89e35895175c2.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1b018a8a969758e8741a5678baf77986"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/steel_mill/bench_2.webp"
-dest_files=["res://.godot/imported/bench_2.webp-d582935d4fde06e6dda89e35895175c2.ctex"]
+dest_files=["res://.godot/imported/bench_2.webp-d582935d4fde06e6dda89e35895175c2.s3tc.ctex"]
 
 [params]
 

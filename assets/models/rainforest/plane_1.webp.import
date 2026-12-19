@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dkul5q12d3rl"
-path="res://.godot/imported/plane_1.webp-7a8ff454e6bdcf72455a76d3329b852a.ctex"
+path.s3tc="res://.godot/imported/plane_1.webp-7a8ff454e6bdcf72455a76d3329b852a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f3b25afffa623ddf96b48ed1530f2ce2"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/rainforest/plane_1.webp"
-dest_files=["res://.godot/imported/plane_1.webp-7a8ff454e6bdcf72455a76d3329b852a.ctex"]
+dest_files=["res://.godot/imported/plane_1.webp-7a8ff454e6bdcf72455a76d3329b852a.s3tc.ctex"]
 
 [params]
 

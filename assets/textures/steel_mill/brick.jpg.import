@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8g1wq0rtpqqm"
-path="res://.godot/imported/brick.jpg-9b3ce095dae95645287cd60c4d0c174e.ctex"
+path.s3tc="res://.godot/imported/brick.jpg-9b3ce095dae95645287cd60c4d0c174e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/steel_mill/brick.jpg"
-dest_files=["res://.godot/imported/brick.jpg-9b3ce095dae95645287cd60c4d0c174e.ctex"]
+dest_files=["res://.godot/imported/brick.jpg-9b3ce095dae95645287cd60c4d0c174e.s3tc.ctex"]
 
 [params]
 

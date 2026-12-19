@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cduj26mexq3t3"
-path="res://.godot/imported/railgun_2.webp-2b2fc9f767ae9e09423b6b23d1cc3fbf.ctex"
+path.s3tc="res://.godot/imported/railgun_2.webp-2b2fc9f767ae9e09423b6b23d1cc3fbf.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "adeeff4e2b1cd3f52f1ab0c89f4d1166"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/railgun_2.webp"
-dest_files=["res://.godot/imported/railgun_2.webp-2b2fc9f767ae9e09423b6b23d1cc3fbf.ctex"]
+dest_files=["res://.godot/imported/railgun_2.webp-2b2fc9f767ae9e09423b6b23d1cc3fbf.s3tc.ctex"]
 
 [params]
 

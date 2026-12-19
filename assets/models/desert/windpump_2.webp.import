@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://uua30scc30e8"
-path="res://.godot/imported/windpump_2.webp-b7d7b9eae8afc5c37c1ebe71be442bfe.ctex"
+path.s3tc="res://.godot/imported/windpump_2.webp-b7d7b9eae8afc5c37c1ebe71be442bfe.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d2eb46f2c02c7258ccda017057eff45f"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/windpump_2.webp"
-dest_files=["res://.godot/imported/windpump_2.webp-b7d7b9eae8afc5c37c1ebe71be442bfe.ctex"]
+dest_files=["res://.godot/imported/windpump_2.webp-b7d7b9eae8afc5c37c1ebe71be442bfe.s3tc.ctex"]
 
 [params]
 

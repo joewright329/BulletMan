@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b238ytkpfjdlh"
-path="res://.godot/imported/tyres_1.webp-eaf8f99451f49eb145d0162fe477f0e8.ctex"
+path.s3tc="res://.godot/imported/tyres_1.webp-eaf8f99451f49eb145d0162fe477f0e8.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a69bfa157a18a65436a584ee7ac07e09"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/tyres_1.webp"
-dest_files=["res://.godot/imported/tyres_1.webp-eaf8f99451f49eb145d0162fe477f0e8.ctex"]
+dest_files=["res://.godot/imported/tyres_1.webp-eaf8f99451f49eb145d0162fe477f0e8.s3tc.ctex"]
 
 [params]
 

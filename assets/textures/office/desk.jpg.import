@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddl3leqjp5u1f"
-path="res://.godot/imported/desk.jpg-269471e8f2026aa5c31595f6511678b4.ctex"
+path.s3tc="res://.godot/imported/desk.jpg-269471e8f2026aa5c31595f6511678b4.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/office/desk.jpg"
-dest_files=["res://.godot/imported/desk.jpg-269471e8f2026aa5c31595f6511678b4.ctex"]
+dest_files=["res://.godot/imported/desk.jpg-269471e8f2026aa5c31595f6511678b4.s3tc.ctex"]
 
 [params]
 

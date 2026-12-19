@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://04scmfipfv3s"
-path="res://.godot/imported/flag_blue_2.jpg-792d0eff348f83424e964e80f3135216.ctex"
+path.s3tc="res://.godot/imported/flag_blue_2.jpg-792d0eff348f83424e964e80f3135216.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "554fc2fda0f1daf73c6ac6a98cfe0feb"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props/flag_blue_2.jpg"
-dest_files=["res://.godot/imported/flag_blue_2.jpg-792d0eff348f83424e964e80f3135216.ctex"]
+dest_files=["res://.godot/imported/flag_blue_2.jpg-792d0eff348f83424e964e80f3135216.s3tc.ctex"]
 
 [params]
 

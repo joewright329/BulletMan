@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://duft422ktyxij"
-path="res://.godot/imported/mast_1.webp-4fba8d87772242832733c8de7a42f434.ctex"
+path.s3tc="res://.godot/imported/mast_1.webp-4fba8d87772242832733c8de7a42f434.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8153a9e452e398592cfbd6af63817a3d"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/antarctica/mast_1.webp"
-dest_files=["res://.godot/imported/mast_1.webp-4fba8d87772242832733c8de7a42f434.ctex"]
+dest_files=["res://.godot/imported/mast_1.webp-4fba8d87772242832733c8de7a42f434.s3tc.ctex"]
 
 [params]
 

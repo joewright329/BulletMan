@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://8lpu6nsx8ly7"
-path="res://.godot/imported/machete_2.webp-61933df55b6a5e4b581487ff5843d606.ctex"
+path.s3tc="res://.godot/imported/machete_2.webp-61933df55b6a5e4b581487ff5843d606.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "399c5e23f186afecc019a868b055cd08"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/machete_2.webp"
-dest_files=["res://.godot/imported/machete_2.webp-61933df55b6a5e4b581487ff5843d606.ctex"]
+dest_files=["res://.godot/imported/machete_2.webp-61933df55b6a5e4b581487ff5843d606.s3tc.ctex"]
 
 [params]
 

@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bp1isc351vhje"
-path="res://.godot/imported/canvas.jpg-46ede05799b3dea42826a1f04469b293.ctex"
+path.s3tc="res://.godot/imported/canvas.jpg-46ede05799b3dea42826a1f04469b293.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/desert/canvas.jpg"
-dest_files=["res://.godot/imported/canvas.jpg-46ede05799b3dea42826a1f04469b293.ctex"]
+dest_files=["res://.godot/imported/canvas.jpg-46ede05799b3dea42826a1f04469b293.s3tc.ctex"]
 
 [params]
 

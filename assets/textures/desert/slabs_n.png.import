@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cys48r5gyh36t"
-path="res://.godot/imported/slabs_n.png-cef300b9aa9d511e2889b6cd828fd1fa.ctex"
+path.bptc="res://.godot/imported/slabs_n.png-cef300b9aa9d511e2889b6cd828fd1fa.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/desert/slabs_n.png"
-dest_files=["res://.godot/imported/slabs_n.png-cef300b9aa9d511e2889b6cd828fd1fa.ctex"]
+dest_files=["res://.godot/imported/slabs_n.png-cef300b9aa9d511e2889b6cd828fd1fa.bptc.ctex"]
 
 [params]
 

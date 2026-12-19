@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dg11x4r1nww3x"
-path="res://.godot/imported/tank_0.webp-31f008fa15c74dc33e3437a99f3d398e.ctex"
+path.s3tc="res://.godot/imported/tank_0.webp-31f008fa15c74dc33e3437a99f3d398e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1be796b13e3ad06927adb2e60c43296f"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/antarctica/tank_0.webp"
-dest_files=["res://.godot/imported/tank_0.webp-31f008fa15c74dc33e3437a99f3d398e.ctex"]
+dest_files=["res://.godot/imported/tank_0.webp-31f008fa15c74dc33e3437a99f3d398e.s3tc.ctex"]
 
 [params]
 

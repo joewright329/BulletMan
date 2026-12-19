@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ct3qpgisb8qvd"
-path="res://.godot/imported/bark_n.png-3fbb29b9c51904972d02d542afe07103.ctex"
+path.bptc="res://.godot/imported/bark_n.png-3fbb29b9c51904972d02d542afe07103.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/rainforest/bark_n.png"
-dest_files=["res://.godot/imported/bark_n.png-3fbb29b9c51904972d02d542afe07103.ctex"]
+dest_files=["res://.godot/imported/bark_n.png-3fbb29b9c51904972d02d542afe07103.bptc.ctex"]
 
 [params]
 

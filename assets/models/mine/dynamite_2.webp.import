@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccl2wgmatehut"
-path="res://.godot/imported/dynamite_2.webp-fc28e05314639cec2d8932984cbe1771.ctex"
+path.s3tc="res://.godot/imported/dynamite_2.webp-fc28e05314639cec2d8932984cbe1771.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "46127d2213fd3e308e71a5bdf1027ebc"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/mine/dynamite_2.webp"
-dest_files=["res://.godot/imported/dynamite_2.webp-fc28e05314639cec2d8932984cbe1771.ctex"]
+dest_files=["res://.godot/imported/dynamite_2.webp-fc28e05314639cec2d8932984cbe1771.s3tc.ctex"]
 
 [params]
 

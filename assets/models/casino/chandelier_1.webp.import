@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://tvtou5ab4klo"
-path="res://.godot/imported/chandelier_1.webp-8ddd77331cde5e901fce6eb87b48091c.ctex"
+path.s3tc="res://.godot/imported/chandelier_1.webp-8ddd77331cde5e901fce6eb87b48091c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7d7ba5ba8ac598384d7dd15baaba357e"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/casino/chandelier_1.webp"
-dest_files=["res://.godot/imported/chandelier_1.webp-8ddd77331cde5e901fce6eb87b48091c.ctex"]
+dest_files=["res://.godot/imported/chandelier_1.webp-8ddd77331cde5e901fce6eb87b48091c.s3tc.ctex"]
 
 [params]
 

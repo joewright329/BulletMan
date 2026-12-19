@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2fadisyhyc4t"
-path="res://.godot/imported/crates_1.webp-a1ef4ef75fc163a29fca2d7a71dd2966.ctex"
+path.s3tc="res://.godot/imported/crates_1.webp-a1ef4ef75fc163a29fca2d7a71dd2966.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e84d8ef4f3e4da6445333957d5c01171"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/rainforest/crates_1.webp"
-dest_files=["res://.godot/imported/crates_1.webp-a1ef4ef75fc163a29fca2d7a71dd2966.ctex"]
+dest_files=["res://.godot/imported/crates_1.webp-a1ef4ef75fc163a29fca2d7a71dd2966.s3tc.ctex"]
 
 [params]
 

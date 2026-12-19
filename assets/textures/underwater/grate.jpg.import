@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dx3mssxnkm7i2"
-path="res://.godot/imported/grate.jpg-cd0d570669a0d11ced80a9f32505be0c.ctex"
+path.s3tc="res://.godot/imported/grate.jpg-cd0d570669a0d11ced80a9f32505be0c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/underwater/grate.jpg"
-dest_files=["res://.godot/imported/grate.jpg-cd0d570669a0d11ced80a9f32505be0c.ctex"]
+dest_files=["res://.godot/imported/grate.jpg-cd0d570669a0d11ced80a9f32505be0c.s3tc.ctex"]
 
 [params]
 

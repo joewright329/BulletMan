@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dl34hkgggl3jc"
-path="res://.godot/imported/snowcat_1.webp-7ce422bc1ea41ea6e2fd723874d53557.ctex"
+path.s3tc="res://.godot/imported/snowcat_1.webp-7ce422bc1ea41ea6e2fd723874d53557.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "46c8ecef01fd357319403f0f2632e454"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/antarctica/snowcat_1.webp"
-dest_files=["res://.godot/imported/snowcat_1.webp-7ce422bc1ea41ea6e2fd723874d53557.ctex"]
+dest_files=["res://.godot/imported/snowcat_1.webp-7ce422bc1ea41ea6e2fd723874d53557.s3tc.ctex"]
 
 [params]
 

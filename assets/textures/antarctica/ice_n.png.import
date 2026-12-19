@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5rqeugq7bwsj"
-path="res://.godot/imported/ice_n.png-7afa2799364f0cc9add072d14b3bf714.ctex"
+path.bptc="res://.godot/imported/ice_n.png-7afa2799364f0cc9add072d14b3bf714.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/antarctica/ice_n.png"
-dest_files=["res://.godot/imported/ice_n.png-7afa2799364f0cc9add072d14b3bf714.ctex"]
+dest_files=["res://.godot/imported/ice_n.png-7afa2799364f0cc9add072d14b3bf714.bptc.ctex"]
 
 [params]
 

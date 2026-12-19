@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xfuqu21umc3k"
-path="res://.godot/imported/rock_n.png-f83a322f5f700f2f163fa21d3eef45e5.ctex"
+path.bptc="res://.godot/imported/rock_n.png-f83a322f5f700f2f163fa21d3eef45e5.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/desert/rock_n.png"
-dest_files=["res://.godot/imported/rock_n.png-f83a322f5f700f2f163fa21d3eef45e5.ctex"]
+dest_files=["res://.godot/imported/rock_n.png-f83a322f5f700f2f163fa21d3eef45e5.bptc.ctex"]
 
 [params]
 

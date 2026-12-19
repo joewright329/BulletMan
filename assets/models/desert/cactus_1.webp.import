@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dcuaexr2vaw3h"
-path="res://.godot/imported/cactus_1.webp-998e62f41a20c03f146515c6b0e94229.ctex"
+path.s3tc="res://.godot/imported/cactus_1.webp-998e62f41a20c03f146515c6b0e94229.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0930ecf05651fc9fa8b3db89b49ea950"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/cactus_1.webp"
-dest_files=["res://.godot/imported/cactus_1.webp-998e62f41a20c03f146515c6b0e94229.ctex"]
+dest_files=["res://.godot/imported/cactus_1.webp-998e62f41a20c03f146515c6b0e94229.s3tc.ctex"]
 
 [params]
 

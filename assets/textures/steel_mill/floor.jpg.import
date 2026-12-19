@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://n2ew1whs8y7u"
-path="res://.godot/imported/floor.jpg-ec7c46d30d7770befa0840a6e52f6251.ctex"
+path.s3tc="res://.godot/imported/floor.jpg-ec7c46d30d7770befa0840a6e52f6251.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/steel_mill/floor.jpg"
-dest_files=["res://.godot/imported/floor.jpg-ec7c46d30d7770befa0840a6e52f6251.ctex"]
+dest_files=["res://.godot/imported/floor.jpg-ec7c46d30d7770befa0840a6e52f6251.s3tc.ctex"]
 
 [params]
 

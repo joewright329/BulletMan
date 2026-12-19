@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b5me0ferlkyy8"
-path="res://.godot/imported/idol_2.webp-c22b9d7fc292d70a110aa4c417e8f239.ctex"
+path.s3tc="res://.godot/imported/idol_2.webp-c22b9d7fc292d70a110aa4c417e8f239.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6eb406509726bc29e0c2978a8322b32d"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/rainforest/idol_2.webp"
-dest_files=["res://.godot/imported/idol_2.webp-c22b9d7fc292d70a110aa4c417e8f239.ctex"]
+dest_files=["res://.godot/imported/idol_2.webp-c22b9d7fc292d70a110aa4c417e8f239.s3tc.ctex"]
 
 [params]
 

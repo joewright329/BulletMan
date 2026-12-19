@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c01t57fcjbwka"
-path="res://.godot/imported/concrete.jpg-17e78ad1a453ed0e163d85a61164beeb.ctex"
+path.s3tc="res://.godot/imported/concrete.jpg-17e78ad1a453ed0e163d85a61164beeb.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/steel_mill/concrete.jpg"
-dest_files=["res://.godot/imported/concrete.jpg-17e78ad1a453ed0e163d85a61164beeb.ctex"]
+dest_files=["res://.godot/imported/concrete.jpg-17e78ad1a453ed0e163d85a61164beeb.s3tc.ctex"]
 
 [params]
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bsjc7fyk3vtfi"
-path="res://.godot/imported/pad_tele_2.webp-e369499bcfb3fccf35ce388a0ed9259f.ctex"
+path.s3tc="res://.godot/imported/pad_tele_2.webp-e369499bcfb3fccf35ce388a0ed9259f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6b6d13a45dd37833103fb657b32b13b4"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props/pad_tele_2.webp"
-dest_files=["res://.godot/imported/pad_tele_2.webp-e369499bcfb3fccf35ce388a0ed9259f.ctex"]
+dest_files=["res://.godot/imported/pad_tele_2.webp-e369499bcfb3fccf35ce388a0ed9259f.s3tc.ctex"]
 
 [params]
 

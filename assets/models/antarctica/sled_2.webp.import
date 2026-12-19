@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://0s7nse2n6vsp"
-path="res://.godot/imported/sled_2.webp-93f4baed7a38775ac76f963b5eec7e4f.ctex"
+path.s3tc="res://.godot/imported/sled_2.webp-93f4baed7a38775ac76f963b5eec7e4f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d4a9b22f8027979eb67a1f4a7542b8a5"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/antarctica/sled_2.webp"
-dest_files=["res://.godot/imported/sled_2.webp-93f4baed7a38775ac76f963b5eec7e4f.ctex"]
+dest_files=["res://.godot/imported/sled_2.webp-93f4baed7a38775ac76f963b5eec7e4f.s3tc.ctex"]
 
 [params]
 

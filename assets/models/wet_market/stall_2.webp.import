@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5p5ngstnkof1"
-path="res://.godot/imported/stall_2.webp-562cfc6dc67cb2b2f767240c9c1710ae.ctex"
+path.s3tc="res://.godot/imported/stall_2.webp-562cfc6dc67cb2b2f767240c9c1710ae.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4cef4a3bbc8367fcdcfd47b9075bacfb"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/wet_market/stall_2.webp"
-dest_files=["res://.godot/imported/stall_2.webp-562cfc6dc67cb2b2f767240c9c1710ae.ctex"]
+dest_files=["res://.godot/imported/stall_2.webp-562cfc6dc67cb2b2f767240c9c1710ae.s3tc.ctex"]
 
 [params]
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhe0kphir0t77"
-path="res://.godot/imported/barrels_1.webp-8bc5768aa7dcf456fdf162db989ba472.ctex"
+path.s3tc="res://.godot/imported/barrels_1.webp-8bc5768aa7dcf456fdf162db989ba472.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8d3018ea832469d416e122539627011b"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/underwater/barrels_1.webp"
-dest_files=["res://.godot/imported/barrels_1.webp-8bc5768aa7dcf456fdf162db989ba472.ctex"]
+dest_files=["res://.godot/imported/barrels_1.webp-8bc5768aa7dcf456fdf162db989ba472.s3tc.ctex"]
 
 [params]
 

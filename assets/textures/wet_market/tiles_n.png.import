@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://lxadqxjuouj5"
-path="res://.godot/imported/tiles_n.png-2fdb9ae8aa487308b9d3b7f5cf1a71d8.ctex"
+path.bptc="res://.godot/imported/tiles_n.png-2fdb9ae8aa487308b9d3b7f5cf1a71d8.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/wet_market/tiles_n.png"
-dest_files=["res://.godot/imported/tiles_n.png-2fdb9ae8aa487308b9d3b7f5cf1a71d8.ctex"]
+dest_files=["res://.godot/imported/tiles_n.png-2fdb9ae8aa487308b9d3b7f5cf1a71d8.bptc.ctex"]
 
 [params]
 

@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bttvmjcsmqmr7"
-path="res://.godot/imported/partition_n.png-0caf3b1d9aa623d4fb61d04f168b83ab.ctex"
+path.bptc="res://.godot/imported/partition_n.png-0caf3b1d9aa623d4fb61d04f168b83ab.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/office/partition_n.png"
-dest_files=["res://.godot/imported/partition_n.png-0caf3b1d9aa623d4fb61d04f168b83ab.ctex"]
+dest_files=["res://.godot/imported/partition_n.png-0caf3b1d9aa623d4fb61d04f168b83ab.bptc.ctex"]
 
 [params]
 

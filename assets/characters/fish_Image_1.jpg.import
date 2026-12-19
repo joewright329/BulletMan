@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://droi6posfcqdn"
-path="res://.godot/imported/fish_Image_1.jpg-fc8a2828ce7c3716ccb2695dc3ae545c.ctex"
+path.s3tc="res://.godot/imported/fish_Image_1.jpg-fc8a2828ce7c3716ccb2695dc3ae545c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6f2e8881a4af45f4ad04c97ddccd53cc"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/fish_Image_1.jpg"
-dest_files=["res://.godot/imported/fish_Image_1.jpg-fc8a2828ce7c3716ccb2695dc3ae545c.ctex"]
+dest_files=["res://.godot/imported/fish_Image_1.jpg-fc8a2828ce7c3716ccb2695dc3ae545c.s3tc.ctex"]
 
 [params]
 

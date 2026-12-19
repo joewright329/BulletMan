@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://drb8ik2ovag5k"
-path="res://.godot/imported/chicken_Image_2.jpg-5ca2a215b36c5562fae1c851de434b96.ctex"
+path.s3tc="res://.godot/imported/chicken_Image_2.jpg-5ca2a215b36c5562fae1c851de434b96.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7e2dfe0aefa3ab07f3d5b60688e1b0eb"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/chicken_Image_2.jpg"
-dest_files=["res://.godot/imported/chicken_Image_2.jpg-5ca2a215b36c5562fae1c851de434b96.ctex"]
+dest_files=["res://.godot/imported/chicken_Image_2.jpg-5ca2a215b36c5562fae1c851de434b96.s3tc.ctex"]
 
 [params]
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cmq11yl74mg0u"
-path="res://.godot/imported/barrel_2.webp-372e8192cf616baaee903d5b9b1c3de0.ctex"
+path.s3tc="res://.godot/imported/barrel_2.webp-372e8192cf616baaee903d5b9b1c3de0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c30d4b4d4ed7c945815d45815ab22c85"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/mine/barrel_2.webp"
-dest_files=["res://.godot/imported/barrel_2.webp-372e8192cf616baaee903d5b9b1c3de0.ctex"]
+dest_files=["res://.godot/imported/barrel_2.webp-372e8192cf616baaee903d5b9b1c3de0.s3tc.ctex"]
 
 [params]
 

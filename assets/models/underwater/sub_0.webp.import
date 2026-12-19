@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cx3wkynpn5g45"
-path="res://.godot/imported/sub_0.webp-66520fb80697c5a85e263cc8399b8bf5.ctex"
+path.s3tc="res://.godot/imported/sub_0.webp-66520fb80697c5a85e263cc8399b8bf5.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3770d893f96985806594398b55809c78"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/underwater/sub_0.webp"
-dest_files=["res://.godot/imported/sub_0.webp-66520fb80697c5a85e263cc8399b8bf5.ctex"]
+dest_files=["res://.godot/imported/sub_0.webp-66520fb80697c5a85e263cc8399b8bf5.s3tc.ctex"]
 
 [params]
 

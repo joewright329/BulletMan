@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bs3st0g73yq8n"
-path="res://.godot/imported/sheriff_0.webp-6a4e61cf3b5feb9bba6ecf38cc19f7a1.ctex"
+path.s3tc="res://.godot/imported/sheriff_0.webp-6a4e61cf3b5feb9bba6ecf38cc19f7a1.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e85dd406b704d47a504fc52c750d6be9"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/sheriff_0.webp"
-dest_files=["res://.godot/imported/sheriff_0.webp-6a4e61cf3b5feb9bba6ecf38cc19f7a1.ctex"]
+dest_files=["res://.godot/imported/sheriff_0.webp-6a4e61cf3b5feb9bba6ecf38cc19f7a1.s3tc.ctex"]
 
 [params]
 

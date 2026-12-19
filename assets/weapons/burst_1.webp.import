@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jvp3186j3b0w"
-path="res://.godot/imported/burst_1.webp-c6f4c7e4f270a390a43a6974c3801d34.ctex"
+path.s3tc="res://.godot/imported/burst_1.webp-c6f4c7e4f270a390a43a6974c3801d34.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "801bcb14ea4a2f1da86dd3c0c388cc4a"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/burst_1.webp"
-dest_files=["res://.godot/imported/burst_1.webp-c6f4c7e4f270a390a43a6974c3801d34.ctex"]
+dest_files=["res://.godot/imported/burst_1.webp-c6f4c7e4f270a390a43a6974c3801d34.s3tc.ctex"]
 
 [params]
 

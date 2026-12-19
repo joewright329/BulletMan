@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0kys2f3uqefd"
-path="res://.godot/imported/shotgun_1.webp-24cb6836cb7f6480dc67d321cf19ebd8.ctex"
+path.s3tc="res://.godot/imported/shotgun_1.webp-24cb6836cb7f6480dc67d321cf19ebd8.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ceaa7bb1384bfe5737b088850f4622e7"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/shotgun_1.webp"
-dest_files=["res://.godot/imported/shotgun_1.webp-24cb6836cb7f6480dc67d321cf19ebd8.ctex"]
+dest_files=["res://.godot/imported/shotgun_1.webp-24cb6836cb7f6480dc67d321cf19ebd8.s3tc.ctex"]
 
 [params]
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bpijw2baehqam"
-path="res://.godot/imported/tree1_1.webp-b8738177a42aa9d38e3418154e41f452.ctex"
+path.s3tc="res://.godot/imported/tree1_1.webp-b8738177a42aa9d38e3418154e41f452.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "da01062717f19c9eb20a9ec7a644cf27"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/rainforest/tree1_1.webp"
-dest_files=["res://.godot/imported/tree1_1.webp-b8738177a42aa9d38e3418154e41f452.ctex"]
+dest_files=["res://.godot/imported/tree1_1.webp-b8738177a42aa9d38e3418154e41f452.s3tc.ctex"]
 
 [params]
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnbydjmbeqesx"
-path="res://.godot/imported/rocket_2.webp-403972a493ef083492922dd49fc820a2.ctex"
+path.s3tc="res://.godot/imported/rocket_2.webp-403972a493ef083492922dd49fc820a2.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fd53071f0c78ba3aaaff72fc8f27938f"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/rocket_2.webp"
-dest_files=["res://.godot/imported/rocket_2.webp-403972a493ef083492922dd49fc820a2.ctex"]
+dest_files=["res://.godot/imported/rocket_2.webp-403972a493ef083492922dd49fc820a2.s3tc.ctex"]
 
 [params]
 

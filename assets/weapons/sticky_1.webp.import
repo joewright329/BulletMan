@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cs7ukkc5evabv"
-path="res://.godot/imported/sticky_1.webp-8bf8c138b2b03391647e76cb4657a5d4.ctex"
+path.s3tc="res://.godot/imported/sticky_1.webp-8bf8c138b2b03391647e76cb4657a5d4.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0c3e048ec6c30612f19b1424e2f0965f"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/sticky_1.webp"
-dest_files=["res://.godot/imported/sticky_1.webp-8bf8c138b2b03391647e76cb4657a5d4.ctex"]
+dest_files=["res://.godot/imported/sticky_1.webp-8bf8c138b2b03391647e76cb4657a5d4.s3tc.ctex"]
 
 [params]
 

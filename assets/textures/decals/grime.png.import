@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6gmw6xtskco3"
-path="res://.godot/imported/grime.png-73ca0a324a1e74e81f3d95f5479d6c3f.ctex"
+path.s3tc="res://.godot/imported/grime.png-73ca0a324a1e74e81f3d95f5479d6c3f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/decals/grime.png"
-dest_files=["res://.godot/imported/grime.png-73ca0a324a1e74e81f3d95f5479d6c3f.ctex"]
+dest_files=["res://.godot/imported/grime.png-73ca0a324a1e74e81f3d95f5479d6c3f.s3tc.ctex"]
 
 [params]
 

@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1i2khq7rt08r"
-path="res://.godot/imported/moss_n.png-232bb4e8578d4529d2e075ae3c5b7399.ctex"
+path.bptc="res://.godot/imported/moss_n.png-232bb4e8578d4529d2e075ae3c5b7399.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/rainforest/moss_n.png"
-dest_files=["res://.godot/imported/moss_n.png-232bb4e8578d4529d2e075ae3c5b7399.ctex"]
+dest_files=["res://.godot/imported/moss_n.png-232bb4e8578d4529d2e075ae3c5b7399.bptc.ctex"]
 
 [params]
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dyty8almr3gvm"
-path="res://.godot/imported/chef_Image_2.jpg-ab46633a583e7fd4f8ce08ea7694fdd1.ctex"
+path.s3tc="res://.godot/imported/chef_Image_2.jpg-ab46633a583e7fd4f8ce08ea7694fdd1.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "aba7b5c79a30613eff4569ec5d69902d"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/chef_Image_2.jpg"
-dest_files=["res://.godot/imported/chef_Image_2.jpg-ab46633a583e7fd4f8ce08ea7694fdd1.ctex"]
+dest_files=["res://.godot/imported/chef_Image_2.jpg-ab46633a583e7fd4f8ce08ea7694fdd1.s3tc.ctex"]
 
 [params]
 

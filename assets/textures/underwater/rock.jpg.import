@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwxbkmwi3ylnb"
-path="res://.godot/imported/rock.jpg-2b2abd6414fd1792d1bfc17922b32130.ctex"
+path.s3tc="res://.godot/imported/rock.jpg-2b2abd6414fd1792d1bfc17922b32130.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/underwater/rock.jpg"
-dest_files=["res://.godot/imported/rock.jpg-2b2abd6414fd1792d1bfc17922b32130.ctex"]
+dest_files=["res://.godot/imported/rock.jpg-2b2abd6414fd1792d1bfc17922b32130.s3tc.ctex"]
 
 [params]
 
