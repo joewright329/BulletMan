@@ -11,6 +11,10 @@ extends "res://scripts/art/map_kit.gd"
 ## don't stop bullets, so for a while nobody can see who's in which room.
 
 const Loadout := preload("res://scripts/loadout.gd")
+const RM := preload("res://scripts/art/real_mat.gd")
+const Props := preload("res://scripts/art/props.gd")
+## Photographic Meshy surfaces and props (map upgrade 2026-12-19); false = the old code-drawn look.
+const REAL := true
 
 const BX := 20.0     # building half size
 const BZ := 15.0
@@ -71,6 +75,13 @@ func _ready() -> void:
 	partition = PT.material(PT.sand([Color("6a7480"), Color("727c88"), Color("7a8490")], 145), 1.0)
 	frame = PT.material(PT.metal([Color("9aa0a8"), Color("a4aab2"), Color("aeb4bc")], Color("6a7078"), 146), 1.0)
 	blind_m = PT.material(PT.planks([Color("e8e4d8"), Color("dedad0"), Color("f0ece0")], Color("b8b4a8"), 147), 0.4)
+	if REAL:
+		carpet = RM.surface("office", "carpet", 3.0, {"grime": 0.0, "macro": 0.3, "under": "ceiling"})
+		carpet2 = RM.surface("office", "carpet2", 3.0, {"grime": 0.0, "macro": 0.3, "under": "ceiling"})
+		wall_m = RM.surface("office", "wall", 3.0, {"grime": 0.5, "under": "ceiling"})
+		desk = RM.surface("office", "desk", 1.6, {"grime": 0.2, "roughness": 0.6})
+		partition = RM.surface("office", "partition", 1.5, {"grime": 0.3})
+		frame = RM.surface("office", "wall", 2.0, {"grime": 0.4, "roughness": 0.5, "tint": Color(0.72, 0.74, 0.78)})   # painted metal
 	glass = glass_mat(Color(0.7, 0.85, 0.95, 0.08))
 	_environment()
 	_shell()
@@ -116,6 +127,14 @@ func _environment() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 80.0
 	add_child(sun)
+	if REAL:   # map upgrade: less washed out, deeper shadows
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.tonemap_exposure = 0.9
+		env.ambient_light_energy = 0.32
+		env.ssao_intensity = 1.8
+		env.adjustment_enabled = true
+		env.adjustment_saturation = 0.95
+		env.adjustment_contrast = 1.06
 
 
 func _ceiling_light(pos: Vector3) -> void:
@@ -155,7 +174,7 @@ func _glass_wall(a: Vector3, b: Vector3, door_at := -1.0, door_w := 1.6) -> void
 
 
 func _shell() -> void:
-	box(self, Vector3(0, -0.5, 0), Vector3(BX * 2 + 30, 1, BZ * 2 + 30), PT.material(PT.blocks([Color("5a5c60"), Color("626468")], Color("3a3c40"), 148), 2.0))
+	box(self, Vector3(0, -0.5, 0), Vector3(BX * 2 + 30, 1, BZ * 2 + 30), RM.surface("office", "concrete", 3.0, {"two_scale": 0.5}) if REAL else PT.material(PT.blocks([Color("5a5c60"), Color("626468")], Color("3a3c40"), 148), 2.0))
 	box(self, Vector3(0, 0.05, 0), Vector3(BX * 2, 0.1, BZ * 2), carpet)
 	box(self, Vector3(0, TOP + 0.25, 0), Vector3(BX * 2 + 1, 0.5, BZ * 2 + 1), wall_m)
 	# outer walls with ribbon windows (glow strips outside are the view)
@@ -208,7 +227,11 @@ func _atrium() -> void:
 	add_child(orb)
 	box(self, Vector3(0, 0.4, -1.5), Vector3(1.6, 0.8, 1.6), frame)
 	for p in [Vector3(-4.5, 0, -3.8), Vector3(4.5, 0, -3.8)]:
-		box(self, p + Vector3(0, 0.45, 0), Vector3(1.2, 0.9, 1.2), wall_m)
+		var pl := box(self, p + Vector3(0, 0.45, 0), Vector3(1.2, 0.9, 1.2), wall_m)
+		if REAL:
+			pl.visible = false
+			Props.place(self, "office", "plant", p, {"fit": Vector3(1.3, 2.4, 1.3), "metal": false})
+			continue
 		box(self, p + Vector3(0, 1.3, 0), Vector3(1.0, 0.8, 1.0), PT.material(PT.sand([Color("2e5a26"), Color("3a6a2c")], 149), 0.6), false)
 	lamp(self, Vector3(0, TOP - 1.0, 0), Color(1.0, 0.98, 0.94), 1.5, 14.0, true)
 
@@ -221,18 +244,28 @@ func _cubicles(x0: float, x1: float, z0: float, z1: float, y: float) -> void:
 		while z + 3.2 <= z1:
 			box(self, Vector3(x + 1.5, y + 0.65, z + 1.6), Vector3(3.0, 1.3, 0.1), partition)
 			box(self, Vector3(x + 0.05, y + 0.65, z + 1.6), Vector3(0.1, 1.3, 3.0), partition)
-			box(self, Vector3(x + 1.5, y + 0.38, z + 0.6), Vector3(2.6, 0.76, 0.8), desk)
-			box(self, Vector3(x + 1.5, y + 1.0, z + 0.4), Vector3(0.6, 0.4, 0.05), glow(Color(0.4, 0.7, 1.0), 0.8), false)
+			var dk := box(self, Vector3(x + 1.5, y + 0.38, z + 0.6), Vector3(2.6, 0.76, 0.8), desk)
+			if REAL:   # a Meshy desk with its clutter over the same solid block
+				dk.visible = false
+				Props.place(self, "office", "desk", Vector3(x + 1.5, y, z + 0.6), {"fit": Vector3(2.6, 1.35, 0.85), "metal": false})
+			else:
+				box(self, Vector3(x + 1.5, y + 1.0, z + 0.4), Vector3(0.6, 0.4, 0.05), glow(Color(0.4, 0.7, 1.0), 0.8), false)
 			z += 3.2 + 1.4
 		x += 3.0 + 1.6
 
 
 func _ground_floor() -> void:
 	# lobby (south): reception desk and seating
-	box(self, Vector3(0, 0.55, 10.5), Vector3(6.0, 1.1, 1.0), desk)
+	var rd := box(self, Vector3(0, 0.55, 10.5), Vector3(6.0, 1.1, 1.0), desk)
+	if REAL:
+		rd.visible = false
+		Props.place(self, "office", "reception", Vector3(0, 0, 10.5), {"fit": Vector3(6.0, 1.2, 1.0), "yaw": 180.0, "metal": false})
 	box(self, Vector3(0, 2.2, BZ - 0.3), Vector3(5.0, 1.0, 0.1), glow(Color(0.9, 0.95, 1.0), 1.2), false)  # company sign
 	for x in [-11.0, 11.0]:
-		box(self, Vector3(x, 0.4, 12.0), Vector3(3.0, 0.8, 1.0), carpet2)
+		var so := box(self, Vector3(x, 0.4, 12.0), Vector3(3.0, 0.8, 1.0), carpet2)
+		if REAL:
+			so.visible = false
+			Props.place(self, "office", "sofa", Vector3(x, 0, 12.0), {"fit": Vector3(3.0, 0.85, 1.0), "yaw": 180.0, "metal": false})
 	# open-plan desks west and east of the atrium
 	_cubicles(-16.5, -7.0, -9.0, 4.5, 0.0)
 	_cubicles(7.5, 18.5, -9.0, 4.5, 0.0)
@@ -240,7 +273,11 @@ func _ground_floor() -> void:
 	wall(self, Vector3(-16.5, 0, -10.5), Vector3(-5.0, 0, -10.5), UP - 0.3, 0.2, wall_m, 1.6, 2.5, 0.7)
 	wall(self, Vector3(-5.0, 0, -10.5), Vector3(-5.0, 0, -BZ), UP - 0.3, 0.2, wall_m)
 	for x in [-14.5, -11.5, -8.5]:
-		box(self, Vector3(x, 1.1, -13.4), Vector3(1.0, 2.2, 1.2), frame)
+		var rk := box(self, Vector3(x, 1.1, -13.4), Vector3(1.0, 2.2, 1.2), frame)
+		if REAL:
+			rk.visible = false
+			Props.place(self, "office", "rack", Vector3(x, 0, -13.4), {"fit": Vector3(1.0, 2.2, 1.2)})
+			continue
 		box(self, Vector3(x, 1.1, -12.78), Vector3(0.8, 1.8, 0.02), glow(Color(0.3, 1.0, 0.5), 1.5), false)
 	wall(self, Vector3(5.0, 0, -10.5), Vector3(BX, 0, -10.5), UP - 0.3, 0.2, wall_m, 1.6, 2.5, 0.25)
 	wall(self, Vector3(5.0, 0, -10.5), Vector3(5.0, 0, -BZ), UP - 0.3, 0.2, wall_m)
@@ -265,10 +302,16 @@ func _upstairs() -> void:
 			_glass_wall(Vector3(x1, y, front), Vector3(x1, y, s * BZ))
 			var cx := (x0 + x1) / 2.0
 			var cz: float = s * 12.3
-			box(self, Vector3(cx, y + 0.38, cz), Vector3(5.0, 0.76, 2.0), desk)   # meeting table
+			var mt := box(self, Vector3(cx, y + 0.38, cz), Vector3(5.0, 0.76, 2.0), desk)   # meeting table
+			if REAL:
+				mt.visible = false
+				Props.place(self, "office", "meeting", Vector3(cx, y, cz), {"fit": Vector3(5.4, 1.05, 2.6), "metal": false})
 			box(self, Vector3(cx, y + 1.6, s * (BZ - 0.3)), Vector3(2.4, 1.3, 0.05), glow(Color(0.4, 0.6, 1.0), 0.8), false)  # screen
 	# the corner office gets a leather sofa and a big desk
-	box(self, Vector3(18.0, y + 0.45, 12.0), Vector3(1.0, 0.9, 3.0), carpet2)
+	var cs := box(self, Vector3(18.0, y + 0.45, 12.0), Vector3(1.0, 0.9, 3.0), carpet2)
+	if REAL:
+		cs.visible = false
+		Props.place(self, "office", "sofa", Vector3(18.0, y, 12.0), {"fit": Vector3(3.0, 0.9, 1.0), "yaw": -90.0, "metal": false})
 	# open-plan desks upstairs, east and west of the atrium
 	_cubicles(-16.5, -7.5, -8.0, 8.0, y)
 	_cubicles(7.5, 18.5, -8.0, 8.0, y)
@@ -326,7 +369,7 @@ func _east_wing() -> void:
 func _skyline() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 404
-	var tower := PT.material(PT.grate([Color("5a6a7a"), Color("627282"), Color("6a7a8a")], Color("aac0d8"), 150), 3.0)
+	var tower := RM.surface("office", "tower", 12.0, {"grime": 0.0, "roughness": 0.3}) if REAL else PT.material(PT.grate([Color("5a6a7a"), Color("627282"), Color("6a7a8a")], Color("aac0d8"), 150), 3.0)
 	for i in 18:
 		var ang := i * TAU / 18.0 + rng.randf_range(-0.1, 0.1)
 		var d := rng.randf_range(45, 70)
