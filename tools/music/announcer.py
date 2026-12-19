@@ -40,6 +40,10 @@ LINES = {
     'red_scores': 'Red team scores!', 'blue_scores': 'Blue team scores!',
     # king of the hill and oddball
     'hill_moved': 'Hill on the move!', 'ball_taken': 'Ball taken!', 'ball_dropped': 'Ball down!', 'ball_reset': 'Ball reset!',
+    # gun game
+    'gun_game': 'Gun game!', 'level_up': 'Next weapon!', 'final_weapon': 'Final weapon!',
+    'knocked_back': 'Knocked back!', 'humiliation': 'Humiliation!',
+    'pan_warning': 'Someone has the golden frying pan!',
 }
 
 FX = ('highpass=f=100,equalizer=f=3000:t=q:w=1.2:g=4,'
