@@ -180,28 +180,41 @@ func guns() -> void:
 
 
 func paint() -> void:
-	# Shoot at whatever is in front, in four colours, from where the camera stands.
-	var side := fwd.cross(Vector3.UP)
-	var m := _corpse("chef", spot + side * 1.2, -fwd)
+	# Find a wall 3 to 8 m away, stand back from it and paint it, the floor and a chef.
+	var eye := spot + Vector3.UP * 1.5
+	var wall := {}
+	for k in 24:
+		var d := Vector3(sin(TAU * k / 24.0), 0, cos(TAU * k / 24.0))
+		var h := _ray(eye, eye + d * 9.0)
+		if not h.is_empty() and eye.distance_to(h.position) > 3.0 and absf(h.normal.y) < 0.3:
+			wall = h
+			break
+	if wall.is_empty():
+		print("no wall")
+		return
+	var n: Vector3 = wall.normal
+	var at: Vector3 = wall.position
+	cam.look_at_from_position(at + n * 4.0 + Vector3.UP * 0.2, at + Vector3.DOWN * 0.3)
+	var side := n.cross(Vector3.UP)
+	var m := _corpse("chef", at + n * 1.6 - Vector3(0, at.y - spot.y, 0) + side * 0.8, n)
 	var look = LookScript.new()
 	look.model = m
-	look._char_id = "chef"
 	look.p = m
+	look._char_id = "chef"
 	var cols := [Color(0.95, 0.45, 0.15), Color(0.2, 0.75, 0.95), Color(0.55, 0.9, 0.25), Color(0.9, 0.3, 0.75)]
-	var eye := cam.global_position
-	for k in 40:
-		var target := spot + fwd * randf_range(1.0, 9.0) + side * randf_range(-5.0, 5.0) + Vector3.UP * randf_range(-0.5, 3.0)
-		var h := _ray(eye, eye + (target - eye).normalized() * 40.0)
+	var from := cam.global_position
+	for k in 30:
+		var target := at + side * randf_range(-2.5, 2.5) + Vector3.UP * randf_range(-1.4, 1.2)
+		var h := _ray(from, from + (target - from).normalized() * 20.0)
 		if h.is_empty():
 			continue
-		print("paint hit ", h.position)
 		var col: Color = cols[k % 4]
 		PaintFx._spray(self, h.position + h.normal * 0.03, h.normal, col, 1.0, true)
 		PaintFx._splat(self, h.position, h.normal, col)
-	for k in 5:
-		var at := m.global_position + Vector3(randf_range(-0.2, 0.2), randf_range(0.6, 1.6), 0) - fwd * 0.25
-		look.add_stain(at, fwd, cols[k % 4])
+	for k in 6:
+		var p := m.global_position + Vector3(randf_range(-0.2, 0.2), randf_range(0.6, 1.6), 0) + n * 0.25
+		look.add_stain(p, -n, cols[k % 4])
 	await _wait(0.05)
 	shot("paint")
-	await _wait(1.6)
+	await _wait(1.8)
 	shot("paint")

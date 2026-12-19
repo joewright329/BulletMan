@@ -80,11 +80,11 @@ static func _drop_mat(col: Color) -> StandardMaterial3D:
 ## A splat that sticks to the surface and, on a wall, runs down in drips.
 static func _splat(parent: Node, pos: Vector3, normal: Vector3, col: Color) -> void:
 	var sz := randf_range(0.42, 0.75)
-	var dc := _decal(parent, pos, normal, Vector3(sz, 0.3, sz), Tex.splat(41 + randi() % 4), col, randf() * TAU)
+	var dc := _decal(parent, pos, normal, Vector3(sz, 0.3, sz), Tex.splat(41 + randi() % 4, 256), col, randf() * TAU)
 	_track(dc)
-	if absf(normal.y) < 0.5:   # a wall: drips run down from the splat
-		var dl := randf_range(0.45, 0.9)
-		var drip := _decal(parent, pos + Vector3.DOWN * dl * 0.5, normal, Vector3(sz * 0.8, 0.3, dl), _drips(), col, -1.0)
+	if absf(normal.y) < 0.5 and randf() < 0.6:   # a wall: drips run down from most splats
+		var dl := randf_range(0.3, 0.6)
+		var drip := _decal(parent, pos + Vector3.DOWN * dl * 0.5, normal, Vector3(sz * 0.55, 0.12, dl), _drips(), col, -1.0)
 		drip.scale = Vector3(1, 1, 0.01)
 		drip.position += Vector3.UP * dl * 0.5
 		var tw := drip.create_tween()   # the paint runs down over a second or so
@@ -98,8 +98,11 @@ static func _decal(parent: Node, pos: Vector3, normal: Vector3, size: Vector3, t
 	var dc := Decal.new()
 	dc.texture_albedo = tex
 	dc.texture_orm = _gloss()
+	dc.texture_emission = tex   # a little glow so paint stays bright in dark rooms
+	dc.emission_energy = 0.45
 	dc.modulate = col
 	dc.size = size
+	dc.normal_fade = 0.3   # only the surface it hit, not the sides of things nearby
 	dc.upper_fade = 0.1
 	dc.lower_fade = 0.1
 	dc.add_to_group("paint")
@@ -138,31 +141,38 @@ static func _gloss() -> Texture2D:
 	return _orm
 
 
-## Drips: a few runs of paint from the top edge, uneven lengths with round ends.
+## Drips: runs of paint from the top edge, uneven widths and lengths, each ending in
+## a round bead; soft edges so they stay smooth up close.
 static func _drips() -> Texture2D:
 	if _drip_tex:
 		return _drip_tex
-	var w := 64
-	var h := 128
+	var w := 128
+	var h := 256
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
-	for i in 6:
-		var x0 := rng.randf_range(8, w - 8)
-		var r := rng.randf_range(2.0, 4.5)
-		var length := rng.randf_range(0.3, 0.95) * h
-		for y in int(length):
-			var rr := r * (1.0 - 0.3 * float(y) / length)
-			for x in range(int(x0 - rr - 1), int(x0 + rr + 2)):
-				if x >= 0 and x < w and absf(x - x0) <= rr:
-					img.set_pixel(x, y, Color(0.85, 0.85, 0.85, 1.0))
-		# A round bead at the end.
-		var by := int(length)
-		for y in range(by - int(r * 1.6), by + int(r * 1.6)):
-			for x in range(int(x0 - r * 1.6), int(x0 + r * 1.6) + 1):
-				if x >= 0 and x < w and y >= 0 and y < h and Vector2(x - x0, y - by).length() <= r * 1.4:
-					img.set_pixel(x, y, Color(0.8, 0.8, 0.8, 1.0))
+	var runs := []
+	for i in 4:
+		runs.append([w * (0.15 + 0.7 * (i + rng.randf_range(0.1, 0.9)) / 4.0), rng.randf_range(4.0, 8.0), rng.randf_range(0.2, 0.9) * h, rng.randf_range(-5.0, 5.0)])
+	for y in h:
+		for x in w:
+			var a := 0.0
+			for r in runs:
+				var length: float = r[2]
+				var t := float(y) / length
+				var cx: float = r[0] + r[3] * t * t   # a slight wander as it runs
+				var rad: float = r[1] * (1.0 - 0.35 * minf(t, 1.0))
+				var d := 0.0
+				if y <= length:
+					d = absf(x - cx) - rad
+				else:
+					d = Vector2(x - cx, y - length).length() - r[1] * 1.25
+				if y > length - r[1] * 1.25:   # the bead
+					d = minf(d, Vector2(x - cx, y - length).length() - r[1] * 1.25)
+				a = maxf(a, clampf(0.5 - d, 0.0, 1.0))
+			if a > 0.0:
+				img.set_pixel(x, y, Color(0.85, 0.85, 0.85, a))
 	img.generate_mipmaps()
 	_drip_tex = ImageTexture.create_from_image(img)
 	return _drip_tex
