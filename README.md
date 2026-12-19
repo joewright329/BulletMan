@@ -122,6 +122,8 @@ ffmpeg -i /tmp/out/casino.wav -c:a libvorbis -q:a 3 assets/audio/music/casino.og
 python3 tools/music/sfx.py assets/audio/sfx            # all sound effects
 ```
 
+A female announcer calls out medals, the start countdown, time warnings, flag events and the result (`assets/audio/announcer/`, lines and voice in `tools/music/announcer.py`; the voice is Kokoro `af_bella`, free to use in games). Each map also has a quiet ambient loop (`assets/audio/ambience/`, made by `tools/music/ambience.py`) and its own footstep surface (sand, snow, metal, wood, stone, carpet).
+
 Add `--no-music` or `--no-sound` after `--` on the command line to turn them off. Bots in `--headless` runs play no sound.
 
 ## Playtest bots

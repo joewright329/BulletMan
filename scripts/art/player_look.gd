@@ -157,6 +157,7 @@ func _process(delta: float) -> void:
 			m.transparency = gt
 	_animate(delta)
 	_track_life()
+	_update_fp_arms()
 
 
 func _animate(delta: float) -> void:
@@ -331,6 +332,18 @@ func _animate_meshy(delta: float, speed: float, grounded: bool) -> void:
 		_two_bone(sk, ra, _skel_ids.get("RightForeArm", -1), grip, Vector3(-0.6, -1, -0.2))
 		if not _carrying():
 			_two_bone(sk, la, _skel_ids.get("LeftForeArm", -1), support, Vector3(0.6, -1, -0.2))
+		# Now the gun sits in the right hand; put the left hand on its foregrip and
+		# turn both hands so the fingers wrap the gun.
+		if _place_gun(sk) and gun:
+			var to_sk := sk.global_transform.affine_inverse()
+			# The hand bone starts at the wrist: aim the wrist so the palm, not the
+			# wrist, ends up cupping the barrel from below and slightly left.
+			var gbw := gun.global_basis.orthonormalized()
+			var palm_dir := (-gbw.z * 0.5 + gbw.x * 0.8 + gbw.y * 0.2).normalized()
+			var fg := to_sk * (_foregrip_world() - palm_dir * 0.06 + gbw.y * 0.015)
+			if not _carrying():
+				_two_bone(sk, la, _skel_ids.get("LeftForeArm", -1), fg, Vector3(0.6, -1, -0.2))
+			_wrap_hands(sk, to_sk.basis * gun.global_basis.orthonormalized())
 	if _carrying() and la >= 0:
 		# Flag over the left shoulder: hand just in front of the shoulder.
 		var ls := sk.get_bone_global_pose(la).origin
@@ -338,7 +351,8 @@ func _animate_meshy(delta: float, speed: float, grounded: bool) -> void:
 		var hand_at := ls + Vector3(0.05, -reach * 0.15, reach * 0.42)
 		_two_bone(sk, la, _skel_ids.get("LeftForeArm", -1), hand_at, Vector3(0.7, -1, -0.3))
 		_place_flag(sk)
-	_place_gun(sk)
+	if not (hold and ra >= 0 and la >= 0):
+		_place_gun(sk)
 	var hb: int = _skel_ids.get("Head", -1)
 	if hb >= 0:
 		var net := get_node_or_null("/root/Net")
@@ -377,17 +391,43 @@ func _two_bone(sk: Skeleton3D, u: int, f: int, target: Vector3, pole: Vector3) -
 	_point_bone(sk, f, sh + dir * d - el)
 
 
+## Where the support hand holds the gun (world space): about halfway from the
+## grip to the muzzle, just under the barrel.
+func _foregrip_world() -> Vector3:
+	var tip := -0.45
+	var m := gun.get_node_or_null("Muzzle") as Node3D
+	if m:
+		tip = minf(m.position.z, -0.15)
+	return gun.global_transform * Vector3(0.0, -0.03, tip * 0.55)
+
+
+## Turns both hand bones so the fingers curl round the gun: the right hand
+## grips from the side and below, the left cups the barrel from underneath.
+## gb is the gun's basis in skeleton space (-Z forward).
+func _wrap_hands(sk: Skeleton3D, gb: Basis) -> void:
+	var fwd := -gb.z.normalized()
+	var up := gb.y.normalized()
+	var right := gb.x.normalized()
+	var rh := sk.find_bone("RightHand")
+	var lh := sk.find_bone("LeftHand")
+	if rh >= 0:
+		_point_bone(sk, rh, (fwd * 0.55 - right * 0.65 - up * 0.35).normalized())
+	if lh >= 0 and not _carrying():
+		_point_bone(sk, lh, (fwd * 0.5 + right * 0.8 + up * 0.2).normalized())
+
+
 ## Third-person view: the gun model sits in the right hand, pointing where the
 ## player aims. The player's own first-person gun (body hidden) stays as it was.
-func _place_gun(sk: Skeleton3D) -> void:
+## Returns true when the gun was put in the hand.
+func _place_gun(sk: Skeleton3D) -> bool:
 	if gun == null or not is_instance_valid(gun):
-		return
+		return false
 	var body: MeshInstance3D = p.get("body_mesh")
 	var rh := sk.find_bone("RightHand")
 	if body == null or not body.is_visible_in_tree() or rh < 0:
 		gun.position = Vector3(0, -0.02, 0.0)
 		gun.rotation = Vector3.ZERO
-		return
+		return false
 	var hand := sk.global_transform * sk.get_bone_global_pose(rh)
 	var head: Node3D = p.get("head")
 	var basis: Basis = head.global_basis if head else p.global_basis
@@ -395,6 +435,7 @@ func _place_gun(sk: Skeleton3D) -> void:
 	# than the first-person model so it reads at a distance.
 	var gb := basis.orthonormalized().scaled(Vector3.ONE * 1.35)
 	gun.global_transform = Transform3D(gb, hand.origin + basis.orthonormalized() * Vector3(0.0, 0.06, -0.1))
+	return true
 
 
 ## Turns bone b so its length (+Y) points along dir (skeleton space).
@@ -552,3 +593,134 @@ func _place_flag(sk: Skeleton3D) -> void:
 	# Cloth (+X of the flag) should trail behind: turn it to face backwards.
 	basis = basis.rotated(up, PI * 0.5)
 	_flag.global_transform = Transform3D(basis, hand - up * 0.8)
+
+
+# ------------------------------------------------------- first-person arms
+# The local player sees their own character's arms holding the gun. A copy of
+# the character hangs under the camera (player.head) with everything but the
+# arms shrunk away; each frame both arms reach for the gun with two-bone IK,
+# after the game-feel code has posed gun_mesh (signal viewmodel_posed when the
+# player has it, else this frame's _process).
+
+var _fp: Node3D = null
+var _fp_id := ""
+var _fp_ids := {}
+var _fp_hooked := false
+const FP_HIDE := ["Head", "neck", "LeftUpLeg", "RightUpLeg"]
+
+
+func _fp_wanted() -> bool:
+	var body: Node3D = p.get("body_mesh")
+	var gm: Node3D = p.get("gun_mesh")
+	if body == null or gm == null or body.visible:
+		return false
+	if not (p.has_method("is_local_human") and p.is_local_human()):
+		return false
+	return bool(p.get("alive")) and gm.is_visible_in_tree() and gun != null and is_instance_valid(gun)
+
+
+func _update_fp_arms() -> void:
+	if not _fp_hooked:
+		_fp_hooked = true
+		if p.has_signal("viewmodel_posed"):
+			p.connect("viewmodel_posed", _pose_fp_arms)
+	var want := _fp_wanted() and ResourceLoader.exists(Chars.MESHY_DIR + _char_id + ".glb")
+	if not want:
+		if _fp:
+			_fp.visible = false
+		return
+	if _fp == null or _fp_id != _char_id:
+		_build_fp_arms()
+	_fp.visible = true
+	if not p.has_signal("viewmodel_posed"):
+		_pose_fp_arms()
+
+
+func _build_fp_arms() -> void:
+	if _fp:
+		_fp.queue_free()
+	_fp_id = _char_id
+	_fp = Chars.build(_char_id, _color)
+	_fp.name = "FirstPersonArms"
+	var head: Node3D = p.get("head")
+	head.add_child(_fp)
+	var sk: Skeleton3D = _fp.get_meta("skeleton")
+	_fp_ids.clear()
+	for b in ["LeftArm", "LeftForeArm", "RightArm", "RightForeArm", "LeftHand", "RightHand", "Head", "Spine02"]:
+		_fp_ids[b] = sk.find_bone(b)
+	for b in ["LeftHand", "RightHand"]:   # the copy is scaled up; keep hands gun-sized
+		var i := sk.find_bone(b)
+		if i >= 0:
+			sk.set_bone_pose_scale(i, Vector3.ONE * 0.8)
+	for b in FP_HIDE:
+		var i := sk.find_bone(b)
+		if i >= 0:
+			sk.set_bone_pose_scale(i, Vector3.ONE * 0.001)
+	for n in _fp.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.extra_cull_margin = 2.0
+	# The team armband and the third-person head marker aren't wanted here.
+	for n in _fp.find_children("TeamBand*", "", true, false):
+		n.queue_free()
+	# Fit the arms to the view, whatever the character's size: scale the copy so
+	# an arm is about 0.85 m long, then put the middle of the shoulders just
+	# below and level with the camera.
+	var ra: int = _fp_ids.get("RightArm", -1)
+	var la: int = _fp_ids.get("LeftArm", -1)
+	if ra >= 0 and la >= 0:
+		var inv := _fp.global_transform.affine_inverse()
+		var to_fp := inv * sk.global_transform
+		var rs := to_fp * sk.get_bone_global_rest(ra).origin
+		var ls := to_fp * sk.get_bone_global_rest(la).origin
+		var reach_sk := _arm_len(sk, ra) + _arm_len(sk, _fp_ids.get("RightForeArm", -1))
+		var reach := (to_fp.basis * Vector3(0, reach_sk, 0)).length()
+		var k := clampf(FP_REACH / maxf(reach, 0.1), 0.6, 2.5)
+		_fp.scale = Vector3.ONE * k
+		_fp.position = FP_SHOULDERS - (rs + ls) * 0.5 * k
+
+
+const FP_REACH := 0.9
+const FP_SHOULDERS := Vector3(-0.03, -0.5, 0.02)
+
+
+func _pose_fp_arms() -> void:
+	if _fp == null or not _fp.visible or gun == null or not is_instance_valid(gun):
+		return
+	var sk: Skeleton3D = _fp.get_meta("skeleton")
+	var ra: int = _fp_ids.get("RightArm", -1)
+	var la: int = _fp_ids.get("LeftArm", -1)
+	if ra < 0 or la < 0:
+		return
+	# Arms start from their rest pose each frame, then reach for the gun.
+	for b in ["RightArm", "RightForeArm", "RightHand", "LeftArm", "LeftForeArm", "LeftHand"]:
+		var i: int = _fp_ids.get(b, -1)
+		if i >= 0:
+			sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion())
+	var to_sk := sk.global_transform.affine_inverse()
+	var gbw := gun.global_basis.orthonormalized()
+	var grip_dir := (-gbw.z * 0.5 - gbw.x * 0.35 - gbw.y * 0.6).normalized()
+	var palm_dir := (-gbw.z * 0.8 + gbw.x * 0.5 - gbw.y * 0.1).normalized()
+	var grip := gun.global_position - grip_dir * 0.06 - gbw.y * 0.02 + gbw.z * 0.02
+	var fg := _foregrip_world() - palm_dir * 0.06 + gbw.y * 0.015
+	var m := gun.get_node_or_null("Muzzle") as Node3D
+	if m and m.position.z > -0.3:
+		# Short gun (pistol): held one-handed, the left arm drops out of view.
+		var hb: Basis = (p.get("head") as Node3D).global_basis.orthonormalized()
+		palm_dir = (-hb.z * 0.3 - hb.y).normalized()
+		fg = (p.get("head") as Node3D).global_position - hb.x * 0.3 - hb.y * 0.95 - hb.z * 0.1
+	# Dual-wielding: the left hand holds the second gun by its grip instead.
+	var lgm: Node3D = p.get("left_gun_mesh")
+	if lgm and lgm.is_visible_in_tree():
+		var lb := lgm.global_basis.orthonormalized()
+		palm_dir = (-lb.z * 0.55 + lb.x * 0.65 - lb.y * 0.35).normalized()
+		fg = lgm.global_position - palm_dir * 0.05 - lb.y * 0.03
+	_two_bone(sk, ra, _fp_ids.get("RightForeArm", -1), to_sk * grip, to_sk.basis * (gbw.x * 0.6 - gbw.y))
+	_two_bone(sk, la, _fp_ids.get("LeftForeArm", -1), to_sk * fg, to_sk.basis * (-gbw.x * 0.6 - gbw.y))
+	var gb := (to_sk.basis * gbw).orthonormalized()
+	var rh: int = _fp_ids.get("RightHand", -1)
+	var lh: int = _fp_ids.get("LeftHand", -1)
+	if rh >= 0:
+		_point_bone(sk, rh, (to_sk.basis * grip_dir).normalized())
+	if lh >= 0:
+		_point_bone(sk, lh, (to_sk.basis * palm_dir).normalized())
