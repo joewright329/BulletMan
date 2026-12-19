@@ -24,6 +24,7 @@ func _ready() -> void:
 	var launch := false
 	var train := false
 	var extra_views := []
+	var only := []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -34,12 +35,21 @@ func _ready() -> void:
 		elif a.begins_with("--view="):   # one extra camera: --view=x,y,z,tx,ty,tz (repeatable)
 			var v := a.substr(7).split_floats(",")
 			extra_views.append([Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5])])
+		elif a.begins_with("--only="):   # render just these look_views, e.g. --only=0,2
+			for k in a.substr(7).split(","):
+				only.append(int(k))
 		elif a == "--train":   # the Line 9 train platform, close and from a distance
 			train = true
 	DirAccess.make_dir_recursive_absolute(out)
 	var map: Node3D = Maps.build(Maps.chosen())
 	var views: Array = map.get("look_views") if map.get("look_views") != null else VIEWS
 	add_child(map)
+	if not only.is_empty():
+		var keep := []
+		for k in only:
+			if k < views.size():
+				keep.append(views[k])
+		views = keep
 	if launch:
 		var pads: Array = map.get("JUMP_PADS") if map.get("JUMP_PADS") != null else []
 		var teles: Array = map.get("TELEPORTERS") if map.get("TELEPORTERS") != null else []
@@ -74,6 +84,9 @@ func _ready() -> void:
 		for f in 12:
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png("%s/%s_%s_%d.png" % [out, Maps.chosen(), mood, i])
+	if not only.is_empty():   # quick look: just the chosen views
+		get_tree().quit()
+		return
 	if map.get("phases") and not map.phases.is_empty() and not map.has_method("debug_flood"):
 		# a map can list the phases worth a picture in look_phases ([[phase, view index], ...])
 		var shots: Array = map.get("look_phases") if map.get("look_phases") != null else []
