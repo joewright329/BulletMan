@@ -12,6 +12,7 @@ extends "res://scripts/art/map_kit.gd"
 ## the shutters lift again.
 
 const Nav := preload("res://scripts/bot_nav.gd")
+const Atmos := preload("res://scripts/art/atmos.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 
 const HX := 30.0     # building half length
@@ -99,6 +100,9 @@ func _environment() -> void:
 	env.glow_intensity = 0.7
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
+	# map upgrade round 2 (loading art): cold blue haze from the cooling
+	Atmos.air(env, {"density": 0.03, "albedo": Color(0.55, 0.72, 1.0), "anisotropy": 0.5, "length": 48.0, "ambient": 0.25})
+	Atmos.grade(env, 0.85, 1.06)
 	we.environment = env
 	add_child(we)
 

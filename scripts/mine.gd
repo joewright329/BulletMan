@@ -9,6 +9,7 @@ extends "res://scripts/art/map_kit.gd"
 ## rings and the cart thunders round the rail loop for 16 s. Anyone it hits
 ## takes a huge hit, so crossing the tunnel becomes a gamble.
 
+const Atmos := preload("res://scripts/art/atmos.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 
 const C := 13.0      # cavern half size (inner wall of the tunnel)
@@ -96,6 +97,9 @@ func _environment() -> void:
 	env.glow_intensity = 0.8
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
+	# map upgrade round 2 (loading art): rock dust hanging in the lamp light
+	Atmos.air(env, {"density": 0.035, "albedo": Color(0.85, 0.72, 0.55), "anisotropy": 0.6, "length": 40.0, "ambient": 0.2})
+	Atmos.grade(env, 0.85, 1.06)
 	we.environment = env
 	add_child(we)
 

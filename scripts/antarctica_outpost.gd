@@ -11,6 +11,7 @@ extends "res://scripts/art/map_kit.gd"
 ## (damage) unless they're indoors, down in the crevasse or next to a burning
 ## barrel. Everyone piles into the station, then spills out again.
 
+const Atmos := preload("res://scripts/art/atmos.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 
 const CREV_Z := -20.0   # crevasse centre line (runs east-west)
@@ -112,6 +113,9 @@ func _environment() -> void:
 	env.glow_intensity = 0.4
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
+	# map upgrade round 2 (loading art): blowing snow haze
+	Atmos.air(env, {"density": 0.014, "albedo": Color(0.92, 0.95, 1.0), "anisotropy": 0.4, "length": 80.0, "sky": 0.2})
+	Atmos.grade(env, 0.85, 1.04)
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()

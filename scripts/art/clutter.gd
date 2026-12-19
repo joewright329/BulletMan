@@ -24,6 +24,9 @@ var decals: Array = []
 var keep_clear := 1.6      # metres from spawns and pickups
 var wall_decals: Array = []   # name, count, min size, max size, opts: on walls at head height
 
+signal done   # emitted once everything is down; decal_spots then holds where each decal went
+var decal_spots := {}   # decal name -> Array[Vector3] floor points
+
 var _rng := RandomNumberGenerator.new()
 var _avoid: Array[Vector3] = []
 var _taken: Array = []        # [pos, radius] of clutter already placed
@@ -44,6 +47,7 @@ func _ready() -> void:
 		_scatter_decal(d[0], int(d[1]), float(d[2]), float(d[3]), d[4] if d.size() > 4 else {})
 	for d in wall_decals:
 		_scatter_wall_decal(d[0], int(d[1]), float(d[2]), float(d[3]), d[4] if d.size() > 4 else {})
+	done.emit()
 
 
 func _space() -> PhysicsDirectSpaceState3D:
@@ -209,6 +213,9 @@ func _scatter_decal(name: String, count: int, smin: float, smax: float, opts: Di
 			continue
 		var p: Vector3 = pv
 		put(self, name, p, _rng.randf_range(smin, smax), _rng.randf_range(0.0, 360.0), opts)
+		if not decal_spots.has(name):
+			decal_spots[name] = []
+		decal_spots[name].append(p)
 		placed += 1
 
 
