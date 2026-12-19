@@ -7,6 +7,7 @@ extends Control
 ## Capture the Flag: both flags and bases are marked on screen, through walls,
 ## with distance; a banner says when you carry the flag.
 
+const Style := preload("res://scripts/hud_style.gd")
 const RANGE := 25.0
 const RADIUS := 72.0
 const MOVE_SHOWS := 4.0      # m/s: walking and sprinting show, crouch-walking doesn't
@@ -37,13 +38,23 @@ func _draw() -> void:
 
 func _draw_tracker() -> void:
 	var c := Vector2(MARGIN.x + RADIUS, size.y - MARGIN.y - RADIUS - 40.0)
-	draw_circle(c, RADIUS, Color(0.05, 0.08, 0.1, 0.55))
-	draw_arc(c, RADIUS, 0.0, TAU, 48, Color(0.6, 0.85, 1.0, 0.5), 2.0)
-	draw_arc(c, RADIUS * 0.5, 0.0, TAU, 32, Color(0.6, 0.85, 1.0, 0.2), 1.0)
-	draw_line(c - Vector2(0, RADIUS), c + Vector2(0, RADIUS), Color(0.6, 0.85, 1.0, 0.12), 1.0)
-	draw_line(c - Vector2(RADIUS, 0), c + Vector2(RADIUS, 0), Color(0.6, 0.85, 1.0, 0.12), 1.0)
+	# A gunmetal dial with a brass rim, range rings, tick marks and a slow sweep.
+	draw_circle(c, RADIUS + 6.0, Color(0, 0, 0, 0.35))
+	draw_circle(c, RADIUS, Style.PLATE)
+	var sweep := fmod(Time.get_ticks_msec() / 1000.0 * 1.6, TAU)
+	for i in 14:
+		draw_arc(c, RADIUS * (0.15 + 0.06 * i), sweep - 0.55, sweep, 10, Color(Style.GOLD, 0.05), RADIUS * 0.06)
+	draw_arc(c, RADIUS, 0.0, TAU, 64, Style.EDGE, 2.0, true)
+	draw_arc(c, RADIUS + 4.0, 0.0, TAU, 64, Style.EDGE_DIM, 1.0, true)
+	draw_arc(c, RADIUS * 0.5, 0.0, TAU, 40, Color(Style.GOLD, 0.18), 1.0, true)
+	for i in 16:
+		var a := i * TAU / 16.0
+		var inner := RADIUS - (9.0 if i % 4 == 0 else 5.0)
+		draw_line(c + Vector2.from_angle(a) * inner, c + Vector2.from_angle(a) * RADIUS, Color(Style.GOLD, 0.5 if i % 4 == 0 else 0.25), 1.5)
+	var font := Style.num_font()
+	draw_string(font, c + Vector2(-RADIUS, RADIUS + 18.0), "%dM" % int(RANGE), HORIZONTAL_ALIGNMENT_CENTER, RADIUS * 2.0, 11, Color(Style.GOLD, 0.7))
 	# You, at the centre, facing up.
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(5, 5), c + Vector2(-5, 5)]), Color(0.7, 0.95, 1.0, 0.9))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -8), c + Vector2(5, 5), c + Vector2(0, 2), c + Vector2(-5, 5)]), Style.TEXT)
 	var me: Vector3 = player.global_position
 	var fwd: Vector3 = -player.global_transform.basis.z
 	var right: Vector3 = player.global_transform.basis.x
@@ -58,12 +69,14 @@ func _draw_tracker() -> void:
 		var mate := Net.same_team(my_id, other.peer_id)
 		if not mate and other.tracker_speed < MOVE_SHOWS and other._reveal_t <= 0.0:
 			continue  # still, or creeping: invisible on the tracker
-		var col := Color(1.0, 0.85, 0.2) if mate else Color(1.0, 0.2, 0.15)
+		var col := Style.MATE if mate else Style.DANGER
 		var r := 5.0
 		if absf(to.y) > 3.0:  # another floor
 			r = 3.5
 			col.a = 0.55
-		draw_circle(c + flat / RANGE * RADIUS, r, col)
+		var dot := c + flat / RANGE * RADIUS
+		draw_circle(dot, r + 3.0, Color(col, col.a * 0.25))
+		draw_circle(dot, r, col)
 
 
 func _draw_flags(ctf: Node) -> void:
