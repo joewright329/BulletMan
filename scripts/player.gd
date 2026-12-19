@@ -24,9 +24,11 @@ const STAMINA_REGEN_DELAY := 1.2  # wait after sprinting before stamina refills
 const STAMINA_REGEN := 1.0        # seconds of sprint regained per second
 const ZOOM_SPEED := 16.0          # how quickly the view zooms in and out
 const GROUND_ACCEL := 60.0
-const AIR_ACCEL := 14.0
-const JUMP_VELOCITY := 6.8
-const GRAVITY := 16.0
+const AIR_ACCEL := 28.0            # strong air control (Halo-style)
+const JUMP_VELOCITY := 6.8         # with this gravity: about 1.85 m high, 1.1 s in the air
+const GRAVITY := 12.5              # the same on every map, always
+const STEP_MAX := 0.35             # walk straight up steps and lips this high
+const TUCK := CROUCH_HEIGHT - STAND_HEIGHT  # crouching in the air pulls your feet up this much (negative)
 const MANTLE_MIN := 0.7      # ledges this high (from your feet) up to MANTLE_MAX can be climbed
 const MANTLE_MAX := 2.1
 const MANTLE_REACH := 0.75   # how far in front of you the ledge can be
@@ -471,7 +473,10 @@ func _physics_process(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, dir.z * speed, accel * delta)
 	var fall_speed := -velocity.y
 	var before_move := global_position
+	var pre_slide_vel := velocity
 	move_and_slide()
+	if input.length() > 0.1 and _slide_t <= 0.0 and _lunge_t <= 0.0:
+		_try_step_up(Vector3(pre_slide_vel.x, 0, pre_slide_vel.z), delta)
 	# Safety net: wedged so tight that nothing moves (seen right after a spawn).
 	# Pop up a little and carry on.
 	if input.length() > 0.5 and global_position.distance_to(before_move) < 0.001 and not frozen:
@@ -637,8 +642,65 @@ func _update_crouch(can_act: bool) -> void:
 		_slide_t = 0.0
 		if crouching and _blocked_above():
 			wants = true
+	# Crouch-jump: crouching in the air pulls your feet up (the top of you stays
+	# put), so you clear higher ledges; standing back up in the air drops them
+	# again if there's room below.
+	if not is_on_floor() and wants != crouching:
+		var lift := -TUCK if wants else TUCK
+		if wants or not _blocked_below(-TUCK):
+			global_position.y += lift
+			_crouch_amt = 1.0 if wants else 0.0  # keep the eyes where they were
+			head.position.y = lerpf(EYE_HEIGHT, CROUCH_EYE, _crouch_amt)
+		else:
+			wants = true  # the ground is too close to unfold: stay tucked till you land
 	crouching = wants
 	_apply_crouch_shape()
+
+
+## Steps: walking into a lip or stair up to STEP_MAX high lifts you onto it
+## instead of stopping you dead.
+func _try_step_up(flat_vel: Vector3, delta: float) -> void:
+	if not is_on_floor() or not is_on_wall() or flat_vel.length() < 0.5:
+		return
+	var move := flat_vel.normalized() * maxf(flat_vel.length() * delta, 0.12)
+	var t := global_transform
+	if test_move(t, Vector3.UP * STEP_MAX):
+		return  # no headroom
+	t.origin += Vector3.UP * STEP_MAX
+	if test_move(t, move):
+		return  # still blocked higher up: it's a wall, not a step
+	t.origin += move
+	var col := KinematicCollision3D.new()
+	if not test_move(t, Vector3.DOWN * (STEP_MAX + 0.05), col):
+		return
+	if col.get_normal().y < 0.7:
+		return
+	var rise := STEP_MAX + col.get_travel().y
+	if rise < 0.03:
+		return
+	global_position = t.origin + col.get_travel()
+	velocity = flat_vel
+	velocity.y = 0.0
+
+
+## Host: a blast shoves this player (their own computer moves them).
+func server_push(v: Vector3) -> void:
+	if multiplayer.is_server():
+		_pushed.rpc_id(owner_peer(), v)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _pushed(v: Vector3) -> void:
+	if multiplayer.get_remote_sender_id() != 1 or not alive:
+		return
+	velocity += v
+	if v.y > 1.0:
+		_launch_t = maxf(_launch_t, 0.35)  # keep the shove for a moment instead of braking at once
+
+
+func _blocked_below(dist: float) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.05, global_position - Vector3.UP * dist, 1)
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 func _blocked_above() -> bool:
