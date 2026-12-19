@@ -1,6 +1,8 @@
 extends RefCounted
 ## Shared blast logic for grenades, rockets and mines.
 
+const ExplosionFx := preload("res://scripts/art/explosion_fx.gd")
+
 static var _next_blast := 0
 
 
@@ -31,26 +33,7 @@ static func server_blast(tree: SceneTree, space: PhysicsDirectSpaceState3D, at: 
 			"dist": thrown_from.distance_to(center)})
 
 
-## Everyone: flash and light.
+## Everyone: fire, smoke, debris and light (scripts/art/explosion_fx.gd).
 static func flash(parent: Node, at: Vector3, radius: float) -> void:
-	var fl := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = radius * 0.5
-	sm.height = radius
-	sm.radial_segments = 8
-	sm.rings = 4
-	fl.mesh = sm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(1.0, 0.7, 0.3, 0.6)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fl.material_override = m
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.7, 0.4)
-	light.light_energy = 4.0
-	light.omni_range = radius * 2.0
 	Net.explosion.emit(at)
-	parent.add_child(fl)
-	fl.global_position = at
-	fl.add_child(light)
-	parent.get_tree().create_timer(0.15).timeout.connect(fl.queue_free)
+	ExplosionFx.play(parent, at, radius)
