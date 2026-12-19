@@ -7,6 +7,7 @@ extends "res://scripts/art/map_kit.gd"
 ## planet's shadow. The sun goes out, main lights drop to a dim glow and only
 ## the red emergency strips stay bright, so long sniping lanes go dark for 20 s.
 
+const Atmos := preload("res://scripts/art/atmos.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 const SkyShader := preload("res://shaders/space_sky.gdshader")
 
@@ -90,6 +91,8 @@ func _environment() -> void:
 	env.glow_intensity = 0.6
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
+	# map upgrade round 2 (loading art): cold, high contrast, no air in vacuum
+	Atmos.grade(env, 0.9, 1.1)
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()

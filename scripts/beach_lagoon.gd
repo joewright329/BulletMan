@@ -9,6 +9,7 @@ extends "res://scripts/art/map_kit.gd"
 ## you can run straight from the beach to the island; when the tide comes in
 ## it floods (deep water hurts you), so the only way out is the long pier.
 
+const Atmos := preload("res://scripts/art/atmos.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 
 const LX := 30.0         # lagoon spans x = ±LX
@@ -121,6 +122,9 @@ func _environment() -> void:
 	env.glow_intensity = 0.2
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
+	# map upgrade round 2 (loading art): warm sea haze; less candy-coloured
+	Atmos.air(env, {"density": 0.006, "albedo": Color(1.0, 0.95, 0.85), "anisotropy": 0.5, "length": 90.0, "sky": 0.3})
+	Atmos.grade(env, 0.85, 1.04)
 	we.environment = env
 	add_child(we)
 	var sun := DirectionalLight3D.new()

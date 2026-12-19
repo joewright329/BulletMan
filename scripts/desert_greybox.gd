@@ -38,6 +38,7 @@ const RM := preload("res://scripts/art/real_mat.gd")
 const Atmos := preload("res://scripts/art/atmos.gd")
 const Props := preload("res://scripts/art/props.gd")
 const Clutter := preload("res://scripts/art/clutter.gd")
+const LifeFx := preload("res://scripts/art/life_fx.gd")
 ## Photographic Meshy surfaces and props instead of the code-drawn ones.
 const REAL := true
 
@@ -342,6 +343,18 @@ func _clutter() -> void:
 	]
 	c.wall_decals = [["soot", 6, 1.2, 2.0, {"alpha": 0.5, "height": 1.6}], ["water", 6, 1.0, 1.8, {"alpha": 0.35, "height": 1.0}]]
 	add_child(c)
+	# round 3: sand blowing low across the ruins in gusts, wind round the edges, the
+	# army tents' torn canvas flapping, the old water tower and windpumps creaking
+	var fx := LifeFx.new()
+	add_child(fx)
+	fx.dust_gusts(Vector3(-8, 0.6, 0), Vector3(36, 0.5, 36), Color(0.86, 0.7, 0.52, 0.14), Vector3(3.5, 0, 1.2))
+	fx.dust_gusts(Vector3(0, 0.25, 0), Vector3(40, 0.2, 40), Color(0.84, 0.68, 0.5, 0.2), Vector3(4.5, 0, 1.5))
+	for p in [Vector3(-40, 2, -30), Vector3(40, 2, 30), Vector3(-30, 2, 40), Vector3(30, 2, -40), Vector3(0, 3, 0)]:
+		fx.sound("wind", p, -2.0, 30.0)
+	for p in [Vector3(47, 1.5, -3), Vector3(-3, 1.5, -47), Vector3(-24, 3.4, 20.9), Vector3(24, 3.4, -11.1)]:
+		fx.sound("flap", p, -4.0, 12.0)
+	for p in [Vector3(-22, 10, -51), Vector3(14, 8, -48), Vector3(-28, 8, 50)]:
+		fx.sound("creak", p, 2.0, 35.0)
 
 
 func _solid_prop(name: String, at: Vector3, size: Vector3, yaw: float) -> void:
