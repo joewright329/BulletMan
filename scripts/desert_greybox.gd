@@ -36,6 +36,7 @@ const DesertLife := preload("res://scripts/art/desert_life.gd")
 const Moods := preload("res://scripts/art/desert_moods.gd")
 const RM := preload("res://scripts/art/real_mat.gd")
 const Atmos := preload("res://scripts/art/atmos.gd")
+const SoundZones := preload("res://scripts/art/sound_zones.gd")
 const Props := preload("res://scripts/art/props.gd")
 const Clutter := preload("res://scripts/art/clutter.gd")
 const LifeFx := preload("res://scripts/art/life_fx.gd")
@@ -129,6 +130,11 @@ func _environment() -> void:
 	we.environment = env
 	Atmos.gi(env)   # round 4: bounce light
 	Atmos.soften.call_deferred(self)   # round 4: soft shadows
+	SoundZones.add(self, [
+		{"at": Vector3(0, 1.2, 0), "size": Vector3(12, 2.4, 3.5), "echo": "tunnel", "wet": 0.6, "music": -7.0, "muffle": 1400.0},
+		{"at": Vector3(-24, 2, 16), "size": Vector3(9, 4, 9), "echo": "room", "wet": 0.35, "music": -3.0, "muffle": 4000.0},
+		{"at": Vector3(24, 2, -16), "size": Vector3(9, 4, 9), "echo": "room", "wet": 0.35, "music": -3.0, "muffle": 4000.0},
+	])   # round 4: echo and music by area
 	add_child(we)
 
 	var sun := DirectionalLight3D.new()

@@ -17,6 +17,7 @@ extends "res://scripts/art/map_kit.gd"
 const Loadout := preload("res://scripts/loadout.gd")
 const RM := preload("res://scripts/art/real_mat.gd")
 const Atmos := preload("res://scripts/art/atmos.gd")
+const SoundZones := preload("res://scripts/art/sound_zones.gd")
 const Props := preload("res://scripts/art/props.gd")
 const Clutter := preload("res://scripts/art/clutter.gd")
 const LifeFx := preload("res://scripts/art/life_fx.gd")
@@ -150,6 +151,10 @@ func _environment() -> void:
 	we.environment = env
 	Atmos.gi(env)   # round 4: bounce light
 	Atmos.soften.call_deferred(self)   # round 4: soft shadows
+	SoundZones.add(self, [
+		{"at": Vector3(20, 2.1, -16), "size": Vector3(10, 4.2, 8), "echo": "room", "wet": 0.55, "music": -9.0, "muffle": 900.0},
+		{"at": Vector3(0, 5, 0), "size": Vector3(50, 10, 40), "echo": "hall", "wet": 0.22},
+	])   # round 4: echo and music by area
 	add_child(we)
 
 
