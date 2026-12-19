@@ -5,6 +5,7 @@ const Weapons := preload("res://scripts/weapons.gd")
 ## The host owns everything that decides fights: hits, damage, shields, deaths, respawns.
 
 const HudScript := preload("res://scripts/hud.gd")
+const Keybinds := preload("res://scripts/keybinds.gd")
 const Look := preload("res://scripts/art/player_look.gd")
 const BotScript := preload("res://scripts/bot.gd")
 const GrenadeScript := preload("res://scripts/grenade.gd")
@@ -320,9 +321,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_local_human():
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var sens := MOUSE_SENS * (camera.fov / BASE_FOV)
+		var sens := MOUSE_SENS * Keybinds.sensitivity * (camera.fov / BASE_FOV)
 		rotate_y(-event.relative.x * sens)
-		head.rotate_x(-event.relative.y * sens)
+		head.rotate_x(-event.relative.y * sens * (-1.0 if Keybinds.invert_y else 1.0))
 		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-89), deg_to_rad(89))
 	elif event.is_action_pressed("pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

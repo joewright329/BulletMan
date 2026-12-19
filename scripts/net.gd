@@ -37,6 +37,7 @@ const SELF_DEATHS := {"fall": "fell to their death", "drown": "drowned", "molten
 	"grenade": "blew themselves up", "sticky": "blew themselves up", "prox": "stepped on their own mine",
 	"remote": "blew themselves up", "bouncer": "blew themselves up", "crossbow": "pinned themselves", "laser": "walked into a laser"}
 const Packs := preload("res://scripts/packs.gd")
+const Keybinds := preload("res://scripts/keybinds.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 ## Custom game settings. The host sets these (menu or command line) before hosting;
 ## everyone gets a copy when they join. Read them with Net.settings["..."].
@@ -693,32 +694,7 @@ func _match_end(winner: String) -> void:
 
 
 func _setup_input() -> void:
-	_key("move_forward", KEY_W)
-	_key("move_back", KEY_S)
-	_key("move_left", KEY_A)
-	_key("move_right", KEY_D)
-	# Arrow keys work too: use whichever you like.
-	_key("move_forward", KEY_UP)
-	_key("move_back", KEY_DOWN)
-	_key("move_left", KEY_LEFT)
-	_key("move_right", KEY_RIGHT)
-	_key("jump", KEY_SPACE)
-	_key("sprint", KEY_SHIFT)
-	_key("swap_weapon", KEY_Q)
-	_key("reload", KEY_R)
-	_key("interact", KEY_E)
-	_key("melee", KEY_V)
-	_key("melee", KEY_F)
-	_key("grenade", KEY_G)
-	_key("grenade_switch", KEY_X)
-	_key("crouch", KEY_C)
-	_key("crouch", KEY_CTRL)
-	_key("scoreboard", KEY_TAB)
-	_key("ping", KEY_Z)
-	_mouse("ping", MOUSE_BUTTON_MIDDLE)
-	_mouse("fire", MOUSE_BUTTON_LEFT)
-	_mouse("zoom", MOUSE_BUTTON_RIGHT)
-	_key("pause", KEY_ESCAPE)
+	Keybinds.load_and_apply()  # this player's own controls (scripts/keybinds.gd)
 
 
 func _key(action: String, code: Key) -> void:
