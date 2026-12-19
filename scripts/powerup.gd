@@ -28,6 +28,7 @@ var respawn := 90.0
 var available := true
 var ready_at := 0.0
 var _gen := 0
+var _waiting := false   # host: taken, back when seconds_left() runs out (same clock as the HUD)
 var _orb: Node3D
 var _label: Label3D
 ## Floating name over the pickup. Off: Joe wants no words on the maps (2026-12-18);
@@ -136,6 +137,8 @@ func allowed() -> bool:
 
 
 func _physics_process(_delta: float) -> void:
+	if _waiting and seconds_left() <= 0.0 and multiplayer.is_server():
+		server_spawn_now()
 	visible = allowed()
 	if not available or not multiplayer.is_server() or not allowed():
 		return
@@ -148,10 +151,7 @@ func _physics_process(_delta: float) -> void:
 			else:
 				p.server_give_powerup(kind)
 			set_available.rpc(false, respawn)
-			var gen := _gen
-			get_tree().create_timer(respawn).timeout.connect(func() -> void:
-				if is_inside_tree() and multiplayer.is_server() and gen == _gen:
-					server_spawn_now())
+			_waiting = true  # comes back when seconds_left() runs out (checked every frame)
 			return
 
 
@@ -160,6 +160,7 @@ func server_spawn_now() -> void:
 	if not multiplayer.is_server():
 		return
 	_gen += 1
+	_waiting = false
 	set_available.rpc(true, 0.0)
 
 

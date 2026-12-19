@@ -180,6 +180,8 @@ var _dbg_last := Vector3.ZERO
 var _mantle_cd := 0.0
 var mantles := 0              # for the bot report
 var launches := 0             # jump pads and teleporters used
+var _pos_log_t := 0.0             # playtest heatmaps (bots): seconds to the next POSLOG line
+var _ttk_first: Dictionary = {}   # balance runs (bots): attacker -> [time of first hit, weapon]
 var killed_by := 0            # who killed us last (for the killcam and HUD)
 var killed_with := ""
 var dead_at := 0.0
@@ -382,7 +384,8 @@ func _ready() -> void:
 		hud = HudScript.new()
 		add_child(hud)
 		if Net.bot:
-			bot = BotScript.new()
+			# Testing: GLITCH_HUNT=1 swaps in the glitch hunter (tools/glitch_bot.gd)
+			bot = load("res://tools/glitch_bot.gd").new() if OS.has_environment("GLITCH_HUNT") else BotScript.new()
 			bot.name = "Bot"
 			add_child(bot)
 		else:
@@ -512,8 +515,11 @@ func _physics_process(delta: float) -> void:
 		_wedged_t += delta
 		if _wedged_t > 1.0:
 			_wedged_t = 0.0
-			var inward := Vector3(-global_position.x, 0, -global_position.z).normalized()
-			global_position += inward * 0.8 + Vector3.UP * 0.3
+			# Someone running straight into a wall isn't stuck: leave them be.
+			# Otherwise pop free, but never through a wall (bot test round 3:
+			# the old pop carried players through thin walls and shutters).
+			if not is_on_wall():
+				_unwedge()
 	else:
 		_wedged_t = 0.0
 	# Landing sound only after a real fall, not every bump or stair.
@@ -708,6 +714,29 @@ func _update_crouch(can_act: bool) -> void:
 
 ## Steps: walking into a lip or stair up to STEP_MAX high lifts you onto it
 ## instead of stopping you dead.
+## Pop a stuck player (up a little, toward the middle of the map, or any open
+## way) to a spot that no wall separates them from. Checked with rays, which
+## still work when the capsule itself is caught on the floor's mesh.
+func _unwedge() -> void:
+	var space := get_world_3d().direct_space_state
+	var at := global_position
+	var inward := Vector3(-at.x, 0, -at.z).normalized()
+	var tries: Array = [inward * 0.8, inward * 0.4]
+	for i in 8:
+		tries.append(Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0) * 0.6)
+	for off in tries:
+		var clear := true
+		for h in [0.45, 1.0, 1.5]:
+			var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * h, at + off * 1.5 + Vector3.UP * h, 1)
+			q.exclude = [get_rid()]
+			if not space.intersect_ray(q).is_empty():
+				clear = false
+				break
+		if clear:
+			global_position = at + off + Vector3.UP * 0.3
+			return
+
+
 func _try_step_up(flat_vel: Vector3, delta: float) -> void:
 	if not is_on_floor() or not is_on_wall() or flat_vel.length() < 0.5:
 		return
@@ -2182,6 +2211,8 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 	var now := Time.get_ticks_msec() / 1000.0
 	if attacker != peer_id:
 		_damagers[attacker] = now
+		if Net.bot and not _ttk_first.has(attacker):
+			_ttk_first[attacker] = [now, str(cause.get("w", "?"))]  # balance runs: time to kill
 		Net.stats.add(attacker, "damage", int(round(amount)))
 	var from: Vector3 = cause.get("from", atk.global_position if atk else global_position)
 	_hurt.rpc_id(owner_peer(), from)
@@ -2214,6 +2245,10 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 			if attacker != peer_id:
 				cause["pushed"] = true
 		_set_dead.rpc(attacker, str(cause.get("w", "")))
+		if Net.bot and _ttk_first.has(attacker):  # balance runs: first hit to kill, by that attacker
+			print("TTKLOG %s %.2f %s %s" % [str(cause.get("w", "?")), now - float(_ttk_first[attacker][0]),
+				str(_ttk_first[attacker][1]), "head" if cause.get("head", false) else "body"])
+		_ttk_first.clear()
 		var assists: Array = []
 		for id in _damagers.keys():
 			if id != attacker and now - float(_damagers[id]) < ASSIST_WINDOW:
@@ -2309,6 +2344,11 @@ func server_give_powerup(kind: String) -> void:
 
 
 func _server_tick(delta: float) -> void:
+	if Net.bot and alive and Net.match_running:  # playtest heatmaps: where everyone spends time
+		_pos_log_t -= delta
+		if _pos_log_t <= 0.0:
+			_pos_log_t = 1.0
+			print("POSLOG %.1f %d %.1f %.1f %.1f" % [Time.get_ticks_msec() / 1000.0, peer_id, global_position.x, global_position.y, global_position.z])
 	_protect_left = maxf(_protect_left - delta, 0.0)
 	if alive and burn_left > 0.0:
 		_burn_acc += delta
@@ -2327,6 +2367,7 @@ func _server_tick(delta: float) -> void:
 				_vitals_dirty = true
 				if shield >= MAX_SHIELD:
 					_recharging = false
+					_ttk_first.clear()
 					_fx_shield.rpc("full")
 			elif health < MAX_HEALTH:
 				health = minf(MAX_HEALTH, health + HEALTH_RATE * delta)
@@ -2452,6 +2493,8 @@ func _respawn(pos: Vector3) -> void:
 	visible = true
 	_last_step_pos = pos
 	Net.player_spawned.emit(peer_id)
+	if Net.bot and multiplayer.is_server():  # playtest logs: spawn kills and spawn camps
+		print("SPAWNLOG %.1f %d %.1f %.1f %.1f" % [Time.get_ticks_msec() / 1000.0, peer_id, pos.x, pos.y, pos.z])
 	if is_local_human():
 		_end_killcam()
 	if is_multiplayer_authority():

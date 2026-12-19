@@ -112,6 +112,14 @@ var powerups: Array[String] = []
 var min_stamina := 3.0
 var started := 0.0
 var medals: Array[String] = []
+const CHAOS_ACTIONS := ["fire", "swap_weapon", "reload", "melee", "grenade", "grenade_switch", "zoom", "crouch", "jump", "inspect", "emote", "ping", "sprint"]
+var _chaos := OS.has_environment("BOT_CHAOS")
+var chaos: Dictionary = {}
+## Testing: BOT_QUIT_ON=flag|killcam|ball|time:SECONDS makes this bot leave mid-match;
+## BOT_QUIT_HOW=quit (says goodbye) or crash (the process just dies, like a lost connection).
+var _quit_on := OS.get_environment("BOT_QUIT_ON") if OS.has_environment("BOT_QUIT_ON") else ""
+var _quit_t := 0.0
+var _quit_hooked := false
 
 
 func _ready() -> void:
@@ -193,6 +201,8 @@ func think(delta: float) -> void:
 	_prev = _want
 	_want = {}
 	move = Vector2.ZERO
+	if _quit_on != "":
+		_check_quit(delta)
 	if not p.alive:
 		_was_alive = false
 		return
@@ -259,6 +269,61 @@ func think(delta: float) -> void:
 	var pick: Node3D = p.nearby_pickup()
 	if pick and pick.weapon_id not in p.weapons:
 		_want["interact"] = true
+	if _chaos:
+		_mash()
+
+
+func _check_quit(delta: float) -> void:
+	if p.peer_id <= 0:
+		return  # fill bots never quit
+	_quit_t += delta
+	var go := false
+	var why := _quit_on
+	if _quit_on == "flag":
+		for c in p.get_tree().get_nodes_in_group("ctf"):
+			if p.peer_id in c.carrier:
+				go = true
+	elif _quit_on == "ball":
+		for o in p.get_tree().get_nodes_in_group("oddball"):
+			if o.get("carrier") == p.peer_id:
+				go = true
+	elif _quit_on == "killcam":
+		# think() doesn't run while dead: leave from a timer once the killcam is up.
+		if _quit_t > 5.0 and not _quit_hooked:
+			_quit_hooked = true
+			Net.player_died.connect(func(id: int) -> void:
+				if id == p.peer_id and _quit_on == "killcam":
+					p.get_tree().create_timer(1.2).timeout.connect(func() -> void:
+						if p.get("_killcam") != null:
+							_quit_on = "killcam-done"
+							_leave("killcam")))
+		return
+	elif _quit_on.begins_with("time:"):
+		go = _quit_t > float(_quit_on.get_slice(":", 1))
+	if not go:
+		return
+	_quit_on = ""
+	_leave(why)
+
+
+func _leave(why: String) -> void:
+	var how := OS.get_environment("BOT_QUIT_HOW") if OS.has_environment("BOT_QUIT_HOW") else "quit"
+	print("BOT QUIT: %s leaves (%s) on %s at %.1f s" % [Net.name_of(p.peer_id), how, why, _quit_t])
+	if how == "crash":
+		OS.kill(OS.get_process_id())
+	else:
+		p.get_tree().current_scene.quit_game()
+
+
+## Testing (BOT_CHAOS=1): a glitch hunter that mashes every button at once on top of
+## playing: swap, reload, melee, grenades, pick up, dual-wield, zoom, crouch, emote.
+func _mash() -> void:
+	for a in CHAOS_ACTIONS:
+		if _rng.randf() < 0.12:
+			_want[a] = true
+			chaos[a] = int(chaos.get(a, 0)) + 1
+	if _rng.randf() < 0.3:
+		_want["interact"] = true   # held E: pick up / dual-wield whatever is near
 
 
 func _walk(delta: float) -> Vector3:
@@ -894,6 +959,8 @@ func print_report() -> void:
 	lines.append("  skill %s: strafing fights %d, head aims %d, took cover %d, aimed lobs %d, rushed for melee %d" % [
 		skill_name, strafes, head_aims, covers, lobs, finishes])
 	lines.append("  medals: %s" % (", ".join(medals) if medals else "none"))
+	if _chaos:
+		lines.append("  chaos presses: %s" % _fmt(chaos))
 	lines.append("  mantles: %d, jump pads / teleporters: %d, ping markers seen: %d" % [int(p.mantles), launched, pings_seen])
 	lines.append("  rounds taken from dropped guns: %d, dropped guns on the map now: %d" % [int(p.ammo_picked),
 		p.get_tree().get_nodes_in_group("drops").size()])

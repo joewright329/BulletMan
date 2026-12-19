@@ -4,6 +4,7 @@ extends Node3D
 ## opposite corners, two ruined rooms holding shotguns, and scattered cover.
 
 ## Jump pads ([from, lands on]) and teleporters ([one end, other end]): launchers.gd.
+const Loadout := preload("res://scripts/loadout.gd")
 const JUMP_PADS := [[Vector3(-22, 0, -24), Vector3(-30, 7, -30)]]  # up to the sniper tower
 const TELEPORTERS := [[Vector3(-20, 0, -20), Vector3(20, 0, 20)]]
 const SIZE := 80.0
@@ -519,17 +520,23 @@ func _pickups() -> void:
 	var close := ["shotgun", "twinbarrel", "machete"]
 	var precise := ["longhorn", "burst", "crossbow", "revolver"]
 	var fast := ["smg", "hornet", "burst", "revolver", "harpoon"]
-	for spec in [["PowerCentre", power_long, Vector3(0, 3, 2.5), 120.0],
-			["PowerTower", ["sniper", "railgun", "sheriff"], Vector3(-30, 7, -31.5), 120.0],
-			["PowerTunnel", power_close, Vector3(0, 0, 0), 120.0],
-			["RoomWest", close, Vector3(-24, 0, 16), 30.0],
-			["RoomEast", close, Vector3(24, 0, -16), 30.0],
-			["RoofWest", precise, Vector3(-24, 4.4, 14), 30.0],
-			["RoofEast", precise, Vector3(24, 4.4, -18), 30.0],
-			["FieldNorth", fast, Vector3(-20, 0, -24), 30.0],
-			["FieldSouth", fast, Vector3(20, 0, 24), 30.0]]:
+	# The tier and role after each pool: a weapon pack or weapon-lock modifier
+	# (Loadout.override) swaps the pool like on every other map (bot test round 3:
+	# Desert kept its own lists, so "Snipers Only" still had frying pans here).
+	for spec in [["PowerCentre", power_long, Vector3(0, 3, 2.5), 120.0, "power", "any"],
+			["PowerTower", ["sniper", "railgun", "sheriff"], Vector3(-30, 7, -31.5), 120.0, "power", "long"],
+			["PowerTunnel", power_close, Vector3(0, 0, 0), 120.0, "power", "close"],
+			["RoomWest", close, Vector3(-24, 0, 16), 30.0, "heavy", "close"],
+			["RoomEast", close, Vector3(24, 0, -16), 30.0, "heavy", "close"],
+			["RoofWest", precise, Vector3(-24, 4.4, 14), 30.0, "standard", "long"],
+			["RoofEast", precise, Vector3(24, 4.4, -18), 30.0, "standard", "long"],
+			["FieldNorth", fast, Vector3(-20, 0, -24), 30.0, "standard", "close"],
+			["FieldSouth", fast, Vector3(20, 0, 24), 30.0, "standard", "close"]]:
 		var p := preload("res://scripts/pickup.gd").new()
-		p.setup(spec[0], spec[1], spec[3])
+		var pool: Array = spec[1]
+		if Loadout.override.has(spec[4]):
+			pool = Loadout.pool_for(spec[4], spec[5])
+		p.setup(spec[0], pool, spec[3])
 		holder.add_child(p)
 		p.position = spec[2]
 	# Power-ups and grenades: [node name, kind, spot, respawn seconds]. Walk through to take.

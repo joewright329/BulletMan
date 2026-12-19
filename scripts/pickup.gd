@@ -14,7 +14,11 @@ var pool: Array = []    # weapon ids this spot can hold
 var respawn := 25.0
 var available := true
 var ready_at := 0.0     # seconds (Time.get_ticks_msec / 1000) when it comes back, on every peer
-var _gen := 0           # stops an old respawn timer after a match restart
+var _gen := 0           # bumped on every respawn (and a new match)
+## Host: taken and waiting to come back. Checked against the same clock as the HUD
+## countdown (seconds_left), so the countdown and the respawn can never disagree
+## (bot test round 3: a game timer fell behind the wall clock and the HUD sat on 0:00).
+var _waiting := false
 var _mesh: Node3D        # holds the floating gun model
 var _glow: OmniLight3D
 var _shown := ""
@@ -104,6 +108,8 @@ func _pick_next() -> String:
 
 
 func _process(delta: float) -> void:
+	if _waiting and seconds_left() <= 0.0 and multiplayer.is_server():
+		server_spawn_now()
 	visible = not Net.is_gun_game()  # Gun Game: no weapons lying about
 	_mesh.rotate_y(delta * 1.5)
 	if SHOW_NAME and not available and is_power():
@@ -129,10 +135,7 @@ func server_take() -> void:
 		return
 	# Pick what comes back now, so the countdown can say what it will be.
 	set_available.rpc(false, respawn, _pick_next())
-	var gen := _gen
-	get_tree().create_timer(respawn).timeout.connect(func() -> void:
-		if is_inside_tree() and multiplayer.is_server() and gen == _gen:
-			server_spawn_now())
+	_waiting = true  # comes back when seconds_left() runs out (checked every frame)
 
 
 ## Host only: put it back right away (respawn timer ran out, or a new match).
@@ -140,6 +143,7 @@ func server_spawn_now() -> void:
 	if not multiplayer.is_server():
 		return
 	_gen += 1
+	_waiting = false
 	var was_gone := not available
 	set_available.rpc(true, 0.0, weapon_id)
 	if is_power() and was_gone and Net.match_running:

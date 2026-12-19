@@ -917,8 +917,14 @@ func server_report_kill(killer: int, victim: int, cause: Dictionary = {}, assist
 		if match_running:
 			kills[killer] = int(kills.get(killer, 0)) + 1
 	if bot and match_running:  # playtest bots: one line per kill, for balance runs
-		print("KILLLOG %.1f %d %d %s %s" % [Time.get_ticks_msec() / 1000.0, killer, victim,
-			str(cause.get("w", "?")), "head" if cause.get("head", false) else "body"])
+		var vn := player_node(victim) as Node3D
+		var kn := player_node(killer) as Node3D
+		var vp: Vector3 = vn.global_position if vn else Vector3.ZERO
+		var kp: Vector3 = kn.global_position if kn else vp
+		# columns: time killer victim weapon zone victim_x y z distance killer_x y z
+		print("KILLLOG %.1f %d %d %s %s %.1f %.1f %.1f %.1f %.1f %.1f %.1f" % [Time.get_ticks_msec() / 1000.0, killer, victim,
+			str(cause.get("w", "?")), "head" if cause.get("head", false) else "body", vp.x, vp.y, vp.z,
+			kp.distance_to(vp) if kn and vn else -1.0, kp.x, kp.y, kp.z])
 	if match_running:
 		deaths[victim] = int(deaths.get(victim, 0)) + 1
 		stats.server_on_kill(killer, victim, cause, assists)
