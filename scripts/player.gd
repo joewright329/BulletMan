@@ -829,7 +829,8 @@ func _handle_weapons() -> void:
 	# Zoom while the right mouse button is held (when dual-wielding it fires the left gun).
 	_zoomed = left_wid == "" and _held("zoom") and float(d["zoom"]) < 1.0 and _reload_left <= 0.0
 	_handle_left_gun(dt)
-	var guns_off := Net.has_mod("melee_only") and wtype != "melee"
+	# Melee Only / Swords Only, or carrying the oddball: the trigger swings instead.
+	var guns_off := (Net.guns_off() or Net.holds_ball(peer_id)) and wtype != "melee"
 
 	if sprinting and (_held("fire") or _just("grenade")):
 		sprinting = false        # firing ends a sprint
@@ -921,7 +922,7 @@ func _handle_weapons() -> void:
 	if _just("grenade_switch"):
 		_next_grenade_kind()
 
-	if _just("grenade") and _grenade_cd <= 0.0 and not Net.has_mod("melee_only") and left_wid == "":
+	if _just("grenade") and _grenade_cd <= 0.0 and not Net.grenades_off() and not Net.holds_ball(peer_id) and left_wid == "":
 		if grenade_kind == "remote" and _own_live("remote"):
 			server_detonate.rpc_id(1, "remote")  # G again sets off your remote mines
 			_grenade_cd = 0.3
@@ -969,7 +970,7 @@ func _handle_interact(dt: float) -> void:
 ## True if you could hold this pickup in your left hand alongside your current gun.
 func can_dual(pick_wid: String) -> bool:
 	return left_wid == "" and Weapons.is_dual(pick_wid) and Weapons.is_dual(weapons[active]) \
-		and not Net.has_mod("melee_only")
+		and not Net.guns_off()
 
 
 ## Dual-wield: the zoom button fires the left gun; it reloads itself when empty.
@@ -986,7 +987,7 @@ func _handle_left_gun(dt: float) -> void:
 			left_ammo["reserve"] = int(left_ammo["reserve"]) - take
 		return
 	var wants: bool = _held("zoom") if bool(d["auto"]) else _just("zoom")
-	if Net.has_mod("melee_only"):
+	if Net.guns_off() or Net.holds_ball(peer_id):
 		wants = false
 	if wants and _left_cd <= 0.0:
 		if int(left_ammo["mag"]) > 0:
@@ -1333,6 +1334,8 @@ func server_melee(origin: Vector3, dir: Vector3, wid: String = "") -> void:
 	if wid != "" and not (Weapons.has(wid) and Weapons.is_melee(wid)):
 		return
 	var damage := MELEE_DAMAGE
+	if Net.holds_ball(peer_id):
+		damage = 999.0  # a whack with the oddball always kills
 	var reach := MELEE_RANGE
 	var back_mult := BACKSMACK_MULT  # plain melee from behind: an instant kill
 	if wid != "":
@@ -1815,6 +1818,8 @@ func _reset_grenades() -> void:
 	for k in Weapons.GRENADES.keys():
 		grenades[k] = int(Weapons.GRENADES[k]["start"])
 	grenades["frag"] = mini(int(Net.settings.get("start_grenades", grenades["frag"])), Weapons.MAX_GRENADES)
+	if Net.grenades_off():
+		grenades["frag"] = 0
 	grenade_kind = "frag"
 	grenade_count = grenade_total()
 

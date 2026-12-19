@@ -178,6 +178,11 @@ func _process(delta: float) -> void:
 	var head := "First to %d" % Net.kills_to_win() if Net.kills_to_win() > 0 else "Most kills"
 	if Net.mode() == "ctf":
 		head = "First to %d captures" % int(Net.settings.get("captures_to_win", 3))
+	elif Net.is_points_mode():
+		head = "%s: first to %d" % [Net.MODES[Net.mode()]["label"], Net.points_to_win()] if Net.points_to_win() > 0 \
+			else "%s: most points" % Net.MODES[Net.mode()]["label"]
+		if not Net.is_team_mode():
+			ids.sort_custom(func(a, b) -> bool: return int(Net.points.get(a, 0)) > int(Net.points.get(b, 0)))
 	if Net.time_left > 0.0:
 		head += "   %d:%02d" % [int(Net.time_left) / 60, int(Net.time_left) % 60]
 	var lines: Array[String] = [head]
@@ -188,10 +193,15 @@ func _process(delta: float) -> void:
 		for c in get_tree().get_nodes_in_group("ctf"):
 			for t in 2:
 				lines.append(c.status_text(t))
+	for c in get_tree().get_nodes_in_group("objective"):
+		lines.append(c.status_text())
+	if Net.is_team_mode() or Net.is_points_mode():
 		lines.append("")
+	var ffa_points := Net.is_points_mode() and not Net.is_team_mode()
 	for id in ids:
-		lines.append("%s%s  %d" % ["[%s] " % Net.TEAM_NAMES[Net.team_of(id)] if Net.team_of(id) >= 0 else "",
-			Net.name_of(id), int(Net.kills[id])])
+		lines.append("%s%s  %d%s" % ["[%s] " % Net.TEAM_NAMES[Net.team_of(id)] if Net.team_of(id) >= 0 else "",
+			Net.name_of(id), int(Net.points.get(id, 0)) if ffa_points else int(Net.kills[id]),
+			" pts" if ffa_points else ""])
 	score_label.text = "\n".join(lines)
 
 	_center_timer -= delta

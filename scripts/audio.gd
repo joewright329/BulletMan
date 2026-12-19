@@ -226,7 +226,8 @@ func _on_medal(medal: String) -> void:
 
 func _on_match_started(mode: String) -> void:
 	_ann_queue.clear()
-	announce(str(MODE_LINES.get(mode, "free_for_all")))
+	if MODE_LINES.has(mode):  # no line recorded yet for the newer modes
+		announce(str(MODE_LINES[mode]))
 	if not _has_countdown:
 		announce("go")
 

@@ -11,6 +11,7 @@ extends "res://scripts/art/map_kit.gd"
 ## shut, while a bookcase in the library and the back of the dining-room
 ## fireplace sink away to open secret passages. Then it settles back.
 
+const Nav := preload("res://scripts/bot_nav.gd")
 const Atmos := preload("res://scripts/art/atmos.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 
@@ -409,6 +410,38 @@ func _roof() -> void:
 
 
 # ---------------------------------------------------------------- haunting twist
+
+## Bots (bot_nav.gd): one navmesh for the calm house, one for the haunted one
+## (doors slammed, secret panels sunk away).
+func bot_nav_variants() -> Array:
+	return ["calm", "haunt"]
+
+
+func bot_nav_variant() -> String:
+	var st := phase_name()
+	var frac := clampf(_ph_t / float(phases[_ph][1]), 0.0, 1.0) if not phases.is_empty() else 0.0
+	var haunt := 0.0
+	match st:
+		"stir": haunt = frac
+		"haunt": haunt = 1.0
+		"settle": haunt = 1.0 - frac
+	return "haunt" if haunt > 0.6 else "calm"
+
+
+func bot_nav_begin(v: String) -> Array:
+	var movers := moving.map(func(m) -> CSGBox3D: return m[0])
+	var blocks: Array = []
+	for m in moving:
+		var b: CSGBox3D = m[0]
+		var blocking: bool = (m[3] == "door") == (v == "haunt")
+		if blocking:
+			blocks.append([b, Vector3(b.position.x, float(m[1]), b.position.z)])
+	return [movers, Nav.stand_in(self, movers, blocks)]
+
+
+func bot_nav_end(tmp: Array) -> void:
+	Nav.stand_in_end(tmp[0], tmp[1])
+
 
 func _on_phase(state: String, frac: float, _delta: float) -> void:
 	var haunt := 0.0

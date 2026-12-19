@@ -47,10 +47,16 @@ const Loadout := preload("res://scripts/loadout.gd")
 ## "kills" and "time" are each mode's default kill limit (a team's total in team modes)
 ## and time limit in minutes, picked from bot playtests (Dec 2026): about 3 to 5 minutes
 ## a match with 4 players, and the time limit stops a slow map dragging on.
+## "points": modes scored by time on the hill or with the ball (1 point a second),
+## first to "points" wins. "teams": Red against Blue.
 const MODES := {
-	"deathmatch": {"label": "Free for All", "kills": 10, "time": 10},
-	"team_deathmatch": {"label": "Team Deathmatch", "kills": 25, "time": 10},
-	"ctf": {"label": "Capture the Flag", "kills": 25, "time": 10},
+	"deathmatch": {"label": "Free for All", "kills": 10, "time": 10, "teams": false},
+	"team_deathmatch": {"label": "Team Deathmatch", "kills": 25, "time": 10, "teams": true},
+	"ctf": {"label": "Capture the Flag", "kills": 25, "time": 10, "teams": true},
+	"koth": {"label": "King of the Hill", "kills": 0, "time": 10, "teams": false, "points": 60},
+	"team_koth": {"label": "Team King of the Hill", "kills": 0, "time": 10, "teams": true, "points": 100},
+	"oddball": {"label": "Oddball", "kills": 0, "time": 10, "teams": false, "points": 60},
+	"team_oddball": {"label": "Team Oddball", "kills": 0, "time": 10, "teams": true, "points": 100},
 }
 const TEAM_NAMES := ["Red", "Blue"]
 const BOT_NAMES := ["Bot Biscuit", "Bot Noodle", "Bot Pickles", "Bot Waffles", "Bot Gravy", "Bot Muffin"]
@@ -60,6 +66,7 @@ const DEFAULT_SETTINGS := {
 	"mode": "deathmatch",
 	"kills_to_win": 10,       # 0 = no kill limit (a team's total in Team Deathmatch). Per mode: MODES
 	"captures_to_win": 3,     # Capture the Flag
+	"points_to_win": 60,      # King of the Hill and Oddball: seconds on the hill or with the ball
 	"time_limit": 10,         # minutes, 0 = none (most kills when time runs out wins)
 	"respawn_time": 3.0,      # seconds
 	"powerups": true,         # Overshield, Camo, Speed, Damage on the map
@@ -94,7 +101,8 @@ var player_packs: Dictionary = {}  # peer id -> start pack id (when settings.pla
 var my_pack := "classic"           # the start pack this player picked
 var time_left := 0.0               # seconds left in a timed match (every peer counts down)
 var teams: Dictionary = {}         # peer id -> 0 (Red) or 1 (Blue), in team modes
-var team_scores: Array = [0, 0]    # team kills (Team Deathmatch) or captures (CTF)
+var team_scores: Array = [0, 0]    # team kills (Team Deathmatch), captures (CTF) or points
+var points: Dictionary = {}        # peer id -> points (King of the Hill, Oddball, free for all)
 var characters: Dictionary = {}    # peer id -> character id (the lobby fills this)
 const COUNTDOWN := 3.0             # 3-2-1 before a match: nobody moves or shoots
 const READY_TIMEOUT := 15.0        # the most the host waits for slow loaders
@@ -221,7 +229,63 @@ func end_match_to_lobby() -> void:
 
 
 func kills_to_win() -> int:
+	if is_points_mode():
+		return 0  # won on points, not kills
 	return int(settings.get("kills_to_win", KILLS_TO_WIN))
+
+
+## King of the Hill and Oddball: scored in points (a second on the hill or with the ball).
+func is_points_mode() -> bool:
+	return MODES[mode()].has("points")
+
+
+func points_to_win() -> int:
+	return int(settings.get("points_to_win", 60))
+
+
+## Host: give points for holding the hill or the ball (to the player, or their team).
+func server_add_points(id: int, amount: int = 1) -> void:
+	if not multiplayer.is_server() or not match_running or not player_names.has(id):
+		return
+	stats.add(id, "objective", amount)
+	if is_team_mode():
+		server_team_score(team_of(id), amount)
+		return
+	points[id] = int(points.get(id, 0)) + amount
+	_sync_points.rpc(points)
+	if points_to_win() > 0 and int(points[id]) >= points_to_win():
+		_server_end_match(name_of(id))
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_points(p: Dictionary) -> void:
+	points = p
+	roster_changed.emit()
+
+
+## A match modifier that locks everyone to a set of weapons (Packs.MODIFIERS "lock"), or {}.
+func weapon_lock() -> Dictionary:
+	for m in settings.get("modifiers", []):
+		if Packs.MODIFIERS.has(m) and Packs.MODIFIERS[m].has("lock"):
+			return Packs.MODIFIERS[m]["lock"]
+	return {}
+
+
+## Guns don't fire (Melee Only, Swords Only).
+func guns_off() -> bool:
+	return has_mod("melee_only") or bool(weapon_lock().get("guns_off", false))
+
+
+## No grenades at all (some weapon-lock modifiers).
+func grenades_off() -> bool:
+	return has_mod("melee_only") or bool(weapon_lock().get("no_grenades", false))
+
+
+## Oddball: is this player carrying the ball?
+func holds_ball(id: int) -> bool:
+	for o in get_tree().get_nodes_in_group("oddball"):
+		return o.state == "carried" and int(o.carrier) == id
+	return false
 
 
 func has_mod(m: String) -> bool:
@@ -292,7 +356,7 @@ func mode() -> String:
 
 
 func is_team_mode() -> bool:
-	return mode() != "deathmatch"
+	return bool(MODES[mode()].get("teams", false))
 
 
 ## 0 (Red), 1 (Blue), or -1 outside team modes.
@@ -352,16 +416,21 @@ func server_team_score(team: int, amount: int = 1) -> void:
 		return
 	team_scores[team] = int(team_scores[team]) + amount
 	_sync_teams.rpc(teams, team_scores)
-	var goal := kills_to_win() if mode() == "team_deathmatch" else int(settings.get("captures_to_win", 3))
+	var goal := int(settings.get("kills_to_win", KILLS_TO_WIN)) if mode() == "team_deathmatch" \
+		else (points_to_win() if is_points_mode() else int(settings.get("captures_to_win", 3)))
 	if goal > 0 and int(team_scores[team]) >= goal:
 		_server_end_match("%s team" % TEAM_NAMES[team])
 
 
 func _reset_team_scores() -> void:
 	team_scores = [0, 0]
+	points.clear()
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		_sync_points.rpc(points)
 	_server_assign_teams()
-	for c in get_tree().get_nodes_in_group("ctf"):
-		c.server_reset()
+	for group in ["ctf", "objective"]:
+		for c in get_tree().get_nodes_in_group(group):
+			c.server_reset()
 
 
 func apply_settings(s: Dictionary) -> void:
@@ -386,6 +455,9 @@ func with_mode_defaults(s: Dictionary) -> Dictionary:
 		out["kills_to_win"] = int(new["kills"])
 	if not out.has("time_limit") and int(settings.get("time_limit", 0)) == int(old["time"]):
 		out["time_limit"] = int(new["time"])
+	if new.has("points") and not out.has("points_to_win") \
+			and (not old.has("points") or int(settings.get("points_to_win", 0)) == int(old["points"])):
+		out["points_to_win"] = int(new["points"])
 	return out
 
 
@@ -394,6 +466,9 @@ func _apply_map_pack() -> void:
 	Loadout.override = pack["override"]
 	if has_mod("melee_only"):
 		Loadout.override = Packs.MAP_PACKS["melee"]["override"]
+	var lock := weapon_lock()
+	if not lock.is_empty():
+		Loadout.override = lock["spots"]
 
 
 @rpc("authority", "call_local", "reliable")
@@ -413,6 +488,9 @@ func start_pack_of(id: int) -> Dictionary:
 			pick = str(player_packs[id])
 	if has_mod("melee_only"):
 		return {"weapons": ["machete", "rifle"]}
+	var lock := weapon_lock()
+	if not lock.is_empty():
+		return {"weapons": lock["weapons"]}
 	return Packs.START_PACKS.get(pick, Packs.START_PACKS["classic"])
 
 
@@ -624,11 +702,12 @@ func _process(delta: float) -> void:
 	elif time_left <= 0.0 and multiplayer.multiplayer_peer and multiplayer.is_server() and match_running:
 		var best := -999
 		var leaders: Array = []
+		var score := points if is_points_mode() else kills
 		for id in kills.keys():
-			if int(kills[id]) > best:
-				best = int(kills[id])
+			if int(score.get(id, 0)) > best:
+				best = int(score.get(id, 0))
 				leaders = [id]
-			elif int(kills[id]) == best:
+			elif int(score.get(id, 0)) == best:
 				leaders.append(id)
 		_server_end_match("Nobody" if leaders.is_empty() else (name_of(leaders[0]) if leaders.size() == 1 else "It's a draw:"
 			+ " " + ", ".join(leaders.map(func(i) -> String: return name_of(i)))))
@@ -667,6 +746,10 @@ func match_goal_text() -> String:
 			parts.append("Capture the Flag")
 			if int(settings.get("captures_to_win", 3)) > 0:
 				parts.append("first to %d captures" % int(settings.get("captures_to_win", 3)))
+		"koth", "team_koth", "oddball", "team_oddball":
+			parts.append(str(MODES[mode()]["label"]))
+			if points_to_win() > 0:
+				parts.append("first %sto %d points" % ["team " if is_team_mode() else "", points_to_win()])
 		_:
 			if kills_to_win() > 0:
 				parts.append("First to %d kills" % kills_to_win())
