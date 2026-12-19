@@ -13,6 +13,7 @@ extends Node
 const Chars := preload("res://scripts/art/characters.gd")
 const Guns := preload("res://scripts/art/weapon_models.gd")
 const Fx := preload("res://scripts/art/hit_fx.gd")
+const SurfaceFx := preload("res://scripts/art/surface_fx.gd")
 
 var p: Node3D
 var model: Node3D
@@ -50,7 +51,7 @@ static func hit_fx(player: Node3D, start: Vector3, end: Vector3) -> void:
 			if look and look.has_method("add_stain"):
 				look.add_stain(end, dir)
 			return
-	Fx.impact(root, end, -dir)
+	SurfaceFx.hit(root, start, end)   # holes, sparks, sand, splinters, glass by surface
 
 
 static func _on_body(other: Node, at: Vector3) -> bool:
