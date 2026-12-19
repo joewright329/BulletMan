@@ -104,6 +104,9 @@ func _ready() -> void:
 			var lk: Node = fakes[i].get_node("Look")
 			match states[i]:
 				"melee", "throw", "reload", "wave", "shrug", "bow", "fistpump": lk.action(states[i])
+				"grimy": lk._dirt = 0.85
+				"scorched":
+					lk._dirt = 0.4; lk._scorch = 0.9
 				"run_throw": lk.action("throw")
 				"run_melee": lk.action("melee")
 				"hit": lk.add_stain(fakes[i].global_position + Vector3(0, 1.1, 0), Vector3(-1, 0, 0))
@@ -114,6 +117,8 @@ func _ready() -> void:
 				"dead_body":
 					lk.add_stain(fakes[i].global_position + Vector3(0, 1.1, 0), Vector3(0, 0, 1))
 					fakes[i].alive = false; fakes[i].visible = false
+				"dead_stagger", "dead_spin", "dead_crumple":   # killed later, filmed in steps (--each)
+					lk.death_style = str(states[i]).substr(5)
 		for i in states.size():
 			if str(states[i]).begins_with("flag"):
 				var fl: Node3D = (load("res://assets/props/flag_%s.glb" % ("red" if states[i] == "flag_red" else "blue")) as PackedScene).instantiate()
@@ -131,6 +136,18 @@ func _ready() -> void:
 				if st in ["run_throw", "run_melee", "throw", "melee", "reload"]:
 					fakes[i].get_node("Look").action(st.replace("run_", ""))
 					hold_for = 0.3
+				if st in ["dead_stagger", "dead_spin", "dead_crumple"]:
+					var lk2: Node = fakes[i].get_node("Look")
+					lk2.add_stain(fakes[i].global_position + Vector3(0, 1.1, 0), Vector3(0, 0, 1))
+					var fp0: Vector3 = fakes[i].global_position
+					fakes[i].alive = false; fakes[i].visible = false
+					for k in [0.15, 0.35, 0.6, 1.6]:
+						while t1 < k:
+							c3.look_at_from_position(fp0 + Vector3(2.8, 1.6, 2.2), fp0 + Vector3(0, 0.7, 0.4))
+							await get_tree().process_frame
+							t1 += get_process_delta_time()
+						get_viewport().get_texture().get_image().save_png("%s/each_%02d_%s_%.2f.png" % [out, i, st, k])
+					continue
 				if st in ["wave", "shrug", "bow", "fistpump"]:
 					fakes[i].get_node("Look").action(st)
 					hold_for = {"wave": 1.2, "shrug": 0.9, "bow": 1.8, "fistpump": 0.7}[st]
