@@ -22,7 +22,7 @@ const ProfileScreen := preload("res://scripts/ui/profile_screen.gd")
 const GUNS_PATH := "res://scripts/art/weapon_models.gd"
 const CHARS_PATH := "res://scripts/art/characters.gd"
 const FALLBACK_IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken", "hitari", "wizard"]
-const FALLBACK_NAMES := ["Chef", "Sheriff", "Fish Person", "Ape",
+const FALLBACK_NAMES := ["Chef", "Sheriff Joe", "Fish Person", "Ape",
 	"Businessman", "Skeleton", "Fat Alien", "Dr Chicken", "Hitari-san", "Wizard"]
 
 var name_edit: LineEdit
