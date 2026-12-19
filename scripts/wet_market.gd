@@ -15,6 +15,7 @@ const RM := preload("res://scripts/art/real_mat.gd")
 const Atmos := preload("res://scripts/art/atmos.gd")
 const Props := preload("res://scripts/art/props.gd")
 const Clutter := preload("res://scripts/art/clutter.gd")
+const LifeFx := preload("res://scripts/art/life_fx.gd")
 ## Photographic Meshy surfaces and props (map upgrade 2026-12-19); false = the old code-drawn look.
 const REAL := true
 
@@ -73,6 +74,7 @@ var water: StandardMaterial3D
 var ice: StandardMaterial3D
 var groups := {"a": [], "b": []}   # shutters: [CSGBox3D, top_y, full height]
 var lantern_mats: Array[StandardMaterial3D] = []
+var lantern_nodes: Array[Node3D] = []   # round 3: they sway
 var warn_lights: Array[OmniLight3D] = []
 var env: Environment
 
@@ -498,6 +500,8 @@ func _lanterns() -> void:
 			var p := a.lerp(b, float(i) / n) + Vector3(0, -0.6 * sin(PI * float(i) / n), 0)
 			if REAL:   # Meshy paper lanterns, still glowing and swaying in brightness
 				var ln := Props.place(self, "wet_market", "lantern", p - Vector3(0, 0.3, 0), {"height": 0.75, "shadow": false})
+				if ln != null:
+					lantern_nodes.append(ln)
 				for gm in Props.glow(ln, Color(0.45, 0.1, 0.04), 1.0):
 					if gm is StandardMaterial3D:
 						lantern_mats.append(gm)
@@ -598,6 +602,20 @@ func _clutter() -> void:
 	c.wall_decals = [["mould", 14, 1.2, 2.4, {"alpha": 0.55, "height": 0.7}], ["water", 10, 1.4, 2.6, {"alpha": 0.4, "height": 2.4}],
 		["soot", 6, 1.4, 2.4, {"alpha": 0.4, "height": 3.0}]]
 	add_child(c)
+	# round 3: steam off the cooking stalls and fish boilers, drips from the skylights,
+	# lanterns swinging in the draught, a wok sizzling, the roof creaking
+	var fx := LifeFx.new()
+	add_child(fx)
+	for ln in lantern_nodes:
+		fx.sway(ln, 5.0, 1.0)
+	for p in [Vector3(-6, 1.0, -4.5), Vector3(6, 1.0, 4.5), Vector3(-22, 1.2, -6), Vector3(22, 1.2, 6)]:
+		fx.steam(p, 0.9)
+	fx.sound("sizzle", Vector3(-22, 1.2, -6), -4.0, 10.0)
+	for p in [Vector3(-9, 12.5, -14), Vector3(13, 12.5, 0), Vector3(-17, 12.5, 14), Vector3(5, 12.5, -14), Vector3(-3, 12.5, 14)]:
+		fx.drips(p, 12.5, true)
+	for p in [Vector3(-21, 8.0, -8), Vector3(21, 8.0, 8), Vector3(-9, 8.0, 8), Vector3(9, 8.0, -8)]:
+		fx.sound("hum", p, -6.0, 9.0)
+	fx.sound("creak", Vector3(0, 11.0, 0), 0.0, 30.0)
 
 
 ## Round 2 (loading art): the market is a covered hall. A steel truss roof high over
