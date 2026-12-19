@@ -236,7 +236,7 @@ func _shell() -> void:
 		pool.visible = false
 		Props.place(self, "casino", "fountain", Vector3(0, 0, 14.5), {"fit": Vector3(5.4, 4.2, 5.4)})
 		# landmark (next round): a gilded rearing horse towering out of the fountain, looks only
-		if Props.scene("casino", "lm_casino_statue") != null:
+		if not "--no-landmarks" in OS.get_cmdline_user_args() and Props.scene("casino", "lm_casino_statue") != null:
 			Props.place(self, "casino", "lm_casino_statue", Vector3(0, 0.3, 14.5), {"height": 6.8, "yaw": 180.0})
 		return
 	box(self, Vector3(0, 2.9, 14.5), Vector3(1.2, 0.3, 1.2), _neon(Color(1.0, 0.85, 0.2), 3.0), false)

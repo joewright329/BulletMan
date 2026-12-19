@@ -222,7 +222,7 @@ func _cooling() -> void:
 		var ch := box(h, Vector3(1.0, 1.4, z), Vector3(4.0, 2.8, 3.0), pipe)
 		var cl := box(h, Vector3(1.0, 2.9, z), Vector3(3.0, 0.2, 2.0), dark, false)
 		# landmark (next round): the middle unit is a giant rooftop-style chiller tower, looks only above the block
-		var big: bool = REAL and z == -4.0 and Props.scene("data_centre", "lm_server_chiller") != null
+		var big: bool = REAL and z == -4.0 and Props.scene("data_centre", "lm_server_chiller") != null and not "--no-landmarks" in OS.get_cmdline_user_args()
 		if REAL and (dress(ch, "data_centre", "lm_server_chiller", {"grow": 1.3, "h": 3.8}) if big else dress(ch, "data_centre", "chiller")) != null:
 			cl.visible = false
 	for z in [-16.5, 13.5]:
