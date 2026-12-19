@@ -16,3 +16,5 @@ assets/props/*.glb !filter !diff !merge binary
 assets/models/**/*.glb !filter !diff !merge binary
 assets/textures/**/*.png !filter !diff !merge binary
 assets/textures/**/*.jpg binary
+# Effect flipbooks (rendered fire and smoke) are stored directly in git too
+assets/fx/** !filter !diff !merge binary
