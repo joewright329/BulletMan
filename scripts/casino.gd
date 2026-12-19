@@ -294,8 +294,11 @@ func _slots() -> void:
 			for zs in [[-15.0, -5.0], [5.0, 15.0]]:
 				var z: float = zs[0]
 				while z <= zs[1]:
-					_slot_machine(Vector3(sx * x - 0.5, 0, z), 90.0)
-					_slot_machine(Vector3(sx * x + 0.5, 0, z), -90.0)
+					# layout fix (playtest 2026-12-19): the east outer row's north end sat in the
+					# vault wall and boxed in the foot of the show-stage stair, so it starts later
+					if not (sx > 0.0 and x > 14.0 and z < -11.0):
+						_slot_machine(Vector3(sx * x - 0.5, 0, z), 90.0)
+						_slot_machine(Vector3(sx * x + 0.5, 0, z), -90.0)
 					z += 1.25
 
 

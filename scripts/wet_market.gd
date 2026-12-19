@@ -569,7 +569,7 @@ func _pickups() -> void:
 
 
 func _spawns() -> void:
-	for p in [Vector3(-25, 0.2, -10), Vector3(25, 0.2, 10), Vector3(-25, 0.2, 10), Vector3(25, 0.2, -10),
+	for p in [Vector3(-25.5, 0.2, -10.5), Vector3(25.5, 0.2, 10.5), Vector3(-25, 0.2, 10), Vector3(25.5, 0.2, -10.5),
 			Vector3(-6, 0.2, -23), Vector3(6, 0.2, 23), Vector3(-13, 0.2, 6), Vector3(13, 0.2, -6)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)
