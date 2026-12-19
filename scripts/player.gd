@@ -2536,6 +2536,9 @@ func _fx_shield(kind: String) -> void:
 			_shield_flash(global_position + Vector3.UP * body_height() * 0.6, true)
 		"recharge":
 			Net.shield_recharging.emit(peer_id)
+			var lk := get_node_or_null("Look")
+			if lk and lk.has_method("shield_refill"):
+				lk.shield_refill()
 		"full":
 			Net.shield_full.emit(peer_id)
 
@@ -2546,6 +2549,10 @@ func _shield_flash(at: Vector3, burst := false) -> void:
 		return
 	var gold := shield > MAX_SHIELD
 	var col := Color(1.0, 0.8, 0.3) if gold else Color(0.45, 0.8, 1.0)
+	var lk := get_node_or_null("Look")
+	if lk and lk.has_method("shield_hit") and lk.shield_hit(at, burst, gold):
+		_shield_spark(at, col, burst)   # the shimmer runs over the fighter's own body
+		return
 	var shell := MeshInstance3D.new()
 	var cm := CapsuleMesh.new()
 	cm.radius = 0.5
@@ -2565,6 +2572,10 @@ func _shield_flash(at: Vector3, burst := false) -> void:
 	if burst:
 		tw.parallel().tween_property(shell, "scale", Vector3.ONE * 1.35, 0.35)
 	tw.tween_callback(shell.queue_free)
+	_shield_spark(at, col, burst)
+
+
+func _shield_spark(at: Vector3, col: Color, burst: bool) -> void:
 	var spark := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.35 if burst else 0.1

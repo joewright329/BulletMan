@@ -105,6 +105,14 @@ func _ready() -> void:
 			match states[i]:
 				"melee", "throw", "reload", "wave", "shrug", "bow", "fistpump": lk.action(states[i])
 				"grimy": lk._dirt = 0.85
+				"shield_hit":
+					lk.shield_freeze = true; lk.shield_hit(fakes[i].global_position + Vector3(-0.4, 1.3, 0.2)); lk._sh_hit = 0.8
+				"shield_pop":
+					lk.shield_freeze = true; lk.shield_hit(fakes[i].global_position + Vector3(-0.4, 1.3, 0.2), true); lk._sh_pop = 0.8; lk._sh_hit = 0.3
+				"shield_refill":
+					lk.shield_freeze = true; lk._sh_sweep = 0.55
+				"shield_gold":
+					lk.shield_freeze = true; lk.shield_hit(fakes[i].global_position + Vector3(-0.4, 1.3, 0.2), false, true); lk._sh_hit = 0.8
 				"scorched":
 					lk._dirt = 0.4; lk._scorch = 0.9
 				"run_throw": lk.action("throw")
@@ -239,6 +247,9 @@ func _first_person(out: String) -> void:
 			f.body_mesh.visible = false
 			var cam := Camera3D.new(); cam.near = 0.05; cam.fov = 75
 			f.head.add_child(cam); cam.current = true
+			if OS.get_environment("FPSIDE") != "":   # look at the arms from outside
+				cam.position = Vector3(-1.0, 0.1, -0.4)
+				cam.look_at_from_position(cam.global_position, f.head.global_transform * Vector3(0, -0.35, -0.35))
 			for fr in 12: await get_tree().process_frame
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s/fp_%s_%d.png" % [out, id, int(absf(aim) * 100)])
