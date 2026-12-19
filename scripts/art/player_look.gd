@@ -16,6 +16,7 @@ const Fx := preload("res://scripts/art/hit_fx.gd")
 const Ragdoll := preload("res://scripts/art/ragdoll.gd")
 const SurfaceFx := preload("res://scripts/art/surface_fx.gd")
 const Hats := preload("res://scripts/art/hats.gd")
+const GRIME := preload("res://shaders/battle_grime.gdshader")
 const Profile := preload("res://scripts/profile.gd")
 
 var p: Node3D
@@ -136,6 +137,7 @@ func _rebuild_model() -> void:
 	model.position = Vector3(0, -0.9, 0)
 	_meshes.clear()
 	_collect(model)
+	_wear_grime(model)
 
 
 func _collect(n: Node) -> void:
@@ -194,6 +196,7 @@ func _process(delta: float) -> void:
 			m.transparency = gt
 	_animate(delta)
 	_track_life()
+	_update_grime(delta)
 	_update_fp_arms()
 
 
@@ -649,6 +652,8 @@ func _track_life() -> void:
 		_last_hit_dir = Vector3.ZERO
 		_last_hit_head = false
 		_oneshot = ""
+		_dirt = 0.0   # a fresh life starts clean
+		_scorch = 0.0
 
 
 var _last_hit_head := false
@@ -665,6 +670,7 @@ func _spawn_corpse(headshot: bool) -> void:
 	var root: Node = p.get_tree().current_scene
 	var body := Chars.build(_char_id, _color)
 	root.add_child(body)
+	_wear_grime(body, _grime.duplicate() if _grime else null)   # the body keeps its battle damage
 	body.global_transform = model.global_transform
 	body.scale = Vector3.ONE
 	var ap: AnimationPlayer = body.get_meta("anim") if body.has_meta("anim") else null
@@ -680,7 +686,12 @@ func _spawn_corpse(headshot: bool) -> void:
 		var hit_at := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head" if headshot else "Spine02")).origin
 		var vel := (p.global_position - _last_pos_meshy)
 		var push := dir.normalized() * 3.2 + Vector3.UP * 0.8 + vel.limit_length(0.4) * 10.0
-		ragdoll = Ragdoll.make(sk, push, hit_at, ["Head"] if headshot else [])
+		var style := _death_style(headshot, hit_at.y - body.global_position.y)
+		if style == "ragdoll":
+			ragdoll = Ragdoll.make(sk, push, hit_at, ["Head"] if headshot else [])
+		elif ap:
+			_death_reaction(body, ap, sk, style, dir.normalized(), push, hit_at)
+			ap = null   # the reaction drives the body now, then hands over to physics
 	if ragdoll:
 		ap = null
 	if ap:
@@ -712,17 +723,171 @@ func _spawn_corpse(headshot: bool) -> void:
 	# Lie there, then sink into the ground and go.
 	var tw := body.create_tween()
 	tw.tween_interval(7.0)
-	if ragdoll:   # let it slowly fall through the floor, then go
-		tw.tween_callback(func() -> void:
-			for pb in ragdoll.get_children():
+	if ragdoll:
+		body.set_meta("ragdoll", ragdoll)
+	# Let a ragdoll slowly fall through the floor (or sink an animated body), then go.
+	tw.tween_callback(func() -> void:
+		var rd = body.get_meta("ragdoll") if body.has_meta("ragdoll") else null
+		if rd is Node and is_instance_valid(rd):
+			for pb in (rd as Node).get_children():
 				if pb is PhysicalBone3D:
 					pb.collision_mask = 0
 					pb.linear_damp = 12.0
-					pb.gravity_scale = 0.6)
-		tw.tween_interval(2.0)
-	else:
-		tw.tween_property(body, "position:y", body.position.y - 1.2, 2.0)
+					pb.gravity_scale = 0.6
+		else:
+			body.create_tween().tween_property(body, "position:y", body.position.y - 1.2, 2.0))
+	tw.tween_interval(2.0)
 	tw.tween_callback(body.queue_free)
+
+
+# ---------------------------------------------------------------- battle damage
+# Dust and dirt build up from the boots during a life (faster when sliding or
+# landing hard) and blasts nearby leave scorch on the side facing them. Drawn by
+# shaders/battle_grime.gdshader over the fighter's own textures; a respawn
+# starts clean. Every computer works it out for itself, nothing is sent.
+const DIRT_FULL_AFTER := 150.0   # seconds alive until fully grimy
+var _grime: ShaderMaterial = null
+var _dirt := 0.0
+var _scorch := 0.0
+var _grime_hooked := false
+var _blast_t := -100000   # msec of the last blast close by
+var _melee_t := -100000   # msec of the last melee swing close by
+var death_style := ""     # tests: force "stagger", "spin", "crumple" or "ragdoll"
+
+
+func _wear_grime(root: Node, mat: ShaderMaterial = null) -> void:
+	if root == null or not root.has_meta("meshy"):
+		return
+	if mat == null:
+		if _grime == null:
+			_grime = ShaderMaterial.new()
+			_grime.shader = GRIME
+		mat = _grime
+	var sk: Skeleton3D = root.get_meta("skeleton") if root.has_meta("skeleton") else null
+	if sk:
+		var h := 1.8
+		var hb := sk.find_bone("Head")
+		if hb >= 0:
+			h = maxf((sk.global_transform * sk.get_bone_global_rest(hb)).origin.y - root.global_position.y, 0.8) + 0.25 if root.is_inside_tree() else 1.8
+		mat.set_shader_parameter("height", h)
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.skin != null or str(mi.skeleton) != "":
+			# A second pass on each surface's own material.
+			for si in mi.get_surface_override_material_count():
+				var base := mi.get_active_material(si)
+				if base == null:
+					continue
+				var own: Material = base.duplicate()
+				own.next_pass = mat
+				mi.set_surface_override_material(si, own)
+
+
+func _update_grime(delta: float) -> void:
+	if _grime == null:
+		return
+	if not _grime_hooked:
+		_grime_hooked = true
+		var net := get_node_or_null("/root/Net")
+		if net:
+			var mine := func(pid: int) -> bool: return pid == p.get("peer_id")
+			net.landed.connect(func(pid: int) -> void: if mine.call(pid): _dirt += 0.03)
+			net.explosion.connect(_on_blast)
+			net.melee_swung.connect(func(pid: int) -> void:
+				var who = net.player_node(pid) if net.has_method("player_node") else null
+				if who is Node3D and pid != p.get("peer_id") and (who as Node3D).global_position.distance_to(p.global_position) < 3.0:
+					_melee_t = Time.get_ticks_msec())
+	if bool(p.get("alive")) if p.get("alive") != null else true:
+		_dirt += delta / DIRT_FULL_AFTER
+		var v = p.get("velocity")
+		if bool(p.get("crouching")) and v is Vector3 and (v as Vector3).length() > 4.5:
+			_dirt += delta * 0.08   # sliding through the dirt
+	_dirt = clampf(_dirt, 0.0, 1.0)
+	_scorch = clampf(_scorch, 0.0, 1.0)
+	_grime.set_shader_parameter("dirt", _dirt)
+
+
+func _on_blast(pos: Vector3) -> void:
+	if model == null or not is_instance_valid(model):
+		return
+	var at := model.global_position + Vector3.UP * 0.9
+	var d := at.distance_to(pos)
+	if d < 6.0:
+		_blast_t = Time.get_ticks_msec()   # a death right now was the blast: straight to ragdoll
+	if d > 8.0 or not bool(p.get("alive")):
+		return
+	_scorch += (1.0 - d / 8.0) * 0.7
+	var from := model.global_basis.inverse() * (pos - at)
+	if from.length() < 0.01:
+		from = Vector3.UP
+	if _grime:
+		_grime.set_shader_parameter("scorch_from", from.normalized())
+
+
+## How this death plays out: a headshot or a blast throws the body straight
+## into the ragdoll; a melee hit spins it; a low hit crumples it at the knees;
+## other shots stagger it back a step or two first.
+func _death_style(headshot: bool, hit_height: float) -> String:
+	if death_style != "":
+		return death_style
+	var now := Time.get_ticks_msec()
+	if headshot or now - _blast_t < 400:
+		return "ragdoll"
+	if now - _melee_t < 700:
+		return "spin"
+	if hit_height < 0.9 or randf() < 0.35:
+		return "crumple"
+	return "stagger"
+
+
+const DEATH_MOVES := {"stagger": ["hit", "hit2"], "spin": ["hit2", "headhit"], "crumple": ["die1", "die2", "die3"]}
+const DEATH_HOLD := {"stagger": 0.5, "spin": 0.42, "crumple": 0.6}
+
+
+func _death_reaction(body: Node3D, ap: AnimationPlayer, sk: Skeleton3D, style: String, dir: Vector3, push: Vector3, hit_at: Vector3) -> void:
+	# Bone offsets as they were at the moment of death: the flinch clips' own
+	# offsets are only ever used on the upper body and don't fit a whole body.
+	var start_pos := []
+	for b in sk.get_bone_count():
+		start_pos.append(sk.get_bone_pose_position(b))
+	var moves: Array = DEATH_MOVES[style].filter(func(m: String) -> bool: return ap.has_animation("m/" + m))
+	if not moves.is_empty():
+		ap.play("m/" + str(moves[randi() % moves.size()]), 0.08, 1.3 if style == "crumple" else 1.0)
+	var hold: float = DEATH_HOLD[style]
+	var flat := Vector3(dir.x, 0, dir.z).normalized() if Vector3(dir.x, 0, dir.z).length() > 0.05 else -body.global_basis.z
+	var tw := body.create_tween().set_parallel(true)
+	match style:
+		"stagger":   # stumbles back along the shot
+			tw.tween_property(body, "global_position", body.global_position + flat * 0.7, hold).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		"spin":      # knocked round by the blow
+			var turn := (PI * 0.85) * (1.0 if randf() < 0.5 else -1.0)
+			tw.tween_property(body, "rotation:y", body.rotation.y + turn, hold).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+			tw.tween_property(body, "global_position", body.global_position + flat * 0.3, hold)
+		"crumple":   # knees go: sags straight down
+			tw.tween_property(body, "global_position", body.global_position + flat * 0.15, hold)
+	tw.chain().tween_callback(func() -> void:
+		if not is_instance_valid(sk):
+			return
+		# Freeze the pose and drop the player for good (a mixer left in the tree
+		# would push its unscaled poses back onto the ragdoll); physics takes over.
+		var keep_pos := []
+		var keep_rot := []
+		for b in sk.get_bone_count():
+			keep_pos.append(sk.get_bone_pose_position(b))
+			keep_rot.append(sk.get_bone_pose_rotation(b))
+		ap.active = false
+		if ap.get_parent():
+			ap.get_parent().remove_child(ap)
+		ap.queue_free()
+		for b in sk.get_bone_count():
+			sk.set_bone_pose_position(b, keep_pos[b] if style == "crumple" else start_pos[b])
+			sk.set_bone_pose_rotation(b, keep_rot[b])
+			sk.set_bone_pose_scale(b, Vector3.ONE)   # clips can carry scale keys the ragdoll can't take
+		var shove: Vector3 = {"stagger": push * 0.6, "spin": push * 0.35 + flat.cross(Vector3.UP) * 1.5, "crumple": push * 0.12}[style]
+		var pos := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Spine02")).origin if sk.find_bone("Spine02") >= 0 else hit_at
+		var rd := Ragdoll.make(sk, shove, pos, [])
+		if rd:
+			body.set_meta("ragdoll", rd))
 
 
 # ---------------------------------------------------------------- flag carry
@@ -811,6 +976,7 @@ func _build_fp_arms() -> void:
 	_fp_id = _char_id
 	_fp = Chars.build(_char_id, _color)
 	_fp.name = "FirstPersonArms"
+	_wear_grime(_fp)   # your own sleeves get just as dirty
 	var head: Node3D = p.get("head")
 	head.add_child(_fp)
 	var sk: Skeleton3D = _fp.get_meta("skeleton")
