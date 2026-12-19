@@ -91,7 +91,7 @@ func _ready() -> void:
 	dark = PT.material(PT.metal([Color("1e1a24"), Color("26222c"), Color("2e2a34")], Color("100c14"), 174), 1.5)
 	felt = PT.material(PT.sand([Color("1a6a3a"), Color("1e7442"), Color("166034")], 175), 1.0)
 	if REAL:
-		carpet = RM.surface("casino", "carpet", 3.0, {"grime": 0.2, "macro": 0.3})
+		carpet = RM.surface("casino", "carpet", 3.0, {"grime": 0.2, "macro": 0.3, "tint": Color(1.35, 1.25, 1.15)})   # round 4: sharper carpet is darker; lift it
 		gold = RM.surface("casino", "gold", 1.5, {"grime": 0.7, "roughness": 0.5, "tint": Color(0.62, 0.52, 0.42)})   # round 2: tarnished
 		wall_m = RM.surface("casino", "wall", 2.5, {"grime": 0.5})
 		dark = RM.surface("casino", "dark", 2.0, {"grime": 0.3, "roughness": 0.5})
