@@ -13,13 +13,17 @@ const Maps := preload("res://scripts/maps.gd")
 const Packs := preload("res://scripts/packs.gd")
 const Chars := preload("res://scripts/art/characters.gd")
 const LobbyScript := preload("res://scripts/lobby.gd")
+const SpeakerIcon := preload("res://scripts/ui/speaker_icon.gd")
+const Keybinds := preload("res://scripts/keybinds.gd")
 
 ## Fallback when Net has no MODES list yet: id -> label.
 const DEFAULT_MODES := {"deathmatch": "Free for All"}
 
 var button_hook: Callable  # menu.gd: click and tick sounds for each button
 
-var _rows: Array = []            # player rows: {panel, swatch, name, fighter, ping, state}
+var _rows: Array = []            # player rows: {panel, swatch, voice, name, fighter, ping, state}
+var _voice_note: Label
+var _voice_overlay: Control
 var _settings_box: VBoxContainer
 var _setting_buttons: Dictionary = {}  # key -> Button
 var _address_title: Label
@@ -76,9 +80,12 @@ func _build() -> void:
 	left.add_child(_count)
 	for i in Net.MAX_PLAYERS:
 		left.add_child(_player_row(i))
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 6)
-	left.add_child(gap)
+	# Voice chat: how your mic is set, and how to mute someone.
+	_voice_note = Look.caption("", 12, 2, Look.DUST)
+	_voice_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_voice_note.custom_minimum_size = Vector2(0, 16)
+	left.add_child(_voice_note)
+	Voice.mic_changed.connect(func(_on: bool) -> void: _refresh_voice_note())
 	var share := PanelContainer.new()
 	share.theme_type_variation = "Card"
 	left.add_child(share)
@@ -151,9 +158,25 @@ func _build() -> void:
 	var f := _button("CHANGE FIGHTER", func() -> void: fighter_pressed.emit())
 	f.custom_minimum_size = Vector2(260, 50)
 	bar.add_child(f)
+	var vc := _button("VOICE", func() -> void: _voice_overlay.visible = true)
+	vc.custom_minimum_size = Vector2(150, 50)
+	bar.add_child(vc)
 	var lv := _button("LEAVE", func() -> void: leave_pressed.emit())
 	lv.custom_minimum_size = Vector2(180, 50)
 	bar.add_child(lv)
+
+	# The Voice chat screen (scripts/ui/voice_panel.gd), over a dark backdrop.
+	_voice_overlay = ColorRect.new()
+	(_voice_overlay as ColorRect).color = Color(0.03, 0.02, 0.02, 0.94)
+	_voice_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_voice_overlay.visible = false
+	add_child(_voice_overlay)
+	var vcenter := CenterContainer.new()
+	vcenter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_voice_overlay.add_child(vcenter)
+	var vpanel := preload("res://scripts/ui/voice_panel.gd").new()
+	vpanel.closed.connect(func() -> void: _voice_overlay.visible = false)
+	vcenter.add_child(vpanel)
 	_built = true
 
 
@@ -181,6 +204,11 @@ func _player_row(i: int) -> Control:
 	sw.custom_minimum_size = Vector2(10, 26)
 	sw.color = Look.PLAYER_COLOURS[i % Look.PLAYER_COLOURS.size()]
 	h.add_child(sw)
+	var spk: Control = SpeakerIcon.new()
+	spk.clickable = true
+	spk.custom_minimum_size = Vector2(28, 26)
+	spk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(spk)
 	var n := Look.heading("", 20 if Net.MAX_PLAYERS > 4 else 22)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	n.clip_text = true
@@ -199,7 +227,7 @@ func _player_row(i: int) -> Control:
 	state.custom_minimum_size = Vector2(100, 0)
 	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	h.add_child(state)
-	_rows.append({"panel": panel, "swatch": sw, "name": n, "fighter": fighter, "ping": ping, "state": state})
+	_rows.append({"panel": panel, "swatch": sw, "voice": spk, "name": n, "fighter": fighter, "ping": ping, "state": state})
 	return panel
 
 
@@ -407,6 +435,7 @@ func refresh() -> void:
 		if i < ids.size():
 			var id: int = ids[i]
 			r["panel"].modulate = Color.WHITE
+			r["voice"].peer_id = id if ids.size() > 1 else 0  # voice chat only with someone to talk to
 			r["swatch"].color = Look.PLAYER_COLOURS[Net.slot_of(id) % Look.PLAYER_COLOURS.size()]
 			r["name"].text = Net.name_of(id).to_upper() + ("  (YOU)" if id == me else "")
 			var ch = Net.character_of(id)
@@ -435,12 +464,14 @@ func refresh() -> void:
 				_state(r, "NOT READY", Look.EMBER)
 		else:
 			r["panel"].modulate = Color(1, 1, 1, 0.45)
+			r["voice"].peer_id = 0
 			r["swatch"].color = Look.IRON
 			r["name"].text = "BOT" if bots else "OPEN SLOT"
 			r["fighter"].text = "FILLS THIS SLOT" if bots else "WAITING…"
 			r["ping"].text = ""
 			_state(r, "", Look.DUST)
 	_refresh_address(host)
+	_refresh_voice_note()
 	for key in _setting_buttons.keys():
 		var b: Button = _setting_buttons[key]
 		var txt := _label_for(key).to_upper()
@@ -474,6 +505,15 @@ func refresh() -> void:
 		var ready: bool = l.is_ready(me)
 		_ready_btn.text = "NOT READY ✗" if ready else "READY UP ✓"
 		_status.text = "WAITING FOR %s TO START THE MATCH" % host_name if ready else "PRESS READY UP WHEN YOU'RE SET"
+
+
+func _refresh_voice_note() -> void:
+	if _voice_note == null:
+		return
+	var key := Keybinds.hint("voice_mic")
+	_voice_note.text = ("VOICE CHAT: MIC ON  ·  %s TURNS IT OFF  ·  CLICK A SPEAKER TO MUTE SOMEONE" % key) if Voice.mic_on \
+		else ("VOICE CHAT: MIC OFF  ·  %s TURNS IT ON  ·  CLICK A SPEAKER TO MUTE SOMEONE" % key)
+	_voice_note.add_theme_color_override("font_color", Look.DUST if Voice.mic_on else Look.EMBER)
 
 
 func _state(r: Dictionary, text: String, colour: Color) -> void:

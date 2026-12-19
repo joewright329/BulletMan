@@ -111,6 +111,14 @@ The host's settings live in `Net.settings` (set them with `Net.apply_settings({.
 | `scripts/art/gun_moves.gd` | First-person gun moves: draw, reload (per gun type), inspect, recoil springs and weight |
 | `scripts/audio.gd` | Autoload `Audio`: menu and per-map music, sound effects (hooked to `Net` signals) |
 
+## Voice chat
+
+Open mic, no push-to-talk: while your mic is on, you're heard whenever you speak. Press **M** (change it on the Controls screen) or use the **Voice chat** screen (pause menu, or VOICE in the lobby) to turn it on or off. In team modes you hear your own team; in free for all and in the lobby, everyone hears everyone. Click a speaker in the lobby, or a player on the Voice chat screen, to mute them (remembered by name). A speaker lights up by whoever is talking: in the lobby list, on the scoreboard and bottom left of the HUD.
+
+A noise gate sends nothing while you're quiet (Background noise filter: low, medium, high); there's also mic boost and other players' volume. Settings save in `user://voice.cfg`. The mic only opens when you're online with someone else, so the Mac asks for microphone permission the first time that happens.
+
+How it works (`scripts/voice.gd`, autoload `Voice`): the mic plays into a muted `VoiceMic` bus with a capture effect, becomes 16 kHz mono, passes the gate, is packed with `scripts/voice_codec.gd` (IMA ADPCM, about 64 kbit/s per talker) and goes to the host on its own unreliable channel. The host forwards it to whoever should hear it. Free, no outside service. Test without a mic: `VOICE_TEST_TONE=1` replaces the mic with a beeping tone, `VOICE_TEST=1` turns voice on for bots and headless runs, and `VOICE_RECORD=/tmp/heard.wav` saves what that copy heard. `tools/voice_shot.gd` draws the Voice chat screen.
+
 ## Music and sound
 
 Every map has its own looping track in `assets/audio/music/` (named by map id, plus `menu.ogg`). They all share one jungle / drum & bass core at 172 BPM; each map changes the key, melody and instruments to fit its setting. Sound effects are in `assets/audio/sfx/` (`fire_<weapon id>.wav` per weapon, footsteps, explosions, medals and so on).
