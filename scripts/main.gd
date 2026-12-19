@@ -105,6 +105,8 @@ func _handle_cmdline() -> void:
 			return
 		elif a == "--fp-anim":  # testing: films the first-person gun (tools/fp_anim.gd)
 			add_child(load("res://tools/fp_anim.gd").new())
+		elif a == "--feel-film":  # testing: films recoil, hits, a barrel and the hit pause (tools/feel_film.gd)
+			add_child(load("res://tools/feel_film.gd").new())
 			return
 		elif a.begins_with("--loadout="):  # testing: spawn with a random (or given) weapon
 			Net.test_loadout = a.substr(10)
@@ -412,6 +414,8 @@ func _map_ready() -> void:
 	for pl in get_tree().get_nodes_in_group("players"):
 		if pl.peer_id != id:
 			pl.server_send_state_to(id)
+	for b in get_tree().get_nodes_in_group("breakables"):   # barrels and broken glass
+		b.server_send_state_to(id)
 	print("Peer %d ready on %s" % [id, map_id])
 
 

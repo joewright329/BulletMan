@@ -204,7 +204,9 @@ func _hook_net() -> void:
 			play("shield_full", -10.0))
 	_hook("bullet_impact", func(pos: Vector3, surface: String) -> void:
 		var key := "impact_" + surface
-		play_at(key if _sfx.has(key) else "impact_default", pos, -8.0))
+		play_at(key if _sfx.has(key) else "impact_default", pos, -8.0)
+		if surface == "metal" and randf() < 0.3 and _sfx.has("ricochet_0"):   # now and then a round whines off
+			play_at("ricochet_%d" % (randi() % 2), pos, -12.0))
 
 
 func _has_gun_moves(id: int) -> bool:
