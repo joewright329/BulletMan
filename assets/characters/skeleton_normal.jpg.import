@@ -2,27 +2,27 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dx1nu8hoxe445"
-path.s3tc="res://.godot/imported/hitari_Image_2.jpg-c3438e5957b028c470114d47689f0f5f.s3tc.ctex"
+uid="uid://cvf4g5y1ft66w"
+path.s3tc="res://.godot/imported/skeleton_normal.jpg-ca7894a5dbaef62033a9fb88c394ce6e.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "4d6bcf7be6633e1ad58896dfe8368bc3"
+"md5": "70881dd5bbb83abd378c679f46dac622"
 }
 
 [deps]
 
-source_file="res://assets/characters/hitari_Image_2.jpg"
-dest_files=["res://.godot/imported/hitari_Image_2.jpg-c3438e5957b028c470114d47689f0f5f.s3tc.ctex"]
+source_file="res://assets/characters/skeleton_normal.jpg"
+dest_files=["res://.godot/imported/skeleton_normal.jpg-ca7894a5dbaef62033a9fb88c394ce6e.s3tc.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
