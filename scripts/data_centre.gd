@@ -407,6 +407,17 @@ func _rack_row(h: Node3D, rb: CSGBox3D, x0: float, x1: float, z: float) -> void:
 			Props.place(h, "data_centre", "rack", Vector3(x, 0, z + f * 0.3), {"fit": fit, "yaw": yaw})
 
 
+## Audit 2: overhead cable trays above the rack aisles (looks only, well above head height).
+func _cable_trays() -> void:
+	if Props.scene("data_centre", "af_tray") == null:
+		return
+	var b: AABB = Props.bounds("data_centre", "af_tray")
+	var turn := b.size.z > b.size.x
+	for z in [-11.0, -7.0, 7.0, 11.0]:
+		for x in [-10.0, 0.0, 10.0]:
+			Props.place(self, "data_centre", "af_tray", Vector3(x, HH - 2.6, z), {"fit": Vector3(0.5, 1.2, 9.6) if turn else Vector3(9.6, 1.2, 0.5), "yaw": 90.0 if turn else 0.0, "shadow": false})
+
+
 func _clutter() -> void:
 	var c := Clutter.new()
 	c.seed_ = 101
@@ -418,7 +429,14 @@ func _clutter() -> void:
 		["data_centre", "vent", 3, {"height": 1.4}, "wall"],
 		["data_centre", "cables", 6, {"height": 0.35}, "floor"],
 		["data_centre", "chair", 3, {"height": 1.1}, "floor"],
+		# audit 2 (2026-12-19): more of a working machine room along the walls
+		["data_centre", "af_panel", 5, {"height": 2.4}, "wall"],
+		["data_centre", "af_crac", 3, {"height": 2.5}, "wall"],
+		["data_centre", "af_gas", 2, {"height": 2.0}, "wall"],
+		["data_centre", "af_ups", 2, {"height": 2.1}, "wall"],
+		["data_centre", "af_cart", 3, {"height": 1.05}, "floor"],
 	]
+	_cable_trays()
 	c.decals = [
 		["grime", 20, 1.0, 2.2, {"alpha": 0.35}],
 		["dustprints", 18, 1.0, 2.0, {"alpha": 0.4}],

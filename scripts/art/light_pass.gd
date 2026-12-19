@@ -22,13 +22,13 @@ const BakedGI := preload("res://scripts/art/baked_gi.gd")
 const TUNE := {
 	"desert": {"probe": [Vector3(0, 9, 0), Vector3(110, 20, 110), false], "fill": 0.25},
 	"underwater": {"exposure": 1.3, "fog": 0.55, "probe": [Vector3(0, 3, 0), Vector3(66, 10, 66), true], "fill": 0.7},
-	"space": {"exposure": 0.86, "contrast": 1.12, "aces": 6.0, "probe": [Vector3(0, 6, 0), Vector3(84, 14, 28), true], "fill": 0.35},
+	"space": {"exposure": 0.8, "contrast": 1.02, "white": 8.0, "sun": 0.7, "aces": 6.0, "probe": [Vector3(0, 6, 0), Vector3(84, 14, 28), true], "fill": 0.35},
 	"rainforest": {"probe": [Vector3(0, 8, 0), Vector3(80, 18, 80), false], "fill": 0.35},
-	"antarctica": {"exposure": 0.58, "contrast": 1.15, "saturation": 1.06, "probe": [Vector3(0, 8, 0), Vector3(90, 18, 90), false], "fill": 0.25},
+	"antarctica": {"exposure": 0.54, "contrast": 1.2, "saturation": 1.03, "ambient": 0.78, "ambient_tint": Color(0.9, 0.96, 1.06), "fog": 0.75, "sun": 0.9, "probe": [Vector3(0, 8, 0), Vector3(90, 18, 90), false], "fill": 0.25},
 	"steel_mill": {"probe": [Vector3(0, 6, 0), Vector3(80, 14, 80), true], "fill": 0.5},
-	"data_centre": {"exposure": 0.9, "probe": [Vector3(0, 5, 0), Vector3(70, 12, 70), true], "fill": 0.4},
-	"mine": {"exposure": 1.45, "fog": 0.6, "ambient": 1.6, "probe": [Vector3(0, 5, 0), Vector3(80, 16, 80), true], "fill": 0.6},
-	"wet_market": {"exposure": 0.92, "probe": [Vector3(5, 6, -4), Vector3(82, 13, 56), true], "fill": 0.35},
+	"data_centre": {"exposure": 0.9, "neutral": 0.6, "probe": [Vector3(0, 5, 0), Vector3(70, 12, 70), true], "fill": 0.4},
+	"mine": {"exposure": 1.45, "fog": 0.5, "ambient": 1.6, "neutral": 0.7, "cool_fill": [[Vector3(0, 8.5, 0), 2.6, 18.0], [Vector3(-19, 3.5, 19), 1.2, 10.0], [Vector3(19, 3.5, -19), 1.2, 10.0], [Vector3(0, 2.5, -15), 1.0, 9.0], [Vector3(0, 2.5, 15), 1.0, 9.0]], "probe": [Vector3(0, 5, 0), Vector3(80, 16, 80), true], "fill": 0.6},
+	"wet_market": {"exposure": 0.84, "neutral": 0.55, "fog": 0.7, "white": 3.0, "probe": [Vector3(5, 6, -4), Vector3(82, 13, 56), true], "fill": 0.35},
 	"haunted_house": {"probe": [Vector3(0, 5, 0), Vector3(60, 12, 60), true], "fill": 0.6},
 	"office": {"exposure": 1.22, "ambient": 1.25, "gi": 0.55, "probe": [Vector3(6, 4.5, 0), Vector3(66, 9.5, 31), true], "fill": 0.45},
 	"beach": {"probe": [Vector3(0, 8, 0), Vector3(90, 18, 90), false], "fill": 0.2},
@@ -126,6 +126,28 @@ func _ready() -> void:
 			env.adjustment_saturation = 1.0
 		env.adjustment_contrast *= float(_tune.get("contrast", 1.0))
 		env.adjustment_saturation *= float(_tune.get("saturation", 1.0))
+	# audit 2 (2026-12-19): pull strong colour casts back toward grey, tint the ambient, cool fills
+	if _tune.has("neutral"):
+		var k := float(_tune["neutral"])
+		env.volumetric_fog_albedo = _grey(env.volumetric_fog_albedo, k)
+		env.volumetric_fog_emission = _grey(env.volumetric_fog_emission, k)
+		env.fog_light_color = _grey(env.fog_light_color, k)
+		env.ambient_light_color = _grey(env.ambient_light_color, k)
+	if _tune.has("ambient_tint"):
+		env.ambient_light_color = env.ambient_light_color * (_tune["ambient_tint"] as Color)
+	if _tune.has("white"):
+		env.tonemap_white = float(_tune["white"])
+	if _tune.has("sun"):   # harsh sunlit panels / snow: a softer key light
+		for dl in map.find_children("*", "DirectionalLight3D", true, false):
+			(dl as DirectionalLight3D).light_energy *= float(_tune["sun"])
+	for cf in _tune.get("cool_fill", []):
+		var l := OmniLight3D.new()
+		l.light_color = Color(0.62, 0.78, 1.0)
+		l.light_energy = float(cf[1])
+		l.omni_range = float(cf[2])
+		l.shadow_enabled = false
+		map.add_child(l)
+		l.global_position = cf[0]
 	if env.volumetric_fog_enabled and _tune.has("fog"):
 		env.volumetric_fog_density *= float(_tune["fog"])
 	if env.fog_enabled and _tune.has("fog"):
@@ -134,6 +156,11 @@ func _ready() -> void:
 	await get_tree().process_frame
 	if is_inside_tree():
 		Gfx.apply_map(map)
+
+
+static func _grey(c: Color, k: float) -> Color:
+	var l := c.get_luminance()
+	return c.lerp(Color(l, l, l, c.a), k)
 
 
 ## Gun fill light: a dim, short, shadowless light just in front of whichever camera is

@@ -337,10 +337,36 @@ func _house_shell() -> void:
 	wall(self, Vector3(HX, 0, -HZ) + up, Vector3(HX, 0, HZ) + up, TOP - UP, 0.4, siding, 1.8, 2.5, 0.19)
 	# glowing windows on the outside walls (looks only)
 	var win := glow(Color(1.0, 0.75, 0.35), 1.2)
+	# audit 2 (2026-12-19): a lit room with curtains behind grimy glass, not flat yellow squares
+	var view: StandardMaterial3D = null
+	if REAL:
+		view = StandardMaterial3D.new()
+		view.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # a lit room: ignores the dusk light outside
+		view.albedo_texture = preload("res://assets/textures/haunted_house/window_view.jpg")
+		view.disable_fog = true
 	for x in [-8.0, -4.5, 4.5, 8.0]:
 		for z in [HZ + 0.22, -HZ - 0.22]:
 			for y in [1.8, UP + 1.7]:
-				box(self, Vector3(x, y, z), Vector3(1.0, 1.4, 0.05), win, false)
+				if view == null:
+					box(self, Vector3(x, y, z), Vector3(1.0, 1.4, 0.05), win, false)
+					continue
+				var q := MeshInstance3D.new()
+				var qm := QuadMesh.new()
+				qm.size = Vector2(1.0, 1.4)
+				q.mesh = qm
+				q.material_override = view
+				q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				q.position = Vector3(x, y, z + (0.03 if z > 0 else -0.03))
+				q.rotation_degrees.y = 0.0 if z > 0 else 180.0
+				add_child(q)
+				if y > 2.0:
+					continue
+				var lamp := OmniLight3D.new()   # the glow spills out onto the ground
+				lamp.light_color = Color(1.0, 0.72, 0.4)
+				lamp.light_energy = 0.35
+				lamp.omni_range = 3.5
+				lamp.position = q.position + Vector3(0, -0.2, 0.6 if z > 0 else -0.6)
+				add_child(lamp)
 	# front porch with posts and a little roof
 	box(self, Vector3(0, 0.15, HZ + 1.8), Vector3(8, 0.3, 3.6), floor_m)
 	for x in [-3.6, 3.6]:
