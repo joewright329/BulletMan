@@ -23,6 +23,7 @@ const LaunchersScript := preload("res://scripts/launchers.gd")
 const Gfx := preload("res://scripts/gfx.gd")
 const VoteScript := preload("res://scripts/match_vote.gd")
 const Playlists := preload("res://scripts/playlists.gd")
+const FinderScript := preload("res://scripts/match_finder.gd")
 const PREFS := "user://prefs.cfg"
 const BALANCE_VERSION := 2  # bump when default match settings change (see _load_prefs)
 const JOIN_TIMEOUT := 12.0
@@ -53,6 +54,7 @@ var _reconnect_left := 0.0
 var _reconnect_gen := 0
 var _was_in := false          # joiner: got into the lobby or a match (so a drop is worth retrying)
 var _net_banner: Label        # "connection problem" over the game
+var finder: Node              # match_finder.gd: lists friends' open matches; answers for ours
 
 
 func _ready() -> void:
@@ -165,14 +167,36 @@ func _handle_cmdline() -> void:
 			add_child(gb)
 		elif a.begins_with("--shots="):  # dev helper: save screenshots to this folder
 			_take_shots(a.substr(8))
+		elif a.begins_with("--join-shot="):  # dev helper: picture of the Join screen's match list
+			_join_shot(a.substr(12))
 	if bot_time > 0.0:
 		get_tree().create_timer(bot_time).timeout.connect(_bot_report_and_quit)
 	for a in args:
 		if a == "--host":
 			_on_host()
+		elif a == "--join=listed":  # testing: join the first open match the finder lists
+			_join_listed()
 		elif a.begins_with("--join="):
 			addr_edit.text = a.substr(7)
 			_on_join()
+
+
+## Testing (--join=listed): look for open matches like the Join screen does, then
+## join the first one that will take us.
+func _join_listed() -> void:
+	finder.start_search()
+	for i in 40:
+		await get_tree().create_timer(0.25).timeout
+		for m in finder.sorted_matches():
+			if m["same_build"] and int(m["players"]) < int(m["max"]):
+				finder.stop_search()
+				print("Found %s's match at %s" % [m["name"], finder.address_of(m)])
+				addr_edit.text = finder.address_of(m)
+				_on_join()
+				return
+	finder.stop_search()
+	print("BOT REPORT: no open match found")
+	quit_game()
 
 
 func _on_host() -> void:
@@ -183,6 +207,7 @@ func _on_host() -> void:
 		menu.show_title("Couldn't host (error %d). Is another copy of BulletMan already hosting on this computer?" % err)
 		return
 	Net.apply_settings({})  # map pack etc. for this session
+	finder.open_beacon(Net.test_port)  # friends' Join screens list this match
 	lobby.my_character = test_character if test_character != "" else menu.picked_character()
 	lobby.host_opened()
 	_start_world(false)
@@ -718,6 +743,7 @@ func leave_match(message: String) -> void:
 	_reconnecting = false
 	_reconnect_gen += 1
 	_join_gen += 1
+	finder.close_beacon()
 	Net.leave()
 	lobby.reset()
 	if world:
@@ -735,6 +761,23 @@ func _take_shots(folder: String) -> void:
 	for i in 4:
 		await get_tree().create_timer(6.0 if i == 0 else 9.0).timeout
 		get_viewport().get_texture().get_image().save_png("%s/shot_%d.png" % [folder, i])
+
+
+## Dev helper (--join-shot=FOLDER): the Join screen listing the matches that other
+## copies of the game on this computer or network are hosting, then a click on the first.
+func _join_shot(folder: String) -> void:
+	DirAccess.make_dir_recursive_absolute(folder)
+	menu.show_screen("join")
+	await get_tree().create_timer(5.0).timeout
+	for m in finder.sorted_matches():
+		print("LISTED: %s at %s, %d/%d, %s, %s, %s, same build %s" % [m["name"], finder.address_of(m), m["players"],
+			m["max"], m["map_name"], m["mode_name"], m["phase"], m["same_build"]])
+	get_viewport().get_texture().get_image().save_png("%s/join-list.png" % folder)
+	if menu._match_list.get_child_count() > 0:
+		menu._match_list.get_child(0).pressed.emit()
+		await get_tree().create_timer(1.0).timeout
+		print("CLICKED: address %s, fighter select showing %s" % [addr_edit.text, menu.is_showing("chars")])
+	quit_game()
 
 
 func _set_buttons(on: bool) -> void:
@@ -759,8 +802,13 @@ func _player_name() -> String:
 
 
 func _build_menu() -> void:
+	finder = FinderScript.new()
+	finder.name = "MatchFinder"
+	add_child(finder)
 	menu = MenuScript.new()
+	menu.finder = finder
 	add_child(menu)
+	finder.matches_changed.connect(menu._refresh_matches)
 	name_edit = menu.name_edit
 	addr_edit = menu.addr_edit
 	status = menu.status
