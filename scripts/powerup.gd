@@ -1,4 +1,6 @@
 extends Node3D
+
+const Weapons := preload("res://scripts/weapons.gd")
 ## A power-up on a fixed spot. Walk through it to take it (no key needed).
 ## The host decides who gets it; it comes back RESPAWN seconds later.
 ##   overshield: shield doubled until it is shot off (it does not recharge past normal)
@@ -109,6 +111,8 @@ func _physics_process(_delta: float) -> void:
 		return
 	for p in get_tree().get_nodes_in_group("players"):
 		if p.alive and p.global_position.distance_to(global_position) < TOUCH_RANGE:
+			if is_grenades() and int(p.grenade_count) >= Weapons.MAX_GRENADES:
+				continue  # already carrying 4: leave them for someone else
 			if is_grenades():
 				p.server_give_grenades(kind.substr(5), 2)
 			else:

@@ -159,6 +159,7 @@ var dead_at := 0.0
 var _killcam: Camera3D = null
 var _killcam_hid: Node3D = null  # the killer whose name tag we hid (huge up close)
 var _launch_t := 0.0          # flying off a jump pad: keep its throw until we land
+var grenade_count := 0        # grenades carried in all (synced, so grenade pickups skip full players)
 var ammo_picked := 0          # rounds taken from dropped guns (bot report)
 var _floor_t := 0.0
 var ads := 0.0                # 0 = gun at the hip, 1 = raised to the eye (aiming)
@@ -264,6 +265,8 @@ func setup(id: int) -> void:
 	for path in [NodePath(".:position"), NodePath(".:rotation"), NodePath("Head:rotation")]:
 		cfg.add_property(path)
 		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
+	cfg.add_property(NodePath(".:grenade_count"))  # so the host knows who is full
+	cfg.property_set_replication_mode(NodePath(".:grenade_count"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	cfg.add_property(NodePath(".:crouching"))
 	cfg.property_set_replication_mode(NodePath(".:crouching"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	sync.replication_config = cfg
@@ -869,6 +872,7 @@ func _handle_weapons() -> void:
 			_grenade_cd = 0.3
 		elif int(grenades.get(grenade_kind, 0)) > 0:
 			grenades[grenade_kind] = int(grenades[grenade_kind]) - 1
+			grenade_count = grenade_total()
 			_grenade_cd = GRENADE_COOLDOWN
 			server_throw.rpc_id(1, grenade_kind, camera.global_position, -camera.global_transform.basis.z)
 			if int(grenades[grenade_kind]) == 0 and grenade_kind != "remote":
@@ -1380,6 +1384,14 @@ func _sync_burn(seconds: float) -> void:
 
 
 ## Host: grenades from a pickup.
+## Grenades and mines carried, all kinds together (at most Weapons.MAX_GRENADES).
+func grenade_total() -> int:
+	var t := 0
+	for k in grenades.keys():
+		t += int(grenades[k])
+	return t
+
+
 func server_give_grenades(kind: String, n: int) -> void:
 	if multiplayer.is_server() and alive:
 		_add_grenades.rpc_id(owner_peer(), kind, n)
@@ -1390,7 +1402,9 @@ func _add_grenades(kind: String, n: int) -> void:
 	if multiplayer.get_remote_sender_id() != 1 or not Weapons.GRENADES.has(kind):
 		return
 	var had := int(grenades.get(kind, 0))
-	grenades[kind] = mini(had + n, int(Weapons.GRENADES[kind]["max"]))
+	var room := Weapons.MAX_GRENADES - grenade_total()
+	grenades[kind] = mini(had + mini(n, maxi(room, 0)), int(Weapons.GRENADES[kind]["max"]))
+	grenade_count = grenade_total()
 	if had == 0 and int(grenades.get(grenade_kind, 0)) == 0:
 		grenade_kind = kind
 
@@ -1644,15 +1658,17 @@ func _apply_test_loadout() -> void:
 	if Net.bot:
 		print("LOADOUT %.1f %d %s" % [Time.get_ticks_msec() / 1000.0, peer_id, pick])
 	for k in Weapons.GRENADES.keys():
-		grenades[k] = 2
+		grenades[k] = 1  # one of each: 4 in all
+	grenade_count = grenade_total()
 	_update_gun_look()
 
 
 func _reset_grenades() -> void:
 	for k in Weapons.GRENADES.keys():
 		grenades[k] = int(Weapons.GRENADES[k]["start"])
-	grenades["frag"] = int(Net.settings.get("start_grenades", grenades["frag"]))
+	grenades["frag"] = mini(int(Net.settings.get("start_grenades", grenades["frag"])), Weapons.MAX_GRENADES)
 	grenade_kind = "frag"
+	grenade_count = grenade_total()
 
 
 ## Everyone: a rocket or crossbow bolt. thing_name is the same on every peer.

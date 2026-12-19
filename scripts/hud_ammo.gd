@@ -139,7 +139,8 @@ func _process(delta: float) -> void:
 			nades.push_front(Keybinds.hint("grenade") + " " + label)
 		elif n > 0:
 			nades.append(label)
-	_nades.text = "  ".join(nades) + ("   %s next" % Keybinds.hint("grenade_switch") if nades.size() > 1 else "")
+	_nades.text = "GRENADES %d/%d   " % [player.grenade_total(), Weapons.MAX_GRENADES] + "  ".join(nades) \
+		+ ("   %s next" % Keybinds.hint("grenade_switch") if nades.size() > 1 else "")
 	var other: String = player.weapons[1 - player.active]
 	var ost: Dictionary = player.ammo.get(other, {"mag": 0, "reserve": 0})
 	var other_count := "" if (Weapons.unlimited(other) or Weapons.is_melee(other)) else "  %d / %d" % [int(ost["mag"]), int(ost["reserve"])]

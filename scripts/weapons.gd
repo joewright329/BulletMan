@@ -135,6 +135,9 @@ const DATA := {
 	},
 }
 
+## Every player carries at most this many grenades and mines in total, of any
+## kinds, whatever guns they hold (Joe, 2026-12-19).
+const MAX_GRENADES := 4
 ## Throwables. G throws the selected kind; X picks the next kind you have.
 const GRENADES := {
 	"frag": {"name": "Frag", "start": 2, "max": 4},
