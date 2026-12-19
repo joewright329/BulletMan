@@ -96,3 +96,23 @@ static func _retint(mi: MeshInstance3D, tint: Color, metal: bool) -> void:
 			mat.metallic_texture = null
 			mat.metallic_specular = 0.3
 		mi.set_surface_override_material(i, mat)
+
+
+## Makes a placed prop glow (lanterns, chandeliers): emission on all its materials.
+static func glow(holder: Node3D, col: Color, energy := 1.0) -> Array:
+	var mats := []
+	if holder == null:
+		return mats
+	for m in holder.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var src := mi.get_active_material(i)
+			if not (src is BaseMaterial3D):
+				continue
+			var mat: BaseMaterial3D = src.duplicate()
+			mat.emission_enabled = true
+			mat.emission = col
+			mat.emission_energy_multiplier = energy
+			mi.set_surface_override_material(i, mat)
+			mats.append(mat)
+	return mats

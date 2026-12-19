@@ -1,6 +1,8 @@
 extends Node3D
 
 const Weapons := preload("res://scripts/weapons.gd")
+const Guns := preload("res://scripts/art/weapon_models.gd")
+const Props := preload("res://scripts/art/prop_models.gd")
 ## A power-up on a fixed spot. Walk through it to take it (no key needed).
 ## The host decides who gets it; it comes back RESPAWN seconds later.
 ##   overshield: shield doubled until it is shot off (it does not recharge past normal)
@@ -26,12 +28,13 @@ var respawn := 90.0
 var available := true
 var ready_at := 0.0
 var _gen := 0
-var _orb: MeshInstance3D
+var _orb: Node3D
 var _label: Label3D
 ## Floating name over the pickup. Off: Joe wants no words on the maps (2026-12-18);
 ## the HUD still shows the pick-up prompt and power weapon countdowns.
 const SHOW_NAME := false
 var _t := 0.0
+var _base_y := 1.0
 
 
 func setup(id: String, k: String, respawn_time: float) -> void:
@@ -40,37 +43,62 @@ func setup(id: String, k: String, respawn_time: float) -> void:
 	respawn = respawn_time
 	add_to_group("powerups")
 	var c: Color = KINDS[k]["color"]
-	var pad := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.7
-	cyl.bottom_radius = 0.8
-	cyl.height = 0.1
-	cyl.radial_segments = 8
-	pad.mesh = cyl
-	pad.position.y = 0.05
-	var pm := StandardMaterial3D.new()
-	pm.albedo_color = c.darkened(0.6)
-	pad.material_override = pm
-	add_child(pad)
-	_orb = MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.35
-	sm.height = 0.7
-	sm.radial_segments = 8
-	sm.rings = 4
-	if k.begins_with("nade_"):
-		sm.radius = 0.2
-		sm.height = 0.4
-	_orb.mesh = sm
-	_orb.position.y = 1.0
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(c, 0.75)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.emission_enabled = true
-	m.emission = c
-	m.emission_energy_multiplier = 1.2
-	_orb.material_override = m
+	var stand := Props.fitted("pad_weapon", 1.3, false, true, 0.35)
+	var top := 0.1
+	if stand:
+		add_child(stand)
+		top = Props.height(stand)
+	else:
+		var pad := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.7
+		cyl.bottom_radius = 0.8
+		cyl.height = 0.1
+		cyl.radial_segments = 8
+		pad.mesh = cyl
+		pad.position.y = 0.05
+		var pm := StandardMaterial3D.new()
+		pm.albedo_color = c.darkened(0.6)
+		pad.material_override = pm
+		add_child(pad)
+	_orb = Node3D.new()
+	_orb.position.y = top + 0.5
+	_base_y = _orb.position.y
 	add_child(_orb)
+	var model: Node3D = null
+	if k.begins_with("nade_"):
+		# Two of the real grenades, side by side.
+		for i in 2:
+			var g: Node3D = Guns.build_grenade(k.substr(5))
+			g.scale = Vector3.ONE * 1.6
+			g.position.x = (i - 0.5) * 0.22
+			_orb.add_child(g)
+	else:
+		model = Props.fitted("pu_" + k, 0.6, true, false)
+	if model:
+		_orb.add_child(model)
+	elif not k.begins_with("nade_"):
+		var orb := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.35
+		sm.height = 0.7
+		sm.radial_segments = 8
+		sm.rings = 4
+		orb.mesh = sm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(c, 0.75)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = 1.2
+		orb.material_override = m
+		_orb.add_child(orb)
+	# Coloured glow so each power-up reads from across the map.
+	var light := OmniLight3D.new()
+	light.light_color = c
+	light.omni_range = 2.5 if not k.begins_with("nade_") else 1.5
+	light.light_energy = 1.4 if not k.begins_with("nade_") else 0.6
+	_orb.add_child(light)
 	_label = Label3D.new()
 	_label.text = display_name()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -96,7 +124,7 @@ func seconds_left() -> float:
 
 func _process(delta: float) -> void:
 	_t += delta
-	_orb.position.y = 1.0 + sin(_t * 2.0) * 0.12
+	_orb.position.y = _base_y + sin(_t * 2.0) * 0.12
 	_orb.rotate_y(delta)
 
 

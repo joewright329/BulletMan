@@ -6,10 +6,14 @@ extends Node3D
 ## Gravity and jump height never change: a pad just gives you the throw that
 ## lands you on its target under normal gravity.
 
+const Props := preload("res://scripts/art/prop_models.gd")
 const PAD_RADIUS := 1.0
 const TELE_RADIUS := 0.9
 const PAD_HEIGHT := 2.5      # extra height a pad's arc rises above the higher end
 const TELE_COOLDOWN := 1.2
+## Where the flat launch plate / floor sits on the models, as a fraction of their height.
+const PAD_MODEL_TOP := 1.0
+const TELE_MODEL_FLOOR := 0.3
 
 var pads: Array = []         # [from, to, launch velocity]
 var teles: Array = []        # [a, b]
@@ -121,7 +125,15 @@ func _build_pad(at: Vector3, to: Vector3) -> void:
 	base.mesh = cyl
 	base.material_override = _metal()
 	base.position = at + Vector3.UP * 0.09
-	add_child(base)
+	var lift := 0.0   # how far the model raises the glowing plate
+	var model := Props.fitted("pad_jump", (PAD_RADIUS + 0.3) * 2.0, false, true, 0.3)
+	if model:
+		model.position = at
+		add_child(model)
+		base.free()
+		lift = PAD_MODEL_TOP * Props.height(model) - 0.17
+	else:
+		add_child(base)
 	var plate := MeshInstance3D.new()
 	var pc := CylinderMesh.new()
 	pc.top_radius = PAD_RADIUS - 0.05
@@ -132,7 +144,7 @@ func _build_pad(at: Vector3, to: Vector3) -> void:
 	var pm_plate := _mat(Color(0.2, 1.0, 0.5))
 	plate.material_override = pm_plate
 	_pulse.append([pm_plate, 2.0])
-	plate.position = at + Vector3.UP * 0.19
+	plate.position = at + Vector3.UP * (0.19 + lift)
 	add_child(plate)
 	var flat := Vector3(to.x - at.x, 0, to.z - at.z)
 	var yaw := atan2(-flat.x, -flat.z) if flat.length() > 0.1 else 0.0
@@ -143,7 +155,7 @@ func _build_pad(at: Vector3, to: Vector3) -> void:
 		arrow.mesh = pm
 		arrow.material_override = _mat(Color(1, 1, 0.85))
 		arrow.rotation = Vector3(-PI / 2.0, yaw, 0)
-		arrow.position = at + Vector3.UP * 0.23 + Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.35 - i * 0.35)
+		arrow.position = at + Vector3.UP * (0.23 + lift) + Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.35 - i * 0.35)
 		add_child(arrow)
 	_sparks(at, Color(0.5, 1.0, 0.7), PAD_RADIUS * 0.8, 2.5)
 	var light := OmniLight3D.new()
@@ -164,9 +176,17 @@ func _build_tele(at: Vector3, c: Color) -> void:
 	base.mesh = cyl0
 	base.material_override = _metal()
 	base.position = at + Vector3.UP * 0.075
-	add_child(base)
+	var lift := 0.0
+	var model := Props.fitted("pad_tele", (TELE_RADIUS + 0.4) * 2.0, false, true, 1.0)
+	if model:
+		model.position = at
+		add_child(model)
+		base.free()
+		lift = TELE_MODEL_FLOOR * Props.height(model) - 0.15
+	else:
+		add_child(base)
 	var spinner := Node3D.new()
-	spinner.position = at + Vector3.UP * 0.18
+	spinner.position = at + Vector3.UP * (0.18 + lift)
 	add_child(spinner)
 	_spin.append(spinner)
 	var ring := MeshInstance3D.new()

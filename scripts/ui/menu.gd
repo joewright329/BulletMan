@@ -44,6 +44,8 @@ var _map_names: Array = []
 var _from_lobby := false  # picking a new fighter from the lobby
 var lobby_screen: Control
 var _loading_art: Control
+var _loading_pic: TextureRect   # the map's painted picture, when there is one
+var _loading_bg: TextureRect
 var _pack_ids: Array = []
 var _pack_picked := 0
 var _pack_key := "_my_pack"   # which lobby setting the weapons screen is choosing
@@ -146,6 +148,11 @@ func set_loading_map(id: String) -> void:
 	_loading_arena.text = "ARENA %02d" % (i + 1)
 	_loading_art.set_meta("theme", id)
 	_loading_art.queue_redraw()
+	var path := Look.LOADING_ART % id
+	var tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	_loading_pic.texture = tex
+	_loading_pic.visible = tex != null
+	_loading_bg.texture = tex
 
 
 ## The character id the local player picked ("sheriff", ...).
@@ -157,6 +164,10 @@ func picked_character() -> String:
 
 func _build_title() -> Control:
 	var s := _screen()
+	var art := Look.cover_image(Look.TITLE_ART)
+	if art:
+		s.add_child(art)
+		s.add_child(Look.art_shade())
 	var col := _vbox(s, 10, Vector2(0, 24))
 	col.add_child(Look.star_rule())
 	var logo := Look.heading("BULLETMAN", 112)
@@ -353,6 +364,14 @@ func _build_controls() -> Control:
 
 func _build_loading() -> Control:
 	var s := _screen()
+	# The arena's picture, dimmed behind everything (set per map in set_loading_map).
+	_loading_bg = TextureRect.new()
+	_loading_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_loading_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_loading_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_loading_bg.modulate = Color(0.32, 0.27, 0.24)
+	_loading_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	s.add_child(_loading_bg)
 	var shot := PanelContainer.new()
 	shot.theme_type_variation = "Card"
 	shot.position = Vector2(64, 64)
@@ -360,6 +379,11 @@ func _build_loading() -> Control:
 	s.add_child(shot)
 	_loading_art = Look.arena_card()
 	shot.add_child(_loading_art)
+	_loading_pic = TextureRect.new()
+	_loading_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_loading_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_loading_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shot.add_child(_loading_pic)
 	var side := VBoxContainer.new()
 	side.position = Vector2(868, 64)
 	side.size = Vector2(350, 400)

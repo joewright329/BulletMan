@@ -216,6 +216,44 @@ const ARENA_COLOURS := {
 }
 
 
+const TITLE_ART := "res://assets/ui/title.jpg"
+const LOADING_ART := "res://assets/ui/loading/%s.jpg"
+
+
+## A picture that fills its parent, cropped to cover it (no bars), or null if missing.
+static func cover_image(path: String) -> TextureRect:
+	if not ResourceLoader.exists(path):
+		return null
+	var r := TextureRect.new()
+	r.texture = load(path)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
+## A full-screen dark wash over art so gold text and buttons stay readable:
+## darkest through the middle column, lighter at the edges.
+static func art_shade(centre := 0.62, edge := 0.2) -> Control:
+	var g := Gradient.new()
+	g.set_color(0, Color(0.03, 0.02, 0.015, centre))
+	g.set_color(1, Color(0.03, 0.02, 0.015, edge))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.05, 0.5)
+	gt.width = 256
+	gt.height = 256
+	var r := TextureRect.new()
+	r.texture = gt
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
 static func arena_card() -> Control:
 	var c := Control.new()
 	c.clip_contents = true

@@ -15,6 +15,10 @@ extends "res://scripts/art/map_kit.gd"
 ##   BLACKOUT (12 s): the main lights cut out, leaving only neon and disco lights.
 
 const Loadout := preload("res://scripts/loadout.gd")
+const RM := preload("res://scripts/art/real_mat.gd")
+const Props := preload("res://scripts/art/props.gd")
+## Photographic Meshy surfaces and props (map upgrade 2026-12-19); false = the old code-drawn look.
+const REAL := true
 
 const CX := 25.0     # building half size
 const CZ := 20.0
@@ -80,6 +84,12 @@ func _ready() -> void:
 	wall_m = PT.material(PT.plaster([Color("2a1a3a"), Color("321e44"), Color("2e1c40")], Color("1a1028"), 173), 2.0)
 	dark = PT.material(PT.metal([Color("1e1a24"), Color("26222c"), Color("2e2a34")], Color("100c14"), 174), 1.5)
 	felt = PT.material(PT.sand([Color("1a6a3a"), Color("1e7442"), Color("166034")], 175), 1.0)
+	if REAL:
+		carpet = RM.surface("casino", "carpet", 3.0, {"grime": 0.2, "macro": 0.3})
+		gold = RM.surface("casino", "gold", 1.5, {"grime": 0.3, "roughness": 0.45})
+		wall_m = RM.surface("casino", "wall", 2.5, {"grime": 0.5})
+		dark = RM.surface("casino", "dark", 2.0, {"grime": 0.3, "roughness": 0.5})
+		felt = RM.surface("casino", "felt", 1.5, {"grime": 0.1})
 	_environment()
 	_shell()
 	_roulette()
@@ -113,6 +123,16 @@ func _environment() -> void:
 	env.glow_intensity = 1.0
 	env.glow_bloom = 0.15
 	env.ssao_enabled = true
+	if REAL:   # map upgrade: smoky, warmer, less candy-coloured; the neon still pops
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.tonemap_exposure = 1.0
+		env.adjustment_saturation = 1.05
+		env.ambient_light_color = Color(1.0, 0.82, 0.7)
+		env.ambient_light_energy = 0.28
+		env.fog_enabled = true
+		env.fog_light_color = Color(0.22, 0.14, 0.1)
+		env.fog_density = 0.012
+		env.glow_intensity = 0.8
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -211,19 +231,30 @@ func _roulette() -> void:
 	add_child(hub)
 	box(self, Vector3(0, STAGE_H + 1.3, 0), Vector3(0.25, 0.8, 0.25), gold)
 	# chandelier above
-	box(self, Vector3(0, CH - 1.6, 0), Vector3(3.6, 0.3, 3.6), gold, false)
-	for k in 8:
-		var a := k * TAU / 8.0
-		box(self, Vector3(cos(a) * 2.2, CH - 2.3, sin(a) * 2.2), Vector3(0.25, 0.9, 0.25), _neon(Color(1.0, 0.95, 0.8), 3.0), false)
+	if REAL:
+		var ch := Props.place(self, "casino", "chandelier", Vector3(0, CH - 4.6, 0), {"height": 4.4, "shadow": false})
+		Props.glow(ch, Color(1.0, 0.85, 0.55), 0.6)
+		for c in [Vector3(-14, 0, -10), Vector3(14, 0, -10), Vector3(-14, 0, 10), Vector3(14, 0, 10)]:
+			Props.place(self, "casino", "chandelier", c + Vector3(0, CH - 2.8, 0), {"height": 2.6, "shadow": false})
+	else:
+		box(self, Vector3(0, CH - 1.6, 0), Vector3(3.6, 0.3, 3.6), gold, false)
+		for k in 8:
+			var a := k * TAU / 8.0
+			box(self, Vector3(cos(a) * 2.2, CH - 2.3, sin(a) * 2.2), Vector3(0.25, 0.9, 0.25), _neon(Color(1.0, 0.95, 0.8), 3.0), false)
 	_main_light(Vector3(0, CH - 2.6, 0), Color(1.0, 0.92, 0.75), 2.0, 16.0, true)
 
 
 func _slot_machine(p: Vector3, facing: float) -> void:
 	var h := holder("Slot", p, facing)
-	box(h, Vector3(0, 0.9, 0), Vector3(1.0, 1.8, 0.9), dark)
-	box(h, Vector3(0, 2.0, 0.05), Vector3(1.0, 0.4, 0.8), _neon(NEON_COLS[int(absf(p.x + p.z)) % 5], 2.5), false)
+	var body := box(h, Vector3(0, 0.9, 0), Vector3(1.0, 1.8, 0.9), dark)
 	var sc := glow(Color(1.0, 0.9, 0.5), 1.0)
 	screens.append(sc)
+	if REAL:   # a Meshy cabinet over the same solid block; the light above still flashes
+		body.visible = false
+		Props.place(h, "casino", "slot", Vector3.ZERO, {"fit": Vector3(1.0, 2.15, 0.9), "yaw": 180.0})
+		box(h, Vector3(0, 2.1, -0.36), Vector3(0.5, 0.05, 0.05), sc, false)
+		return
+	box(h, Vector3(0, 2.0, 0.05), Vector3(1.0, 0.4, 0.8), _neon(NEON_COLS[int(absf(p.x + p.z)) % 5], 2.5), false)
 	box(h, Vector3(0, 1.2, -0.46), Vector3(0.7, 0.5, 0.02), sc, false)
 	box(h, Vector3(0.55, 1.1, -0.2), Vector3(0.08, 0.5, 0.08), gold, false)  # lever
 
@@ -250,6 +281,11 @@ func _tables() -> void:
 		t.material = felt
 		t.use_collision = true
 		add_child(t)
+		if REAL:   # Meshy card table over the same solid drum
+			t.visible = false
+			Props.place(self, "casino", "table", p, {"fit": Vector3(2.9, 1.0, 2.9), "yaw": p.x * 13.0, "metal": false})
+			lamp(self, p + Vector3(0, 3.0, 0), Color(1.0, 0.85, 0.6), 0.8, 5.0)
+			continue
 		box(self, p + Vector3(0, 0.98, 0), Vector3(0.5, 0.08, 0.3), _neon(NEON_COLS[int(absf(p.x)) % 5], 1.5), false)  # chips
 		lamp(self, p + Vector3(0, 3.0, 0), Color(1.0, 0.85, 0.6), 0.8, 5.0)
 
@@ -266,8 +302,11 @@ func _bar_and_vip() -> void:
 		box(self, Vector3(-18.0, VIP + 0.5, s * 11.5), Vector3(0.12, 1.0, 17.0), gold)
 	box(self, Vector3(-18.05, VIP - 0.4, 0), Vector3(0.15, 0.5, CZ * 2), _neon(Color(1.0, 0.2, 0.6), 2.5), false)
 	# VIP sofas and a private card table
-	box(self, Vector3(-23.5, VIP + 0.45, -12), Vector3(1.0, 0.9, 4.0), carpet)
-	box(self, Vector3(-23.5, VIP + 0.45, 12), Vector3(1.0, 0.9, 4.0), carpet)
+	for sz in [-12.0, 12.0]:
+		var so := box(self, Vector3(-23.5, VIP + 0.45, sz), Vector3(1.0, 0.9, 4.0), carpet)
+		if REAL:
+			so.visible = false
+			Props.place(self, "casino", "sofa", Vector3(-23.5, VIP, sz), {"fit": Vector3(4.0, 0.95, 1.05), "yaw": 90.0, "metal": false})
 	var t := CSGCylinder3D.new()
 	t.radius = 1.2
 	t.height = 0.95
@@ -302,7 +341,10 @@ func _cashier_and_vault() -> void:
 	box(self, Vector3(20.0, 1.6, vz1 + 0.4), Vector3(1.4, 1.4, 0.1), PT.material(PT.metal([Color("8a8a8a"), Color("9a9a9a")], Color("4a4a4a"), 177), 0.5), false)
 	# gold bars inside
 	for p in [Vector3(17.5, 0, -18.5), Vector3(22.5, 0, -18.5), Vector3(23.5, 0, -14)]:
-		box(self, p + Vector3(0, 0.4, 0), Vector3(1.6, 0.8, 1.0), _neon(Color(1.0, 0.8, 0.2), 1.2))
+		var gb := box(self, p + Vector3(0, 0.4, 0), Vector3(1.6, 0.8, 1.0), _neon(Color(1.0, 0.8, 0.2), 1.2))
+		if REAL:
+			gb.visible = false
+			Props.place(self, "casino", "goldbars", p, {"fit": Vector3(1.6, 0.85, 1.0)})
 	lamp(self, Vector3(20, 3.2, -16), Color(1.0, 0.85, 0.4), 1.5, 8.0)
 
 
