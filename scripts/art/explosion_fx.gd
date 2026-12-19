@@ -8,6 +8,7 @@ extends RefCounted
 
 const Tex := preload("res://scripts/art/fx_tex.gd")
 const Bits := preload("res://scripts/art/bits.gd")
+const Gfx := preload("res://scripts/gfx.gd")   # effects amount (graphics setting)
 
 static var _debris_mats: Array = []
 
@@ -162,7 +163,7 @@ static func _debris(parent: Node, at: Vector3, k: float, on_ground: bool) -> voi
 			m.roughness = 0.9
 			_debris_mats.append(m)
 	var bits := Bits.spawn(parent)
-	var n := int(14 * k)
+	var n := Gfx.count(int(14 * k))
 	for i in n:
 		var sz := randf_range(0.04, 0.13) * k
 		var box := BoxMesh.new()

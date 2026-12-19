@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3sd21rqrsoe7"
-path="res://.godot/imported/crystals_2.webp-757c5d4c9d985b90f1559d8ee14e34b3.ctex"
+path.s3tc="res://.godot/imported/crystals_2.webp-757c5d4c9d985b90f1559d8ee14e34b3.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bab97d911d35e725c280a18bea87cdd0"
@@ -14,18 +15,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/mine/crystals_2.webp"
-dest_files=["res://.godot/imported/crystals_2.webp-757c5d4c9d985b90f1559d8ee14e34b3.ctex"]
+dest_files=["res://.godot/imported/crystals_2.webp-757c5d4c9d985b90f1559d8ee14e34b3.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

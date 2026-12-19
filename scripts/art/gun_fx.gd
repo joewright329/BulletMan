@@ -8,6 +8,7 @@ extends RefCounted
 
 const Tex := preload("res://scripts/art/fx_tex.gd")
 const Bits := preload("res://scripts/art/bits.gd")
+const Gfx := preload("res://scripts/gfx.gd")   # effects amount (graphics setting)
 
 ## Flash size (metres) per gun, and its colour. Guns not listed get 0.25.
 const SIZE := {
@@ -111,6 +112,8 @@ static func _flash_mat(tex: Texture2D, col: Color, billboard: bool) -> StandardM
 ## gun: the gun model node (barrel along -Z, a Muzzle marker at its tip).
 static func eject(gun: Node3D, wid: String, carrier_velocity := Vector3.ZERO) -> void:
 	if not CASINGS.has(wid) or gun == null or not gun.is_inside_tree():
+		return
+	if randf() > Gfx.fx_scale():   # lower graphics settings: fewer shells
 		return
 	var c: Array = CASINGS[wid]
 	if float(c[1]) > 0.0:

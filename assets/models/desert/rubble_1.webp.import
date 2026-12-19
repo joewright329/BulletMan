@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://br2nr45yk8rca"
-path="res://.godot/imported/rubble_1.webp-770c78febe4f848855f2912ec14ea630.ctex"
+path.s3tc="res://.godot/imported/rubble_1.webp-770c78febe4f848855f2912ec14ea630.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "88ee2e019ee24b09c35865459f716e7a"
@@ -14,18 +15,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/rubble_1.webp"
-dest_files=["res://.godot/imported/rubble_1.webp-770c78febe4f848855f2912ec14ea630.ctex"]
+dest_files=["res://.godot/imported/rubble_1.webp-770c78febe4f848855f2912ec14ea630.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

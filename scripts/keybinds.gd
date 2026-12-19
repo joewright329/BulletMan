@@ -42,8 +42,9 @@ const DEFAULTS := {
 	"voice_mic": ["key:%d" % KEY_M, ""],
 }
 
-## Keys nobody can take: Esc always pauses (and frees the mouse), F8 is music.
-const RESERVED := [KEY_ESCAPE, KEY_F8]
+## Keys nobody can take: Esc always pauses (and frees the mouse), F8 is music,
+## F3 shows the frame counter.
+const RESERVED := [KEY_ESCAPE, KEY_F8, KEY_F3]
 
 static var bindings: Dictionary = {}   # action -> [slot 0, slot 1] as "key:N" / "mouse:N" / ""
 static var sensitivity := 1.0          # times the normal mouse speed (0.25 to 3)

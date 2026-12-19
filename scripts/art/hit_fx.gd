@@ -8,6 +8,7 @@ extends RefCounted
 ##   Fx.impact(get_tree().current_scene, hit_point, surface_normal)       # wall hit
 
 const Tex := preload("res://scripts/art/fx_tex.gd")
+const Gfx := preload("res://scripts/gfx.gd")   # effects amount (graphics setting)
 
 static var _splat_tex: Texture2D
 static var _drop_mat: StandardMaterial3D
@@ -97,7 +98,7 @@ static func _burst(parent: Node, pos: Vector3, dir: Vector3, mat: Material, mesh
 	p.one_shot = true
 	p.emitting = false
 	p.explosiveness = 1.0
-	p.amount = count
+	p.amount = Gfx.count(count)
 	p.lifetime = life
 	p.mesh = mesh
 	p.material_override = mat
@@ -265,7 +266,7 @@ class Spurt extends CPUParticles3D:
 static func neck_spurt(parent: Node, pos: Vector3, col := RED, sk: Skeleton3D = null, dur := 5.0) -> void:
 	_mats()
 	var p := Spurt.new()
-	p.amount = 160
+	p.amount = Gfx.count(160)
 	p.lifetime = 0.8
 	p.lifetime_randomness = 0.3
 	p.explosiveness = 0.0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ctqq7g16k0yqy"
-path="res://.godot/imported/pillar_2.webp-eaf856ad31b962f31e62b87a915bc2df.ctex"
+path.s3tc="res://.godot/imported/pillar_2.webp-eaf856ad31b962f31e62b87a915bc2df.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bdb7943534c23e3c4f4f2bb97725b029"
@@ -14,18 +15,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/desert/pillar_2.webp"
-dest_files=["res://.godot/imported/pillar_2.webp-eaf856ad31b962f31e62b87a915bc2df.ctex"]
+dest_files=["res://.godot/imported/pillar_2.webp-eaf856ad31b962f31e62b87a915bc2df.s3tc.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
