@@ -46,10 +46,10 @@ var look_views := [
 	[Vector3(-30, 8.7, -30), Vector3(10, 0, 10)],
 	[Vector3(-10, 1.7, 32), Vector3(-24, 2, 16)],
 	[Vector3(0, 4.7, 4), Vector3(30, 7, 30)],
-	[Vector3(30.0, 1.7, -2.5), Vector3(33, 0.2, -6)],      # the picnic for nine
+	[Vector3(30.0, 1.7, -2.5), Vector3(33, 0.2, -6)],      # the old army post (sandbags, tent)
 	[Vector3(-11.5, 1.6, -28.5), Vector3(-14, 0.4, -31)],  # the warm campfire
 	[Vector3(-33.5, 1.8, -6.5), Vector3(-37.2, 1.8, -8)],  # Line 9 train platform
-	[Vector3(-24, 1.8, 4.5), Vector3(-24, 1.8, 11.2)],       # the mural
+	[Vector3(-24, 1.8, 4.5), Vector3(-24, 1.8, 11.2)],       # west room back wall
 	[Vector3(-22, 2.2, -27), Vector3(-27, 3.5, -29.5)],     # tower, banner and poster
 ]
 var sand: Material
@@ -74,7 +74,7 @@ func _ready() -> void:
 		stone = RM.surface("desert", "sandstone", 2.6, {"tint": Color(0.9, 0.87, 0.84), "cover": 0.7, "grime": 0.7})
 		dark = RM.surface("desert", "adobe", 3.0, {"cover": 0.6, "grime": 0.7})
 		accent = RM.surface("desert", "slabs", 2.2, {"tint": Color(0.82, 0.8, 0.78), "cover": 0.5, "grime": 0.6})
-		cloth = RM.surface("desert", "planks", 1.6, {"cover": 0.3, "grime": 0.3})
+		cloth = RM.surface("desert", "canvas", 1.4, {"tint": Color(0.62, 0.66, 0.5), "grime": 0.3})
 	_environment()
 	_layout()
 	_dressing()
@@ -187,6 +187,9 @@ func _layout() -> void:
 			[Vector3(16, 0, -6), 45.0], [Vector3(-16, 0, 6), 45.0]]:
 		var b := _box(w[0] + Vector3(0, 0.6, 0), Vector3(5, 1.2, 0.7), dark)
 		b.rotation_degrees.y = w[1]
+		if REAL and w[1] == 90.0:   # the army's sandbag walls, same size and place (block hidden, still solid)
+			b.visible = false
+			Props.place(self, "desert", "sandbags", w[0], {"fit": Vector3(5.1, 1.25, 0.95), "yaw": w[1], "metal": false})
 
 	# Dunes: low, gentle mounds you can walk over.
 	_dune(Vector3(-20, 0, 32))
@@ -270,7 +273,7 @@ func _dressing() -> void:
 ## seen over the low ruined wall; the few inside sit in dead corners with a
 ## simple solid box so you can't walk through them.
 func _real_props(rng: RandomNumberGenerator) -> void:
-	# Outside the edge: a dead giant's ribs, a wrecked truck, an old windpump, junk.
+	# Outside the edge: the abandoned army post (tents, wire), a dead giant's ribs, a wrecked truck, an old windpump, junk.
 	Props.place(self, "desert", "bones", Vector3(-47, 0, 14), {"height": 6.5, "yaw": 70, "sink": 0.6, "metal": false})
 	Props.place(self, "desert", "truck", Vector3(46, 0, 8), {"height": 2.4, "yaw": -110, "sink": 0.25})
 	Props.place(self, "desert", "windpump", Vector3(14, 0, -48), {"height": 13.0, "yaw": 20})
@@ -290,9 +293,16 @@ func _real_props(rng: RandomNumberGenerator) -> void:
 	for r in [[Vector3(-38.3, 0, -2), 90.0], [Vector3(38.3, 0, 2), -90.0], [Vector3(-10, 0, -38.3), 0.0], [Vector3(10, 0, 38.3), 180.0],
 			[Vector3(-26, 0, -33.6), 0.0], [Vector3(26, 0, 33.6), 180.0], [Vector3(-29, 0, 11), 0.0], [Vector3(29, 0, -11), 180.0]]:
 		Props.place(self, "desert", "rubble", r[0], {"height": 0.55, "yaw": r[1], "metal": false})
+	Props.place(self, "desert", "tent", Vector3(47, 0, -3), {"height": 3.0, "yaw": -80, "metal": false})
+	Props.place(self, "desert", "tent", Vector3(-3, 0, -47), {"height": 3.0, "yaw": 15, "metal": false})
+	Props.place(self, "desert", "ammocrates", Vector3(44.5, 0, -7), {"height": 1.2, "yaw": 20, "metal": false})
+	Props.place(self, "desert", "sandbags", Vector3(43, 0, 1), {"height": 1.1, "yaw": 95, "metal": false})
+	for f in [[Vector3(-42.5, 0, -18), 90.0], [Vector3(-42.5, 0, 24), 85.0], [Vector3(42.5, 0, -28), 92.0], [Vector3(42.5, 0, 20), 88.0],
+			[Vector3(-20, 0, -42.5), 0.0], [Vector3(16, 0, -42.5), 4.0], [Vector3(-14, 0, 42.5), 178.0], [Vector3(22, 0, 42.5), 180.0]]:
+		Props.place(self, "desert", "wirefence", f[0], {"height": 1.6, "yaw": f[1], "metal": false})
 	# Inside, in dead corners: crates at the back of each ruined room, drums by the west tower.
-	_solid_prop("crates", Vector3(-27.25, 0, 12.75), Vector3(1.5, 2.0, 1.5), 0.0)
-	_solid_prop("crates", Vector3(27.25, 0, -12.75), Vector3(1.5, 2.0, 1.5), 180.0)
+	_solid_prop("ammocrates", Vector3(-27.25, 0, 12.75), Vector3(1.5, 1.6, 1.5), 0.0)
+	_solid_prop("ammocrates", Vector3(27.25, 0, -12.75), Vector3(1.5, 1.6, 1.5), 180.0)
 	_solid_prop("drums", Vector3(-34.2, 0, -25.6), Vector3(1.8, 1.25, 1.6), 90.0)
 	_solid_prop("drums", Vector3(34.2, 0, 25.6), Vector3(1.8, 1.25, 1.6), -90.0)
 

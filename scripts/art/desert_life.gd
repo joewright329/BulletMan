@@ -1,8 +1,8 @@
 extends Node3D
 ## Desert pilot (Joe, 2026-12-18): life and story on top of the layout.
 ## Movement: vultures circling, tumbleweeds, drifting dust, flapping cloth.
-## Story ("happy but unsettling"): a picnic laid for nine with nobody there,
-## a still-warm campfire, a cheerful mural, and a train platform
+## Story: an abandoned army post in old ruins (Joe 2026-12-18: no mural, no picnic),
+## a still-warm campfire, and a train platform
 ## for Hitari-san's Line 9 in the middle of nowhere, with no track. Looks only: nothing here
 ## blocks movement or bullets except the small solid props noted.
 
@@ -18,10 +18,8 @@ func _ready() -> void:
 	_vultures()
 	_tumbleweeds()
 	_dust()
-	_picnic(Vector3(33, 0, -6))
 	_campfire(Vector3(-14, 0, -31))
 	_train_stop(Vector3(-37.2, 0, -8))
-	_mural()
 
 
 
@@ -164,32 +162,6 @@ func _dust() -> void:
 
 # ---------------------------------------------------------------- story
 
-## A picnic laid for nine, perfectly neat, cake candles still lit. Nobody here.
-func _picnic(c: Vector3) -> void:
-	var h := Node3D.new()
-	h.position = c
-	h.rotation.y = 0.3
-	add_child(h)
-	var cloth := PT.material(PT.planks([Color("d84a4a"), Color("f2ece0")], Color("b03a3a"), 401), 0.5)
-	_deco(h, _bx(Vector3(3.4, 0.02, 2.6)), Vector3(0, 0.01, 0), cloth)
-	var plate := _mat(Color("f4f4f0"))
-	for i in 9:
-		var a := TAU * i / 9.0
-		_deco(h, _cyl(0.16, 0.14, 0.02, 12), Vector3(cos(a) * 1.1, 0.03, sin(a) * 0.85), plate)
-		_deco(h, _cyl(0.04, 0.035, 0.1, 8), Vector3(cos(a) * 1.35, 0.07, sin(a) * 1.05), _mat(Color("8ad0e8")))
-	_deco(h, _cyl(0.28, 0.3, 0.22, 16), Vector3(0, 0.12, 0), _mat(Color("f0c8d8")))
-	_deco(h, _cyl(0.29, 0.29, 0.03, 16), Vector3(0, 0.24, 0), _mat(Color("ff8ab0")))
-	for i in 9:
-		var a := TAU * i / 9.0
-		_deco(h, _cyl(0.012, 0.012, 0.08, 4), Vector3(cos(a) * 0.18, 0.3, sin(a) * 0.18), _mat(Color("6ac0ff")))
-		_deco(h, _bx(Vector3(0.02, 0.03, 0.02)), Vector3(cos(a) * 0.18, 0.355, sin(a) * 0.18), _mat(Color(1.0, 0.75, 0.3), 4.0))
-	var l := OmniLight3D.new()
-	l.position = c + Vector3(0, 0.5, 0)
-	l.light_color = Color(1.0, 0.75, 0.4)
-	l.light_energy = 0.4
-	l.omni_range = 2.0
-	add_child(l)
-
 
 ## A campfire that is still smoking: someone was here a moment ago.
 func _campfire(c: Vector3) -> void:
@@ -242,10 +214,6 @@ func _campfire(c: Vector3) -> void:
 	q.material = m
 	smoke.mesh = q
 	add_child(smoke)
-	# a single camping chair facing away from the fire, toward you
-	var chair := _mat(Color("2a6a9a"))
-	_deco(self, _bx(Vector3(0.6, 0.05, 0.55)), c + Vector3(1.6, 0.45, 0.6), chair)
-	_deco(self, _bx(Vector3(0.6, 0.6, 0.05)), c + Vector3(1.6, 0.75, 0.35), chair)
 
 
 ## Hitari-san's Line 9 train platform (scripts/art/train_stop.gd). There are no
@@ -254,17 +222,3 @@ func _train_stop(c: Vector3) -> void:
 	add_child(preload("res://scripts/art/train_stop.gd").make(c, 0.0))
 
 
-## A sunny mural on the central ruin (no words: Joe 2026-12-18). The sun's smile is too wide.
-func _mural() -> void:
-	var z := 11.18   # the west room's back wall, facing north
-	var ox := -24.0
-	_deco(self, _cyl(0.9, 0.9, 0.02, 20), Vector3(ox - 2.5, 1.7, z), _mat(Color("d8b048")), Vector3(PI / 2.0, 0, 0))
-	for i in 10:
-		var a := TAU * i / 10.0
-		_deco(self, _bx(Vector3(0.12, 0.45, 0.02)), Vector3(ox - 2.5 + cos(a) * 1.25, 1.7 + sin(a) * 1.25, z), _mat(Color("c89030")), Vector3(0, 0, a - PI / 2.0))
-	for ex in [-0.22, 0.22]:   # eyes
-		_deco(self, _cyl(0.07, 0.07, 0.02, 10), Vector3(ox - 2.5 + ex, 1.95, z - 0.03), _mat(Color("201810")), Vector3(PI / 2.0, 0, 0))
-	var ink := _mat(Color("201810"))
-	for i in 11:  # a grin that's a little too wide
-		var a := deg_to_rad(195.0 + i * 15.0)
-		_deco(self, _bx(Vector3(0.14, 0.07, 0.02)), Vector3(ox - 2.5 + cos(a) * 0.62, 1.68 + sin(a) * 0.45, z - 0.02), ink, Vector3(0, 0, a + PI / 2.0))
