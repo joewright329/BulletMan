@@ -16,6 +16,26 @@ var pos: Array = [Vector3.ZERO, Vector3.ZERO]
 var _drop_t: Array = [0.0, 0.0]
 var _flags: Array = []
 var _ready_done := false
+var _shown: Array = ["home", "home"]   # state each flag is drawn in
+
+
+## Looks only: a flag that is dropped tips over and falls flat; one that is
+## grabbed makes the carrier reach for it.
+func _state_changed(t: int, from: String, to: String) -> void:
+	var f: Node3D = _flags[t]
+	if to == "dropped":
+		f.rotation = Vector3(0, f.rotation.y, 0)
+		var tw := f.create_tween()
+		tw.tween_property(f, "rotation:z", deg_to_rad(-78.0), 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(f, "rotation:z", deg_to_rad(-72.0), 0.12)
+		tw.tween_property(f, "rotation:z", deg_to_rad(-78.0), 0.12)
+	elif to == "home":
+		f.rotation = Vector3.ZERO
+	elif to == "carried":
+		var c: Node = Net.player_node(carrier[t])
+		var look: Node = c.get_node_or_null("Look") if c else null
+		if look and look.has_method("action"):
+			look.action("flaggrab")
 
 
 func _ready() -> void:
@@ -26,7 +46,7 @@ func _ready() -> void:
 func _setup() -> void:
 	var main := get_tree().current_scene
 	if main.has_method("team_sides"):
-		bases = main.team_sides()
+		bases = main.team_sides().duplicate()   # may be read-only
 	for t in 2:
 		bases[t] = _floor_below(bases[t])
 		pos[t] = bases[t]
@@ -74,9 +94,34 @@ func _build_base(t: int) -> void:
 	add_child(label)
 
 
+const FLAG_MODELS := ["res://assets/props/flag_red.glb", "res://assets/props/flag_blue.glb"]
+const FLAG_HEIGHT := 2.4
+
+
 func _build_flag(t: int) -> Node3D:
 	var f := Node3D.new()
 	f.name = "Flag%d" % t
+	if ResourceLoader.exists(FLAG_MODELS[t]):
+		# Meshy model: pole bottom at the node's origin, cloth flying to +X.
+		var m: Node3D = (load(FLAG_MODELS[t]) as PackedScene).instantiate()
+		var ab := AABB()
+		var first := true
+		for mi in m.find_children("*", "MeshInstance3D", true, false):
+			var a: AABB = (mi as MeshInstance3D).get_aabb()
+			ab = a if first else ab.merge(a)
+			first = false
+		var sc := FLAG_HEIGHT / maxf(ab.size.y, 0.1)
+		m.scale = Vector3.ONE * sc
+		m.position = Vector3(-(ab.position.x + 0.03) * sc, -ab.position.y * sc, -(ab.position.z + ab.size.z * 0.5) * sc)
+		f.add_child(m)
+		var glow := OmniLight3D.new()
+		glow.light_color = Net.TEAM_COLORS[t]
+		glow.light_energy = 1.2
+		glow.omni_range = 4.0
+		glow.position.y = 1.8
+		f.add_child(glow)
+		add_child(f)
+		return f
 	var pole := MeshInstance3D.new()
 	var pm := CylinderMesh.new()
 	pm.top_radius = 0.04
@@ -201,8 +246,15 @@ func _process(delta: float) -> void:
 		return
 	for t in 2:
 		var f: Node3D = _flags[t]
+		if _shown[t] != state[t]:
+			_state_changed(t, _shown[t], state[t])
+			_shown[t] = state[t]
 		if state[t] == "carried":
 			var c: Node3D = Net.player_node(carrier[t])
+			var look: Node = c.get_node_or_null("Look") if c else null
+			if look and look.has_method("carry_flag") and look.carry_flag(f):
+				pos[t] = c.global_position
+				continue   # the character holds it (scripts/art/player_look.gd)
 			if c:
 				pos[t] = c.global_position
 				f.global_position = c.global_position + Vector3.UP * 0.6 - c.global_transform.basis.z * -0.35
@@ -211,7 +263,11 @@ func _process(delta: float) -> void:
 		if state[t] == "dropped" and multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
 			_drop_t[t] += delta
 		f.global_position = pos[t]
-		f.rotation.y += delta * (0.0 if state[t] == "home" else 1.5)
+		if state[t] == "dropped":
+			# Lying where it fell, gently rocking so it catches the eye.
+			f.rotation.y += delta * 0.4
+		else:
+			f.rotation = Vector3(0, f.rotation.y, 0)
 
 
 ## For the HUD and bots: where team t's flag is now.
