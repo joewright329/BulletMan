@@ -23,6 +23,7 @@ const LaunchersScript := preload("res://scripts/launchers.gd")
 const Gfx := preload("res://scripts/gfx.gd")
 const VoteScript := preload("res://scripts/match_vote.gd")
 const Playlists := preload("res://scripts/playlists.gd")
+const ServerConfig := preload("res://scripts/server_config.gd")
 const PREFS := "user://prefs.cfg"
 const BALANCE_VERSION := 2  # bump when default match settings change (see _load_prefs)
 const JOIN_TIMEOUT := 12.0
@@ -78,7 +79,7 @@ func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)  # the host says goodbye before the window closes
 	_build_net_banner()
 	lobby.welcomed.connect(_on_welcomed)
-	lobby.rejected.connect(func(reason: String) -> void: leave_match(reason))
+	lobby.rejected.connect(_on_rejected)
 	lobby.changed.connect(_on_lobby_changed)
 	lobby.changed.connect(menu.lobby_screen.refresh)
 	Net.match_over.connect(_on_match_over)
@@ -93,6 +94,19 @@ func _ready() -> void:
 
 func _handle_cmdline() -> void:
 	var args := OS.get_cmdline_user_args()
+	# Dedicated server: the Linux server build (export feature "dedicated_server"), or
+	# --server for testing. It reads server.cfg and hosts forever (scripts/server.gd).
+	if OS.has_feature("dedicated_server") or "--server" in args:
+		var srv: Node = load("res://scripts/server.gd").new()
+		srv.name = "Server"
+		add_child(srv)
+		return
+	if not "--bot" in args and get_tree().root.get_node_or_null("UpdateCheck") == null:
+		# The cloud server's address and "a new version is out" (scripts/update_check.gd).
+		var uc: Node = load("res://scripts/update_check.gd").new()
+		uc.name = "UpdateCheck"
+		uc.checked.connect(func() -> void: menu.show_update(uc.update_available()))
+		get_tree().root.add_child.call_deferred(uc)
 	for a in args:
 		if a.begins_with("--name="):
 			name_edit.text = a.substr(7)
@@ -110,6 +124,10 @@ func _handle_cmdline() -> void:
 			return
 		elif a.begins_with("--loadout="):  # testing: spawn with a random (or given) weapon
 			Net.test_loadout = a.substr(10)
+		elif a.begins_with("--password="):  # joining a server that has a password
+			Net.join_password = a.substr(11)
+		elif a == "--server-test":  # testing: a joiner that checks a dedicated server (tools/server_test.gd)
+			add_child(load("res://tools/server_test.gd").new())
 		elif a.begins_with("--port="):  # testing: host on another port
 			Net.test_port = int(a.substr(7))
 		elif a.begins_with("--character="):  # testing: play as this fighter
@@ -227,7 +245,24 @@ func _on_join() -> void:
 		leave_match(_cant_connect_text())
 
 
+## Joiner: the host or server turned us away. Some reasons start with a tag.
+func _on_rejected(reason: String) -> void:
+	if reason.begins_with("PASSWORD:"):
+		var again := addr_edit.text
+		leave_match(reason.substr(9))
+		menu.ask_password(reason.substr(9), func(pw: String) -> void:
+			Net.join_password = pw
+			addr_edit.text = again
+			_on_join())
+		return
+	if reason.begins_with("VERSION:"):
+		reason = reason.substr(8) + " Get it at " + ServerConfig.DOWNLOAD_PAGE
+	leave_match(reason)
+
+
 func _cant_connect_text() -> String:
+	if ServerConfig.is_known_server(addr_edit.text.strip_edges()):
+		return "Couldn't reach the BulletMan server. Check your internet, then try again in a minute (it may be restarting)."
 	return ("Couldn't reach %s. Check that: Tailscale is on (on both computers), the address is right, " % addr_edit.text.strip_edges()
 		+ "and the host has clicked Host a match.")
 
@@ -251,6 +286,10 @@ func _on_lobby_changed() -> void:
 	if lobby.phase == "lobby" and not world.has_node("Map") and not menu.is_showing("lobby") and not menu.is_showing("chars"):
 		_set_buttons(true)
 		menu.show_lobby()
+	# Playtest bots on a dedicated server ready up, so the server starts the match.
+	if Net.bot and lobby.dedicated and lobby.phase == "lobby" and not lobby.is_ready(multiplayer.get_unique_id()) \
+			and lobby.accepted.is_empty() and Net.player_names.has(multiplayer.get_unique_id()):
+		lobby.set_ready(true)
 
 
 ## Host: start the match from the lobby. Everyone builds the arena, then spawns.
@@ -275,7 +314,8 @@ func start_match() -> void:
 	Net.begin_match()
 	_add_map()
 	menu.set_loading_progress(1.0)
-	spawner.spawn({"id": 1, "pos": pick_spawn_point(1)})
+	if not Net.dedicated:  # a dedicated server hosts but doesn't play
+		spawner.spawn({"id": 1, "pos": pick_spawn_point(1)})
 	spawn_ai_players(Net.server_fill_bots())
 	Net.server_wait_for(lobby.accepted.keys())  # 3-2-1 once everyone has loaded
 	print("Match %d started on %s" % [_match_no, map_id])
@@ -767,7 +807,11 @@ func _build_menu() -> void:
 	buttons = menu.buttons
 	menu.host_pressed.connect(_on_host)
 	menu.join_pressed.connect(_on_join)
-	menu.start_pressed.connect(start_match)
+	menu.start_pressed.connect(func() -> void:
+		if multiplayer.is_server():
+			start_match()
+		else:
+			lobby.request_start())  # the party leader on a dedicated server
 	menu.leave_pressed.connect(func() -> void:
 		leave_match("You closed the lobby." if multiplayer.is_server() else "You left the lobby."))
 	menu.fighter_changed.connect(func(c: String) -> void: lobby.set_character(c))

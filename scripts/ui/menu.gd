@@ -15,6 +15,7 @@ const Look := preload("res://scripts/ui/menu_look.gd")
 const Stage := preload("res://scripts/ui/char_stage.gd")
 const LobbyScreen := preload("res://scripts/ui/lobby_screen.gd")
 const Version := preload("res://scripts/version.gd")
+const ServerConfig := preload("res://scripts/server_config.gd")
 const Packs := preload("res://scripts/packs.gd")
 const Profile := preload("res://scripts/profile.gd")
 const Hats := preload("res://scripts/art/hats.gd")
@@ -65,6 +66,8 @@ var _gun_list: Label
 var _gun_sub: Label
 var _click: AudioStreamPlayer
 var _tick: AudioStreamPlayer
+var _update_btn: Button
+var _pw_box: Control
 
 
 func _ready() -> void:
@@ -246,8 +249,51 @@ func _build_title() -> Control:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD
 	status.custom_minimum_size = Vector2(700, 0)
 	col.add_child(status)
+	# An old copy: the download page has a newer one (scripts/update_check.gd).
+	_update_btn = _menu_button(col, "NEW VERSION OUT  ·  DOWNLOAD IT", func() -> void:
+		var uc := get_node_or_null("/root/UpdateCheck")
+		OS.shell_open(str(uc.download) if uc else ServerConfig.DOWNLOAD_PAGE))
+	_update_btn.add_theme_color_override("font_color", Look.GOLD)
+	_update_btn.visible = false
 	_footer(s, "ENTER / A SELECT  ·  ESC / B BACK", "BUILD " + Version.BUILD.to_upper())
 	return s
+
+
+## Title: show "new version out" when the download page has a newer build.
+func show_update(on: bool) -> void:
+	if _update_btn:
+		_update_btn.visible = on
+
+
+## A server asked for a password: ask for it over the title, then `retry` with it.
+func ask_password(message: String, retry: Callable) -> void:
+	if _pw_box:
+		_pw_box.queue_free()
+	_pw_box = ColorRect.new()
+	(_pw_box as ColorRect).color = Color(0.03, 0.02, 0.02, 0.94)
+	_pw_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_pw_box)
+	var col := _vbox(_pw_box, 14, Vector2(0, 230))
+	col.add_child(Look.heading("SERVER PASSWORD", 40))
+	col.add_child(Look.caption(message.to_upper(), 16, 2, Look.EMBER))
+	var edit := LineEdit.new()
+	edit.secret = true
+	edit.placeholder_text = "PASSWORD"
+	edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	edit.custom_minimum_size = Vector2(400, 48)
+	edit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(edit)
+	var go := func() -> void:
+		var pw := edit.text
+		_pw_box.queue_free()
+		_pw_box = null
+		retry.call(pw)
+	edit.text_submitted.connect(func(_t: String) -> void: go.call())
+	_menu_button(col, "JOIN ▶", go)
+	_menu_button(col, "CANCEL", func() -> void:
+		_pw_box.queue_free()
+		_pw_box = null)
+	edit.call_deferred("grab_focus")
 
 
 func _pair(col: Control) -> HBoxContainer:
