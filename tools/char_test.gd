@@ -15,10 +15,14 @@ var weapons := ["assault_rifle"]
 var active := 0
 var alive := true
 var peer_id := 1
+var crouching := false
+var sprinting := false
+func body_height() -> float: return 1.8
 """
 
 var fakes: Array = []
 var speeds: Array = []
+var vel: Dictionary = {}
 
 func _make(id: String, pos: Vector3, speed: float, aim: float, wid: String) -> void:
 	var s := GDScript.new()
@@ -46,12 +50,50 @@ func _physics_process(delta: float) -> void:
 func _ready() -> void:
 	var out := "/tmp/ct"
 	var close := false
+	var moves := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="): out = a.substr(6)
 		elif a == "--close": close = true
+		elif a == "--moves": moves = true
 	DirAccess.make_dir_recursive_absolute(out)
 	add_child(Maps.build(Maps.chosen()))
 	var guns := ["assault_rifle", "pistol", "shotgun", "sniper", "smg"]
+	if moves:   # one character in every state, side by side
+		var who := "chef"
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--char="): who = a.substr(7)
+		var states := ["idle", "walk", "back", "strafe", "sprint", "crouch", "melee", "throw", "reload", "hit", "headhit", "dead_head"]
+		for i in states.size():
+			_make(who, Vector3(-24 + (i / 6) * 3.0, 0, ((i % 6) - 2.5) * 1.5), 0.0, 0.0, "assault_rifle")
+			var f: Node = fakes[i]
+			match states[i]:
+				"walk": vel[i] = Vector3(2.5, 0, 0)
+				"back": vel[i] = Vector3(-2.0, 0, 0)
+				"strafe": vel[i] = Vector3(0, 0, 2.5)
+				"sprint": vel[i] = Vector3(8.0, 0, 0); f.sprinting = true
+				"crouch": f.crouching = true; f.body_mesh.scale.y = 0.6
+			var lbl := Label3D.new(); lbl.text = states[i]; lbl.font_size = 64; lbl.pixel_size = 0.004
+			lbl.position = f.position + Vector3(0, 2.2, 0); lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(lbl)
+		for fr in 20: await get_tree().process_frame
+		for i in states.size():
+			var lk: Node = fakes[i].get_node("Look")
+			match states[i]:
+				"melee", "throw", "reload": lk.action(states[i])
+				"hit": lk.add_stain(fakes[i].global_position + Vector3(0, 1.1, 0), Vector3(-1, 0, 0))
+				"headhit": lk.add_stain(fakes[i].global_position + Vector3(0, 1.7, 0), Vector3(-1, 0, 0))
+				"dead_head":
+					lk.add_stain(fakes[i].global_position + Vector3(0, 1.7, 0), Vector3(-1, 0, 0))
+					fakes[i].alive = false; fakes[i].visible = false
+		var c3 := Camera3D.new(); c3.fov = 55; add_child(c3)
+		for shot in [["moves_a", 0.25], ["moves_b", 0.6]]:
+			c3.look_at_from_position(Vector3(-13.5, 2.4, 0.0), Vector3(-22.5, 0.9, 0.0))
+			var t0 := 0.0
+			while t0 < float(shot[1]):
+				await get_tree().process_frame
+				t0 += get_process_delta_time()
+			get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, shot[0]])
+		get_tree().quit()
+		return
 	if close:   # four standing still, close up, front 3/4 and side
 		var ids := ["chef", "sheriff", "chicken", "skeleton"]
 		for i in ids.size():
@@ -95,5 +137,10 @@ func _process(delta: float) -> void:
 	# but keep them in frame: alternate direction each half second.
 	_bob += delta
 	for i in fakes.size():
+		if vel.has(i):   # treadmill: moves, then pops back so it stays in frame
+			fakes[i].global_position += vel[i] * delta
+			if fmod(_bob, 1.5) < delta:
+				fakes[i].global_position -= vel[i] * 1.5
+			continue
 		var dir: float = 1.0 if fmod(_bob, 1.0) < 0.5 else -1.0
 		fakes[i].global_position.x += speeds[i] * delta * dir

@@ -175,13 +175,17 @@ static func build(id: String, accent: Color) -> Node3D:
 
 
 # ---------------------------------------------------------------- Meshy models
-# Sculpted, textured and rigged in Meshy (assets/characters/<id>.glb), with
-# walk/run clips from <id>_walk.glb and <id>_run.glb (skeleton only).
+# Sculpted, textured and rigged in Meshy (assets/characters/<id>.glb). Moves
+# come from Meshy's animation library, one skeleton-only file per move:
+# assets/characters/anims/<id>_<move>.glb (see MOVES / LOOPS).
 # Root faces -Z like the blocky models; feet at the origin. The model's
-# AnimationPlayer gets "walk" and "run"; the skeleton is meta "skeleton".
+# AnimationPlayer gets library "m" with every move found; the skeleton is meta "skeleton".
 # The player's colour is a band on the left upper arm.
 
 const MESHY_DIR := "res://assets/characters/"
+const MOVES := ["idle", "walk", "back", "strafe", "run", "sprint", "crouch", "crouchgun", "jump",
+	"throw", "melee", "reload", "hit", "hit2", "headhit", "headhit2", "die1", "die2", "die3", "laugh"]
+const LOOPS := ["idle", "walk", "back", "strafe", "run", "sprint", "crouch", "crouchgun", "laugh"]
 static var _anims := {}
 
 
@@ -190,15 +194,16 @@ static func _clip(id: String, kind: String) -> Animation:
 	if _anims.has(key):
 		return _anims[key]
 	var a: Animation = null
-	var path := MESHY_DIR + "%s_%s.glb" % [id, kind]
+	var path := MESHY_DIR + "anims/%s_%s.glb" % [id, kind]
 	if ResourceLoader.exists(path):
 		var inst: Node = (load(path) as PackedScene).instantiate()
 		var ap: AnimationPlayer = inst.find_child("AnimationPlayer", true, false)
 		if ap and ap.get_animation_list().size() > 0:
 			a = ap.get_animation(ap.get_animation_list()[0]).duplicate()
-			a.loop_mode = Animation.LOOP_LINEAR
-			# Keep the clip in place: drop sideways/forward drift of the hips.
-			for t in a.get_track_count():
+			var looped := kind in LOOPS
+			a.loop_mode = Animation.LOOP_LINEAR if looped else Animation.LOOP_NONE
+			# Keep looping moves in place: drop sideways/forward drift of the hips.
+			for t in (a.get_track_count() if looped else 0):
 				if a.track_get_type(t) == Animation.TYPE_POSITION_3D and str(a.track_get_path(t)).ends_with(":Hips"):
 					var first: Vector3 = a.track_get_key_value(t, 0)
 					for k in a.track_get_key_count(t):
@@ -232,7 +237,7 @@ static func build_meshy(id: String, accent: Color) -> Node3D:
 	var ap: AnimationPlayer = m.find_child("AnimationPlayer", true, false)
 	if ap:
 		var lib := AnimationLibrary.new()
-		for kind in ["walk", "run"]:
+		for kind in MOVES:
 			var a := _clip(id, kind)
 			if a:
 				lib.add_animation(kind, a)

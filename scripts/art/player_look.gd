@@ -193,34 +193,124 @@ func _animate(delta: float) -> void:
 	torso.rotation.x = aim * 0.25
 
 
-## Meshy models: walk/run clips by speed, then both arms are bent to hold the gun
-## out in front, pitched with the player's aim. Big Heads scales the head bone.
+## Meshy models. Locomotion picks a looping move from how the player moves
+## (idle, walk, back, strafe, run, sprint, crouch, airborne); actions play once
+## over it (throw, melee, reload, body/head hit). While moving or standing the
+## arms are bent onto the gun (two-bone IK) and pitched with the aim.
+## Big Heads scales the head bone.
 var _anim_kind := ""
 var _skel_ids := {}
+var _oneshot := ""          # action move playing now
+var _oneshot_left := 0.0
+var _air_t := 0.0
+var _hooked := false
+
+const ONESHOT_TIME := {"throw": 0.7, "melee": 0.55, "reload": 1.2, "hit": 0.35, "hit2": 0.35, "headhit": 0.4, "headhit2": 0.4, "jump": 0.6}
+
+
+func _hook_net() -> void:
+	_hooked = true
+	var net := get_node_or_null("/root/Net")
+	if net == null:
+		return
+	var mine := func(pid: int) -> bool: return pid == p.get("peer_id")
+	net.melee_swung.connect(func(pid: int) -> void: if mine.call(pid): action("melee"))
+	net.reload_started.connect(func(pid: int, _w: String) -> void: if mine.call(pid): action("reload"))
+	net.jumped.connect(func(pid: int) -> void: if mine.call(pid): action("jump"))
+	# A grenade appearing with this player as its thrower = a throw.
+	get_tree().node_added.connect(func(n: Node) -> void:
+		if n is RigidBody3D and n.get("thrower") != null and n.get("kind") != null and n.get("thrower") == p.get("peer_id"):
+			action("throw"))
+
+
+## Plays an action move once over the current locomotion (any peer).
+func action(move: String) -> void:
+	if model == null or not model.has_meta("meshy"):
+		return
+	var ap: AnimationPlayer = model.get_meta("anim") if model.has_meta("anim") else null
+	if ap == null or not ap.has_animation("m/" + move):
+		return
+	if _oneshot in ["throw", "melee"] and move.begins_with("hit"):
+		return   # don't cut a swing short for a flinch
+	var want: float = ONESHOT_TIME.get(move, 0.6)
+	var length := ap.get_animation("m/" + move).length
+	_oneshot = move
+	_oneshot_left = want
+	ap.play("m/" + move, 0.08)
+	ap.speed_scale = clampf(length / want, 0.8, 3.0) if not move.begins_with("hit") and not move.begins_with("head") else 1.3
+	_anim_kind = ""
+
 
 func _animate_meshy(delta: float, speed: float, grounded: bool) -> void:
 	var ap: AnimationPlayer = model.get_meta("anim") if model.has_meta("anim") else null
 	var sk: Skeleton3D = model.get_meta("skeleton") if model.has_meta("skeleton") else null
 	if ap == null or sk == null:
 		return
+	if not _hooked:
+		_hook_net()
 	if ap.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
 		ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		_skel_ids.clear()
 		for b in ["LeftArm", "LeftForeArm", "RightArm", "RightForeArm", "Head", "Spine02"]:
 			_skel_ids[b] = sk.find_bone(b)
-	var kind := "m/run" if speed > 5.2 else "m/walk"
-	if kind != _anim_kind and ap.has_animation(kind):
-		_anim_kind = kind
-		ap.play(kind, 0.2)
-	var moving := speed > 0.4 and grounded
-	if moving:
-		ap.speed_scale = clampf(speed / (6.5 if kind == "m/run" else 2.6), 0.5, 1.6)
-	else:
-		# Standing: ease into the clip's first (feet-together) frame.
+	# The player squashes body_mesh when crouching; the crouch move already does that.
+	var crouching := bool(p.get("crouching"))
+	var body: Node3D = p.get("body_mesh")
+	model.scale.y = (1.0 / maxf(body.scale.y, 0.2)) if (body and ap.has_animation("m/crouch")) else 1.0
+	_air_t = 0.0 if grounded else _air_t + delta
+	# Movement relative to where the player faces (-Z).
+	var v := (p.global_position - _last_pos_meshy) / maxf(delta, 0.001)
+	_last_pos_meshy = p.global_position
+	var fwd_axis := -p.global_basis.z
+	var side_axis := p.global_basis.x
+	var f := v.dot(fwd_axis)
+	var s := v.dot(side_axis)
+	var hold := true
+	if _oneshot != "":
+		_oneshot_left -= delta
+		hold = false
+		if _oneshot_left <= 0.0:
+			_oneshot = ""
+	if _oneshot == "":
 		ap.speed_scale = 1.0
-		if ap.current_animation_position > 0.0:
-			ap.seek(0.0, false)
-	ap.advance(delta if moving else 0.0)
+		var kind := "idle"
+		var rate := 1.0
+		if _air_t > 0.2:
+			kind = "jump"
+		elif crouching:
+			kind = "crouch"
+			rate = clampf(speed / 2.0, 0.0, 1.5)
+		elif speed > 0.5:
+			if absf(s) > absf(f) * 1.2:
+				kind = "strafe"
+				rate = clampf(absf(s) / 3.0, 0.6, 1.6) * (1.0 if s < 0.0 else -1.0)   # the clip steps left
+			elif f < 0.0:
+				kind = "back"
+				rate = clampf(-f / 3.0, 0.6, 1.6)
+			elif bool(p.get("sprinting")):
+				kind = "sprint"
+				rate = clampf(speed / 8.0, 0.7, 1.4)
+				hold = false
+			elif speed > 5.2:
+				kind = "run"
+				rate = clampf(speed / 6.5, 0.7, 1.5)
+			else:
+				kind = "walk"
+				rate = clampf(speed / 2.8, 0.6, 1.6)
+		if not ap.has_animation("m/" + kind):
+			kind = "walk" if ap.has_animation("m/walk") else ""
+		if kind != "" and kind != _anim_kind:
+			_anim_kind = kind
+			ap.play("m/" + kind, 0.18)
+		ap.speed_scale = rate
+		if kind == "jump":
+			# Hold the airborne part of the jump.
+			var clen := ap.current_animation_length
+			if ap.current_animation_position > clen * 0.45:
+				ap.speed_scale = 0.0
+		if kind == "crouch" and speed < 0.3:
+			ap.speed_scale = 0.0
+	ap.advance(delta)
 	var aim := 0.0
 	var head: Node3D = p.get("head")
 	if head:
@@ -228,10 +318,10 @@ func _animate_meshy(delta: float, speed: float, grounded: bool) -> void:
 	# Hands on the gun: right hand at a grip point in front of the chest, left
 	# hand further along the barrel, both pitched with the aim (two-bone IK).
 	# Skeleton space: the model faces +Z there and its right is -X.
-	var fwd := Vector3(0, 0, 1).rotated(Vector3.RIGHT, -aim)
 	var ra: int = _skel_ids.get("RightArm", -1)
 	var la: int = _skel_ids.get("LeftArm", -1)
-	if ra >= 0 and la >= 0:
+	if hold and ra >= 0 and la >= 0:
+		var fwd := Vector3(0, 0, 1).rotated(Vector3.RIGHT, -aim)
 		var rs := sk.get_bone_global_pose(ra).origin
 		var ls := sk.get_bone_global_pose(la).origin
 		var reach := _arm_len(sk, ra) + _arm_len(sk, _skel_ids.get("RightForeArm", -1))
@@ -246,6 +336,8 @@ func _animate_meshy(delta: float, speed: float, grounded: bool) -> void:
 		var net := get_node_or_null("/root/Net")
 		var big: bool = net != null and net.has_method("has_mod") and net.has_mod("big_head")
 		sk.set_bone_pose_scale(hb, Vector3.ONE * (2.4 if big else 1.0))
+
+var _last_pos_meshy := Vector3.ZERO
 
 
 func _arm_len(sk: Skeleton3D, b: int) -> float:
@@ -318,6 +410,12 @@ func add_stain(at: Vector3, dir: Vector3) -> void:
 	_last_hit_dir = dir
 	if model == null or not is_instance_valid(model):
 		return
+	# Head or body? Same zone the gameplay uses for headshots.
+	var h: float = p.body_height() if p.has_method("body_height") else 1.8
+	var zone: float = 0.7 if _big_heads() else 0.38
+	_last_hit_head = at.y - p.global_position.y > h - zone
+	if model.has_meta("meshy"):
+		action(("headhit" if _last_hit_head else "hit") + ("" if randf() < 0.5 else "2"))
 	var torso: Node3D = model.find_child("Torso", true, false)
 	var local := model.to_local(at)
 	var out := model.global_basis.inverse() * -dir
@@ -348,9 +446,63 @@ func _track_life() -> void:
 	_was_alive = alive_now
 	if not alive_now:
 		Fx.gore_death(p.get_tree().current_scene, p.global_position + Vector3.UP * 0.9, _last_hit_dir, Fx.blood_color(_char_id))
+		if model and model.has_meta("meshy"):
+			_spawn_corpse(_last_hit_head)
 	else:
 		for st in _stains:
 			if is_instance_valid(st):
 				st.queue_free()
 		_stains.clear()
 		_last_hit_dir = Vector3.ZERO
+		_last_hit_head = false
+		_oneshot = ""
+
+
+var _last_hit_head := false
+
+func _big_heads() -> bool:
+	var net := get_node_or_null("/root/Net")
+	return net != null and net.has_method("has_mod") and net.has_mod("big_head")
+
+
+## The player node hides the moment it dies, so a copy of the character plays
+## a death move where it stood and lies there a while. A headshot kill bursts
+## the head: it vanishes in a spray of blood and chunks.
+func _spawn_corpse(headshot: bool) -> void:
+	var root: Node = p.get_tree().current_scene
+	var body := Chars.build(_char_id, _color)
+	root.add_child(body)
+	body.global_transform = model.global_transform
+	body.scale = Vector3.ONE
+	var ap: AnimationPlayer = body.get_meta("anim") if body.has_meta("anim") else null
+	var sk: Skeleton3D = body.get_meta("skeleton") if body.has_meta("skeleton") else null
+	if ap:
+		var move := "die%d" % (randi() % 3 + 1)
+		if ap.has_animation("m/" + move):
+			var a: Animation = ap.get_animation("m/" + move)
+			if headshot:   # a copy without the head's scale track, so the head stays gone
+				a = a.duplicate()
+				for t in range(a.get_track_count() - 1, -1, -1):
+					if a.track_get_type(t) == Animation.TYPE_SCALE_3D and str(a.track_get_path(t)).ends_with(":Head"):
+						a.remove_track(t)
+				var lib := AnimationLibrary.new()
+				lib.add_animation("die", a)
+				ap.add_animation_library("c", lib)
+				ap.play("c/die")
+			else:
+				ap.play("m/" + move)
+	var col := Fx.blood_color(_char_id)
+	if headshot and sk:
+		var hb := sk.find_bone("Head")
+		if hb >= 0:
+			var head_pos := sk.global_transform * sk.get_bone_global_pose(hb).origin
+			sk.set_bone_pose_scale(hb, Vector3.ONE * 0.001)
+			var up := (Vector3.UP + _last_hit_dir * 0.6).normalized()
+			Fx.gore_death(root, head_pos, up, col)
+			Fx.blood(root, head_pos, up, 3.0, col)
+			Fx.blood(root, head_pos, _last_hit_dir if _last_hit_dir.length() > 0.1 else Vector3.FORWARD, 2.0, col)
+	# Lie there, then sink into the ground and go.
+	var tw := body.create_tween()
+	tw.tween_interval(7.0)
+	tw.tween_property(body, "position:y", body.position.y - 1.2, 2.0)
+	tw.tween_callback(body.queue_free)
