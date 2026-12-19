@@ -15,6 +15,8 @@ const Guns := preload("res://scripts/art/weapon_models.gd")
 const Fx := preload("res://scripts/art/hit_fx.gd")
 const Ragdoll := preload("res://scripts/art/ragdoll.gd")
 const SurfaceFx := preload("res://scripts/art/surface_fx.gd")
+const Hats := preload("res://scripts/art/hats.gd")
+const Profile := preload("res://scripts/profile.gd")
 
 var p: Node3D
 var model: Node3D
@@ -30,6 +32,7 @@ var _last_hit_dir := Vector3.ZERO
 const MAX_STAINS := 14
 var _meshes: Array[GeometryInstance3D] = []
 var _gun_meshes: Array[GeometryInstance3D] = []
+var _hat_id := ""
 
 
 static func attach(player: Node3D) -> Node:
@@ -97,6 +100,25 @@ func _wanted_character() -> String:
 	return Chars.IDS[(slot * 2) % Chars.IDS.size()]
 
 
+## The hat this player wears: your own from your profile, other players' from
+## the lobby (they sent theirs when they joined), bots get one each.
+func _wanted_hat() -> String:
+	if p.has_meta("hat"):
+		return str(p.get_meta("hat"))
+	var pid = p.get("peer_id")
+	var net := get_node_or_null("/root/Net")
+	if pid == null or net == null or not p.is_inside_tree():
+		return "none"
+	if net.has_method("is_ai") and net.is_ai(int(pid)):
+		return Hats.IDS[1 + absi(int(pid) * 7919) % (Hats.IDS.size() - 1)]
+	if multiplayer.has_multiplayer_peer() and int(pid) == multiplayer.get_unique_id():
+		return Profile.hat()
+	var lobby: Node = get_tree().current_scene.get_node_or_null("Lobby") if get_tree().current_scene else null
+	if lobby and lobby.has_method("hat_of"):
+		return lobby.hat_of(int(pid))
+	return "none"
+
+
 func _body_color() -> Color:
 	var body: MeshInstance3D = p.get("body_mesh")
 	if body and body.material_override is StandardMaterial3D:
@@ -147,6 +169,13 @@ func _process(delta: float) -> void:
 		_color = col
 		_rebuild_model()
 		_gun_id = ""
+		_hat_id = ""
+	var hat := _wanted_hat()
+	if hat != _hat_id:
+		_hat_id = hat
+		Hats.put_on(model, hat)
+		_meshes.clear()
+		_collect(model)
 	var weapons = p.get("weapons")
 	var active = p.get("active")
 	if weapons is Array and active != null and int(active) < weapons.size():
@@ -605,6 +634,7 @@ func _track_life() -> void:
 		return
 	_was_alive = alive_now
 	if not alive_now:
+		Hats.knock_off(p.get_tree().current_scene, model, _last_hit_dir, _last_hit_head)
 		Fx.gore_death(p.get_tree().current_scene, p.global_position + Vector3.UP * 0.9, _last_hit_dir, Fx.blood_color(_char_id))
 		if model and model.has_meta("meshy"):
 			_spawn_corpse(_last_hit_head)

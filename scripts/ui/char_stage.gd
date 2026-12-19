@@ -108,6 +108,12 @@ func setup_group(models: Array, moves: Array = FIGHTER_LOOK) -> void:
 	_radius = 4.0 + 1.3 * (n - 1)   # room for arms thrown up in a cheer or dance
 	_height = 1.35 + 0.15 * (n - 1)
 	_target = Vector3(0, 0.92, 0)
+	for m in models:   # the really big top hat needs the camera further back
+		if str(m.get_meta("hat_id", "")) == "tophat":
+			_radius += 1.5
+			_height += 0.45
+			_target.y += 0.5
+			break
 	_place_camera()
 	_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
