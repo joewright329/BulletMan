@@ -46,6 +46,8 @@ func _run() -> void:
 	for g in ["frag", "sticky", "prox", "remote"]:
 		await _test_grenade(g, spot)
 	await _test_pan_block(spot)
+	await _test_headshots(spot)
+	await _test_backsmack(spot)
 	print("WEAPON TEST DONE: %d failed" % fails)
 	get_tree().quit(1 if fails else 0)
 
@@ -59,6 +61,7 @@ func _place(spot: Vector3, dist: float) -> void:
 		await _wait(3.3)  # let its own respawn timer run, so it cannot reset a later test
 	dummy._server_respawn()
 	await _wait(0.1)
+	dummy._protect_left = 0.0  # skip spawn protection for the test
 	dummy.global_position = spot + Vector3(0, 0, -dist)
 	dummy.rotation = Vector3.ZERO
 	dummy.burn_left = 0.0
@@ -148,3 +151,26 @@ func _test_pan_block(spot: Vector3) -> void:
 	await _wait(0.2)
 	_check("pan front shot hurts", _total(dummy) < before, "%.0f -> %.0f" % [before, _total(dummy)])
 	dummy.weapons[dummy.active] = "rifle"
+
+
+## Shields down: a Six-Shooter shot to the head kills, one clipping the shoulder doesn't.
+func _test_headshots(spot: Vector3) -> void:
+	for case in [["head", Vector3(0, 1.6, 0), true], ["shoulder", Vector3(0.36, 1.48, 0), false]]:
+		await _place(spot, 8.0)
+		dummy.shield = 0.0
+		var origin: Vector3 = me.camera.global_position
+		var aim: Vector3 = (dummy.global_position + case[1] - origin).normalized()
+		me.server_fire.rpc_id(1, "revolver", origin, aim, PackedVector3Array([aim]))
+		await _wait(0.2)
+		_check("revolver %s with shields down" % case[0], (not dummy.alive) == case[2], "alive: %s" % dummy.alive)
+
+
+## A plain melee from behind kills outright.
+func _test_backsmack(spot: Vector3) -> void:
+	await _place(spot, 1.6)
+	dummy.rotation.y = 0.0  # facing away from me
+	var origin: Vector3 = me.camera.global_position
+	var aim: Vector3 = (dummy.global_position + Vector3.UP * 1.1 - origin).normalized()
+	me.server_melee.rpc_id(1, origin, aim, "")
+	await _wait(0.2)
+	_check("melee from behind kills", not dummy.alive, "alive: %s" % dummy.alive)

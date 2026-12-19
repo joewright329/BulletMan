@@ -471,7 +471,7 @@ func print_report() -> void:
 	lines.append("  reached: %s" % _fmt(reached))
 	lines.append("  gave up on: %s" % _fmt(failed))
 	lines.append("  stuck moments: %d, highest point: %.1f m, hazard waits: %d" % [stuck_events, max_height, hazard_waits])
-	lines.append("  sprint frames: %d, lowest stamina: %.1f s, slides %d of %d tried, crouches %d" % [sprints, min_stamina, slides_done, slides, crouches])
+	lines.append("  sprint frames: %d, lowest stamina: %.1f s, slides %d (%d planned), crouches %d" % [sprints, min_stamina, slides_done, slides, crouches])
 	lines.append("  power-ups: %s" % (", ".join(powerups) if powerups else "none"))
 	lines.append("  weapons held: %s; frames firing two guns: %d" % [", ".join(weapons_used.keys()), duals])
 	lines.append("  throwables: %s" % _fmt(thrown_kinds))

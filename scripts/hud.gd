@@ -21,6 +21,9 @@ var _feed: Array[String] = []
 var _feed_timer := 0.0
 var _hit_timer := 0.0
 var _center_timer := 0.0
+var count_label: Label
+var _last_count := -1
+var _go_t := 0.0
 
 
 func _ready() -> void:
@@ -88,6 +91,14 @@ func _ready() -> void:
 	center_label.size = Vector2(800, 60)
 	root.add_child(center_label)
 
+	count_label = _label("", 96)
+	count_label.set_anchors_preset(Control.PRESET_CENTER)
+	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	count_label.position = Vector2(-400, -200)
+	count_label.size = Vector2(800, 130)
+	root.add_child(count_label)
+
 	prompt_label = _label("", 20)
 	prompt_label.set_anchors_preset(Control.PRESET_CENTER)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -111,6 +122,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_countdown(delta)
 	# Overshield: the bar stretches and turns gold.
 	shield_bar.max_value = maxf(player.MAX_SHIELD, player.shield)
 	shield_bar.value = player.shield
@@ -207,6 +219,30 @@ func _process(delta: float) -> void:
 	if not paused:
 		controls_overlay.visible = false
 	pause_panel.visible = paused and not controls_overlay.visible
+
+
+## Match start: "WAITING FOR PLAYERS", then 3, 2, 1, GO! with a tick each second.
+func _update_countdown(delta: float) -> void:
+	var text := ""
+	if Net.waiting_for_players:
+		text = "WAITING FOR PLAYERS…"
+		count_label.add_theme_font_size_override("font_size", 40)
+	elif Net.countdown_left > 0.0:
+		var n := ceili(Net.countdown_left)
+		text = str(n)
+		count_label.add_theme_font_size_override("font_size", 96)
+		if n != _last_count:
+			_last_count = n
+			Audio.play("ui_click", 0.0)
+		_go_t = 0.8
+	elif _go_t > 0.0:
+		_go_t -= delta
+		text = "GO!"
+		if _last_count != 0:
+			_last_count = 0
+			Audio.play("match_start", -4.0)
+	count_label.text = text
+	count_label.visible = text != ""
 
 
 func is_pause_click(pos: Vector2) -> bool:

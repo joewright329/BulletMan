@@ -93,6 +93,11 @@ var time_left := 0.0               # seconds left in a timed match (every peer c
 var teams: Dictionary = {}         # peer id -> 0 (Red) or 1 (Blue), in team modes
 var team_scores: Array = [0, 0]    # team kills (Team Deathmatch) or captures (CTF)
 var characters: Dictionary = {}    # peer id -> character id (the lobby fills this)
+const COUNTDOWN := 3.0             # 3-2-1 before a match: nobody moves or shoots
+const READY_TIMEOUT := 15.0        # the most the host waits for slow loaders
+var countdown_left := 0.0          # every peer counts down; players are frozen meanwhile
+var waiting_for_players := false   # host is waiting for everyone to finish loading the map
+var _waiting_ids: Array = []       # host: who hasn't finished loading yet
 
 
 func _ready() -> void:
@@ -153,7 +158,52 @@ func begin_match() -> void:
 	stats.server_send()
 	_sync_roster.rpc(player_names, kills, deaths, slots)
 	_reset_team_scores()
-	_start_clock()
+
+
+## Host: freeze everyone until these players have loaded the map (or a timeout),
+## then count 3-2-1 and start the clock.
+func server_wait_for(ids: Array) -> void:
+	if not multiplayer.is_server():
+		return
+	_waiting_ids = ids.filter(func(id) -> bool: return int(id) > 1)  # people who join (not the host or fill bots)
+	if _waiting_ids.is_empty():
+		_server_countdown()
+		return
+	_countdown.rpc(0.0, true)
+	var gen := _match_gen
+	get_tree().create_timer(READY_TIMEOUT).timeout.connect(func() -> void:
+		if gen == _match_gen and waiting_for_players:
+			_waiting_ids.clear()
+			_server_countdown())
+
+
+## Host: a player finished loading. Tell them where the countdown is.
+func server_player_ready(id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_countdown.rpc_id(id, countdown_left, waiting_for_players)
+	if waiting_for_players and id in _waiting_ids:
+		_waiting_ids.erase(id)
+		if _waiting_ids.is_empty():
+			_server_countdown()
+
+
+func _server_countdown() -> void:
+	_countdown.rpc(COUNTDOWN, false)
+	var gen := _match_gen
+	get_tree().create_timer(COUNTDOWN).timeout.connect(func() -> void:
+		if gen == _match_gen:
+			_start_clock())
+
+
+@rpc("authority", "call_local", "reliable")
+func _countdown(secs: float, waiting: bool) -> void:
+	countdown_left = secs
+	waiting_for_players = waiting
+
+
+func is_frozen() -> bool:
+	return waiting_for_players or countdown_left > 0.0
 
 
 ## Host: everyone is going back to the lobby. Stops the clock and any pending restart.
@@ -164,6 +214,7 @@ func end_match_to_lobby() -> void:
 	match_running = false
 	time_left = 0.0
 	_sync_clock.rpc(0.0)
+	_countdown.rpc(0.0, false)
 
 
 func kills_to_win() -> int:
@@ -407,6 +458,8 @@ func _reset_state() -> void:
 	teams.clear()
 	team_scores = [0, 0]
 	time_left = 0.0
+	countdown_left = 0.0
+	waiting_for_players = false
 	match_running = true
 	_match_gen += 1
 	stats.reset()
@@ -556,6 +609,7 @@ func _sync_clock(t: float) -> void:
 
 
 func _process(delta: float) -> void:
+	countdown_left = maxf(countdown_left - delta, 0.0)
 	if time_left <= 0.0:
 		return
 	time_left = maxf(time_left - delta, 0.0)
@@ -593,7 +647,7 @@ func _server_restart_match(gen: int) -> void:
 	for group in ["pickups", "powerups"]:
 		for p in get_tree().get_nodes_in_group(group):
 			p.server_spawn_now()
-	_start_clock()
+	_server_countdown()
 	_announce.rpc(match_goal_text())
 	_started.rpc(str(settings.get("mode", "deathmatch")))
 

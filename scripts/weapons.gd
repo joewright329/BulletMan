@@ -26,7 +26,7 @@ const DATA := {
 		"head_mult": 1.0, "head_always": false, "zoom": 0.75, "color": Color(0.35, 0.4, 0.35),
 	},
 	"pistol": {
-		"name": "Pistol", "auto": false, "rate": 4.0, "damage": 16.0, "pellets": 1,
+		"name": "Pistol", "auto": false, "rate": 3.0, "damage": 16.0, "pellets": 1,
 		"spread": 0.003, "mag": 12, "reserve": 48, "reload": 1.4, "range": 120.0,
 		"head_mult": 3.0, "head_always": false, "zoom": 0.6, "color": Color(0.3, 0.3, 0.35),
 		"dual": true,
@@ -55,13 +55,13 @@ const DATA := {
 		"dual": true,
 	},
 	"revolver": {
-		"name": "Six-Shooter", "auto": false, "rate": 2.0, "damage": 30.0, "pellets": 1,
+		"name": "Six-Shooter", "auto": false, "rate": 2.0, "damage": 36.0, "pellets": 1,
 		"spread": 0.002, "mag": 6, "reserve": 30, "reload": 2.2, "range": 120.0,
-		"head_mult": 2.5, "head_always": false, "zoom": 0.6, "color": Color(0.45, 0.3, 0.2),
+		"head_mult": 2.0, "head_always": false, "zoom": 0.6, "color": Color(0.45, 0.3, 0.2),
 		"dual": true,
 	},
 	"longhorn": {
-		"name": "Longhorn Marksman", "auto": false, "rate": 2.8, "damage": 23.0, "pellets": 1,
+		"name": "Longhorn Marksman", "auto": false, "rate": 2.8, "damage": 24.0, "pellets": 1,
 		"spread": 0.0, "mag": 10, "reserve": 40, "reload": 2.2, "range": 250.0,
 		"head_mult": 2.5, "head_always": false, "scope": "marksman", "zoom": 0.45, "color": Color(0.5, 0.42, 0.3),
 	},
