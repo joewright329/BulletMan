@@ -110,6 +110,9 @@ func _ready() -> void:
 	var combat := preload("res://scripts/hud_combat.gd").new()
 	combat.player = player
 	root.add_child(combat)
+	var tracker := preload("res://scripts/hud_tracker.gd").new()
+	tracker.player = player
+	root.add_child(tracker)
 	root.add_child(preload("res://scripts/hud_timers.gd").new())
 	root.add_child(preload("res://scripts/hud_medals.gd").new())
 	root.add_child(preload("res://scripts/hud_postmatch.gd").new())
@@ -127,6 +130,8 @@ func _process(delta: float) -> void:
 	# Overshield: the bar stretches and turns gold.
 	shield_bar.max_value = maxf(player.MAX_SHIELD, player.shield)
 	shield_bar.value = player.shield
+	# Shield gone: the empty bar blinks until it starts to refill.
+	shield_bar.modulate.a = 0.35 + 0.65 * absf(sin(Time.get_ticks_msec() * 0.008)) if player.shield <= 0.0 and player.alive else 1.0
 	var over: bool = player.shield > player.MAX_SHIELD
 	(shield_bar.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = Color(1.0, 0.8, 0.3) if over else Color(0.3, 0.75, 1.0)
 	health_bar.value = player.health
@@ -165,7 +170,21 @@ func _process(delta: float) -> void:
 		Keybinds.hint("swap_weapon"), other]
 
 	_hit_timer -= delta
-	crosshair.modulate = Color(1, 0.25, 0.2) if _hit_timer > 0.0 else Color(1, 1, 1, 0.85)
+	# Halo's red reticle: red while an enemy is under it and within the gun's range.
+	var on_enemy := _enemy_in_sights(wid)
+	var aimed: Node = _aimed_player(400.0)
+	if aimed:
+		aimed.aimed_until = Time.get_ticks_msec() / 1000.0 + 0.6  # show their name tag
+	if _hit_timer > 0.0:
+		crosshair.modulate = Color(1, 0.25, 0.2)
+	elif on_enemy:
+		crosshair.modulate = Color(1, 0.3, 0.25, 0.95)
+	else:
+		crosshair.modulate = Color(1, 1, 1, 0.85)
+	# The crosshair grows with your current spread.
+	var grow := clampf(player.spread_mult(wid), 0.4, 2.2)
+	crosshair.scale = Vector2.ONE * lerpf(0.85, 1.35, (grow - 0.4) / 1.8)
+	crosshair.pivot_offset = crosshair.size * 0.5
 	crosshair.visible = not scope_view.visible  # the scope has its own reticle
 
 	_feed_timer -= delta
@@ -254,6 +273,25 @@ func _update_countdown(delta: float) -> void:
 			Net.countdown_tick.emit(0)
 	count_label.text = text
 	count_label.visible = text != ""
+
+
+func _enemy_in_sights(wid: String) -> bool:
+	var other: Node = _aimed_player(float(player.red_range(wid)))
+	return other != null and not Net.same_team(player.peer_id, other.peer_id)
+
+
+## The living player under your crosshair within this distance, or null.
+func _aimed_player(dist: float) -> Node:
+	if not player.alive or player.camera == null:
+		return null
+	var cam: Camera3D = player.camera
+	var from := cam.global_position
+	var to: Vector3 = from - cam.global_transform.basis.z * dist
+	var q := PhysicsRayQueryParameters3D.create(from, to, player.WORLD_AND_PLAYERS, [player.get_rid()])
+	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or not hit["collider"].has_method("server_take_damage") or not hit["collider"].alive:
+		return null
+	return hit["collider"]
 
 
 func is_pause_click(pos: Vector2) -> bool:

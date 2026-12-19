@@ -4,6 +4,8 @@ extends RefCounted
 const ExplosionFx := preload("res://scripts/art/explosion_fx.gd")
 
 static var _next_blast := 0
+const PUSH := 9.0      # m/s sideways at the centre of a blast
+const PUSH_UP := 5.5   # m/s upwards at the centre
 
 
 ## A fresh id that groups all the kills of one blast or one railgun beam.
@@ -31,6 +33,12 @@ static func server_blast(tree: SceneTree, space: PhysicsDirectSpaceState3D, at: 
 		p.server_take_damage(max_damage * (1.0 - dist / radius), attacker, {
 			"w": weapon, "from": at, "blast": _next_blast,
 			"dist": thrown_from.distance_to(center)})
+		# Knockback: blasts shove you away and up (grenade jumps, rocket knockback).
+		if p.alive and p.has_method("server_push"):
+			var k := 1.0 - dist / radius
+			var away := (center - at)
+			away.y = 0.0
+			p.server_push((away.normalized() if away.length() > 0.05 else Vector3.ZERO) * PUSH * k + Vector3.UP * PUSH_UP * k)
 
 
 ## Everyone: fire, smoke, debris and light (scripts/art/explosion_fx.gd).

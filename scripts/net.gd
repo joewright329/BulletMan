@@ -29,6 +29,11 @@ signal settings_changed
 signal pinged(position: Vector3, peer_id: int)   # a marker appeared (yours or a teammate's)
 signal dry_fired(peer_id: int)                  # you pulled the trigger on an empty gun (local player)
 signal countdown_tick(n: int)                    # match start: 3, 2, 1, then 0 for GO (every peer)
+signal shield_broken(peer_id: int)               # someone's shield just popped (every peer)
+signal shield_recharging(peer_id: int)           # someone's shield started coming back (every peer)
+signal shield_full(peer_id: int)                 # someone's shield is full again (every peer)
+signal bullet_impact(position: Vector3, surface: String)  # a shot landed: "flesh", "shield" or "world"
+signal hit_landed(kind: String)                  # your shot landed: shield, shield_break, flesh, head, kill
 
 const PORT := 24680
 const MAX_PLAYERS := 6  # the free Tailscale plan allows 6 people
@@ -78,6 +83,7 @@ const DEFAULT_SETTINGS := {
 	"player_packs": false,    # each player picks their own start pack
 	"modifiers": [],          # any of Packs.MODIFIERS: one_hit, melee_only, paintball, big_head
 	"bot_skill": "normal",    # easy / normal / hard: how well bots play (bot.gd SKILLS)
+	"motion_tracker": true,   # the radar: enemies who move fast or fire show as red dots
 }
 ## Deaths the map deals out (no point lost; the last person to hurt you gets the kill).
 const HAZARD_DEATHS := ["fall", "drown", "molten", "cart", "cold", "laser"]

@@ -37,7 +37,7 @@ func setup(jump_pads: Array, teleporters: Array) -> void:
 
 ## The throw that lands on `to`, peaking PAD_HEIGHT above the higher end.
 static func launch_velocity(from: Vector3, to: Vector3) -> Vector3:
-	var g: float = 16.0  # player.gd GRAVITY
+	var g: float = 12.5  # player.gd GRAVITY
 	var peak := maxf(from.y, to.y) + PAD_HEIGHT
 	var up := sqrt(2.0 * g * (peak - from.y))
 	var t_up := up / g

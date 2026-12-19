@@ -20,6 +20,11 @@ const KINDS := {
 	"carpet": "cloth", "carpet2": "cloth", "felt": "cloth", "canvas": "cloth", "tarp_b": "cloth", "tarp_r": "cloth",
 	"planks": "wood", "wood": "wood", "desk": "wood", "dark": "wood",
 	"gold": "metal", "shutter": "metal", "steel": "metal", "frame": "metal", "tower": "metal",
+	# kit/name where a name means different things on different maps
+	"underwater/hull": "metal", "underwater/grate": "metal", "underwater/trim": "metal", "underwater/floor": "metal",
+	"underwater/sand": "sand",
+	"space/hull": "metal", "space/panel": "metal", "space/floor": "metal", "space/dark": "metal",
+	"rainforest/bark": "wood", "rainforest/plank": "wood", "rainforest/mud": "sand", "rainforest/leaf": "cloth",
 }
 
 static var _holes: Array = []
@@ -62,8 +67,10 @@ static func kind_of(collider: Object) -> String:
 	if mat is ShaderMaterial:
 		var t = (mat as ShaderMaterial).get_shader_parameter("albedo_tex")
 		if t is Texture2D:
-			var n := (t as Texture2D).resource_path.get_file().get_basename()
-			return KINDS.get(n, "stone")
+			var path := (t as Texture2D).resource_path
+			var n := path.get_file().get_basename()
+			var kit_n := path.get_base_dir().get_file() + "/" + n
+			return KINDS.get(kit_n, KINDS.get(n, "stone"))
 	elif mat is BaseMaterial3D:
 		var b := mat as BaseMaterial3D
 		if b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and b.albedo_color.a < 0.5:
