@@ -33,7 +33,9 @@ const WZ := 7.0      # east wing half depth
 const WING_DOOR_Z := 2.0
 
 ## Team bases (Capture the Flag; team sides split around these).
-const FLAG_BASES := [Vector3(-14, 0.2, 12), Vector3(17.5, 0.2, -8)]
+## Round 4 (Joe): flags further apart. Red in the lobby corner, blue in the east wing
+## mail room (two ways in: the wing door and the archive stair). Was 37 m apart, now 49 m.
+const FLAG_BASES := [Vector3(-17, 0.2, 12), Vector3(29.5, 0.2, -3)]
 
 const BOT_ROUTES := {
 	"lobby": [Vector3(-10, 0, 11), Vector3(10, 0, 11)],
