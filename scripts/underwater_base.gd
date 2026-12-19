@@ -552,7 +552,7 @@ func _spawns() -> void:
 	for d in [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)]:
 		spawn(d * (POD_DIST - 2.0) + Vector3(0, 0.2, 0))
 	# extra spawns for 6 players (tools/spawn_finder)
-	for extra in [Vector3(1.0, 0.2, -9.5), Vector3(1.0, 0.2, 10.0), Vector3(11.5, 0.2, -23.0), Vector3(-12.5, 0.2, 22.0)]:
+	for extra in [Vector3(1.0, 0.2, -9.5), Vector3(1.0, 0.2, 10.0), Vector3(11.5, 0.2, -23.0), Vector3(-12.5, 0.2, 23.6)]:   # levelling: was hard against a wall
 		spawn(extra)
 
 

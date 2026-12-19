@@ -65,7 +65,7 @@ func _ready() -> void:
 	dark_m = PT.material(PT.metal([Color("3c4046"), Color("464b51"), Color("50555b")], Color("2a2d31"), 53), 2.0)
 	stripe = PT.material(PT.hazard(), 1.0)
 	if REAL:
-		panel = RM.surface("space", "panel", 2.5, {"grime": 0.5})
+		panel = RM.surface("space", "panel", 2.5, {"grime": 0.6, "macro": 0.6, "tint": Color(0.9, 0.9, 0.92), "patch": "hull", "patch_amount": 0.3, "patch_tile": 3.0})   # levelling: breaks up the repeat
 		floor_m = RM.surface("space", "floor", 2.0, {"grime": 0.3, "tint": Color(1.7, 1.7, 1.75)})   # batch 1: the sharper plate is darker
 		dark_m = RM.surface("space", "dark", 2.0, {"grime": 0.4, "tint": Color(1.4, 1.4, 1.45)})
 	glass = glass_mat(Color(0.7, 0.85, 1.0, 0.1))
@@ -155,6 +155,12 @@ func _exterior() -> void:
 	pmat.rim_tint = 0.5
 	pmat.roughness = 1.0
 	pmat.metallic_specular = 0.0
+	if REAL:   # levelling pass: a photographic planet (Meshy) in place of the pixel map
+		pmat.albedo_texture = preload("res://assets/textures/backdrop/planet.jpg")
+		pmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		pmat.rim = 0.3
+		pmat.rim_tint = 0.2
+		pmat.albedo_color = Color(0.78, 0.78, 0.8)
 	planet.material_override = pmat
 	planet.position = Vector3(150, -560, -420)
 	planet.rotation_degrees = Vector3(20, 0, 10)
