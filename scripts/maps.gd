@@ -23,6 +23,9 @@ const LightPass := preload("res://scripts/art/light_pass.gd")
 const TrimKit := preload("res://scripts/art/trim_kit.gd")
 const GroundCover := preload("res://scripts/art/ground_cover.gd")
 const Weather := preload("res://scripts/art/weather.gd")
+const MapLife := preload("res://scripts/art/map_life.gd")
+const RoomEcho := preload("res://scripts/art/room_echo.gd")
+const Breakables := preload("res://scripts/breakables.gd")
 
 
 static func chosen() -> String:
@@ -38,4 +41,7 @@ static func build(id: String) -> Node3D:
 	TrimKit.attach(m, id if MAPS.has(id) else DEFAULT)     # skirting, mouldings, posts, caps, pipes
 	GroundCover.attach(m, id if MAPS.has(id) else DEFAULT) # grass, scrub, weeds, pebbles outdoors
 	Weather.attach(m, id if MAPS.has(id) else DEFAULT)     # dust storms, blizzards, rain, power dips
+	MapLife.attach(m, id if MAPS.has(id) else DEFAULT)     # birds, dust, steam, flicker, swaying grass
+	RoomEcho.attach(m)                                     # gunfire rings to fit the room
+	Breakables.attach(m, id if MAPS.has(id) else DEFAULT)  # explosive barrels and breakable glass
 	return m

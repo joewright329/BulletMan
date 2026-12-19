@@ -39,6 +39,9 @@ static func server_blast(tree: SceneTree, space: PhysicsDirectSpaceState3D, at: 
 			var away := (center - at)
 			away.y = 0.0
 			p.server_push((away.normalized() if away.length() > 0.05 else Vector3.ZERO) * PUSH * k + Vector3.UP * PUSH_UP * k)
+	# Explosive barrels and glass in range (scripts/breakables.gd): one blast can set off the next.
+	for b in tree.get_nodes_in_group("breakables"):
+		b.server_blast(at, radius, attacker)
 
 
 ## Everyone: fire, smoke, debris and light (scripts/art/explosion_fx.gd).

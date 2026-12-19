@@ -19,6 +19,9 @@ const PowerupScript := preload("res://scripts/powerup.gd")
 const Explosion := preload("res://scripts/explosion.gd")
 const GunFx := preload("res://scripts/art/gun_fx.gd")
 const PaintFx := preload("res://scripts/art/paint_fx.gd")
+const Recoil := preload("res://scripts/recoil.gd")
+const SurfaceFx := preload("res://scripts/art/surface_fx.gd")
+const HitPause := preload("res://scripts/art/hit_pause.gd")
 
 const WALK_SPEED := 7.0
 const SPRINT_SPEED := 10.5
@@ -206,6 +209,9 @@ var _bob_amt := 0.0
 var _look_acc := Vector2.ZERO     # mouse movement since last frame (for gun sway)
 var _sway := Vector2.ZERO
 var gun_moves := GunMoves.new()   # weight, recoil, draw/reload/inspect moves (read by player_look)
+var recoil := Recoil.new()        # per-gun climb pattern and camera jolt (local player)
+var _old_feel := OS.get_cmdline_user_args().has("--old-feel")   # before/after films
+var hit_pause := HitPause.new()   # a beat of freeze on melee and headshot kills (local player)
 var _vm_swap_seen := 0.0
 var _vm_reload_seen := false
 var _sprint_amt := 0.0
@@ -399,8 +405,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var sens := MOUSE_SENS * Keybinds.sensitivity * (minf(camera.fov, BASE_FOV) / BASE_FOV)  # zoom slows it, sprint doesn't
 		rotate_y(-event.relative.x * sens)
 		_look_acc += event.relative * sens
-		head.rotate_x(-event.relative.y * sens * (-1.0 if Keybinds.invert_y else 1.0))
+		var pitch: float = -event.relative.y * sens * (-1.0 if Keybinds.invert_y else 1.0)
+		head.rotate_x(pitch)
 		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-89), deg_to_rad(89))
+		recoil.absorb(rad_to_deg(pitch))
 	elif event.is_action_pressed("pause"):
 		# Start on a controller pauses and, pressed again on the pause menu, resumes.
 		if event is InputEventJoypadButton and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
@@ -846,7 +854,9 @@ func _footsteps(_delta: float) -> void:
 	_step_dist += moved
 	if _step_dist > STEP_LENGTH:
 		_step_dist = 0.0
-		Net.footstep.emit(peer_id, "default")
+		# what's underfoot picks the sound (metal grate, wooden boards, sand, carpet...)
+		var kind := "" if _old_feel else SurfaceFx.step_kind(get_world_3d().direct_space_state, pos, str(get_tree().current_scene.get("map_id")) if get_tree().current_scene else "")
+		Net.footstep.emit(peer_id, kind if kind != "" else "default")
 
 
 ## Aiming: raise the gun to your eye. Scoped guns then show the scope instead.
@@ -906,6 +916,13 @@ func _update_viewmodel(delta: float) -> void:
 			if alive and is_inside_tree():
 				_shake = maxf(_shake, clampf(1.0 - at.distance_to(global_position) / 14.0, 0.0, 1.0)))
 		Net.damage_taken.connect(func(_from: Vector3) -> void: _shake = maxf(_shake, 0.35))
+	# Recoil settles back; a melee or headshot kill holds everything still for a beat.
+	var back := recoil.step(delta)
+	if alive and back != Vector2.ZERO:
+		head.rotation.x = clampf(head.rotation.x - deg_to_rad(back.x), deg_to_rad(-89), deg_to_rad(89))
+		rotate_y(deg_to_rad(back.y))
+	if hit_pause.step(delta, self):
+		return
 	var calm := 1.0 - ads * 0.85
 	var pos := _ads_pos
 	var rot := Vector3(0.0, 0.0, _ads_rot_z)
@@ -955,8 +972,10 @@ func _update_viewmodel(delta: float) -> void:
 	# Shake (projection offset only, so your aim doesn't move).
 	_shake = move_toward(_shake, 0.0, delta * 2.5)
 	var sk := _shake * _shake * 0.035
-	camera.h_offset = randf_range(-sk, sk)
-	camera.v_offset = randf_range(-sk, sk)
+	camera.h_offset = randf_range(-sk, sk) + hit_pause.offset.x
+	camera.v_offset = randf_range(-sk, sk) + recoil.jolt * recoil.jolt * 0.05 * (1.0 - ads * 0.6) + hit_pause.offset.y
+	camera.rotation.z = deg_to_rad(recoil.jolt_roll) * (1.0 - ads * 0.6)
+	pos.z += recoil.jolt * 0.035
 	gun_mesh.position = pos
 	gun_mesh.rotation = rot
 	if left_gun_mesh.visible:
@@ -1046,6 +1065,7 @@ func _pad_look(delta: float) -> void:
 		rotate_y(turn.x)
 		head.rotate_x(turn.y)
 		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-89), deg_to_rad(89))
+		recoil.absorb(rad_to_deg(turn.y))
 		_look_acc += look
 	# The pull: only while you push a stick, and gentler the further off you are.
 	if target != Vector3.INF:
@@ -1495,6 +1515,10 @@ func _fire_gun(wid: String, origin: Vector3, dir: Vector3, left: bool) -> void:
 				ads, bool(d.get("auto", false)))
 			var kick := clampf(float(d["damage"]) * pellets / 90.0, 0.1, 1.0)
 			Pad.rumble(kick * 0.6, kick * 0.5, 0.06 + kick * 0.1)
+			if bot == null or bot.get_script() != BotScript:   # the gun climbs by its own pattern (scripts/recoil.gd)
+				var climb := recoil.shot(wid, ads, left_gun_mesh.visible)
+				head.rotation.x = clampf(head.rotation.x + deg_to_rad(climb.x), deg_to_rad(-89), deg_to_rad(89))
+				rotate_y(-deg_to_rad(climb.y))
 		if not wtype in ["rocket", "bolt", "bouncer", "rail", "flame"]:
 			for i in ends.size():
 				_draw_tracer(ends[i], kinds[i] != 0)
@@ -1805,6 +1829,9 @@ func server_fire(wid: String, origin: Vector3, dir: Vector3, dirs := PackedVecto
 				target._pulled.rpc_id(target.owner_peer(), origin)
 				target.server_mark_pulled(peer_id)
 			landed = true
+		elif impact:   # a barrel or a pane of glass? (scripts/breakables.gd)
+			for b in get_tree().get_nodes_in_group("breakables"):
+				b.server_shot(origin, end, peer_id, wid, float(d["damage"]))
 		if wtype == "flame":
 			_fx_flame.rpc(end)
 		else:
@@ -2413,6 +2440,7 @@ func _respawn(pos: Vector3) -> void:
 		return
 	alive = true
 	global_position = pos  # every peer, so no "ghost" is left at the death spot
+	recoil.clear()
 	_snaps.clear()
 	net_pos = position
 	collision_layer = 2
@@ -2712,6 +2740,8 @@ func _draw_tracer(end: Vector3, impact: bool) -> void:
 			if hit_p:
 				surface = "flesh"
 			Look.hit_fx(self, start, end)  # blood on players, holes and sparks on walls
+			if not hit_p and not _old_feel:
+				surface = SurfaceFx.last_kind   # stone, metal, wood, sand, cloth or glass: its own sound
 		Net.bullet_impact.emit(end, surface)
 
 

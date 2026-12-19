@@ -34,6 +34,7 @@ const KINDS := {
 }
 
 static var _holes: Array = []
+static var last_kind := "stone"   # the surface of the latest hit (player._draw_tracer sends it to the sound)
 static var _tex := {}
 static var _mats := {}
 
@@ -51,11 +52,12 @@ static func hit(parent: Node, start: Vector3, end: Vector3) -> void:
 			normal = h.normal
 			end = h.position
 			kind = kind_of(h.collider)
+	last_kind = kind
 	play(parent, end, normal, kind)
 
 
 ## Surface kind of a collider: from its material's texture name, metallic or see-through.
-static func kind_of(collider: Object) -> String:
+static func kind_of(collider: Object, fallback := "stone") -> String:
 	var mat: Material = null
 	if collider is CSGShape3D:
 		var c := collider as CSGShape3D
@@ -76,14 +78,33 @@ static func kind_of(collider: Object) -> String:
 			var path := (t as Texture2D).resource_path
 			var n := path.get_file().get_basename()
 			var kit_n := path.get_base_dir().get_file() + "/" + n
-			return KINDS.get(kit_n, KINDS.get(n, "stone"))
+			return KINDS.get(kit_n, KINDS.get(n, fallback))
 	elif mat is BaseMaterial3D:
 		var b := mat as BaseMaterial3D
 		if b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and b.albedo_color.a < 0.5:
 			return "glass"
 		if b.metallic > 0.5:
 			return "metal"
-	return "stone"
+	return fallback
+
+
+## What the floor under a foot is made of, as a footstep sound name, or "" when the
+## material doesn't say (the map's own floor sound is used then).
+static func step_kind(space: PhysicsDirectSpaceState3D, foot: Vector3, map_id: String) -> String:
+	var q := PhysicsRayQueryParameters3D.create(foot + Vector3.UP * 0.3, foot + Vector3.DOWN * 0.6)
+	q.collision_mask = 1
+	var h := space.intersect_ray(q)
+	if h.is_empty():
+		return ""
+	var k := kind_of(h.collider, "")
+	match k:
+		"sand":
+			return "snow" if map_id == "antarctica" else "sand"
+		"cloth":
+			return "carpet"
+		"glass":
+			return "stone"
+	return k
 
 
 static func play(parent: Node, pos: Vector3, normal: Vector3, kind: String) -> void:
