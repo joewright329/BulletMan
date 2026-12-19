@@ -26,7 +26,11 @@ static func surface(kit: String, name: String, metres := 2.0, opts := {}) -> Sha
 	m.shader = RealShader
 	m.set_shader_parameter("albedo_tex", tex(kit, name + ".jpg"))
 	m.set_shader_parameter("normal_tex", tex(kit, name + "_n.png"))
-	m.set_shader_parameter("cover_tex", tex(opts.get("cover_set", kit), opts.get("cover_name", "sand") + ".jpg"))
+	var cover_set: String = opts.get("cover_set", kit)
+	var cover_file: String = opts.get("cover_name", "sand") + ".jpg"
+	if not ResourceLoader.exists("res://assets/textures/%s/%s" % [cover_set, cover_file]):
+		cover_set = "desert"  # sets without their own sand (casino, office, market) borrow the desert's
+	m.set_shader_parameter("cover_tex", tex(cover_set, cover_file))
 	m.set_shader_parameter("metres_per_tile", metres)
 	m.set_shader_parameter("tint", opts.get("tint", Color.WHITE))
 	m.set_shader_parameter("grime", opts.get("grime", 0.6))
