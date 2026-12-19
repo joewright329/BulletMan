@@ -5,6 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BulletMan: download and play</title>
 <meta name="description" content="Download BulletMan for Mac or Windows and jump straight into a match.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BulletMan">
+<meta property="og:title" content="BulletMan · Four enter, one walks out">
+<meta property="og:description" content="Free online shooter for you and your mates. Download for Mac or Windows and jump straight into a match.">
+<meta property="og:url" content="https://joewright329.github.io/bulletman/">
+<meta property="og:image" content="https://joewright329.github.io/bulletman/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BulletMan cover art">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="BulletMan · Four enter, one walks out">
+<meta name="twitter:image" content="https://joewright329.github.io/bulletman/og.jpg">
+<meta name="theme-color" content="#0e0a08">
 <style>
 @font-face { font-family: "Cinzel"; src: url("Cinzel.ttf") format("truetype"); font-display: swap; }
 @font-face { font-family: "Oswald"; src: url("Oswald.ttf") format("truetype"); font-display: swap; }
@@ -16,18 +29,12 @@
 html, body { margin: 0; background: var(--coal); color: var(--bone); }
 body { font: 17px/1.55 "Oswald", system-ui, sans-serif; letter-spacing: 0.02em; }
 a { color: var(--gold); }
-.hero {
-  position: relative; min-height: 62vh; display: flex; flex-direction: column;
-  align-items: center; justify-content: flex-end; padding: 48px 20px 40px; text-align: center;
-  background: linear-gradient(to bottom, rgba(14,10,8,0.15), rgba(14,10,8,0.55) 55%, var(--coal)),
-              url("title.jpg") center 30% / cover no-repeat;
-}
-h1 {
-  font-family: "Cinzel", Georgia, serif; font-weight: 700; margin: 0;
-  font-size: clamp(54px, 11vw, 112px); letter-spacing: 0.06em; color: var(--bone);
-  text-shadow: 0 4px 24px rgba(0,0,0,0.8);
-}
-.tag { margin: 4px 0 30px; color: var(--dust); letter-spacing: 0.35em; font-size: 15px; text-transform: uppercase; }
+.hero { position: relative; text-align: center; padding: 0 0 40px; }
+.art { position: relative; max-width: 1920px; margin: 0 auto; }
+.art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 82%, var(--coal)); pointer-events: none; }
+.cover { display: block; width: 100%; height: auto; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hero .buttons { position: relative; z-index: 1; margin-top: 8px; padding: 0 20px; }
 .buttons { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
 .dl {
   display: inline-flex; flex-direction: column; align-items: center; min-width: 260px;
@@ -61,8 +68,8 @@ footer { color: var(--iron); text-align: center; font-size: 13px; padding: 24px;
 </head>
 <body>
 <header class="hero">
-  <h1>BULLETMAN</h1>
-  <p class="tag">Four enter · One walks out</p>
+  <div class="art"><img class="cover" src="cover.jpg" width="1920" height="1080" alt="BulletMan: four enter, one walks out"></div>
+  <h1 class="sr">BulletMan</h1>
   <div class="buttons">
     <a class="dl" id="dl-mac" href="https://github.com/joewright329/bulletman/releases/latest/download/BulletMan-Mac.zip">
       Download for Mac<small>Intel and Apple Silicon</small></a>
