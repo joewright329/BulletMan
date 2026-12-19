@@ -13,6 +13,27 @@ var ROUTES: Dictionary = {}
 var ROOMS: Array = []
 const GOAL_TIMEOUT := 30.0
 const SIGHT := 70.0
+## How well bots play: the host picks one for every bot in the lobby (Net.settings.bot_skill).
+##   react     seconds before a bot fires at someone it has just spotted
+##   aim_err   how far off its aim wanders (radians)
+##   turn      how fast it turns to aim
+##   head      chance it aims for the head (always, on hard, once the shield is down)
+##   strafe    chance it strafes side to side in a fight, rather than walking on
+##   jump      chance per frame of a jump while strafing
+##   nade      chance per frame of a grenade at someone in range
+##   lob_lost  chance of a grenade where someone just ducked out of sight
+##   cover     backs off to cover when the shield breaks, and peeks out when it is back
+##   finish    rushes in to melee someone whose shield is down
+##   fire_gap  seconds between shots with a single-shot gun
+const SKILLS := {
+	"easy": {"react": 0.75, "aim_err": 0.075, "turn": 5.0, "head": 0.1, "strafe": 0.3, "jump": 0.0,
+		"nade": 0.0015, "lob_lost": 0.1, "cover": false, "finish": false, "fire_gap": 0.35},
+	"normal": {"react": 0.4, "aim_err": 0.035, "turn": 9.0, "head": 0.45, "strafe": 0.8, "jump": 0.003,
+		"nade": 0.004, "lob_lost": 0.3, "cover": true, "finish": true, "fire_gap": 0.2},
+	"hard": {"react": 0.18, "aim_err": 0.016, "turn": 14.0, "head": 0.8, "strafe": 1.0, "jump": 0.007,
+		"nade": 0.007, "lob_lost": 0.5, "cover": true, "finish": true, "fire_gap": 0.13},
+}
+const SKILL_NAMES := {"easy": "Easy", "normal": "Normal", "hard": "Hard"}
 
 var p: Node            # the player this bot drives
 var move := Vector2.ZERO
@@ -34,6 +55,32 @@ var _aim_err := Vector2.ZERO
 var _aim_err_t := 0.0
 var _semi_t := 0.0
 var _was_alive := true
+var sk: Dictionary = SKILLS["normal"]
+var skill_name := "normal"
+var _react_t := 0.0          # waits this long before firing at a new target
+var _go_head := false        # aiming at the head right now
+var _head_t := 0.0
+var _strafing := false       # this fight: strafe, or keep walking
+var _strafe_dir := 1.0
+var _strafe_t := 0.0
+var _fight_move := Vector3.ZERO  # set by _fight: where to move instead of the route
+var _seen_at := Vector3.ZERO     # where the target was last seen
+var _seen_t := 99.0              # seconds since then
+var _seen_who: Node3D = null
+var _cover := Vector3(INF, INF, INF)  # cover spot we are heading to or hiding at
+var _cover_t := 0.0
+var _cover_cd := 0.0
+var _cpath := PackedVector3Array()
+var _cpath_i := 0
+var _lob := Vector3(INF, INF, INF)    # lobbing a grenade here once lined up
+var _lob_t := 0.0
+var _lost_checked := false
+var _rushing := false
+var strafes := 0
+var head_aims := 0
+var covers := 0
+var lobs := 0
+var finishes := 0
 
 var reached: Dictionary = {}
 var failed: Dictionary = {}
@@ -80,6 +127,11 @@ func _ready() -> void:
 			if is_instance_valid(map):
 				Nav.ensure(map))
 	_rng.randomize()
+	var skill := str(Net.settings.get("bot_skill", "normal"))
+	if OS.has_environment("BOT_SKILL") and p.peer_id > 0:
+		skill = OS.get_environment("BOT_SKILL")  # testing: the --bot player at another skill
+	sk = SKILLS.get(skill, SKILLS["normal"])
+	skill_name = skill
 	Net.hit_confirmed.connect(func() -> void: hits += 1)
 	Net.pinged.connect(func(_at: Vector3, _id: int) -> void: pings_seen += 1)
 	Net.powerup_picked.connect(func(id: int, kind: String) -> void:
@@ -127,18 +179,37 @@ func think(delta: float) -> void:
 		_scan_t = 0.15
 		var had := _target
 		_target = _find_target()
-		# Spotted someone new in a team game: ping them now and then, like a person might.
-		if _target and _target != had and Net.is_team_mode() and _rng.randf() < 0.3:
-			_want["ping"] = true
+		if _target and _target != had and not (_target == _seen_who and _seen_t < 1.5):
+			_on_spotted(had)  # (someone we only just lost sight of doesn't count as new)
+	_seen_t += delta
+	if _target:
+		_seen_at = _target.global_position
+		_seen_t = 0.0
+		_seen_who = _target
+		_lost_checked = false
+	_cover_cd -= delta
 
 	var walk_dir := _walk(delta)
 	_close_in = false
-	if _target:
+	_fight_move = Vector3.ZERO
+	var hiding := _take_cover(delta)
+	if _lob.x != INF:
+		_lob_grenade(delta)
+	elif _target:
 		_fight(delta)
 		if _close_in:
 			var to: Vector3 = _target.global_position - p.global_position
 			walk_dir = Vector3(to.x, 0, to.z).normalized()
-	elif walk_dir != Vector3.ZERO:
+			if to.length() > 3.5 and p.stamina > 0.3:
+				_want["sprint"] = true  # rush in for the finishing hit
+		elif _fight_move != Vector3.ZERO:
+			walk_dir = _fight_move
+	elif _seen_t < 2.5 and is_instance_valid(_seen_who) and _seen_who.alive:
+		# Just lost sight of them: keep looking where they went, ready to shoot.
+		var at: Vector3 = _seen_at + Vector3.UP * 1.3 - p.head.global_position
+		_turn_towards(at, 0.0, delta)
+		_maybe_lob_at_lost()
+	elif walk_dir != Vector3.ZERO and hiding == Vector3.ZERO:
 		_turn_towards(walk_dir, 0.0, delta)
 		# Sprint on long walks, like a person would, and let stamina refill.
 		if _route.size() > 0 and p.global_position.distance_to(_route[0]) > 12.0 and p.stamina > 0.5:
@@ -149,6 +220,8 @@ func think(delta: float) -> void:
 				_want["crouch"] = true
 				slides += 1
 
+	if hiding != Vector3.ZERO:
+		walk_dir = hiding if hiding.length() > 0.5 else Vector3.ZERO
 	# Turn the wanted world direction into the player's local input.
 	if walk_dir != Vector3.ZERO:
 		var local: Vector3 = p.global_transform.basis.inverse() * walk_dir
@@ -355,14 +428,32 @@ func _find_target() -> Node3D:
 
 
 func _fight(delta: float) -> void:
-	var chest: Vector3 = _target.global_position + Vector3.UP * (_target.body_height() - 0.7)
-	var to: Vector3 = chest - p.head.global_position
+	# Chest or head? Decided now and then; once the shield is down a good bot goes for the head.
+	_head_t -= delta
+	if _head_t <= 0.0:
+		_head_t = _rng.randf_range(1.0, 2.0)
+		var chance: float = sk["head"]
+		if float(_target.shield) <= 0.0:
+			chance = minf(1.0, chance * 1.6)
+		_go_head = _rng.randf() < chance
+		if _go_head:
+			head_aims += 1
+	var top: float = _target.body_height()
+	var aim_pt: Vector3 = _target.global_position + Vector3.UP * (top - (0.18 if _go_head else 0.7))
+	var to: Vector3 = aim_pt - p.head.global_position
 	var dist := to.length()
 	_aim_err_t -= delta
 	if _aim_err_t <= 0.0:
 		_aim_err_t = 0.5
-		_aim_err = Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * 0.035
+		# Further away, a small wobble misses by more: so aim error shrinks a little with range.
+		_aim_err = Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * float(sk["aim_err"]) * clampf(12.0 / maxf(dist, 1.0), 0.5, 1.5)
 	var on_target := _turn_towards(to, _aim_err.y, delta, _aim_err.x)
+	_react_t -= delta
+	var wtype0 := Weapons.type_of(p.weapons[p.active])
+	if wtype0 != "melee":
+		_fight_move = _strafe(delta, dist)
+	if _react_t > 0.0:
+		return  # still reacting: aim, but don't shoot yet
 
 	var wid: String = p.weapons[p.active]
 	var st: Dictionary = p.ammo[wid]
@@ -391,6 +482,12 @@ func _fight(delta: float) -> void:
 		return
 	# Up close, punch: unless holding a close-range gun with a round ready, which hits harder.
 	var close_gun := wid in ["shotgun", "twinbarrel", "flamer"] and int(st["mag"]) > 0
+	# Their shield is down and they're near: rush in and finish them with a melee hit.
+	if bool(sk["finish"]) and not close_gun and dist < 8.0 and float(_target.shield) <= 0.0 and _cover.x == INF:
+		_close_in = true
+		if not _rushing:
+			finishes += 1
+	_rushing = _close_in
 	if dist < 4.0 and not close_gun:
 		if not _prev.has("melee"):
 			_want["melee"] = true
@@ -403,10 +500,10 @@ func _fight(delta: float) -> void:
 				if not _prev.has("grenade"):
 					_want["grenade"] = true
 				break
-	elif dist > 9.0 and dist < 22.0 and int(p.grenades.get(p.grenade_kind, 0)) > 0 and _rng.randf() < 0.004:
-		_want["grenade"] = true
-		grenades_thrown += 1
-		thrown_kinds[p.grenade_kind] = int(thrown_kinds.get(p.grenade_kind, 0)) + 1
+	elif dist > 9.0 and dist < 22.0 and int(p.grenades.get(p.grenade_kind, 0)) > 0 \
+			and p.grenade_kind in ["frag", "sticky"] and _rng.randf() < float(sk["nade"]):
+		_start_lob(_target.global_position)
+		return
 	if _rng.randf() < 0.003 and not _prev.has("grenade_switch"):
 		_want["grenade_switch"] = true
 	if (wid == "sniper" and dist > 20.0) or (wid == "rifle" and dist > 30.0):
@@ -428,8 +525,210 @@ func _fight(delta: float) -> void:
 		else:
 			_semi_t -= delta
 			if _semi_t <= 0.0 and not _prev.has("fire"):
-				_semi_t = 0.18
+				_semi_t = float(sk["fire_gap"]) * _rng.randf_range(0.8, 1.3)
 				_want["fire"] = true
+
+
+## A new target: wait a moment before shooting (quicker on harder skills),
+## decide whether to strafe this fight, and maybe ping them for the team.
+func _on_spotted(had: Node3D) -> void:
+	var react: float = sk["react"]
+	if had != null:
+		react *= 0.5  # already fighting: switching targets is quicker
+	_react_t = react * _rng.randf_range(0.8, 1.25)
+	_head_t = 0.0
+	_strafing = _rng.randf() < float(sk["strafe"])
+	if _strafing:
+		strafes += 1
+	if Net.is_team_mode() and _rng.randf() < 0.3:
+		_want["ping"] = true
+
+
+## Fighting with a gun: strafe side to side, and keep to a range that suits the gun.
+## Returns a world direction to move, or ZERO to keep walking the route.
+func _strafe(delta: float, dist: float) -> Vector3:
+	if not _strafing or _cover.x != INF:
+		return Vector3.ZERO
+	_strafe_t -= delta
+	if _strafe_t <= 0.0:
+		_strafe_t = _rng.randf_range(0.5, 1.3)
+		_strafe_dir = -_strafe_dir if _rng.randf() < 0.75 else _strafe_dir
+	var to: Vector3 = _target.global_position - p.global_position
+	to.y = 0.0
+	var fwd := to.normalized()
+	var side := fwd.cross(Vector3.UP) * _strafe_dir
+	var wid: String = p.weapons[p.active]
+	var want_near := 6.0
+	var want_far := 25.0
+	match wid:
+		"shotgun", "twinbarrel", "flamer", "smg", "hornet":
+			want_near = 2.0
+			want_far = 9.0
+		"sniper", "longhorn", "railgun":
+			want_near = 18.0
+			want_far = 60.0
+		"rocket", "bouncer":
+			want_near = 9.0
+			want_far = 30.0
+	var dir := side
+	if dist > want_far:
+		dir += fwd * 0.8
+	elif dist < want_near:
+		dir -= fwd * 0.8
+	# A wall or a drop to that side: go the other way next time.
+	var probe: Vector3 = p.global_position + dir.normalized() * 1.2
+	var snapped: Vector3 = Nav.snap(probe)
+	if snapped.distance_to(probe) > 1.0 and snapped != probe:
+		_strafe_dir = -_strafe_dir
+		_strafe_t = 0.6
+	if p.is_on_floor() and _rng.randf() < float(sk["jump"]):
+		_want["jump"] = true
+	return dir.normalized()
+
+
+## Shield broken mid-fight: back off to a spot the enemy can't see, crouch there
+## until the shield is back, then come out fighting. Returns a direction to move,
+## a tiny vector to stand still, or ZERO when not hiding.
+func _take_cover(delta: float) -> Vector3:
+	if not bool(sk["cover"]):
+		return Vector3.ZERO
+	if _cover.x == INF:
+		var hurt: bool = float(p.shield) <= 0.0 and float(p.health) < p.MAX_HEALTH * 0.9
+		if not hurt or _target == null or _cover_cd > 0.0 or _close_in:
+			return Vector3.ZERO
+		var spot := _find_cover(_target)
+		_cover_cd = 3.0
+		if spot.x == INF:
+			return Vector3.ZERO
+		_cover = spot
+		_cover_t = 0.0
+		_cpath = Nav.path(p.global_position, spot)
+		_cpath_i = 1
+		covers += 1
+		# Leave a proximity mine behind on the way, if we have one.
+		if int(p.grenades.get("prox", 0)) > 0 and p.grenade_kind == "prox" and not _prev.has("grenade"):
+			_want["grenade"] = true
+			grenades_thrown += 1
+			thrown_kinds["prox"] = int(thrown_kinds.get("prox", 0)) + 1
+	_cover_t += delta
+	var pos: Vector3 = p.global_position
+	var shield_back: bool = float(p.shield) >= p.MAX_SHIELD * 0.7
+	if shield_back or _cover_t > 9.0 or not p.alive:
+		_cover = Vector3(INF, INF, INF)
+		_cover_cd = 4.0
+		return Vector3.ZERO
+	var flat := Vector3(_cover.x - pos.x, 0, _cover.z - pos.z)
+	if flat.length() < 0.9:
+		_want["crouch"] = true  # hidden: wait for the shield to come back
+		return Vector3(0, 0.01, 0)  # stand still
+	if _cover_t > 4.0:
+		_cover = Vector3(INF, INF, INF)  # took too long to get there: fight on
+		_cover_cd = 4.0
+		return Vector3.ZERO
+	var next := _cover
+	while _cpath_i < _cpath.size():
+		var pt: Vector3 = _cpath[_cpath_i]
+		if Vector2(pt.x - pos.x, pt.z - pos.z).length() < 0.7:
+			_cpath_i += 1
+		else:
+			next = pt
+			break
+	if p.stamina > 0.5 and _target == null:
+		_want["sprint"] = true
+	return Vector3(next.x - pos.x, 0, next.z - pos.z).normalized()
+
+
+## Somewhere close by, reachable, that the enemy can't see. INF if none.
+func _find_cover(enemy: Node3D) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	var pos: Vector3 = p.global_position
+	var eye: Vector3 = enemy.global_position + Vector3.UP * (float(enemy.body_height()) - 0.2)
+	var away: Vector3 = pos - enemy.global_position
+	away.y = 0.0
+	var best := Vector3(INF, INF, INF)
+	var best_score := INF
+	for ring in [4.0, 7.0, 10.0]:
+		for i in 10:
+			var ang := TAU * i / 10.0 + _rng.randf() * 0.3
+			var cand: Vector3 = Nav.snap(pos + Vector3(cos(ang), 0, sin(ang)) * ring)
+			if absf(cand.y - pos.y) > 3.0 or cand.distance_to(pos) < 2.0:
+				continue
+			var q := PhysicsRayQueryParameters3D.create(eye, cand + Vector3.UP * 1.0, 1)
+			if space.intersect_ray(q).is_empty():
+				continue  # they could still see us there
+			var path := Nav.path(pos, cand)
+			if path.size() < 2:
+				continue
+			var length := 0.0
+			for k in range(1, path.size()):
+				length += path[k - 1].distance_to(path[k])
+			if length > ring * 1.8 + 2.0:
+				continue  # the only way there is a long way round
+			var to_c: Vector3 = cand - pos
+			to_c.y = 0.0
+			var score := length - to_c.normalized().dot(away.normalized()) * 2.0  # prefer backing away
+			if score < best_score:
+				best_score = score
+				best = cand
+		if best.x != INF:
+			break
+	return best
+
+
+## Lost sight of someone who just ducked behind cover: lob a grenade where they went.
+func _maybe_lob_at_lost() -> void:
+	if _seen_t < 0.6 or _seen_t > 1.5 or _lob.x != INF or _lost_checked:
+		return
+	_lost_checked = true  # one go per time they slip away
+	if p.grenade_kind not in ["frag", "sticky"] or int(p.grenades.get(p.grenade_kind, 0)) <= 0:
+		return
+	var d: float = p.global_position.distance_to(_seen_at)
+	if d < 8.0 or d > 22.0 or _rng.randf() > float(sk["lob_lost"]):
+		return
+	_start_lob(_seen_at)
+
+
+func _start_lob(at: Vector3) -> void:
+	_lob = at
+	_lob_t = 0.0
+
+
+## Turn to the arc that lands the grenade at _lob, then throw.
+func _lob_grenade(delta: float) -> void:
+	_lob_t += delta
+	if _lob_t > 1.2 or int(p.grenades.get(p.grenade_kind, 0)) <= 0:
+		_lob = Vector3(INF, INF, INF)
+		return
+	var from: Vector3 = p.camera.global_position
+	var flat := Vector3(_lob.x - from.x, 0, _lob.z - from.z)
+	var pitch := lob_pitch(flat.length(), _lob.y - from.y, 15.0)
+	var dir := flat.normalized()
+	dir.y = tan(pitch)
+	if _turn_towards(dir, 0.0, delta, 0.0, true) and not _prev.has("grenade"):
+		_want["grenade"] = true
+		grenades_thrown += 1
+		lobs += 1
+		thrown_kinds[p.grenade_kind] = int(thrown_kinds.get(p.grenade_kind, 0)) + 1
+		_lob = Vector3(INF, INF, INF)
+
+
+## The low-arc pitch (radians) that lands a throw `dist` metres away and `rise` metres up.
+## Matches player.gd server_throw: dir * speed + 3 m/s up, normal gravity.
+static func lob_pitch(dist: float, rise: float, speed: float) -> float:
+	var g: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+	var best := 0.3
+	var best_err := INF
+	var a := -0.5
+	while a <= 0.85:
+		var vx := speed * cos(a)
+		var vy := speed * sin(a) + 3.0
+		var t := dist / maxf(vx, 0.1)
+		var err := absf(vy * t - 0.5 * g * t * t - rise)
+		if err < best_err:
+			best_err = err
+			best = a
+		a += 0.02
+	return best
 
 
 func _wrong_range(wid: String, dist: float) -> bool:
@@ -448,12 +747,12 @@ func _wrong_range(wid: String, dist: float) -> bool:
 
 
 ## Turns body and head toward a world direction. Returns true when lined up.
-func _turn_towards(dir: Vector3, pitch_err: float, delta: float, yaw_err := 0.0) -> bool:
+func _turn_towards(dir: Vector3, pitch_err: float, delta: float, yaw_err := 0.0, keep_pitch := false) -> bool:
 	var want_yaw := atan2(-dir.x, -dir.z) + yaw_err
 	var want_pitch := atan2(dir.y, Vector2(dir.x, dir.z).length()) + pitch_err
-	if _target == null:
+	if _target == null and not keep_pitch and _seen_t > 2.5:
 		want_pitch = 0.0
-	var t := minf(1.0, 9.0 * delta)
+	var t := minf(1.0, float(sk["turn"]) * delta)
 	p.rotation.y = lerp_angle(p.rotation.y, want_yaw, t)
 	p.head.rotation.x = lerpf(p.head.rotation.x, clampf(want_pitch, -1.5, 1.5), t)
 	return absf(angle_difference(p.rotation.y, want_yaw)) < 0.12 and absf(p.head.rotation.x - want_pitch) < 0.12
@@ -471,10 +770,12 @@ func print_report() -> void:
 	lines.append("  reached: %s" % _fmt(reached))
 	lines.append("  gave up on: %s" % _fmt(failed))
 	lines.append("  stuck moments: %d, highest point: %.1f m, hazard waits: %d" % [stuck_events, max_height, hazard_waits])
-	lines.append("  sprint frames: %d, lowest stamina: %.1f s, slides %d of %d tried, crouches %d" % [sprints, min_stamina, slides_done, slides, crouches])
+	lines.append("  sprint frames: %d, lowest stamina: %.1f s, slides %d (%d planned), crouches %d" % [sprints, min_stamina, slides_done, slides, crouches])
 	lines.append("  power-ups: %s" % (", ".join(powerups) if powerups else "none"))
 	lines.append("  weapons held: %s; frames firing two guns: %d" % [", ".join(weapons_used.keys()), duals])
 	lines.append("  throwables: %s" % _fmt(thrown_kinds))
+	lines.append("  skill %s: strafing fights %d, head aims %d, took cover %d, aimed lobs %d, rushed for melee %d" % [
+		skill_name, strafes, head_aims, covers, lobs, finishes])
 	lines.append("  medals: %s" % (", ".join(medals) if medals else "none"))
 	lines.append("  mantles: %d, jump pads / teleporters: %d, ping markers seen: %d" % [int(p.mantles), launched, pings_seen])
 	lines.append("  rounds taken from dropped guns: %d, dropped guns on the map now: %d" % [int(p.ammo_picked),

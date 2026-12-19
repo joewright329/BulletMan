@@ -23,6 +23,7 @@ var _radius := 3.7
 var _height := 1.3
 var _target := Vector3(0, 1.0, 0)
 var _drag := false
+var _swing := false  # a group: sway across the front instead of a full lap (they'd hide each other side-on)
 var _float: Node3D  # weapons bob gently
 
 
@@ -71,25 +72,42 @@ func _init() -> void:
 
 
 ## Shows this character model. closeup = head and shoulders, rendered once.
-func setup(model: Node3D, closeup: bool) -> void:
-	_clear()
-	_mode = Mode.FACE if closeup else Mode.FIGHTER
-	model.rotation_degrees.y = 180  # models face -Z; the camera starts on +Z
-	_holder.add_child(model)
+## moves = clips to try in order (the first the model has plays, looping).
+func setup(model: Node3D, closeup: bool, moves: Array = FIGHTER_LOOK) -> void:
 	if closeup:
+		_clear()
+		_mode = Mode.FACE
+		model.rotation_degrees.y = 180  # models face -Z; the camera starts on +Z
+		_holder.add_child(model)
 		var face_y := _face_height(model)
 		_cam.look_at_from_position(Vector3(0.0, face_y + 0.04, 1.1), Vector3(0.0, face_y, 0.0))
 		_holder.rotation_degrees.y = -18
 		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_hold_still(model)
 		return
+	setup_group([model], moves)
+
+
+## Several fighters side by side on one long plinth, all doing the same move in
+## step (a winning team's dance). One fighter is the same as setup(model, false).
+func setup_group(models: Array, moves: Array = FIGHTER_LOOK) -> void:
+	_clear()
+	_mode = Mode.FIGHTER
 	_key.shadow_enabled = true
 	_fill.light_energy = 0.5
-	_add_plinth(0.8)
-	_radius = 3.5
-	_height = 1.3
-	_target = Vector3(0, 0.82, 0)
-	_play_look(model)
+	var n := models.size()
+	var gap := 1.05
+	_add_plinth(0.8 + gap * 0.5 * (n - 1))
+	for i in n:
+		var m: Node3D = models[i]
+		m.rotation_degrees.y = 180
+		m.position.x = (i - (n - 1) * 0.5) * gap
+		_holder.add_child(m)
+		_play_look(m, moves)
+	_swing = n > 1
+	_radius = 4.0 + 1.3 * (n - 1)   # room for arms thrown up in a cheer or dance
+	_height = 1.35 + 0.15 * (n - 1)
+	_target = Vector3(0, 0.92, 0)
 	_place_camera()
 	_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
@@ -151,7 +169,9 @@ func _process(delta: float) -> void:
 	if not _spin:
 		return
 	_t += delta
-	if not _drag:
+	if _swing:
+		_angle = sin(_t * 0.35) * 0.75
+	elif not _drag:
 		_angle += delta * ORBIT_SPEED
 	if _float:
 		_float.position.y = sin(_t * 1.6) * 0.04
@@ -182,6 +202,7 @@ func _clear() -> void:
 		_holder.remove_child(c)
 		c.queue_free()
 	_holder.rotation = Vector3.ZERO
+	_swing = false
 	_float = null
 	_floor = null
 	_key.shadow_enabled = false
@@ -264,16 +285,18 @@ func _add_plinth(radius: float) -> void:
 	_floor.add_child(p)
 
 
-## Plays the fighter's laugh (or idle) clip on loop, if the model has one.
-func _play_look(model: Node3D) -> void:
+## Plays the first of these clips the model has, on loop, from the start (so
+## fighters set up together move in step).
+func _play_look(model: Node3D, moves: Array) -> void:
 	var ap: AnimationPlayer = model.get_meta("anim") if model.has_meta("anim") else null
 	if ap == null:
 		return
-	for clip in FIGHTER_LOOK:
+	for clip in moves:
 		if ap.has_animation(clip):
 			var a := ap.get_animation(clip)
 			a.loop_mode = Animation.LOOP_LINEAR
 			ap.play(clip)
+			ap.seek(0.0, true)
 			return
 
 

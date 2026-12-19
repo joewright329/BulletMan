@@ -1,6 +1,8 @@
 extends Node
 ## Music and sound effects (autoload "Audio").
-## Music: the menu loop while in menus, the map's own loop during a match.
+## Music: the menu loop while in menus, the map's own loop during a match,
+## with a quiet ambient bed for the map underneath. A female announcer calls out
+## medals, the countdown, time warnings, flags and the result.
 ## Sound effects: hooked to the gameplay signals on Net, so no gameplay code calls this.
 ## Other players' sounds play in 3D at their position; your own play in your ears.
 ## F8 mutes or unmutes the music. Command line: --no-music, --no-sound.
@@ -8,6 +10,24 @@ extends Node
 
 const MUSIC_DIR := "res://assets/audio/music/"
 const SFX_DIR := "res://assets/audio/sfx/"
+const ANN_DIR := "res://assets/audio/announcer/"
+const AMB_DIR := "res://assets/audio/ambience/"
+const AMB_DB := -16.0
+## What each map's floor sounds like (footsteps).
+const SURFACES := {
+	"desert": "sand", "beach": "sand", "antarctica": "snow", "underwater": "metal", "space": "metal",
+	"steel_mill": "metal", "data_centre": "metal", "haunted_house": "wood", "office": "carpet",
+	"rainforest": "stone", "mine": "stone", "wet_market": "stone", "casino": "carpet",
+}
+## Which reload sound each weapon uses.
+const RELOADS := {
+	"rifle": "reload_rifle", "burst": "reload_rifle", "smg": "reload_smg", "hornet": "reload_smg",
+	"pistol": "reload_pistol", "revolver": "reload_revolver", "sheriff": "reload_revolver",
+	"shotgun": "reload_shotgun", "longhorn": "reload_shotgun", "twinbarrel": "reload_twinbarrel",
+	"sniper": "reload_sniper", "rocket": "reload_heavy", "harpoon": "reload_heavy", "bouncer": "reload_heavy",
+	"crossbow": "reload_crossbow", "minigun": "reload_motor", "flamer": "reload_motor", "railgun": "reload_energy",
+}
+const MODE_LINES := {"deathmatch": "free_for_all", "team_deathmatch": "team_deathmatch", "ctf": "capture_the_flag"}
 const MUSIC_DB := -9.0
 const FADE := 1.2
 const POOL := 24
@@ -24,6 +44,20 @@ var _next2d := 0
 var _check := 0.0
 var _step_i := 0
 var _last_fire := {}  # peer -> msec, thins out very fast weapons
+var _ann: AudioStreamPlayer
+var _ann_queue: Array[String] = []
+var _amb: AudioStreamPlayer
+var _amb_track := ""
+var _last_time_left := 0.0
+var _has_countdown := false
+var _has_hit_landed := false
+var _held := {}        # peer id -> weapon id in hand (for swap sounds)
+var _picked_t := {}    # peer id -> msec of their last weapon pickup
+var _spawn_t := {}     # peer id -> msec of their last spawn
+var _my_launches := 0
+var _was_sprinting := false
+var _breath_t := 0.0
+var _breath_i := 0
 
 
 func _ready() -> void:
@@ -37,6 +71,15 @@ func _ready() -> void:
 		music_on = false
 	_make_bus("Music", MUSIC_DB)
 	_make_bus("SFX", 0.0)
+	_make_bus("Ambience", AMB_DB)
+	_make_bus("Announcer", 2.0)
+	_ann = AudioStreamPlayer.new()
+	_ann.bus = "Announcer"
+	add_child(_ann)
+	_ann.finished.connect(_next_line)
+	_amb = AudioStreamPlayer.new()
+	_amb.bus = "Ambience"
+	add_child(_amb)
 	for i in 2:
 		var p := AudioStreamPlayer.new()
 		p.bus = "Music"
@@ -71,40 +114,157 @@ func _make_bus(bus_name: String, db: float) -> void:
 
 
 func _load_sfx() -> void:
-	var dir := DirAccess.open(SFX_DIR)
+	_load_dir(SFX_DIR, "")
+	_load_dir(ANN_DIR, "ann_")
+
+
+func _load_dir(path: String, prefix: String) -> void:
+	var dir := DirAccess.open(path)
 	if dir == null:
 		return
 	for f in dir.get_files():
 		# exported games list "x.wav.import"; the editor lists "x.wav"
 		var file := f.trim_suffix(".import").trim_suffix(".remap")
-		if file.ends_with(".wav") and not _sfx.has(file.get_basename()):
-			var s := load(SFX_DIR + file)
+		var key := prefix + file.get_basename()
+		if file.ends_with(".wav") and not _sfx.has(key):
+			var s := load(path + file)
 			if s:
-				_sfx[file.get_basename()] = s
+				_sfx[key] = s
 
 
 func _hook_net() -> void:
 	Net.weapon_fired.connect(func(id: int, w: String) -> void: _on_fire(id, w))
-	Net.reload_started.connect(func(id: int, _w: String) -> void: play_at_player("reload", id, -4.0))
-	Net.footstep.connect(func(id: int, _s: String) -> void:
-		_step_i = (_step_i + 1) % 4
-		play_at_player("footstep_%d" % _step_i, id, -12.0 if _is_me(id) else -6.0))
+	Net.reload_started.connect(func(id: int, w: String) -> void:
+		var key: String = RELOADS.get(w, "reload")
+		play_at_player(key if _sfx.has(key) else "reload", id, -4.0))
+	Net.footstep.connect(func(id: int, surface: String) -> void: _on_step(id, surface))
 	Net.jumped.connect(func(id: int) -> void: play_at_player("jump", id, -8.0))
-	Net.landed.connect(func(id: int) -> void: play_at_player("land", id, -6.0))
+	Net.landed.connect(func(id: int) -> void: play_at_player("land", id, -4.0))
 	Net.slide_started.connect(func(id: int) -> void: play_at_player("slide", id, -4.0))
 	Net.melee_swung.connect(func(id: int) -> void: play_at_player("melee", id, -2.0))
 	Net.explosion.connect(func(pos: Vector3) -> void: play_at("explosion", pos, 4.0))
 	Net.player_died.connect(func(id: int) -> void: play_at_player("death", id, -4.0))
-	Net.player_spawned.connect(func(id: int) -> void: play_at_player("spawn", id, -8.0))
-	Net.weapon_picked.connect(func(id: int, _w: String) -> void: play_at_player("weapon_pickup", id, -4.0))
+	Net.player_spawned.connect(func(id: int) -> void:
+		_spawn_t[id] = Time.get_ticks_msec()
+		play_at_player("spawn", id, -8.0))
+	Net.weapon_picked.connect(func(id: int, _w: String) -> void:
+		_picked_t[id] = Time.get_ticks_msec()
+		play_at_player("weapon_pickup", id, -4.0))
 	Net.powerup_picked.connect(func(id: int, _k: String) -> void: play_at_player("powerup", id, -4.0))
-	Net.match_started.connect(func(_m: String) -> void: play("match_start", -6.0))
-	Net.match_over.connect(func(_w: String) -> void: play("match_over", -4.0))
+	Net.match_started.connect(_on_match_started)
+	Net.match_over.connect(_on_match_over)
+	Net.kill_feed.connect(_on_feed)
 	# local-player only
-	Net.hit_confirmed.connect(func() -> void: play("hit_marker", -8.0))
 	Net.kill_confirmed.connect(func() -> void: play("kill_confirm", -4.0))
-	Net.medal_earned.connect(func(_m: String) -> void: play("medal", -6.0))
+	Net.medal_earned.connect(_on_medal)
 	Net.damage_taken.connect(func(_from: Vector3) -> void: play("damage_taken", -4.0))
+	# Signals from the game-feel work; hooked only where this build has them.
+	_has_countdown = _hook("countdown_tick", _on_countdown)
+	_has_hit_landed = _hook("hit_landed", func(kind: String) -> void:
+		var key: String = {"shield": "hit_shield", "shield_break": "shield_broken", "flesh": "hit_flesh",
+			"head": "hit_head", "kill": "kill_confirm"}.get(kind, "hit_marker")
+		if kind != "kill":
+			play(key, -6.0))
+	if not _has_hit_landed:
+		Net.hit_confirmed.connect(func() -> void: play("hit_marker", -8.0))
+	_hook("dry_fired", func(id: int) -> void: play_at_player("dry_fire", id, -6.0))
+	_hook("shield_broken", func(id: int) -> void: play_at_player("shield_broken", id, -2.0))
+	_hook("shield_recharging", func(id: int) -> void: play_at_player("shield_recharging", id, -10.0 if _is_me(id) else -14.0))
+	_hook("shield_full", func(id: int) -> void:
+		if _is_me(id):
+			play("shield_full", -10.0))
+	_hook("bullet_impact", func(pos: Vector3, surface: String) -> void:
+		var key := "impact_" + surface
+		play_at(key if _sfx.has(key) else "impact_default", pos, -8.0))
+
+
+func _hook(sig: String, f: Callable) -> bool:
+	if Net.has_signal(sig):
+		Net.connect(sig, f)
+		return true
+	return false
+
+
+func _on_step(id: int, surface: String) -> void:
+	_step_i = (_step_i + 1) % 4
+	if surface == "default" or surface.is_empty():
+		surface = str(SURFACES.get(_current, "stone"))
+	var key := "step_%s_%d" % [surface, _step_i]
+	if not _sfx.has(key):
+		key = "footstep_%d" % _step_i
+	play_at_player(key, id, -10.0 if _is_me(id) else -3.0)
+
+
+# ---------------- announcer ----------------
+
+## Queues an announcer line (file name in assets/audio/announcer, no extension).
+func announce(line: String) -> void:
+	if not sound_on or not _sfx.has("ann_" + line):
+		return
+	if _ann_queue.size() >= 4:
+		_ann_queue.pop_front()  # stay current: drop the oldest waiting line
+	_ann_queue.append(line)
+	if not _ann.playing:
+		_next_line()
+
+
+func _next_line() -> void:
+	if _ann_queue.is_empty():
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), MUSIC_DB)
+		return
+	_ann.stream = _sfx["ann_" + _ann_queue.pop_front()]
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), MUSIC_DB - 5.0)  # duck music under the voice
+	_ann.play()
+
+
+## "Sheriff's Justice" -> "sheriffs_justice", "Bonk!" -> "bonk".
+func _on_medal(medal: String) -> void:
+	play("medal", -10.0)
+	var key := medal.to_lower().replace("'", "").replace("!", "").strip_edges().replace(" ", "_")
+	announce(key)
+
+
+func _on_match_started(mode: String) -> void:
+	_ann_queue.clear()
+	announce(str(MODE_LINES.get(mode, "free_for_all")))
+	if not _has_countdown:
+		announce("go")
+
+
+func _on_countdown(n: int) -> void:
+	announce(["go", "one", "two", "three"][clampi(n, 0, 3)])
+
+
+func _on_match_over(winner: String) -> void:
+	play("match_over", -8.0)
+	_ann_queue.clear()
+	announce("game_over")
+	var me := multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	var my_team := Net.team_of(me)
+	if winner.begins_with("It's a draw"):
+		announce("draw")
+	elif winner == Net.local_name or (my_team >= 0 and winner == "%s team" % Net.TEAM_NAMES[my_team]):
+		announce("victory")
+	elif winner != "Nobody":
+		announce("defeat")
+
+
+## Capture the Flag lines come through the kill feed ("Ana took the Red flag!").
+func _on_feed(text: String) -> void:
+	if not "flag" in text:
+		return
+	var me := multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	var my_team := Net.team_of(me)
+	var flag_team := 0 if "Red flag" in text else (1 if "Blue flag" in text else -1)
+	if " took the " in text:
+		announce("flag_ours_taken" if flag_team == my_team else "flag_theirs_taken")
+	elif " captured the " in text:
+		# the capturing team is the other one
+		announce("blue_scores" if flag_team == 0 else "red_scores")
+	elif " dropped the " in text:
+		announce("flag_dropped")
+	elif " returned the " in text or "went home" in text:
+		announce("flag_returned")
 
 
 func _on_fire(id: int, weapon: String) -> void:
@@ -122,6 +282,50 @@ func _on_fire(id: int, weapon: String) -> void:
 func _on_node_added(n: Node) -> void:
 	if n is BaseButton:
 		(n as BaseButton).pressed.connect(func() -> void: play("ui_click", -10.0))
+	elif n is Node3D and n.get_script() and str(n.get_script().resource_path).ends_with("/grenade.gd"):
+		_on_grenade.call_deferred(n)
+
+
+## A grenade or mine left someone's hand.
+func _on_grenade(g: Node3D) -> void:
+	if not is_instance_valid(g) or not g.is_inside_tree():
+		return
+	var kind := str(g.get("kind"))
+	if kind in ["frag", "sticky"]:
+		play_at_player("grenade_throw", int(g.get("thrower")), -4.0)
+	elif kind in ["prox", "remote"]:
+		play_at("mine_place", g.global_position, -4.0)
+
+
+## Every frame: weapon swaps (everyone), and for you: sprint, breathing, jump pads, teleporters.
+func _watch_players(delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	for p in get_tree().get_nodes_in_group("players"):
+		if not ("weapons" in p and "active" in p and "peer_id" in p):
+			continue
+		var id: int = p.peer_id
+		var list: Array = p.weapons
+		var w := str(list[p.active]) if p.active < list.size() else ""
+		if _held.has(id) and _held[id] != w and p.alive \
+				and now - int(_picked_t.get(id, 0)) > 400 and now - int(_spawn_t.get(id, 0)) > 400:
+			play_at_player("weapon_swap", id, -6.0)
+		_held[id] = w
+		if not _is_me(id):
+			continue
+		if "launches" in p and p.launches != _my_launches:
+			if p.launches > _my_launches:
+				play("jump_pad" if float(p.get("_launch_t")) > 0.5 else "teleport", -4.0)
+			_my_launches = p.launches
+		if "sprinting" in p:
+			if p.sprinting and not _was_sprinting:
+				play("sprint_start", -12.0)
+			_was_sprinting = p.sprinting
+		if "stamina" in p:
+			_breath_t -= delta
+			if p.alive and float(p.stamina) < 0.6 and _breath_t <= 0.0:
+				_breath_i = (_breath_i + 1) % 3
+				play("breath_%d" % _breath_i, -16.0)
+				_breath_t = 0.9
 
 
 func _is_me(id: int) -> bool:
@@ -170,19 +374,47 @@ func _unhandled_input(event: InputEvent) -> void:
 		music_on = not music_on
 		if not music_on:
 			_fade_out_all()
-			_current = ""
+		else:
+			_current = ""  # pick the track up again
 
 
 func _process(delta: float) -> void:
-	if not music_on:
+	if not sound_on:
 		return
+	var tl: float = Net.time_left
+	if _last_time_left > 60.0 and tl <= 60.0 and tl > 0.0:
+		announce("one_minute")
+	elif _last_time_left > 30.0 and tl <= 30.0 and tl > 0.0:
+		announce("thirty_seconds")
+	_last_time_left = tl
+	_watch_players(delta)
 	_check -= delta
 	if _check > 0.0:
 		return
 	_check = 0.5
 	var want := _wanted_track()
+	_update_ambience(want)
+	if not music_on:
+		_current = want  # still track the map (footsteps, ambience)
+		return
 	if want != _current:
 		play_music(want)
+
+
+func _update_ambience(track: String) -> void:
+	var amb := "" if track == "menu" else track
+	if amb == _amb_track:
+		return
+	_amb_track = amb
+	_amb.stop()
+	var path := AMB_DIR + amb + ".ogg"
+	if amb.is_empty() or not ResourceLoader.exists(path):
+		return
+	var stream := load(path)
+	if "loop" in stream:
+		stream.loop = true
+	_amb.stream = stream
+	_amb.play()
 
 
 ## "menu" in menus, otherwise the map's id.
@@ -226,7 +458,9 @@ func _fade_out_all() -> void:
 
 
 func _exit_tree() -> void:
-	for p in _music + _pool2d:
+	if _ann == null:
+		return
+	for p in [_ann, _amb] + _music + _pool2d:
 		p.stop()
 		p.stream = null
 	for p in _pool3d:

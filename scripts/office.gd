@@ -12,7 +12,9 @@ extends "res://scripts/art/map_kit.gd"
 
 const Loadout := preload("res://scripts/loadout.gd")
 const RM := preload("res://scripts/art/real_mat.gd")
+const Atmos := preload("res://scripts/art/atmos.gd")
 const Props := preload("res://scripts/art/props.gd")
+const Clutter := preload("res://scripts/art/clutter.gd")
 ## Photographic Meshy surfaces and props (map upgrade 2026-12-19); false = the old code-drawn look.
 const REAL := true
 
@@ -76,9 +78,9 @@ func _ready() -> void:
 	frame = PT.material(PT.metal([Color("9aa0a8"), Color("a4aab2"), Color("aeb4bc")], Color("6a7078"), 146), 1.0)
 	blind_m = PT.material(PT.planks([Color("e8e4d8"), Color("dedad0"), Color("f0ece0")], Color("b8b4a8"), 147), 0.4)
 	if REAL:
-		carpet = RM.surface("office", "carpet", 3.0, {"grime": 0.0, "macro": 0.3, "under": "ceiling"})
+		carpet = RM.surface("office", "carpet", 3.0, {"grime": 0.5, "macro": 0.6, "under": "ceiling", "tint": Color(0.82, 0.84, 0.78)})
 		carpet2 = RM.surface("office", "carpet2", 3.0, {"grime": 0.0, "macro": 0.3, "under": "ceiling"})
-		wall_m = RM.surface("office", "wall", 3.0, {"grime": 0.5, "under": "ceiling"})
+		wall_m = RM.surface("office", "wall", 3.0, {"grime": 0.95, "macro": 0.6, "under": "ceiling", "tint": Color(0.74, 0.76, 0.7)})   # round 2: dingy
 		desk = RM.surface("office", "desk", 1.6, {"grime": 0.2, "roughness": 0.6})
 		partition = RM.surface("office", "partition", 1.5, {"grime": 0.3})
 		frame = RM.surface("office", "wall", 2.0, {"grime": 0.4, "roughness": 0.5, "tint": Color(0.72, 0.74, 0.78)})   # painted metal
@@ -92,6 +94,8 @@ func _ready() -> void:
 	_skyline()
 	_pickups()
 	_spawns()
+	if REAL:
+		_clutter()
 	train_stop(Vector3(-4.5, 0.1, 13.8), 90)  # Hitari-san's Line 9
 	phases = [["open", 40.0], ["lowering", 3.0], ["closed", 25.0], ["raising", 3.0]]
 	start_phases()
@@ -135,11 +139,29 @@ func _environment() -> void:
 		env.adjustment_enabled = true
 		env.adjustment_saturation = 0.95
 		env.adjustment_contrast = 1.06
+		# round 2 (loading art): long abandoned. Grey overcast daylight through dirty windows,
+		# a green-grey cast, dust hanging in the air, half the ceiling lights dead.
+		sm.sky_top_color = Color("8a948e")
+		sm.sky_horizon_color = Color("c4c8bc")
+		sun.light_color = Color(0.92, 0.95, 0.86)
+		sun.light_energy = 0.9
+		env.ambient_light_color = Color(0.78, 0.84, 0.74)
+		env.ambient_light_energy = 0.24
+		env.tonemap_exposure = 0.82
+		Atmos.air(env, {"density": 0.025, "albedo": Color(0.82, 0.86, 0.78), "anisotropy": 0.55, "length": 48.0, "ambient": 0.2})
+		Atmos.grade(env, 0.72, 1.08)
+
+
+var _light_n := 0
 
 
 func _ceiling_light(pos: Vector3) -> void:
-	box(self, pos + Vector3(0, 0.05, 0), Vector3(1.8, 0.08, 0.6), glow(Color(1.0, 1.0, 0.97), 1.5), false)
-	var l := lamp(self, pos + Vector3(0, -0.4, 0), Color(1.0, 0.98, 0.94), 0.9, 9.0)
+	_light_n += 1
+	if REAL and _light_n % 3 == 0:   # round 2: a dead tube, no light
+		box(self, pos + Vector3(0, 0.05, 0), Vector3(1.8, 0.08, 0.6), glow(Color(0.5, 0.52, 0.48), 0.0), false)
+		return
+	box(self, pos + Vector3(0, 0.05, 0), Vector3(1.8, 0.08, 0.6), glow(Color(0.92, 1.0, 0.9), 0.9 if REAL else 1.5), false)
+	var l := lamp(self, pos + Vector3(0, -0.4, 0), Color(0.92, 1.0, 0.9) if REAL else Color(1.0, 0.98, 0.94), 0.75 if REAL else 0.9, 9.0)
 	lights.append(l)
 
 
@@ -202,7 +224,10 @@ func _shell() -> void:
 		box(self, sl[0], sl[1], wall_m)
 		box(self, sl[0] + Vector3(0, 0.155, 0), sl[1] * Vector3(1, 0, 1) + Vector3(0, 0.01, 0), carpet2, false)
 	# fire stair in the west, boxed in on the ground floor, open at the top
-	wedge(self, Vector3(-BX + 1.25, 0, 5.0), Vector3(-BX + 1.25, UP, -4.9), 2.2, frame)
+	if REAL:   # round 2: real steps over the same slope
+		stairs(self, Vector3(-BX + 1.25, 0, 5.0), Vector3(-BX + 1.25, UP, -4.9), 2.2, frame, frame)
+	else:
+		wedge(self, Vector3(-BX + 1.25, 0, 5.0), Vector3(-BX + 1.25, UP, -4.9), 2.2, frame)
 	wall(self, Vector3(-BX + 2.5, 0, -BZ), Vector3(-BX + 2.5, 0, 6.5), UP - 0.3, 0.2, wall_m, 1.6, 2.5, 0.92)
 	box(self, Vector3(-BX + 1.25, UP - 0.15, -7.5), Vector3(2.5, 0.3, 5.0), frame)  # top landing
 	box(self, Vector3(-BX + 2.55, UP + 0.5, 0), Vector3(0.1, 1.0, 9.8), frame)  # railing at the top
@@ -212,7 +237,10 @@ func _shell() -> void:
 
 func _atrium() -> void:
 	# grand stair along the south edge of the atrium
-	wedge(self, Vector3(-AX + 0.5, 0, AZ - 1.2), Vector3(AX + 0.3, UP, AZ - 1.2), 2.2, desk)
+	if REAL:   # round 2: real steps over the same slope
+		stairs(self, Vector3(-AX + 0.5, 0, AZ - 1.2), Vector3(AX + 0.3, UP, AZ - 1.2), 2.2, desk, frame)
+	else:
+		wedge(self, Vector3(-AX + 0.5, 0, AZ - 1.2), Vector3(AX + 0.3, UP, AZ - 1.2), 2.2, desk)
 	# atrium rail upstairs: see-through panels with blinds, gap where the stair arrives
 	_glass_wall(Vector3(-AX, UP, -AZ), Vector3(AX, UP, -AZ))
 	_glass_wall(Vector3(-AX, UP, AZ), Vector3(AX - 0.2, UP, AZ))
@@ -343,7 +371,10 @@ func _east_wing() -> void:
 	box(self, Vector3(cx, y, (WZ - 4.6) / 2.0), Vector3(lx, 0.3, WZ + 4.6), wall_m)
 	box(self, Vector3(cx, y + 0.155, (WZ - 4.6) / 2.0), Vector3(lx, 0.01, WZ + 4.6), carpet, false)
 	box(self, Vector3(WX - 1.25, y, -5.8), Vector3(2.5, 0.3, 2.4), frame)   # top landing
-	wedge(self, Vector3(22.5, 0, -5.8), Vector3(WX - 2.5, UP, -5.8), 2.2, frame)
+	if REAL:   # round 2: real steps over the same slope
+		stairs(self, Vector3(22.5, 0, -5.8), Vector3(WX - 2.5, UP, -5.8), 2.2, frame, frame)
+	else:
+		wedge(self, Vector3(22.5, 0, -5.8), Vector3(WX - 2.5, UP, -5.8), 2.2, frame)
 	box(self, Vector3((BX + WX - 2.5) / 2.0, UP + 0.5, -4.55), Vector3(WX - 2.5 - BX, 1.0, 0.1), frame)  # stairwell rail
 	box(self, Vector3(BX + 0.3, UP + 0.5, -5.8), Vector3(0.1, 1.0, 2.4), frame)
 	# mail room: sorting racks and trolleys (cover), pigeonholes on the wall
@@ -422,7 +453,7 @@ func _pickups() -> void:
 
 
 func _spawns() -> void:
-	for p in [Vector3(-14, 0.2, 12), Vector3(14, 0.2, 12), Vector3(-17.5, 0.2, -6), Vector3(17.5, 0.2, -8),
+	for p in [Vector3(-14, 0.2, 12), Vector3(14, 0.2, 12), Vector3(-17.5, 0.2, -9), Vector3(17.5, 0.2, -8),
 			Vector3(-14, UP + 0.2, -9), Vector3(14, UP + 0.2, 9), Vector3(-3, UP + 0.2, -8), Vector3(3, UP + 0.2, 8.5)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)
@@ -431,3 +462,29 @@ func _spawns() -> void:
 	# east wing
 	for wing in [Vector3(30.5, 0.3, 5.5), Vector3(23.0, UP + 0.3, 5.5)]:
 		spawn(wing)
+
+
+## Round 2 (loading art): long abandoned. Paper everywhere, office chairs left where they
+## rolled, dead plants, archive boxes, filing cabinets, a water cooler, bits of fallen
+## ceiling. Looks only; players pass through.
+func _clutter() -> void:
+	var c := Clutter.new()
+	c.seed_ = 41
+	c.area = Rect2(-BX + 0.5, -BZ + 0.5, BX + WX - 1, BZ * 2 - 1)
+	c.levels = [0.0, UP]
+	c.props = [
+		["office", "chair", 22, {"height": 1.05}, "floor"],
+		["office", "deadplant", 10, {"height": 1.2}, "corner"],
+		["office", "boxes", 12, {"height": 0.7, "metal": false}, "wall"],
+		["office", "filing", 8, {"height": 1.35}, "wall"],
+		["office", "cooler", 3, {"height": 1.3}, "wall"],
+		["office", "debris", 12, {"height": 0.15, "metal": false}, "floor"],
+	]
+	c.decals = [
+		["papers", 70, 0.8, 1.6, {"alpha": 0.95}],
+		["grime", 24, 1.2, 2.6, {"alpha": 0.5}],
+		["water", 14, 1.0, 2.2, {"alpha": 0.45}],
+		["leaves", 8, 1.0, 1.8, {"alpha": 0.6}],
+	]
+	c.wall_decals = [["mould", 16, 1.0, 2.2, {"alpha": 0.5, "height": 0.6}], ["water", 14, 1.4, 2.4, {"alpha": 0.4, "height": 2.6}]]
+	add_child(c)

@@ -35,7 +35,9 @@ const PT := preload("res://scripts/art/pixel_tex.gd")
 const DesertLife := preload("res://scripts/art/desert_life.gd")
 const Moods := preload("res://scripts/art/desert_moods.gd")
 const RM := preload("res://scripts/art/real_mat.gd")
+const Atmos := preload("res://scripts/art/atmos.gd")
 const Props := preload("res://scripts/art/props.gd")
+const Clutter := preload("res://scripts/art/clutter.gd")
 ## Photographic Meshy surfaces and props instead of the code-drawn ones.
 const REAL := true
 
@@ -69,9 +71,11 @@ func _ready() -> void:
 	var cloth_ramp := [mood.cloth.darkened(0.3), mood.cloth, mood.cloth.lightened(0.1)]
 	cloth = PT.material(PT.planks(cloth_ramp, mood.cloth.darkened(0.45), 15), 1.0)
 	if REAL:   # photographic surfaces (map upgrade, 2026-12-18)
-		sand = RM.surface("desert", "sand", 7.0, {"tint": Color(0.86, 0.82, 0.78), "two_scale": 0.8, "macro": 0.5, "grime": 0.0, "bump": 0.8,
+		sand = RM.surface("desert", "sand", 7.0, {"tint": Color(0.9, 0.76, 0.66), "two_scale": 0.8, "macro": 0.5, "grime": 0.0, "bump": 0.8,
 			"patch": "gravel", "patch_amount": 0.45, "patch_tile": 4.5})
-		stone = RM.surface("desert", "sandstone", 2.6, {"tint": Color(0.9, 0.87, 0.84), "cover": 0.7, "grime": 0.7})
+		# round 2: crumbling plastered adobe like the loading art's ruins, not clean brick
+		stone = RM.surface("desert", "adobe", 3.2, {"tint": Color(0.98, 0.86, 0.74), "cover": 0.7, "grime": 0.8, "macro": 0.6,
+			"patch": "sandstone", "patch_amount": 0.2, "patch_tile": 2.6})
 		dark = RM.surface("desert", "adobe", 3.0, {"cover": 0.6, "grime": 0.7})
 		accent = RM.surface("desert", "slabs", 2.2, {"tint": Color(0.82, 0.8, 0.78), "cover": 0.5, "grime": 0.6})
 		cloth = RM.surface("desert", "canvas", 1.4, {"tint": Color(0.62, 0.66, 0.5), "grime": 0.3})
@@ -80,6 +84,8 @@ func _ready() -> void:
 	_dressing()
 	_pickups()
 	_spawns()
+	if REAL:
+		_clutter()
 
 
 func _environment() -> void:
@@ -116,6 +122,8 @@ func _environment() -> void:
 	if mood.has("ambient_color"):
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = mood.ambient_color
+	if mood.has("air"):
+		Atmos.air(env, mood.air)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -216,9 +224,12 @@ func _dressing() -> void:
 		m.material = mesa_mat
 		m.position = Vector3(cos(ang) * dist, m.height / 2.0 - 1.0, sin(ang) * dist)
 		m.rotation_degrees.y = rng.randf_range(0, 60)
-		if REAL:
-			Props.place(self, "desert", "mesa", m.position - Vector3(0, m.height / 2.0, 0),
-				{"fit": Vector3(m.radius * 2.4, m.height * 1.1, m.radius * 2.4), "yaw": m.rotation_degrees.y * 6, "shadow": false})
+		if REAL:   # round 2: huge flat-topped cliffs far off in the haze, like the loading art
+			var far := Vector3(cos(ang), 0, sin(ang)) * rng.randf_range(170, 260)
+			var r := m.radius * 2.6
+			Props.place(self, "desert", "mesa", far + Vector3(0, -2.0, 0),
+				{"fit": Vector3(r * 3.2, m.height * 2.2, r * 1.6), "yaw": rad_to_deg(-ang) + 90.0 + rng.randf_range(-25, 25), "shadow": false,
+				"tint": Color(1.0, 0.86, 0.78)})
 			continue
 		add_child(m)
 	# Faded cloth awnings on the ruined rooms and the central ruin.
@@ -305,6 +316,32 @@ func _real_props(rng: RandomNumberGenerator) -> void:
 	_solid_prop("ammocrates", Vector3(27.25, 0, -12.75), Vector3(1.5, 1.6, 1.5), 180.0)
 	_solid_prop("drums", Vector3(-34.2, 0, -25.6), Vector3(1.8, 1.25, 1.6), 90.0)
 	_solid_prop("drums", Vector3(34.2, 0, 25.6), Vector3(1.8, 1.25, 1.6), -90.0)
+
+
+## Round 2 (loading art): pots, stones, jerrycans and tyres left behind, scrub, cracked
+## ground and grit. Looks only, placed clear of walls, spawns and pickups.
+func _clutter() -> void:
+	# the old water tower, a landmark over the north wall like in the loading art
+	Props.place(self, "desert", "watertower", Vector3(-22, 0, -51), {"height": 15.0, "yaw": 25})
+	Props.place(self, "desert", "watertower", Vector3(50, 0, 40), {"height": 12.0, "yaw": 200})
+	var c := Clutter.new()
+	c.seed_ = 31
+	c.area = Rect2(-40, -40, 80, 80)
+	c.props = [
+		["desert", "pottery", 10, {"height": 0.7, "metal": false}, "wall"],
+		["desert", "rocks", 14, {"height": 0.35, "metal": false}, "floor"],
+		["desert", "jerrycans", 7, {"height": 0.6}, "wall"],
+		["desert", "tyres", 5, {"height": 0.75, "metal": false}, "wall"],
+		["desert", "scrub", 60, {"height": 0.65, "metal": false}, "floor"],
+		["desert", "rubble", 10, {"height": 0.4, "metal": false}, "wall"],
+	]
+	c.decals = [
+		["crack", 30, 3.5, 6.0, {"alpha": 0.85}],
+		["pebbles", 30, 1.5, 3.0, {"alpha": 0.9}],
+		["grime", 8, 1.5, 2.5, {"alpha": 0.4}],
+	]
+	c.wall_decals = [["soot", 6, 1.2, 2.0, {"alpha": 0.5, "height": 1.6}], ["water", 6, 1.0, 1.8, {"alpha": 0.35, "height": 1.0}]]
+	add_child(c)
 
 
 func _solid_prop(name: String, at: Vector3, size: Vector3, yaw: float) -> void:

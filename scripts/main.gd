@@ -86,6 +86,8 @@ func _handle_cmdline() -> void:
 		# Custom game (host): --kills=10 --time=5 --respawn=2 --mods=one_hit,big_head
 		# --map-pack=snipers --start-pack=marksman --player-packs --no-powerups --no-grenades
 		# Your own start pack when players pick: --pack=brawler
+		elif a.begins_with("--bot-skill="):  # easy / normal / hard
+			Net.settings["bot_skill"] = a.get_slice("=", 1)
 		elif a == "--bot-fill":  # bots fill the empty slots (run here, on the host)
 			Net.settings["bot_fill"] = true
 		elif a.begins_with("--mode="):  # deathmatch, team_deathmatch, ctf
@@ -220,6 +222,7 @@ func start_match() -> void:
 	menu.set_loading_progress(1.0)
 	spawner.spawn({"id": 1, "pos": pick_spawn_point(1)})
 	spawn_ai_players(Net.server_fill_bots())
+	Net.server_wait_for(lobby.accepted.keys())  # 3-2-1 once everyone has loaded
 	print("Match %d started on %s" % [_match_no, map_id])
 
 
@@ -311,6 +314,7 @@ func _map_ready() -> void:
 	if players.has_node(str(id)):
 		return
 	spawner.spawn({"id": id, "pos": pick_spawn_point(id)})
+	Net.server_player_ready(id)
 	for p in get_tree().get_nodes_in_group("pickups"):
 		p.server_send_state_to(id)
 	for p in get_tree().get_nodes_in_group("powerups"):
@@ -416,6 +420,32 @@ func team_sides(points: Array = []) -> Array:
 	return best
 
 
+var _spawn_shape: CapsuleShape3D = null
+
+
+## True if a standing player at this spot would be inside or overlapping the map
+## (a map edit can bury a spawn point inside a solid block).
+func _spawn_blocked(space: PhysicsDirectSpaceState3D, at: Vector3) -> bool:
+	if _spawn_shape == null:
+		_spawn_shape = CapsuleShape3D.new()
+		_spawn_shape.radius = 0.36
+		_spawn_shape.height = 1.5
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _spawn_shape
+	q.collision_mask = 1
+	q.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * 1.05)
+	if not space.intersect_shape(q, 1).is_empty():
+		return true
+	# Inside a solid block: a ray straight up hits the block's top from inside.
+	var r := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.UP * 1.9, 1)
+	r.hit_back_faces = true
+	r.hit_from_inside = true
+	return not space.intersect_ray(r).is_empty()
+
+
+var _recent_spawns: Array = []  # [time, position] of spawns handed out in the last 2 s
+
+
 func pick_spawn_point(id: int = 0) -> Vector3:
 	var points: Array = get_tree().get_nodes_in_group("spawn_points")
 	if points.is_empty():
@@ -431,15 +461,49 @@ func pick_spawn_point(id: int = 0) -> Vector3:
 				mine.append(pt)
 		if not mine.is_empty():
 			points = mine
+	# Score each point: far from enemies, out of their sight, and (in team
+	# modes) near a teammate.
+	var space := get_viewport().world_3d.direct_space_state if get_viewport() else null
 	var scored: Array = []
 	for pt in points:
-		var nearest := 1e9
+		var at: Vector3 = pt.global_position
+		var nearest := 60.0
+		var seen := false
+		var mate := false
 		for pl in get_tree().get_nodes_in_group("players"):
-			if pl.alive:
-				nearest = minf(nearest, pt.global_position.distance_to(pl.global_position))
-		scored.append([nearest, pt.global_position])
+			if not pl.alive or pl.peer_id == id:
+				continue
+			var dist := at.distance_to(pl.global_position)
+			if team >= 0 and Net.same_team(pl.peer_id, id):
+				mate = mate or dist < 18.0
+				continue
+			nearest = minf(nearest, dist)
+			if space and not seen and dist < 45.0:
+				var q := PhysicsRayQueryParameters3D.create(pl.global_position + Vector3.UP * 1.6, at + Vector3.UP * 1.4, 1)
+				seen = space.intersect_ray(q).is_empty()
+		var score := nearest - (25.0 if seen else 0.0) + (8.0 if mate else 0.0)
+		# Never inside a wall or prop (a map edit can bury a spawn point).
+		if space and _spawn_blocked(space, at):
+			score -= 500.0
+		# Never on top of someone (teammates too), or where someone spawned a moment ago.
+		var now := Time.get_ticks_msec() / 1000.0
+		for pl in get_tree().get_nodes_in_group("players"):
+			if pl.peer_id != id and pl.alive and at.distance_to(pl.global_position) < 2.5:
+				score -= 200.0
+		for r in _recent_spawns:
+			if now - float(r[0]) < 2.0 and at.distance_to(r[1]) < 2.5:
+				score -= 200.0
+		scored.append([score, at])
 	scored.sort_custom(func(a, b) -> bool: return a[0] > b[0])
-	return scored[randi() % mini(3, scored.size())][1]
+	var pick: Vector3 = scored[randi() % mini(2, scored.size())][1]
+	if scored.size() > 1 and scored[1][0] < scored[0][0] - 100.0:
+		pick = scored[0][1]  # the second best is blocked: take the best
+	var t := Time.get_ticks_msec() / 1000.0
+	_recent_spawns = _recent_spawns.filter(func(r) -> bool: return t - float(r[0]) < 2.0)
+	_recent_spawns.append([t, pick])
+	# A small random nudge: standing exactly on a seam of the map's floor can
+	# wedge the physics so you can't move.
+	return pick + Vector3(randf_range(-0.2, 0.2), 0.05, randf_range(-0.2, 0.2))
 
 
 func leave_match(message: String) -> void:

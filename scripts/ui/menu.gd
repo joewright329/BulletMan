@@ -35,6 +35,12 @@ var _picked := 1
 var _tiles: Array[Button] = []
 var _big_stage: Control
 var _big_name: Label
+var _big_panel: Control
+var _party: HBoxContainer          # online: one panel per player in the lobby
+var _party_cards: Dictionary = {}  # peer id -> {panel, stage, name, state, char}
+var _badges: Array = []            # per tile: the row of player badges on it
+var _lock_btn: Button              # online: LOCK IN under the player panels
+var _lobby_hooked := false
 var _loading_title: Label
 var _loading_arena: Label
 var _loading_bar: ProgressBar
@@ -90,8 +96,17 @@ func _ready() -> void:
 func show_screen(which: String) -> void:
 	for k in _screens:
 		_screens[k].visible = (k == which)
+	var party := which == "chars" and _from_lobby and _lobby_node() != null
+	if _big_panel:
+		_big_panel.visible = not party
+		_lock_btn.visible = party
+		_party.visible = party
 	if _big_stage:
-		_big_stage.set_spinning(which == "chars")
+		_big_stage.set_spinning(which == "chars" and not party)
+	if party:
+		_hook_lobby()
+		_lobby_node().set_pick(picked_character(), true)
+	_refresh_party()
 	if _gun_stage:
 		_gun_stage.set_spinning(which == "weapons")
 	if which == "lobby":
@@ -125,6 +140,22 @@ func set_loading_progress(progress: float) -> void:
 ## The lobby (after hosting or joining).
 func show_lobby() -> void:
 	show_screen("lobby")
+	if OS.has_environment("PARTY_TEST") and not has_meta("party_test"):
+		_party_test.call_deferred()
+
+
+## Testing (PARTY_TEST=<fighter index>, PARTY_SHOT=<png>): open character select
+## from the lobby, hover that fighter, and save a picture a few seconds later.
+func _party_test() -> void:
+	set_meta("party_test", true)
+	await get_tree().create_timer(2.0).timeout
+	_from_lobby = true
+	show_screen("chars")
+	await get_tree().process_frame
+	_tiles[int(OS.get_environment("PARTY_TEST")) % _char_ids.size()].grab_focus()
+	await get_tree().create_timer(5.0).timeout
+	if OS.has_environment("PARTY_SHOT"):
+		get_viewport().get_texture().get_image().save_png(OS.get_environment("PARTY_SHOT"))
 
 
 func is_showing(which: String) -> bool:
@@ -249,6 +280,15 @@ func _build_chars() -> Control:
 		face.offset_bottom = -4
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tile.add_child(face)
+		var badges := HBoxContainer.new()   # each player's cursor on this tile (online)
+		badges.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		badges.offset_top = -12
+		badges.offset_bottom = 12
+		badges.alignment = BoxContainer.ALIGNMENT_CENTER
+		badges.add_theme_constant_override("separation", 2)
+		badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(badges)
+		_badges.append(badges)
 		var idx := i
 		tile.pressed.connect(func() -> void: _pick(idx))
 		tile.focus_entered.connect(func() -> void: _pick(idx, false))
@@ -267,6 +307,7 @@ func _build_chars() -> Control:
 	panel.offset_top = -424
 	panel.offset_bottom = -56
 	s.add_child(panel)
+	_big_panel = panel
 	var pv := VBoxContainer.new()
 	panel.add_child(pv)
 	_big_stage = Stage.new()
@@ -277,6 +318,28 @@ func _build_chars() -> Control:
 	pv.add_child(_big_name)
 	var lock := _menu_button(pv, "LOCK IN ▶", _lock_in)
 	lock.size_flags_horizontal = Control.SIZE_FILL
+	# Online (from the lobby): a panel for every player instead of the one big panel.
+	_party = HBoxContainer.new()
+	_party.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_party.offset_left = -620
+	_party.offset_right = 620
+	_party.offset_top = -410
+	_party.offset_bottom = -120
+	_party.alignment = BoxContainer.ALIGNMENT_CENTER
+	_party.add_theme_constant_override("separation", 12)
+	_party.visible = false
+	s.add_child(_party)
+	_lock_btn = Button.new()
+	_lock_btn.text = "LOCK IN ▶"
+	_lock_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_lock_btn.offset_left = -200
+	_lock_btn.offset_right = 200
+	_lock_btn.offset_top = -108
+	_lock_btn.offset_bottom = -60
+	_lock_btn.pressed.connect(_lock_in)
+	_wire_sounds(_lock_btn)
+	_lock_btn.visible = false
+	s.add_child(_lock_btn)
 	_footer(s, "ARROWS TO PICK  ·  DRAG TO SPIN  ·  ENTER TO LOCK IN  ·  ESC BACK", "")
 	_pick(_picked, false)
 	return s
@@ -428,6 +491,8 @@ func _pick(i: int, play_sound := true) -> void:
 		_big_stage.setup(_make_model(i), false)
 	if _big_name:
 		_big_name.text = _char_names[i].to_upper()
+	if _from_lobby and is_showing("chars") and _lobby_node():
+		_lobby_node().set_pick(picked_character(), true)   # everyone sees your cursor move
 	if play_sound:
 		_click.play()
 
@@ -481,6 +546,8 @@ func _lock_in() -> void:
 		net.set_meta("character", picked_character())  # gameplay can read this when spawning
 	if _from_lobby:
 		_from_lobby = false
+		if _lobby_node():
+			_lobby_node().set_pick(picked_character(), false)
 		fighter_changed.emit(picked_character())
 		show_screen("lobby")
 	elif _join_after_pick:
@@ -501,12 +568,118 @@ func _unhandled_input(event: InputEvent) -> void:
 		accept_event()
 	elif _screens["chars"].visible and _from_lobby:
 		_from_lobby = false
+		if _lobby_node():
+			_lobby_node().set_pick("", false)
 		show_screen("lobby")
 		accept_event()
 	elif _screens["join"].visible or _screens["chars"].visible or _screens["controls"].visible:
 		_join_after_pick = false
 		show_screen("title")
 		accept_event()
+
+
+# --- everyone's picks (online) ------------------------------------------------
+
+func _lobby_node() -> Node:
+	if not is_inside_tree() or not multiplayer.has_multiplayer_peer() \
+			or multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		return null
+	var main := get_tree().current_scene
+	return main.get_node_or_null("Lobby") if main else null
+
+
+func _hook_lobby() -> void:
+	if _lobby_hooked:
+		return
+	_lobby_hooked = true
+	_lobby_node().changed.connect(func() -> void:
+		if is_showing("chars"):
+			_refresh_party())
+
+
+## Online: every lobby player's cursor badge on the tile they're looking at, and
+## their panel below (their fighter turning, name, picking or locked in).
+func _refresh_party() -> void:
+	for b in _badges:
+		for c in b.get_children():
+			c.queue_free()
+	var l := _lobby_node()
+	if l == null or not _party.visible:
+		return
+	var me := multiplayer.get_unique_id()
+	var ids: Array = l.member_ids()
+	for id in _party_cards.keys():
+		if not id in ids:
+			_party_cards[id]["panel"].queue_free()
+			_party_cards.erase(id)
+	for n in ids.size():
+		var id: int = ids[n]
+		var picking: bool = l.picks.has(id) or id == me
+		var ch := picked_character() if id == me else str(l.picks.get(id, Net.character_of(id) if Net.character_of(id) != null else ""))
+		var col: Color = Look.PLAYER_COLOURS[Net.slot_of(id) % Look.PLAYER_COLOURS.size()]
+		var t := _char_ids.find(ch)
+		if t >= 0:
+			_badges[t].add_child(_badge(Net.slot_of(id), col, id == me))
+		if not _party_cards.has(id):
+			_party_cards[id] = _party_card(ids.size())
+			_party.add_child(_party_cards[id]["panel"])
+		var card: Dictionary = _party_cards[id]
+		_party.move_child(card["panel"], n)
+		var box := (card["panel"] as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat
+		box.border_color = col
+		box.border_width_top = 8 if id == me else 4
+		card["name"].text = Net.name_of(id).to_upper() + ("  (YOU)" if id == me else "")
+		card["name"].add_theme_color_override("font_color", col.lerp(Look.BONE, 0.5))
+		card["fighter"].text = (_char_names[t] if t >= 0 else "").to_upper()
+		card["state"].text = "PICKING…" if picking else "LOCKED IN ✓"
+		card["state"].add_theme_color_override("font_color", Look.EMBER if picking else Color("8fd07a"))
+		if card["char"] != ch and t >= 0:
+			card["char"] = ch
+			card["stage"].setup(_make_model(t), false)
+		card["stage"].set_spinning(true)
+
+
+func _badge(slot: int, col: Color, mine: bool) -> Control:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.border_color = Look.BONE if mine else Look.COAL
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 5
+	sb.content_margin_right = 5
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := Look.caption("P%d" % (slot + 1), 12, 0, Color.WHITE, Look.serif())
+	p.add_child(l)
+	return p
+
+
+func _party_card(count: int) -> Dictionary:
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(Look.SOOT, 0.95)
+	sb.set_border_width_all(2)
+	sb.set_content_margin_all(6)
+	panel.add_theme_stylebox_override("panel", sb)
+	var w := clampi(1200 / maxi(count, 1) - 12, 190, 300)
+	panel.custom_minimum_size = Vector2(w, 0)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	panel.add_child(v)
+	var stage: Control = Stage.new()
+	stage.custom_minimum_size = Vector2(w - 12, 200)
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(stage)
+	var name_l := Look.heading("", 20)
+	name_l.clip_text = true
+	v.add_child(name_l)
+	var fighter := Look.caption("", 12, 3, Look.DUST)
+	v.add_child(fighter)
+	var state := Look.caption("", 13, 3)
+	v.add_child(state)
+	return {"panel": panel, "stage": stage, "name": name_l, "fighter": fighter, "state": state, "char": ""}
 
 
 # --- helpers ---------------------------------------------------------------
