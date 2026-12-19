@@ -3,6 +3,7 @@ extends CanvasLayer
 const Weapons := preload("res://scripts/weapons.gd")
 const Keybinds := preload("res://scripts/keybinds.gd")
 const Style := preload("res://scripts/hud_style.gd")
+const GunGame := preload("res://scripts/gun_game.gd")
 ## Local player's HUD: shield and health, ammo, crosshair, scores, kill feed, pause menu.
 
 var player: Node
@@ -197,6 +198,9 @@ func _process(delta: float) -> void:
 			else "%s: most points" % Net.MODES[Net.mode()]["label"]
 		if not Net.is_team_mode():
 			ids.sort_custom(func(a, b) -> bool: return int(Net.points.get(a, 0)) > int(Net.points.get(b, 0)))
+	elif Net.is_gun_game():
+		head = "Gun Game: %d weapons" % GunGame.steps()
+		ids.sort_custom(func(a, b) -> bool: return Net.gg_level_of(a) > Net.gg_level_of(b))
 	score_head.text = head.to_upper()
 	score_clock.text = "%d:%02d" % [int(Net.time_left) / 60, int(Net.time_left) % 60] if Net.time_left > 0.0 else ""
 	score_clock.visible = Net.time_left > 0.0
@@ -213,6 +217,16 @@ func _process(delta: float) -> void:
 	if Net.is_team_mode() or Net.is_points_mode():
 		lines.append("")
 	var ffa_points := Net.is_points_mode() and not Net.is_team_mode()
+	if Net.is_gun_game():
+		var me := multiplayer.get_unique_id()
+		var lvl := Net.gg_level_of(me)
+		lines.append("You: %s (%d/%d)" % [Weapons.def(Net.gg_weapon(me))["name"], lvl + 1, GunGame.steps()])
+		if lvl + 1 < GunGame.steps():
+			lines.append("Next: %s" % Weapons.def(GunGame.weapon_at(lvl + 1))["name"])
+		lines.append("")
+		for id in ids:
+			lines.append("%s  %d/%d" % [Net.name_of(id), Net.gg_level_of(id) + 1, GunGame.steps()])
+		ids = []  # listed above
 	for id in ids:
 		lines.append("%s%s  %d%s" % ["[%s] " % Net.TEAM_NAMES[Net.team_of(id)] if Net.team_of(id) >= 0 else "",
 			Net.name_of(id), int(Net.points.get(id, 0)) if ffa_points else int(Net.kills[id]),

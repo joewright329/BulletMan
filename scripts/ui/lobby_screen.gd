@@ -485,8 +485,8 @@ func refresh() -> void:
 		var row: Control = _setting_buttons[spec["key"]].get_parent()
 		var only = spec.get("only_mode", null)
 		row.visible = only == null or (mode in only if only is Array else only == mode)
-		if spec["key"] == "kills_to_win" and Net.MODES.get(mode, {}).has("points"):
-			row.visible = false  # won on points
+		if spec["key"] == "kills_to_win" and (Net.MODES.get(mode, {}).has("points") or mode == "gungame"):
+			row.visible = false  # won on points, or by climbing the Gun Game ladder
 		if spec["key"] == "kills_to_win":
 			(row.get_child(0) as Label).text = "TEAM KILLS TO WIN" if bool(Net.MODES.get(mode, {}).get("teams", false)) else "KILLS TO WIN"
 	# Buttons and status line.

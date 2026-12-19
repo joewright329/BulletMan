@@ -105,7 +105,7 @@ func _handle_cmdline() -> void:
 			Net.settings["bot_fill"] = true
 		elif a.begins_with("--points="):  # King of the Hill / Oddball points to win
 			Net.settings["points_to_win"] = int(a.substr(9))
-		elif a.begins_with("--mode="):  # deathmatch, team_deathmatch, ctf, koth, team_koth, oddball, team_oddball
+		elif a.begins_with("--mode="):  # deathmatch, team_deathmatch, ctf, koth, team_koth, oddball, team_oddball, gungame
 			Net.settings.merge(Net.with_mode_defaults({"mode": a.substr(7)}), true)
 		elif a.begins_with("--captures="):
 			Net.settings["captures_to_win"] = int(a.substr(11))
@@ -470,6 +470,7 @@ func _spawn_blocked(space: PhysicsDirectSpaceState3D, at: Vector3) -> bool:
 	return not space.intersect_ray(r).is_empty()
 
 
+const SMALL_FFA_SPAWN_DIST := 20.0  # metres from the nearest enemy, free-for-all with 2 or 3 players
 var _recent_spawns: Array = []  # [time, position] of spawns handed out in the last 2 s
 
 
@@ -492,6 +493,13 @@ func pick_spawn_point(id: int = 0) -> Vector3:
 	# modes) near a teammate.
 	var space := get_viewport().world_3d.direct_space_state if get_viewport() else null
 	var scored: Array = []
+	# Free-for-all with only one or two others: spawning as far away as possible means a long
+	# walk to find anyone, so aim for a middle distance instead (still out of their sight).
+	var few := 0
+	for pl in get_tree().get_nodes_in_group("players"):
+		if pl.peer_id != id:
+			few += 1
+	var near_fight := team < 0 and few <= 2
 	for pt in points:
 		var at: Vector3 = pt.global_position
 		var nearest := 60.0
@@ -509,6 +517,8 @@ func pick_spawn_point(id: int = 0) -> Vector3:
 				var q := PhysicsRayQueryParameters3D.create(pl.global_position + Vector3.UP * 1.6, at + Vector3.UP * 1.4, 1)
 				seen = space.intersect_ray(q).is_empty()
 		var score := nearest - (25.0 if seen else 0.0) + (8.0 if mate else 0.0)
+		if near_fight:
+			score = 40.0 - absf(nearest - SMALL_FFA_SPAWN_DIST) - (25.0 if seen else 0.0)
 		# Never inside a wall or prop (a map edit can bury a spawn point).
 		if space and _spawn_blocked(space, at):
 			score -= 500.0

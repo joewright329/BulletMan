@@ -21,6 +21,7 @@ const SoundZones := preload("res://scripts/art/sound_zones.gd")
 const Props := preload("res://scripts/art/props.gd")
 const Clutter := preload("res://scripts/art/clutter.gd")
 const LifeFx := preload("res://scripts/art/life_fx.gd")
+const Nav := preload("res://scripts/bot_nav.gd")
 ## Photographic Meshy surfaces and props (map upgrade 2026-12-19); false = the old code-drawn look.
 const REAL := true
 
@@ -79,6 +80,7 @@ var alarm: Array[OmniLight3D] = []
 var wheel: Node3D
 var vault_door: CSGBox3D
 var vault_closed_x := 0.0
+var _vault_was_open := false
 var lasers: Array = []   # [Node3D holder, direction +1/-1]
 var confetti: CPUParticles3D
 var env: Environment
@@ -487,6 +489,11 @@ func _on_phase(state: String, frac: float, delta: float) -> void:
 	if jackpot:
 		open = clampf(minf(frac * 8.0, (1.0 - frac) * 15.0), 0.0, 1.0)
 	vault_door.position.x = vault_closed_x + open * 3.4
+	if open > 0.0:
+		_vault_was_open = true
+	elif _vault_was_open:
+		_vault_was_open = false
+		_out_of_vault()
 	confetti.emitting = jackpot
 	for k in reels.size():
 		var spin := jackpot and frac < 0.25
@@ -615,3 +622,40 @@ func _clutter() -> void:
 		if nk == 3 or nk == 9:
 			fx.flicker(null, m, "flicker")
 		nk += 1
+
+
+## The vault door just shut: anyone still inside steps out through it, rather than
+## being locked in until the next jackpot. Each computer moves its own players.
+func _out_of_vault() -> void:
+	var k := 0
+	for p in get_tree().get_nodes_in_group("players"):
+		if not p.is_multiplayer_authority() or not p.alive:
+			continue
+		var at := to_local(p.global_position)
+		if at.x > 15.4 and at.z < -12.4 and at.y < 4.0:
+			p.global_position = to_global(Vector3(18.5 + 1.5 * (k % 3), 0.2, -10.2 + 1.2 * float(k / 3)))
+			p.velocity = Vector3.ZERO
+			k += 1
+
+
+## Bots (bot_nav.gd): one navmesh with the vault shut, one with it open.
+func bot_nav_variants() -> Array:
+	return ["shut", "open"]
+
+
+func bot_nav_variant() -> String:
+	var st := phase_name()
+	var frac := clampf(_ph_t / float(phases[_ph][1]), 0.0, 1.0) if not phases.is_empty() else 0.0
+	# Only send bots in while there is time to get out again.
+	return "open" if st == "jackpot" and frac > 0.1 and frac < 0.75 else "shut"
+
+
+func bot_nav_begin(v: String) -> Array:
+	var blocks: Array = []
+	if v == "shut":
+		blocks.append([vault_door, Vector3(vault_closed_x, vault_door.position.y, vault_door.position.z)])
+	return [[vault_door], Nav.stand_in(self, [vault_door], blocks)]
+
+
+func bot_nav_end(tmp: Array) -> void:
+	Nav.stand_in_end(tmp[0], tmp[1])

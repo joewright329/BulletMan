@@ -44,6 +44,7 @@ var _rng := RandomNumberGenerator.new()
 var _goal := ""
 var _route: Array = []
 var _goal_t := 0.0
+var _flag_at := Vector3.INF  # Capture the Flag: where this bot's flag goal is
 var _last_pos := Vector3.ZERO
 var _stuck_t := 0.0
 var _stuck_here := 0
@@ -236,7 +237,7 @@ func think(delta: float) -> void:
 
 func _walk(delta: float) -> Vector3:
 	_goal_t += delta
-	if (_goal.begins_with("flag:") or _goal.begins_with("ball:") or _goal == "hill") and _goal_t > 3.0:
+	if (_goal.begins_with("flag:") or _goal.begins_with("ball:") or _goal in ["hill", "hunt"]) and _goal_t > 3.0:
 		_new_goal()  # flags move: look again
 		return Vector3.ZERO
 	if _goal_t > GOAL_TIMEOUT:
@@ -338,9 +339,18 @@ func _new_goal() -> void:
 	_stuck_t = 0.0
 	if _ctf_goal() or _objective_goal():
 		return
+	# Free-for-all with only one or two others: go and find them, or it is a long, empty match.
+	if Net.team_of(p.peer_id) < 0 and p.get_tree().get_nodes_in_group("players").size() <= 3 \
+			and _rng.randf() < 0.5:
+		var foe := _nearest_enemy_pos()
+		if foe.x != INF:
+			_goal = "hunt"
+			_route = _route_to(foe)
+			_route.append(foe)
+			return
 	# Head for a power weapon when one is free and we do not have it.
 	for pick in p.get_tree().get_nodes_in_group("pickups"):
-		if pick.available and pick.weapon_id not in p.weapons and _rng.randf() < 0.35:
+		if not Net.is_gun_game() and pick.available and pick.weapon_id not in p.weapons and _rng.randf() < 0.35:
 			_goal = "pick up " + str(pick.name)
 			_route = _route_to(pick.global_position)
 			_leave_room_first()
@@ -386,6 +396,7 @@ func _ctf_goal() -> bool:
 		target = ctf.pos[enemy]
 	if target == Vector3.INF:
 		return false
+	_flag_at = target
 	_route = [target]
 	return true
 
@@ -437,6 +448,12 @@ func _objective_first() -> bool:
 	if _goal == "hill":
 		for h in p.get_tree().get_nodes_in_group("koth"):
 			return not h.on_hill(p)
+	# Capture the Flag: a carrier runs for home, shooting on the move, instead of stopping to
+	# strafe or hide; so does a bot about to grab their flag or bring ours back.
+	if _goal == "flag: carry home":
+		return true
+	if _goal in ["flag: grab theirs", "flag: return ours"] and _flag_at != Vector3.INF:
+		return p.global_position.distance_to(_flag_at) < 14.0
 	return _goal in ["ball:get", "ball:run", "ball:hunt"]
 
 

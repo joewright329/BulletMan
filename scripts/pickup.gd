@@ -104,6 +104,7 @@ func _pick_next() -> String:
 
 
 func _process(delta: float) -> void:
+	visible = not Net.is_gun_game()  # Gun Game: no weapons lying about
 	_mesh.rotate_y(delta * 1.5)
 	if SHOW_NAME and not available and is_power():
 		_label.visible = true
