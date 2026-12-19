@@ -13,6 +13,13 @@ extends "res://scripts/art/map_kit.gd"
 
 const Atmos := preload("res://scripts/art/atmos.gd")
 const Loadout := preload("res://scripts/loadout.gd")
+const RM := preload("res://scripts/art/real_mat.gd")
+const Props := preload("res://scripts/art/props.gd")
+const Clutter := preload("res://scripts/art/clutter.gd")
+const LifeFx := preload("res://scripts/art/life_fx.gd")
+const SoundZones := preload("res://scripts/art/sound_zones.gd")
+## Photographic Meshy surfaces (map upgrade 2026-12-18); false = the old code-drawn look.
+const REAL := true
 
 const CREV_Z := -20.0   # crevasse centre line (runs east-west)
 const CREV_W := 4.0
@@ -71,6 +78,12 @@ func _ready() -> void:
 	hut_dark = PT.material(PT.metal([Color("4a4e54"), Color("54585e"), Color("5e6268")], Color("2a2c30"), 74), 2.0)
 	floor_m = PT.material(PT.planks([Color("6a5a48"), Color("74624e"), Color("7e6c56")], Color("3a3026"), 75), 1.5)
 	trim = PT.material(PT.hazard(), 1.0)
+	if REAL:
+		snow = RM.surface("antarctica", "snow", 5.0, {"two_scale": 0.7, "grime": 0.0, "macro": 0.25})
+		ice = RM.surface("antarctica", "ice", 4.0, {"grime": 0.0, "roughness": 0.35})
+		hut = RM.surface("antarctica", "hut", 2.0, {"grime": 0.6, "cover": 0.8, "cover_name": "snow"})
+		hut_dark = RM.surface("antarctica", "hutdark", 2.0, {"grime": 0.6, "cover": 0.8, "cover_name": "snow"})
+		floor_m = RM.surface("antarctica", "floor", 1.6, {"grime": 0.5, "tint": Color(0.72, 0.66, 0.6)})
 	_environment()
 	_ground()
 	_lab()
@@ -81,6 +94,9 @@ func _ready() -> void:
 	_lake()
 	_heaters()
 	_snowfall()
+	if REAL:
+		_set_pieces()
+		_clutter()
 	_pickups()
 	_spawns()
 	train_stop(Vector3(-26, 0, 8), 0)  # Hitari-san's Line 9
@@ -107,16 +123,27 @@ func _environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.82, 0.88, 0.95)
-	env.fog_density = 0.006
+	env.fog_density = 0.002 if REAL else 0.006
 	env.fog_sky_affect = 0.5
 	env.glow_enabled = true
 	env.glow_intensity = 0.4
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
 	# map upgrade round 2 (loading art): blowing snow haze
-	Atmos.air(env, {"density": 0.014, "albedo": Color(0.92, 0.95, 1.0), "anisotropy": 0.4, "length": 80.0, "sky": 0.2})
+	Atmos.air(env, {"density": 0.005 if REAL else 0.014, "albedo": Color(0.92, 0.95, 1.0), "anisotropy": 0.4, "length": 80.0, "sky": 0.2})
 	Atmos.grade(env, 0.85, 1.04)
 	we.environment = env
+	Atmos.gi(env)   # round 4 standard: bounce light
+	Atmos.soften.call_deferred(self)   # soft shadows
+	SoundZones.add(self, [
+		{"at": Vector3(12, 1.6, 0), "size": Vector3(10, 3.2, 3.4), "echo": "tunnel", "wet": 0.5, "music": -5.0, "muffle": 2000.0},
+		{"at": Vector3(-12, 1.6, 0), "size": Vector3(10, 3.2, 3.4), "echo": "tunnel", "wet": 0.5, "music": -5.0, "muffle": 2000.0},
+		{"at": Vector3(0, 3.5, 0), "size": Vector3(14, 7, 10), "echo": "room", "wet": 0.3, "music": -3.0, "muffle": 3500.0},
+		{"at": Vector3(22, 2, 0), "size": Vector3(10, 4, 8), "echo": "room", "wet": 0.3, "music": -4.0, "muffle": 3000.0},
+		{"at": Vector3(-22, 2, 0), "size": Vector3(10, 4, 8), "echo": "room", "wet": 0.3, "music": -4.0, "muffle": 3000.0},
+		{"at": Vector3(-6, 2.5, -33), "size": Vector3(14, 5, 8), "echo": "hall", "wet": 0.35},
+		{"at": Vector3(0, -1.3, CREV_Z), "size": Vector3(60, 2.6, CREV_W), "echo": "stair", "wet": 0.3, "music": -3.0},
+	])   # echo and music by area
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-22, 140, 0)  # low polar sun, long shadows
@@ -141,7 +168,9 @@ func _ground() -> void:
 	shelters.append(AABB(Vector3(-30, -CREV_D - 1, z0), Vector3(60, CREV_D, CREV_W)))
 	# ice chunks down in the crevasse (cover)
 	for x in [-12.0, 3.0, 16.0]:
-		box(self, Vector3(x, -CREV_D + 0.5, CREV_Z + (0.8 if int(x) % 2 else -0.8)), Vector3(1.6, 1.0, 1.4), ice)
+		var ch := box(self, Vector3(x, -CREV_D + 0.5, CREV_Z + (0.8 if int(x) % 2 else -0.8)), Vector3(1.6, 1.0, 1.4), ice)
+		if REAL:
+			dress(ch, "antarctica", "ice", {"metal": false})
 	# Edge: low snow banks and pressure ridges with an invisible wall behind,
 	# then the ice sheet runs off to far mountains.
 	box(self, Vector3(0, -1.52, 0), Vector3(320, 3, 320), snow, false)
@@ -153,12 +182,21 @@ func _ground() -> void:
 	rng.seed = 52
 	for p in ring_points(41.0, 41.0, 4.0, 22.0, 18, 53):  # ice blocks out on the sheet
 		var k := rng.randf_range(1.5, 4.0)
-		box(self, p + Vector3(0, k * 0.4, 0), Vector3(k * 1.4, k, k), ice, false).rotation.y = rng.randf() * TAU
+		var ib := box(self, p + Vector3(0, k * 0.4, 0), Vector3(k * 1.4, k, k), ice, false)
+		ib.rotation.y = rng.randf() * TAU
+		if REAL:
+			dress(ib, "antarctica", "ice", {"metal": false, "grow": 1.2})
 	var peak := PT.material(PT.plaster([Color("dfe8f2"), Color("c8d4e2"), Color("eef4fa")], Color("9aa8b8"), 54), 6.0)
+	if REAL:
+		peak = RM.surface("antarctica", "snow", 14.0, {"grime": 0.0, "macro": 0.5})
 	for i in 11:
 		var ang := TAU * i / 11.0 + rng.randf_range(-0.15, 0.15)
 		var dist := rng.randf_range(110, 160)
-		far_shape(Vector3(cos(ang) * dist, 0, sin(ang) * dist), rng.randf_range(22, 40), rng.randf_range(30, 60), peak).rotation.y = rng.randf()
+		var fs := far_shape(Vector3(cos(ang) * dist, 0, sin(ang) * dist), rng.randf_range(22, 40), rng.randf_range(30, 60), peak)
+		fs.rotation.y = rng.randf()
+		if REAL:
+			fs.scale.y = 0.4   # low distant ridges, like the loading art
+			fs.position.y = fs.height * 0.2 - 0.5
 
 
 func _lab() -> void:
@@ -174,7 +212,9 @@ func _lab() -> void:
 	wedge(h, Vector3(5.6, 0, -3.6), Vector3(-0.4, UP, -3.6), 2.2, floor_m)
 	box(h, Vector3(0.45, UP + 0.5, 1.6), Vector3(0.12, 1.0, 6.8), hut_dark)  # railing
 	# benches, a big freezer and a computer desk (cover)
-	box(h, Vector3(3.5, 0.55, 2.5), Vector3(3, 1.1, 1.2), hut_dark)
+	var bench := box(h, Vector3(3.5, 0.55, 2.5), Vector3(3, 1.1, 1.2), hut_dark)
+	if REAL:
+		dress(bench, "antarctica", "crates", {"metal": false})
 	box(h, Vector3(-5.6, 1.2, -3.6), Vector3(2, 2.4, 1.4), PT.material(PT.metal([Color("d8dcde"), Color("e0e4e6")], Color("8a8e90"), 76), 1.0))
 	box(h, Vector3(-3.5, UP + 0.45, 3.8), Vector3(3, 0.9, 1), hut_dark)
 	box(h, Vector3(-3.5, UP + 1.1, 4.1), Vector3(1.2, 0.7, 0.1), glow(Color(0.3, 0.9, 1.0), 1.5), false)
@@ -197,7 +237,9 @@ func _corridor(s: float) -> void:
 	box(self, Vector3(mid, 3.35, 0), Vector3(length, 0.3, 3.7), hut)
 	box(self, Vector3(mid, 0.05, 0), Vector3(length, 0.1, 3.1), floor_m)
 	lamp(self, Vector3(mid, 2.8, 0), Color(1.0, 0.85, 0.6), 1.0, 7.0)
-	box(self, Vector3(mid + s * 2.0, 0.5, 0.9), Vector3(1.2, 1.0, 0.9), hut_dark)  # crate in the corridor
+	var cc := box(self, Vector3(mid + s * 2.0, 0.5, 0.9), Vector3(1.2, 1.0, 0.9), hut_dark)  # crate in the corridor
+	if REAL:
+		dress(cc, "antarctica", "crates", {"metal": false})
 	shelters.append(AABB(Vector3(minf(x0, x1), -1, -1.7), Vector3(length, 4.5, 3.4)))
 
 
@@ -211,8 +253,11 @@ func _hut(s: float) -> void:
 	wall(h, Vector3(-hx, 0, -hz), Vector3(-hx, 0, hz), 4.0, 0.35, hut, 3.0 if s > 0 else 0.0, 3.0, 0.5)
 	wall(h, Vector3(hx, 0, -hz), Vector3(hx, 0, hz), 4.0, 0.35, hut, 3.0 if s < 0 else 0.0, 3.0, 0.5)
 	box(h, Vector3(0, 4.15, 0), Vector3(hx * 2 + 0.6, 0.3, hz * 2 + 0.6), hut_dark)
-	box(h, Vector3(s * 2.5, 0.6, -2.6), Vector3(2.4, 1.2, 1.2), hut_dark)
-	box(h, Vector3(-s * 1.0, 0.45, 2.4), Vector3(1.4, 0.9, 1.0), floor_m)
+	var hc1 := box(h, Vector3(s * 2.5, 0.6, -2.6), Vector3(2.4, 1.2, 1.2), hut_dark)
+	var hc2 := box(h, Vector3(-s * 1.0, 0.45, 2.4), Vector3(1.4, 0.9, 1.0), floor_m)
+	if REAL:
+		dress(hc1, "antarctica", "generator")
+		dress(hc2, "antarctica", "drums")
 	lamp(h, Vector3(0, 3.3, 0), Color(1.0, 0.85, 0.6), 1.2, 8.0)
 	# fuel tank outside
 	var t := CSGCylinder3D.new()
@@ -223,6 +268,8 @@ func _hut(s: float) -> void:
 	t.material = PT.material(PT.metal([Color("c8c8b8"), Color("d4d4c4")], Color("7a7a6a"), 77), 1.0)
 	t.use_collision = true
 	h.add_child(t)
+	if REAL:
+		dress(t, "antarctica", "tank", {"grow": 1.1, "tint": Color(0.8, 0.8, 0.76), "metal": false})
 	shelters.append(AABB(Vector3(s * HUT_X - hx, -1, -hz), Vector3(hx * 2, 5, hz * 2)))
 
 
@@ -238,11 +285,18 @@ func _north() -> void:
 	wall(g, Vector3(-7, 0, 4), Vector3(7, 0, 4), 5.0, 0.4, hut_dark, 7.0, 4.0, 0.45)  # big open door
 	box(g, Vector3(0, 5.2, 0), Vector3(14.8, 0.4, 8.8), hut)
 	# snowcat: body, cab and tracks (cover)
-	box(g, Vector3(-1, 1.0, -0.5), Vector3(5, 1.4, 2.6), hut)
-	box(g, Vector3(-2.2, 2.2, -0.5), Vector3(2.2, 1.0, 2.4), hut)
-	box(g, Vector3(-2.2, 2.2, -0.5), Vector3(2.3, 0.6, 2.2), glass_mat(Color(0.6, 0.8, 1.0, 0.4)), false)
+	var cat: Array[Node3D] = []
+	cat.append(box(g, Vector3(-1, 1.0, -0.5), Vector3(5, 1.4, 2.6), hut))
+	cat.append(box(g, Vector3(-2.2, 2.2, -0.5), Vector3(2.2, 1.0, 2.4), hut))
+	cat.append(box(g, Vector3(-2.2, 2.2, -0.5), Vector3(2.3, 0.6, 2.2), glass_mat(Color(0.6, 0.8, 1.0, 0.4)), false))
 	for z in [-1.9, 0.9]:
-		box(g, Vector3(-1, 0.4, z), Vector3(5.4, 0.8, 0.7), hut_dark)
+		cat.append(box(g, Vector3(-1, 0.4, z), Vector3(5.4, 0.8, 0.7), hut_dark))
+	if REAL and Props.scene("antarctica", "snowcat") != null:   # one real snowcat over the same solid blocks
+		for n in cat:
+			n.visible = false
+		var sb: AABB = Props.bounds("antarctica", "snowcat")
+		var turn := sb.size.z > sb.size.x
+		Props.place(g, "antarctica", "snowcat", Vector3(-1, 0, -0.5), {"fit": Vector3(2.9, 2.75, 5.5) if turn else Vector3(5.5, 2.75, 2.9), "yaw": 90.0 if turn else 0.0})
 	lamp(g, Vector3(0, 4.4, 0), Color(1.0, 0.85, 0.6), 1.0, 9.0)
 	shelters.append(AABB(Vector3(-13, -1, -37), Vector3(14, 6, 8)))
 	# radar tower: platform on legs, a ramp up, the dome on top
@@ -271,11 +325,17 @@ func _lake() -> void:
 	box(self, Vector3(0, 0.02, 28), Vector3(54, 0.04, 20), m, false)
 	# ice blocks and a half-buried supply crate on the lake (sparse cover)
 	for p in [Vector3(-14, 0, 24), Vector3(9, 0, 31), Vector3(22, 0, 22), Vector3(-4, 0, 35)]:
-		box(self, p + Vector3(0, 0.6, 0), Vector3(2.2, 1.2, 1.6), ice)
-	box(self, Vector3(-24, 0.5, 33), Vector3(2, 1.0, 2), hut_dark)
+		var lb := box(self, p + Vector3(0, 0.6, 0), Vector3(2.2, 1.2, 1.6), ice)
+		if REAL:
+			dress(lb, "antarctica", "ice", {"metal": false})
+	var lc := box(self, Vector3(-24, 0.5, 33), Vector3(2, 1.0, 2), hut_dark)
+	if REAL:
+		dress(lc, "antarctica", "sled", {"metal": false})
 	# snow mounds around the station
 	for p in [Vector3(-12, 0, 10), Vector3(12, 0, -10), Vector3(-30, 0, -9), Vector3(31, 0, 9), Vector3(-30, 0, -30), Vector3(10, 0, -40)]:
-		box(self, p + Vector3(0, 0.6, 0), Vector3(3.2, 1.2, 2.2), snow)
+		var sm := box(self, p + Vector3(0, 0.6, 0), Vector3(3.2, 1.2, 2.2), snow)
+		if REAL and int(p.x) % 2 == 0:
+			dress(sm, "antarctica", "rocks", {"metal": false})
 
 
 ## Burning barrels: safe from the cold within HEAT_R metres.
@@ -416,3 +476,42 @@ func _spawns() -> void:
 	# extra spawns for 6 players (tools/spawn_finder)
 	for extra in [Vector3(1.0, 0.2, 13.0), Vector3(16.0, 0.2, -24.5), Vector3(-0.5, 0.2, -9.5), Vector3(40.0, 0.2, -14.0)]:
 		spawn(extra)
+
+
+# ---------------------------------------------------------------- batch 2 dressing (looks only)
+
+func _set_pieces() -> void:
+	# radio mast and weather station beside the radar, a fuel dump and generator out on the ice
+	Props.place(self, "antarctica", "mast", Vector3(31, 0, -45), {"height": 22.0, "yaw": 20.0})
+	Props.place(self, "antarctica", "weather", Vector3(LAB_X + 1.4, 0, -LAB_Z - 1.2), {"height": 4.5, "yaw": 30.0})
+	Props.place(self, "antarctica", "weather", Vector3(-38, 0, 38), {"height": 4.5, "yaw": -40.0})
+	Props.place(self, "antarctica", "drums", Vector3(-45, 0, 6), {"height": 1.2, "yaw": 15.0})
+	Props.place(self, "antarctica", "snowcat", Vector3(47, 0, 20), {"height": 3.0, "yaw": 200.0})
+	Props.place(self, "antarctica", "generator", Vector3(-47, 0, -18), {"height": 1.8, "yaw": 80.0})
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for p in ring_points(41.0, 41.0, 3.0, 14.0, 12, 78):   # ice and rock out past the edge
+		Props.place(self, "antarctica", "ice" if rng.randf() < 0.55 else "rocks", p, {"height": rng.randf_range(1.5, 4.0), "yaw": rng.randf() * 360.0, "metal": false})
+
+
+func _clutter() -> void:
+	var c := Clutter.new()
+	c.seed_ = 71
+	c.area = Rect2(-40, -40, 80, 80)
+	c.levels = [0.0, UP]
+	c.props = [
+		["antarctica", "drums", 4, {"height": 1.0}, "corner"],
+		["antarctica", "crates", 5, {"height": 0.9, "metal": false}, "wall"],
+	]
+	c.decals = [
+		["grime", 18, 1.0, 2.2, {"alpha": 0.35}],
+		["water", 14, 1.0, 2.2, {"alpha": 0.4}],
+		["crack", 10, 0.8, 1.6, {"alpha": 0.4}],
+	]
+	add_child(c)
+	var fx: Node3D = LifeFx.new()
+	add_child(fx)
+	fx.dust_gusts(Vector3(0, 0.4, 10), Vector3(40, 0.4, 30), Color(1, 1, 1, 0.16), Vector3(4.0, 0.0, 1.2))   # spindrift
+	for s in [1.0, -1.0]:
+		fx.steam(Vector3(s * (HUT_X + 3.0), 4.6, -2.5), 0.8)   # heater vents on the hut roofs
+	fx.steam(Vector3(-5.0, LAB_H + 0.6, 3.0), 1.0)

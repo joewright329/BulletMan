@@ -2,16 +2,16 @@ extends CanvasLayer
 
 const Weapons := preload("res://scripts/weapons.gd")
 const Keybinds := preload("res://scripts/keybinds.gd")
+const Style := preload("res://scripts/hud_style.gd")
 ## Local player's HUD: shield and health, ammo, crosshair, scores, kill feed, pause menu.
 
 var player: Node
-var shield_bar: ProgressBar
-var health_bar: ProgressBar
-var stamina_bar: ProgressBar
 var ammo_label: Label
-var crosshair: Label
-var feed_label: Label
+var crosshair: Control           # hud_reticle.gd
+var feed_box: VBoxContainer
 var score_label: Label
+var score_head: Label
+var score_clock: Label
 var center_label: Label
 var prompt_label: Label
 var pause_panel: PanelContainer
@@ -38,28 +38,11 @@ func _ready() -> void:
 	scope_view.player = player
 	root.add_child(scope_view)
 
-	shield_bar = _bar(Color(0.3, 0.75, 1.0), player.MAX_SHIELD)
-	shield_bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	shield_bar.position = Vector2(-160, 20)
-	shield_bar.size = Vector2(320, 14)
-	root.add_child(shield_bar)
-	health_bar = _bar(Color(0.95, 0.3, 0.25), player.MAX_HEALTH)
-	health_bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	health_bar.position = Vector2(-160, 38)
-	health_bar.size = Vector2(320, 6)
-	root.add_child(health_bar)
-	stamina_bar = _bar(Color(1.0, 0.85, 0.3), player.STAMINA_MAX)
-	stamina_bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	stamina_bar.position = Vector2(-80, 50)
-	stamina_bar.size = Vector2(160, 4)
-	root.add_child(stamina_bar)
-
-	crosshair = _label("+", 28)
-	crosshair.set_anchors_preset(Control.PRESET_CENTER)
-	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	crosshair.position = Vector2(-20, -20)
-	crosshair.size = Vector2(40, 40)
+	# Shield, health and stamina: one plate, top centre (hud_vitals.gd).
+	var vitals := preload("res://scripts/hud_vitals.gd").new()
+	vitals.player = player
+	root.add_child(vitals)
+	crosshair = preload("res://scripts/hud_reticle.gd").new()
 	root.add_child(crosshair)
 
 	ammo_label = _label("", 22)
@@ -73,26 +56,45 @@ func _ready() -> void:
 	ammo_counter.player = player
 	root.add_child(ammo_counter)
 
-	feed_label = _label("", 18)
-	feed_label.position = Vector2(20, 20)
-	feed_label.size = Vector2(500, 160)
-	root.add_child(feed_label)
+	# Kill feed, top left: one plate per line, newest at the bottom.
+	feed_box = VBoxContainer.new()
+	feed_box.position = Vector2(22, 18)
+	feed_box.size = Vector2(520, 0)
+	feed_box.add_theme_constant_override("separation", 4)
+	feed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(feed_box)
 
-	score_label = _label("", 18)
-	score_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	# Score, top right: the goal and clock, then the standings.
+	var score_panel := PanelContainer.new()
+	score_panel.add_theme_stylebox_override("panel", Style.plate_box(Style.EDGE))
+	score_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	score_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	score_panel.offset_left = -250
+	score_panel.offset_right = -22
+	score_panel.offset_top = 18
+	score_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(score_panel)
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 0)
+	score_panel.add_child(sv)
+	score_head = Style.label(13, Style.GOLD, Style.title_font(), 2)
+	score_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	sv.add_child(score_head)
+	score_clock = Style.label(30, Style.TEXT, Style.num_font(), 3)
+	score_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	sv.add_child(score_clock)
+	score_label = Style.label(16, Style.TEXT, Style.num_font(), 2)
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	score_label.position = Vector2(-320, 20)
-	score_label.size = Vector2(300, 360)
-	root.add_child(score_label)
+	sv.add_child(score_label)
 
-	center_label = _label("", 34)
+	center_label = Style.label(32, Style.TEXT, Style.title_font(), 5)
 	center_label.set_anchors_preset(Control.PRESET_CENTER)
 	center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	center_label.position = Vector2(-400, -120)
 	center_label.size = Vector2(800, 60)
 	root.add_child(center_label)
 
-	count_label = _label("", 96)
+	count_label = Style.label(110, Style.GOLD, Style.title_font(), 8)
 	count_label.set_anchors_preset(Control.PRESET_CENTER)
 	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -100,7 +102,7 @@ func _ready() -> void:
 	count_label.size = Vector2(800, 130)
 	root.add_child(count_label)
 
-	prompt_label = _label("", 20)
+	prompt_label = Style.label(19, Style.TEXT, Style.num_font(), 4)
 	prompt_label.set_anchors_preset(Control.PRESET_CENTER)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	prompt_label.position = Vector2(-300, 60)
@@ -123,22 +125,15 @@ func _ready() -> void:
 	_build_pause(root)
 
 	Net.kill_feed.connect(_on_feed)
+	if OS.has_environment("HUD_FEED_TEST"):  # screenshots: a few made-up kill feed lines
+		for line in ["Bot Biscuit killed Bot Noodle", "%s killed Bot Pickles" % Net.local_name, "Bot Noodle killed %s" % Net.local_name]:
+			_on_feed(line)
+		_feed_timer = 600.0
 	Net.hit_confirmed.connect(func() -> void: _hit_timer = 0.15)
 
 
 func _process(delta: float) -> void:
 	_update_countdown(delta)
-	# Overshield: the bar stretches and turns gold.
-	shield_bar.max_value = maxf(player.MAX_SHIELD, player.shield)
-	shield_bar.value = player.shield
-	# Shield gone: the empty bar blinks until it starts to refill.
-	shield_bar.modulate.a = 0.35 + 0.65 * absf(sin(Time.get_ticks_msec() * 0.008)) if player.shield <= 0.0 and player.alive else 1.0
-	var over: bool = player.shield > player.MAX_SHIELD
-	(shield_bar.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = Color(1.0, 0.8, 0.3) if over else Color(0.3, 0.75, 1.0)
-	health_bar.value = player.health
-	stamina_bar.value = player.stamina
-	stamina_bar.visible = player.stamina < player.STAMINA_MAX
-
 	var wid: String = player.weapons[player.active]
 	var st: Dictionary = player.ammo[wid]
 	var other: String = Weapons.def(player.weapons[1 - player.active])["name"]
@@ -176,23 +171,18 @@ func _process(delta: float) -> void:
 	var aimed: Node = _aimed_player(400.0)
 	if aimed:
 		aimed.aimed_until = Time.get_ticks_msec() / 1000.0 + 0.6  # show their name tag
-	if _hit_timer > 0.0:
-		crosshair.modulate = Color(1, 0.25, 0.2)
-	elif on_enemy:
-		crosshair.modulate = Color(1, 0.3, 0.25, 0.95)
-	else:
-		crosshair.modulate = Color(1, 1, 1, 0.85)
+	crosshair.weapon = wid
+	crosshair.on_enemy = on_enemy or _hit_timer > 0.0
 	# The crosshair grows with your current spread.
 	var grow := clampf(player.spread_mult(wid), 0.4, 2.2)
-	crosshair.scale = Vector2.ONE * lerpf(0.85, 1.35, (grow - 0.4) / 1.8)
-	crosshair.pivot_offset = crosshair.size * 0.5
+	crosshair.spread = lerpf(0.85, 1.35, (grow - 0.4) / 1.8)
 	crosshair.visible = not scope_view.visible  # the scope has its own reticle
 
 	_feed_timer -= delta
 	if _feed_timer <= 0.0 and not _feed.is_empty():
 		_feed.pop_front()
 		_feed_timer = 4.0
-		feed_label.text = "\n".join(_feed)
+		_draw_feed()
 
 	var ids := Net.kills.keys()
 	ids.sort_custom(func(a, b) -> bool: return int(Net.kills[a]) > int(Net.kills[b]))
@@ -204,9 +194,10 @@ func _process(delta: float) -> void:
 			else "%s: most points" % Net.MODES[Net.mode()]["label"]
 		if not Net.is_team_mode():
 			ids.sort_custom(func(a, b) -> bool: return int(Net.points.get(a, 0)) > int(Net.points.get(b, 0)))
-	if Net.time_left > 0.0:
-		head += "   %d:%02d" % [int(Net.time_left) / 60, int(Net.time_left) % 60]
-	var lines: Array[String] = [head]
+	score_head.text = head.to_upper()
+	score_clock.text = "%d:%02d" % [int(Net.time_left) / 60, int(Net.time_left) % 60] if Net.time_left > 0.0 else ""
+	score_clock.visible = Net.time_left > 0.0
+	var lines: Array[String] = []
 	if Net.is_team_mode():
 		var mine := Net.team_of(multiplayer.get_unique_id())
 		for t in 2:
@@ -305,7 +296,24 @@ func _on_feed(text: String) -> void:
 	while _feed.size() > 5:
 		_feed.pop_front()
 	_feed_timer = 4.0
-	feed_label.text = "\n".join(_feed)
+	_draw_feed()
+
+
+## One plate per kill-feed line; lines about you get an ember edge.
+func _draw_feed() -> void:
+	for c in feed_box.get_children():
+		c.queue_free()
+	var me := Net.local_name
+	for line in _feed:
+		var row := PanelContainer.new()
+		var mine := me != "" and line.contains(me)
+		row.add_theme_stylebox_override("panel", Style.plate_box(Style.EMBER if mine else Style.EDGE_DIM, 4, -0.15))
+		row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var l := Style.label(16, Style.TEXT, Style.num_font(), 2)
+		l.text = line.to_upper()
+		row.add_child(l)
+		feed_box.add_child(row)
 
 
 func _show_center(text: String, seconds: float) -> void:

@@ -11,6 +11,12 @@ extends "res://scripts/art/map_kit.gd"
 
 const Atmos := preload("res://scripts/art/atmos.gd")
 const Loadout := preload("res://scripts/loadout.gd")
+const RM := preload("res://scripts/art/real_mat.gd")
+const Props := preload("res://scripts/art/props.gd")
+const Clutter := preload("res://scripts/art/clutter.gd")
+const LifeFx := preload("res://scripts/art/life_fx.gd")
+const SoundZones := preload("res://scripts/art/sound_zones.gd")
+const REAL := true   # batch 2: photo surfaces and Meshy props
 
 const C := 13.0      # cavern half size (inner wall of the tunnel)
 const R := 17.0      # tunnel outer wall
@@ -57,6 +63,7 @@ var cart: Node3D
 var bells: Array[OmniLight3D] = []
 var _hit := {}
 var env: Environment
+var _lamps: Array[Node3D] = []
 
 
 func _ready() -> void:
@@ -66,6 +73,12 @@ func _ready() -> void:
 	plank = PT.material(PT.planks([Color("7a5a38"), Color("84623e"), Color("8e6a44")], Color("3a2a1a"), 104), 1.2)
 	iron = PT.material(PT.metal([Color("3a3836"), Color("42403e"), Color("4a4846")], Color("6a3a1e"), 105), 1.0)
 	crystal = glow(Color(0.3, 0.7, 1.0), 2.5)
+	if REAL:
+		rock = RM.surface("mine", "rock", 4.5, {"grime": 0.5, "macro": 0.7})
+		rock_dark = RM.surface("mine", "rockdark", 3.5, {"grime": 0.3, "macro": 0.4})
+		timber = RM.surface("mine", "timber", 1.5, {"grime": 0.5})
+		plank = RM.surface("mine", "plank", 1.5, {"grime": 0.5})
+		iron = RM.surface("mine", "iron", 1.5, {"grime": 0.5})
 	_environment()
 	_shell()
 	_tower()
@@ -73,6 +86,9 @@ func _ready() -> void:
 	_old_workings()
 	_rails()
 	_cart()
+	if REAL:
+		_set_pieces()
+		_clutter()
 	_pickups()
 	_spawns()
 	train_stop(Vector3(-22, 0, 4), 0)  # Hitari-san's Line 9
@@ -101,13 +117,34 @@ func _environment() -> void:
 	Atmos.air(env, {"density": 0.035, "albedo": Color(0.85, 0.72, 0.55), "anisotropy": 0.6, "length": 40.0, "ambient": 0.2})
 	Atmos.grade(env, 0.85, 1.06)
 	we.environment = env
+	Atmos.gi(env)   # round 4 standard: bounce light
+	Atmos.soften.call_deferred(self)   # soft shadows
+	var ring := (R + C) / 2.0
+	SoundZones.add(self, [
+		{"at": Vector3(21, 2, -15), "size": Vector3(8, 4, 20), "echo": "tunnel", "wet": 0.55, "music": -7.0, "muffle": 1500.0},
+		{"at": Vector3(11.25, 2, -21), "size": Vector3(12.5, 4, 4), "echo": "tunnel", "wet": 0.55, "music": -7.0, "muffle": 1500.0},
+		{"at": Vector3(0, 2, -ring), "size": Vector3(R * 2, 4, R - C), "echo": "tunnel", "wet": 0.5, "music": -4.0, "muffle": 2200.0},
+		{"at": Vector3(0, 2, ring), "size": Vector3(R * 2, 4, R - C), "echo": "tunnel", "wet": 0.5, "music": -4.0, "muffle": 2200.0},
+		{"at": Vector3(ring, 2, 0), "size": Vector3(R - C, 4, C * 2), "echo": "tunnel", "wet": 0.5, "music": -4.0, "muffle": 2200.0},
+		{"at": Vector3(-ring, 2, 0), "size": Vector3(R - C, 4, C * 2), "echo": "tunnel", "wet": 0.5, "music": -4.0, "muffle": 2200.0},
+		{"at": Vector3(0, 2, -(R + E) / 2.0), "size": Vector3(10, 4, E - R), "echo": "room", "wet": 0.4, "music": -5.0, "muffle": 2500.0},
+		{"at": Vector3(0, 2, (R + E) / 2.0), "size": Vector3(10, 4, E - R), "echo": "room", "wet": 0.4, "music": -5.0, "muffle": 2500.0},
+		{"at": Vector3((R + E) / 2.0, 2, 0), "size": Vector3(E - R, 4, 10), "echo": "room", "wet": 0.4, "music": -5.0, "muffle": 2500.0},
+		{"at": Vector3(-(R + E) / 2.0, 2, 0), "size": Vector3(E - R, 4, 10), "echo": "room", "wet": 0.4, "music": -5.0, "muffle": 2500.0},
+		{"at": Vector3(0, TOP / 2.0, 0), "size": Vector3(R * 2, TOP, R * 2), "echo": "hall", "wet": 0.45},
+	])   # echo and music by area
 	add_child(we)
 
 
 func _lantern(parent: Node3D, pos: Vector3, energy := 1.4, range_ := 9.0) -> void:
 	energy *= 1.6
 	range_ *= 1.3
-	box(parent, pos, Vector3(0.25, 0.35, 0.25), glow(Color(1.0, 0.7, 0.3), 3.0), false)
+	var gb := box(parent, pos, Vector3(0.25, 0.35, 0.25), glow(Color(1.0, 0.7, 0.3), 3.0), false)
+	if REAL and Props.scene("mine", "lamp") != null:   # a real hanging lantern, swaying a little
+		gb.visible = false
+		var lh := Props.place(parent, "mine", "lamp", pos - Vector3(0, 0.25, 0), {"height": 0.5, "shadow": false})
+		Props.glow(lh, Color(1.0, 0.6, 0.25), 2.5)
+		_lamps.append(lh)
 	lamp(parent, pos + Vector3(0, -0.2, 0), Color(1.0, 0.72, 0.4), energy, range_)
 
 
@@ -140,7 +177,9 @@ func _shell() -> void:
 				_lantern(self, p + Vector3(0, 3.4, 0), 1.0, 8.0)
 	# gallery: rock pillars and ore piles for cover, lanterns on the back wall
 	for p in [Vector3(-8, GY, -15), Vector3(8, GY, 15), Vector3(15, GY, -8), Vector3(-15, GY, 8)]:
-		box(self, p + Vector3(0, 0.6, 0), Vector3(1.6, 1.2, 1.4), rock)
+		var op := box(self, p + Vector3(0, 0.6, 0), Vector3(1.6, 1.2, 1.4), rock)
+		if REAL:
+			dress(op, "mine", "ore", {"metal": false})
 	for p in [Vector3(-15, GY, -15), Vector3(15, GY, 15)]:
 		box(self, p + Vector3(0, 2.75, 0), Vector3(1.4, 5.5, 1.4), rock)
 	for p in [Vector3(0, GY + 3, -R + 0.6), Vector3(0, GY + 3, R - 0.6), Vector3(R - 0.6, GY + 3, 0), Vector3(-R + 0.6, GY + 3, 0)]:
@@ -167,12 +206,17 @@ func _tower() -> void:
 	for s in [-1.0, 1.0]:
 		box(h, Vector3(s * (2.4 + C) / 2.0, GY - 0.15, 0), Vector3(C - 2.4, 0.3, 2.0), plank)
 	# winch and a crate on the platform (cover)
-	box(h, Vector3(1.2, GY + 0.5, -1.2), Vector3(1.2, 1.0, 1.0), iron)
-	box(h, Vector3(-1.4, GY + 0.4, 1.4), Vector3(0.9, 0.8, 0.9), plank)
+	var tw := box(h, Vector3(1.2, GY + 0.5, -1.2), Vector3(1.2, 1.0, 1.0), iron)
+	var tc := box(h, Vector3(-1.4, GY + 0.4, 1.4), Vector3(0.9, 0.8, 0.9), plank)
+	if REAL:
+		dress(tw, "mine", "winch")
+		dress(tc, "mine", "barrel", {"metal": false})
 	_lantern(h, Vector3(0, GY + 2.6, 0), 1.8, 14.0)
 	# ore piles and carts parked on the cavern floor
 	for p in [Vector3(-7, 0, -6), Vector3(7, 0, 6), Vector3(-6, 0, 7), Vector3(6, 0, -7)]:
-		box(h, p + Vector3(0, 0.55, 0), Vector3(1.8, 1.1, 1.4), rock)
+		var cp := box(h, p + Vector3(0, 0.55, 0), Vector3(1.8, 1.1, 1.4), rock)
+		if REAL:
+			dress(cp, "mine", "ore", {"metal": false})
 	_lantern(h, Vector3(-9, 2.5, -9), 1.0, 8.0)
 	_lantern(h, Vector3(9, 2.5, 9), 1.0, 8.0)
 
@@ -196,11 +240,17 @@ func _chambers() -> void:
 				for p in [Vector3(-3.5, 0, -6), Vector3(3.2, 0, -3), Vector3(-2.5, 0, -2), Vector3(2, 0, -7)]:
 					var c := box(h, p + Vector3(0, 0.9, 0), Vector3(0.6, 1.8, 0.6), crystal)
 					c.rotation = Vector3(0.3, 0.6, -0.2)
+					if REAL and Props.scene("mine", "crystals") != null:
+						c.visible = false
+						var cr := Props.place(h, "mine", "crystals", p, {"fit": Vector3(1.3, 2.0, 1.3), "yaw": rad_to_deg(c.rotation.y)})
+						Props.glow(cr, Color(0.3, 0.75, 1.0), 0.45)
 				lamp(h, Vector3(0, 2.5, -4), Color(0.4, 0.7, 1.0), 2.0, 9.0)
 			"Dynamite":
 				var crate := PT.material(PT.planks([Color("8a3a22"), Color("943e24")], Color("3a1a10"), 106), 1.0)
 				for p in [Vector3(-3, 0, -6.5), Vector3(-1.5, 0, -6.5), Vector3(3, 0, -3), Vector3(2.5, 0, -6)]:
-					box(h, p + Vector3(0, 0.5, 0), Vector3(1.2, 1.0, 1.0), crate)
+					var dc := box(h, p + Vector3(0, 0.5, 0), Vector3(1.2, 1.0, 1.0), crate)
+					if REAL:
+						dress(dc, "mine", "dynamite", {"metal": false})
 				box(h, Vector3(0, 2.6, -7.6), Vector3(3, 0.4, 0.1), PT.material(PT.hazard(), 1.0), false)
 				_lantern(h, Vector3(0, 3.4, -4), 1.2, 8.0)
 			"Lift":
@@ -216,15 +266,20 @@ func _chambers() -> void:
 				shaft.spot_range = 6.0
 				shaft.spot_angle = 30.0
 				h.add_child(shaft)
-				box(h, Vector3(3.6, 0.6, -6.6), Vector3(1.4, 1.2, 1.4), plank)
+				var ls := box(h, Vector3(3.6, 0.6, -6.6), Vector3(1.4, 1.2, 1.4), plank)
+				if REAL:
+					dress(ls, "mine", "spool", {"metal": false})
 			"Sump":
 				var water := StandardMaterial3D.new()
 				water.albedo_color = Color(0.12, 0.2, 0.18, 0.8)
 				water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 				water.roughness = 0.05
 				box(h, Vector3(0, 0.03, -4.5), Vector3(9.2, 0.04, 6.5), water, false)
-				box(h, Vector3(-2.5, 0.5, -5), Vector3(1.6, 1.0, 1.2), iron)  # a sunken pump
-				box(h, Vector3(3, 0.4, -2.5), Vector3(1.2, 0.8, 1.2), rock)
+				var pm := box(h, Vector3(-2.5, 0.5, -5), Vector3(1.6, 1.0, 1.2), iron)  # a sunken pump
+				var sr := box(h, Vector3(3, 0.4, -2.5), Vector3(1.2, 0.8, 1.2), rock)
+				if REAL:
+					dress(pm, "mine", "winch")
+					dress(sr, "mine", "rubble", {"metal": false})
 				_lantern(h, Vector3(0, 3.4, -4), 1.0, 8.0)
 
 
@@ -262,13 +317,23 @@ func _old_workings() -> void:
 		box(self, Vector3(11.25, 0.05, -21 + o), Vector3(12.0, 0.1, 0.08), iron, false)
 		box(self, Vector3(21 + o, 0.05, -11.5), Vector3(0.08, 0.1, 11.5), iron, false)
 	# rubble and a tipped-over cart (low cover, leaves a clear lane)
-	box(self, Vector3(10.0, 0.45, -22.2), Vector3(2.0, 0.9, 1.2), rock)
-	box(self, Vector3(14.5, 0.4, -19.8), Vector3(1.6, 0.8, 1.0), rock)
+	var r1 := box(self, Vector3(10.0, 0.45, -22.2), Vector3(2.0, 0.9, 1.2), rock)
+	var r2 := box(self, Vector3(14.5, 0.4, -19.8), Vector3(1.6, 0.8, 1.0), rock)
 	var tipped := box(self, Vector3(22.0, 0.6, -13.0), Vector3(1.4, 1.1, 2.2), iron)
 	tipped.rotation.z = 0.5
-	box(self, Vector3(20.0, 0.35, -8.5), Vector3(1.2, 0.7, 1.2), plank)
+	var ob := box(self, Vector3(20.0, 0.35, -8.5), Vector3(1.2, 0.7, 1.2), plank)
+	if REAL:
+		dress(r1, "mine", "rubble", {"metal": false})
+		dress(r2, "mine", "rubble", {"metal": false})
+		dress(ob, "mine", "barrel", {"metal": false})
+		if Props.scene("mine", "cart") != null:
+			tipped.visible = false
+			var tc := Props.place(self, "mine", "cart", Vector3(22.0, 0.05, -13.0), {"fit": Vector3(1.4, 1.2, 2.2), "yaw": 90.0 if Props.bounds("mine", "cart").size.x > Props.bounds("mine", "cart").size.z else 0.0})
+			tc.rotation.z = 0.45
 	# the pump room: a big rusting pump and its pipes, and a puddle that never dries
-	box(self, Vector3(23.4, 1.1, -23.4), Vector3(2.4, 2.2, 2.4), iron)
+	var pump := box(self, Vector3(23.4, 1.1, -23.4), Vector3(2.4, 2.2, 2.4), iron)
+	if REAL:
+		dress(pump, "mine", "winch")
 	var pipe := CSGCylinder3D.new()
 	pipe.radius = 0.25
 	pipe.height = 6.0
@@ -276,7 +341,9 @@ func _old_workings() -> void:
 	pipe.rotation.x = PI / 2.0
 	pipe.material = iron
 	add_child(pipe)
-	box(self, Vector3(19.2, 0.5, -23.6), Vector3(1.2, 1.0, 1.0), plank)
+	var pc := box(self, Vector3(19.2, 0.5, -23.6), Vector3(1.2, 1.0, 1.0), plank)
+	if REAL:
+		dress(pc, "mine", "dynamite", {"metal": false})
 	var puddle := StandardMaterial3D.new()
 	puddle.albedo_color = Color(0.12, 0.2, 0.18, 0.8)
 	puddle.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -324,11 +391,17 @@ func _cart() -> void:
 	cart = Node3D.new()
 	cart.name = "Cart"
 	add_child(cart)
-	box(cart, Vector3(0, 0.9, 0), Vector3(1.5, 1.1, 2.4), iron, false)
-	box(cart, Vector3(0, 1.5, 0), Vector3(1.3, 0.3, 2.1), rock, false)  # ore heap
+	var parts: Array[Node3D] = []
+	parts.append(box(cart, Vector3(0, 0.9, 0), Vector3(1.5, 1.1, 2.4), iron, false))
+	parts.append(box(cart, Vector3(0, 1.5, 0), Vector3(1.3, 0.3, 2.1), rock, false))  # ore heap
 	for x in [-0.6, 0.6]:
 		for z in [-0.8, 0.8]:
-			box(cart, Vector3(x, 0.3, z), Vector3(0.2, 0.5, 0.5), rock_dark, false)
+			parts.append(box(cart, Vector3(x, 0.3, z), Vector3(0.2, 0.5, 0.5), rock_dark, false))
+	if REAL and Props.scene("mine", "cart") != null:   # the real ore cart, same size
+		for n in parts:
+			n.visible = false
+		var turn := Props.bounds("mine", "cart").size.x > Props.bounds("mine", "cart").size.z
+		Props.place(cart, "mine", "cart", Vector3.ZERO, {"fit": Vector3(2.4, 1.7, 1.5) if turn else Vector3(1.5, 1.7, 2.4), "yaw": 90.0 if turn else 0.0})
 	box(cart, Vector3(0, 1.0, -1.25), Vector3(0.3, 0.3, 0.1), glow(Color(1.0, 0.85, 0.5), 4.0), false)
 	var head := SpotLight3D.new()
 	head.position = Vector3(0, 1.0, -1.3)
@@ -418,3 +491,45 @@ func _spawns() -> void:
 		spawn(wing)
 	for extra in [Vector3(-8.0, 0.2, 8.5), Vector3(10.0, 0.2, -8.0), Vector3(1.0, 0.2, -11.0), Vector3(1.0, 0.2, 11.5)]:
 		spawn(extra)
+
+
+# ---------------------------------------------------------------- batch 2 dressing (looks only)
+
+func _set_pieces() -> void:
+	# timber frames round the four cavern doors, crystals glinting up on the gallery
+	for d in [[Vector3(0, 0, -C), 0.0], [Vector3(0, 0, C), 0.0], [Vector3(C, 0, 0), 90.0], [Vector3(-C, 0, 0), 90.0]]:
+		var b: AABB = Props.bounds("mine", "support") if Props.scene("mine", "support") != null else AABB()
+		var turn := b.size.z > b.size.x
+		Props.place(self, "mine", "support", d[0], {"fit": Vector3(0.7, 3.9, 4.8) if turn else Vector3(4.8, 3.9, 0.7), "yaw": float(d[1]) + (90.0 if turn else 0.0), "metal": false})
+	for p in [Vector3(-R + 1.2, GY, -4), Vector3(R - 1.2, GY, 5), Vector3(3, GY, R - 1.2), Vector3(-6, GY, -R + 1.2)]:
+		var cr := Props.place(self, "mine", "crystals", p, {"height": 1.1, "yaw": p.x * 20.0})
+		Props.glow(cr, Color(0.35, 0.7, 1.0), 0.4)
+	Props.place(self, "mine", "tools", Vector3(-4.5, 0, -C + 0.7), {"height": 1.6, "metal": false})
+
+
+func _clutter() -> void:
+	var c := Clutter.new()
+	c.seed_ = 91
+	c.area = Rect2(-E, -E, E * 2, E * 2)
+	c.levels = [0.0, GY]
+	c.props = [
+		["mine", "tools", 4, {"height": 1.5, "metal": false}, "wall"],
+		["mine", "barrel", 4, {"height": 0.9, "metal": false}, "corner"],
+		["mine", "spool", 3, {"height": 0.9, "metal": false}, "corner"],
+		["mine", "rubble", 6, {"height": 0.5, "metal": false}, "wall"],
+	]
+	c.decals = [
+		["pebbles", 30, 1.0, 2.4, {"alpha": 0.7}],
+		["grime", 24, 1.2, 2.6, {"alpha": 0.55}],
+		["water", 12, 1.0, 2.0, {"alpha": 0.5}],
+		["crack", 10, 0.8, 1.6, {"alpha": 0.6}],
+	]
+	add_child(c)
+	var fx: Node3D = LifeFx.new()
+	add_child(fx)
+	for l in _lamps:
+		if l != null:
+			fx.sway(l, 3.0, 0.9)
+	for p in [Vector3(-(R + E) / 2.0, 3.8, -3), Vector3(21.25, 3.8, -21.25), Vector3(-3, 3.8, -(R + E) / 2.0)]:
+		fx.drips(p, p.y, true)
+	fx.dust_gusts(Vector3(0, 4, 0), Vector3(C - 1, 3, C - 1), Color(0.75, 0.62, 0.48, 0.06), Vector3(0.4, 0.2, 0.3))   # dust in the lamp light
