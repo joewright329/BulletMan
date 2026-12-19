@@ -10,6 +10,7 @@ extends "res://scripts/art/map_kit.gd"
 ## closes in around the temple.
 
 const Atmos := preload("res://scripts/art/atmos.gd")
+const Props := preload("res://scripts/art/props.gd")
 const SoundZones := preload("res://scripts/art/sound_zones.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 const RM := preload("res://scripts/art/real_mat.gd")
@@ -83,6 +84,7 @@ func _ready() -> void:
 			_tree(Vector3(sx * TREE, 0, sz * TREE))
 	_river()
 	_cover()
+	_set_pieces()
 	_rain()
 	_pickups()
 	_spawns()
@@ -151,11 +153,17 @@ func _ground() -> void:
 		t.sides = 7
 		t.material = bark
 		t.position = p + Vector3(0, th / 2.0, 0)
-		add_child(t)
 		var c := randf_range(7.0, 13.0)
+		if REAL:   # batch 1: real jungle trees in place of cylinders and leaf blocks
+			Props.place(self, "rainforest", ["tree1", "tree2", "tree1", "palm"][int(th) % 4], p, {"height": th + 6.0, "yaw": randf() * 360.0, "metal": false})
+			continue
+		add_child(t)
 		box(self, p + Vector3(0, th, 0), Vector3(c, c * 0.35, c), leaf if t.sides % 2 == int(th) % 2 else leaf_dark, false).rotation.y = randf() * TAU
 	for p in ring_points(39.5, 39.5, 1.0, 8.0, 40, 43):  # undergrowth
 		var k := randf_range(1.5, 3.0)
+		if REAL:
+			Props.place(self, "rainforest", "bush", p, {"height": k * 0.9, "yaw": randf() * 360.0, "metal": false, "shadow": false})
+			continue
 		box(self, p + Vector3(0, k * 0.4, 0), Vector3(k, k * 0.8, k), leaf_dark, false).rotation.y = randf() * TAU
 	# rocky outcrop and waterfall into the river from the north
 	box(self, Vector3(31, 6, -42), Vector3(10, 12, 5), moss, false)
@@ -184,7 +192,10 @@ func _temple() -> void:
 	box(h, Vector3(0, T2 + 3.25, 0), Vector3(6, 0.5, 6), moss)
 	box(h, Vector3(0, T2 + 3.8, 0), Vector3(3.6, 0.6, 3.6), stone)
 	# idol in the middle (looks only) and torches either side of the tunnel
-	box(h, Vector3(0, T2 + 0.6, 0), Vector3(0.8, 1.2, 0.5), glow(Color(0.9, 0.7, 0.2), 0.6), false)
+	if REAL:
+		Props.place(h, "rainforest", "idol", Vector3(0, T2, 0), {"height": 1.8, "metal": false})
+	else:
+		box(h, Vector3(0, T2 + 0.6, 0), Vector3(0.8, 1.2, 0.5), glow(Color(0.9, 0.7, 0.2), 0.6), false)
 	for x in [-8.6, 8.6]:
 		lamp(h, Vector3(x, 2.4, 2.0), Color(1.0, 0.6, 0.25), 1.2, 7.0)
 		box(h, Vector3(x, 2.2, 2.0), Vector3(0.2, 0.3, 0.2), glow(Color(1.0, 0.55, 0.2), 3.0), false)
@@ -227,8 +238,12 @@ func _tree(at: Vector3) -> void:
 	var top := -at + Vector3(sx * 4.2, T2, sz * 4.2)
 	slab(h, deck_c, top, 1.8, plank)
 	# canopy: layered leaf blocks above (looks only, dappled shade)
-	box(h, Vector3(0, 16, 0), Vector3(16, 2.5, 16), leaf, false)
-	box(h, Vector3(1.5, 18.2, -1), Vector3(10, 2, 11), leaf_dark, false)
+	if REAL:   # batch 1: a real giant tree around the trunk, roots at its foot
+		Props.place(h, "rainforest", "tree1" if sx * sz > 0.0 else "tree2", Vector3.ZERO, {"height": 27.0, "yaw": 45.0 + 90.0 * (sx + sz), "metal": false})
+		Props.place(h, "rainforest", "roots", Vector3(sx * 1.5, 0, sz * 1.5), {"fit": Vector3(7, 1.2, 7), "metal": false, "sink": 0.2})
+	else:
+		box(h, Vector3(0, 16, 0), Vector3(16, 2.5, 16), leaf, false)
+		box(h, Vector3(1.5, 18.2, -1), Vector3(10, 2, 11), leaf_dark, false)
 	lamp(h, Vector3(-sx * 2.0, DECK + 2.2, -sz * 2.0), Color(1.0, 0.75, 0.4), 0.7, 6.0)
 
 
@@ -261,13 +276,19 @@ func _cover() -> void:
 		if p.length() < 18.0 or absf(p.x - 31) < 4.0:
 			continue
 		var s := rng.randf_range(1.2, 2.2)
-		box(self, p + Vector3(0, s * 0.35, 0), Vector3(s, s * 0.7, s * 0.9), moss)
+		var bl := box(self, p + Vector3(0, s * 0.35, 0), Vector3(s, s * 0.7, s * 0.9), moss)
+		if REAL:   # mossy boulders over the same solid block
+			bl.visible = false
+			Props.place(self, "rainforest", "rocks", p, {"fit": Vector3(s * 1.1, s * 0.75, s), "metal": false})
 	# bushes and ferns: hide you, but bullets go through (no collision)
 	for i in 34:
 		var p := Vector3(rng.randf_range(-37, 37), 0, rng.randf_range(-37, 37))
 		if (absf(p.x) < 9.0 and absf(p.z) < 18.0) or (absf(p.z) < 9.0 and absf(p.x) < 17.0):
 			continue  # keep the temple stairs and tunnel mouths clear
 		var s := rng.randf_range(1.6, 3.0)
+		if REAL:
+			Props.place(self, "rainforest", "bush", p, {"fit": Vector3(s * 1.3, s, s * 1.3), "yaw": rng.randf() * 360.0, "metal": false})
+			continue
 		for j in 3:
 			var o := Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(-0.6, 0.6)) * s
 			var k := s * rng.randf_range(0.6, 0.9)
@@ -290,6 +311,10 @@ func _cover() -> void:
 		t.use_collision = true
 		add_child(t)
 		var c := rng.randf_range(4.0, 6.5)
+		if REAL:   # the trunk keeps blocking bullets (hidden); a real tree shows
+			t.visible = false
+			Props.place(self, "rainforest", "palm" if i % 2 else "tree2", p, {"height": th + 3.0, "yaw": rng.randf() * 360.0, "metal": false})
+			continue
 		box(self, p + Vector3(0, th, 0), Vector3(c, c * 0.45, c), leaf if i % 2 else leaf_dark, false).rotation.y = rng.randf() * TAU
 	# trunks lining the jungle walls (looks only)
 	for i in 40:
@@ -302,12 +327,28 @@ func _cover() -> void:
 		t2.sides = 6
 		t2.position = p + Vector3(0, 8, 0)
 		t2.material = bark
+		if REAL:
+			Props.place(self, "rainforest", "tree2" if i % 3 else "tree1", p, {"height": rng.randf_range(18.0, 26.0), "yaw": rng.randf() * 360.0, "metal": false})
+			continue
 		add_child(t2)
 	# hanging vines from the canopy edges (looks only)
 	for i in 20:
 		var p := Vector3(rng.randf_range(-30, 30), 0, rng.randf_range(-30, 30))
 		var l := rng.randf_range(4.0, 8.0)
+		if REAL:
+			Props.place(self, "rainforest", "vines", p + Vector3(0, 15.0 - l, 0), {"height": l, "yaw": rng.randf() * 360.0, "metal": false, "shadow": false})
+			continue
 		box(self, p + Vector3(0, 15 - l / 2.0, 0), Vector3(0.12, l, 0.12), leaf_dark, false)
+
+
+## Batch 1 set pieces (looks only, at the edges): a crashed cargo plane in the jungle
+## and expedition supply dumps by each team's base.
+func _set_pieces() -> void:
+	if not REAL:
+		return
+	Props.place(self, "rainforest", "plane", Vector3(-47, 0, -14), {"height": 7.0, "yaw": 35.0, "sink": 0.6})
+	Props.place(self, "rainforest", "crates", Vector3(-38.8, 0, -16), {"fit": Vector3(1.4, 1.4, 2.4), "metal": false})
+	Props.place(self, "rainforest", "crates", Vector3(38.8, 0, 20), {"fit": Vector3(1.4, 1.4, 2.4), "yaw": 180.0, "metal": false})
 
 
 # ---------------------------------------------------------------- monsoon twist

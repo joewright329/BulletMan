@@ -11,6 +11,9 @@ extends "res://scripts/art/map_kit.gd"
 ## rooms joined to the pods by glass tunnels, making an outer ring.
 
 const Atmos := preload("res://scripts/art/atmos.gd")
+const Props := preload("res://scripts/art/props.gd")
+const Clutter := preload("res://scripts/art/clutter.gd")
+const LifeFx := preload("res://scripts/art/life_fx.gd")
 const SoundZones := preload("res://scripts/art/sound_zones.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 const RM := preload("res://scripts/art/real_mat.gd")
@@ -101,9 +104,37 @@ func _ready() -> void:
 	_ring_tunnels()
 	_pickups()
 	_spawns()
+	if REAL:
+		_clutter()
 	train_stop(Vector3(-22, 0, -27.3), -90)  # Hitari-san's Line 9
 	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
 		_ask_state.rpc_id(1)
+
+
+## Batch 1: a working base gone to seed. Pipework, lockers with diving gear, consoles
+## and drums along the walls, rust, damp and mould on the floors. Looks only.
+func _clutter() -> void:
+	var c := Clutter.new()
+	c.seed_ = 51
+	c.area = Rect2(-31, -31, 62, 62)
+	c.levels = [0.0, 3.5]
+	c.props = [
+		["underwater", "pipes", 8, {"height": 2.2}, "wall"],
+		["underwater", "locker", 6, {"height": 2.0}, "wall"],
+		["underwater", "console", 5, {"height": 1.3}, "wall"],
+		["underwater", "barrels", 5, {"height": 1.1}, "corner"],
+	]
+	c.decals = [
+		["grime", 30, 1.2, 2.6, {"alpha": 0.55}],
+		["water", 26, 1.0, 2.4, {"alpha": 0.5}],
+		["mould", 16, 0.8, 1.8, {"alpha": 0.5}],
+		["crack", 10, 0.8, 1.6, {"alpha": 0.6}],
+	]
+	add_child(c)
+	var fx: Node3D = LifeFx.new()
+	add_child(fx)
+	for p in [Vector3(-26, 3.2, -26), Vector3(26, 3.2, 26), Vector3(0, 6.5, -26), Vector3(0, 6.5, 26), Vector3(4, 7.5, 3)]:
+		fx.drips(p, p.y, true)
 
 
 # ---------------------------------------------------------------- look
@@ -167,6 +198,13 @@ func _ocean() -> void:
 		var ang := rng.randf() * TAU
 		var dist := rng.randf_range(36, 90)
 		var p := Vector3(cos(ang) * dist, -8, sin(ang) * dist)
+		if REAL:   # batch 1: real coral mounds and kelp forests on the seabed
+			if i % 3 == 0:
+				var rr := rng.randf_range(2, 6)
+				Props.place(self, "underwater", "coral", p, {"fit": Vector3(rr * 2.0, rr * 1.1, rr * 2.0), "yaw": rng.randf() * 360.0, "metal": false})
+			else:
+				Props.place(self, "underwater", "kelp", p, {"height": rng.randf_range(6, 14), "yaw": rng.randf() * 360.0, "metal": false, "shadow": false})
+			continue
 		if i % 3 == 0:
 			var r := CSGSphere3D.new()
 			r.radius = rng.randf_range(2, 6)
@@ -185,6 +223,9 @@ func _ocean() -> void:
 				strand.position = p + Vector3(rng.randf_range(-1, 1), h / 2.0, rng.randf_range(-1, 1))
 				strand.rotation_degrees = Vector3(rng.randf_range(-8, 8), rng.randf_range(0, 180), rng.randf_range(-8, 8))
 				add_child(strand)
+	if REAL:   # set pieces on the seabed, seen through the glass tunnels
+		Props.place(self, "underwater", "sub", Vector3(40, -8, -36), {"height": 5.0, "yaw": 120.0, "sink": 0.6})
+		Props.place(self, "underwater", "anchor", Vector3(-36, -8, 33), {"height": 3.0, "yaw": 40.0, "sink": 0.3})
 	# Stilts holding the base off the seabed.
 	for x in [-24, -12, 0, 12, 24]:
 		for z in [-24, -12, 0, 12, 24]:
@@ -355,8 +396,13 @@ func _pod(h: Node3D) -> void:
 	for x in [-3.5, 0.0, 3.5]:
 		_porthole(h, Vector3(x, 5.2, -5.68))
 	# Crates for cover on the ground floor.
-	box(h, Vector3(-3.8, 0.6, 1.5), Vector3(1.2, 1.2, 1.2), trim)
-	box(h, Vector3(3.8, 0.6, 2.9), Vector3(1.2, 1.2, 1.6), trim)
+	var c1 := box(h, Vector3(-3.8, 0.6, 1.5), Vector3(1.2, 1.2, 1.2), trim)
+	var c2 := box(h, Vector3(3.8, 0.6, 2.9), Vector3(1.2, 1.2, 1.6), trim)
+	if REAL:   # same solid blocks, dressed as cases and drums
+		c1.visible = false
+		c2.visible = false
+		Props.place(h, "underwater", "crates", Vector3(-3.8, 0, 1.5), {"fit": Vector3(1.25, 1.25, 1.25)})
+		Props.place(h, "underwater", "barrels", Vector3(3.8, 0, 2.9), {"fit": Vector3(1.25, 1.25, 1.65)})
 	lamp(h, Vector3(0, 6.2, 0), Color(0.85, 0.95, 1.0), 1.2, 11.0)
 	lamp(h, Vector3(0, 2.6, -4.5), Color(1.0, 0.8, 0.5), 0.6, 6.0)
 
@@ -393,7 +439,10 @@ func _corner(center: Vector3) -> void:
 	wall(h, Vector3(-sx * 5, 0, -5), Vector3(-sx * 5, 0, 5), hh, 0.6, hullm)
 	wall(h, Vector3(-5, 0, sz * 5), Vector3(5, 0, sz * 5), hh, 0.6, hullm, 3.0, 3.4, 0.5)
 	wall(h, Vector3(-5, 0, -sz * 5), Vector3(5, 0, -sz * 5), hh, 0.6, hullm)
-	box(h, Vector3(-sx * 2.0, 0.55, -sz * 2.0), Vector3(2.4, 1.1, 1.0), trim)  # cover
+	var cv := box(h, Vector3(-sx * 2.0, 0.55, -sz * 2.0), Vector3(2.4, 1.1, 1.0), trim)  # cover
+	if REAL:
+		cv.visible = false
+		Props.place(h, "underwater", "crates", Vector3(-sx * 2.0, 0, -sz * 2.0), {"fit": Vector3(2.45, 1.15, 1.05)})
 	_porthole(h, Vector3(0, 2.4, -sz * 4.68))
 	lamp(h, Vector3(0, 3.8, 0), Color(1.0, 0.85, 0.6), 0.9, 9.0)
 
