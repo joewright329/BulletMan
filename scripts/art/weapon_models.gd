@@ -169,7 +169,72 @@ static func build(id: String) -> Node3D:
 		"flamer": _flamer(g)
 		"pan": _pan(g)
 		_: _rifle(g)
+	_swap_in_model(g, "res://assets/weapons/%s.glb" % id)
 	return g
+
+
+## Fraction of the code-built gun's length a model gets (models are chunkier).
+const MODEL_LENGTH := 0.85
+## Extra turn (degrees about Y) for models that came out of Meshy facing the other way.
+const MODEL_TURN := {"pan": 180.0}
+
+
+static func _local_bounds(g: Node3D) -> AABB:
+	var bb := AABB()
+	var first := true
+	for c in g.get_children():
+		if c is MeshInstance3D:
+			var b: AABB = (c as MeshInstance3D).transform * (c as MeshInstance3D).get_aabb()
+			bb = b if first else bb.merge(b)
+			first = false
+	return bb
+
+
+static func _meshes_in(n: Node, xf: Transform3D, out: Array) -> void:
+	for c in n.get_children():
+		var cx := xf
+		if c is Node3D:
+			cx = xf * (c as Node3D).transform
+		if c is MeshInstance3D:
+			out.append([c, cx])
+		_meshes_in(c, cx, out)
+
+
+## If a finished model (Meshy GLB: barrel along X, muzzle at -X) exists for this gun,
+## it replaces the code-built meshes, fitted to their size and spot. The meshes stay
+## direct children of g (player_look fades those) and the Muzzle marker moves to its tip.
+static func _swap_in_model(g: Node3D, path: String, size_frac := MODEL_LENGTH) -> void:
+	if not ResourceLoader.exists(path):
+		return
+	var scene: Node = (load(path) as PackedScene).instantiate()
+	var ref := _local_bounds(g)
+	var found: Array = []
+	_meshes_in(scene, Transform3D.IDENTITY, found)
+	if found.is_empty() or ref.size == Vector3.ZERO:
+		scene.free()
+		return
+	var id := path.get_file().get_basename()
+	var turn := Transform3D(Basis(Vector3.UP, deg_to_rad(-90.0 + float(MODEL_TURN.get(id, 0.0)))), Vector3.ZERO)
+	var mb := AABB()
+	for i in found.size():
+		var b: AABB = (turn * found[i][1]) * (found[i][0] as MeshInstance3D).get_aabb()
+		mb = b if i == 0 else mb.merge(b)
+	var k := ref.get_longest_axis_size() / mb.get_longest_axis_size() * size_frac
+	var fit := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * k), ref.get_center() - mb.get_center() * k) * turn
+	for c in g.get_children():
+		if c is MeshInstance3D:
+			c.free()
+	for f in found:
+		var mi := MeshInstance3D.new()
+		mi.mesh = (f[0] as MeshInstance3D).mesh
+		mi.transform = fit * f[1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.add_child(mi)
+	var tip := ref.get_center().z - mb.size.z * k * 0.5
+	var muzzle := g.get_node_or_null("Muzzle") as Marker3D
+	if muzzle:
+		muzzle.position.z = tip
+	scene.free()
 
 
 static func _pistol(g: Node3D) -> void:
@@ -648,6 +713,7 @@ static func build_grenade(kind: String) -> Node3D:
 		"prox": _prox(g)
 		"remote": _remote(g)
 		_: _frag(g)
+	_swap_in_model(g, "res://assets/weapons/%s.glb" % kind, 1.0)
 	return g
 
 

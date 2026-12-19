@@ -145,6 +145,16 @@ func _dust() -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	# Soft round puffs, not squares (map upgrade 2026-12-18).
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	m.albedo_texture = gt
 	q.material = m
 	p.mesh = q
 	p.scale_amount_min = 0.6
@@ -219,6 +229,16 @@ func _campfire(c: Vector3) -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	# Soft round puffs, not squares (map upgrade 2026-12-18).
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	m.albedo_texture = gt
 	q.material = m
 	smoke.mesh = q
 	add_child(smoke)
@@ -238,10 +258,10 @@ func _train_stop(c: Vector3) -> void:
 func _mural() -> void:
 	var z := 11.18   # the west room's back wall, facing north
 	var ox := -24.0
-	_deco(self, _cyl(0.9, 0.9, 0.02, 20), Vector3(ox - 2.5, 1.7, z), _mat(Color("ffd040"), 0.3), Vector3(PI / 2.0, 0, 0))
+	_deco(self, _cyl(0.9, 0.9, 0.02, 20), Vector3(ox - 2.5, 1.7, z), _mat(Color("d8b048")), Vector3(PI / 2.0, 0, 0))
 	for i in 10:
 		var a := TAU * i / 10.0
-		_deco(self, _bx(Vector3(0.12, 0.45, 0.02)), Vector3(ox - 2.5 + cos(a) * 1.25, 1.7 + sin(a) * 1.25, z), _mat(Color("ffb020"), 0.2), Vector3(0, 0, a - PI / 2.0))
+		_deco(self, _bx(Vector3(0.12, 0.45, 0.02)), Vector3(ox - 2.5 + cos(a) * 1.25, 1.7 + sin(a) * 1.25, z), _mat(Color("c89030")), Vector3(0, 0, a - PI / 2.0))
 	for ex in [-0.22, 0.22]:   # eyes
 		_deco(self, _cyl(0.07, 0.07, 0.02, 10), Vector3(ox - 2.5 + ex, 1.95, z - 0.03), _mat(Color("201810")), Vector3(PI / 2.0, 0, 0))
 	var ink := _mat(Color("201810"))
