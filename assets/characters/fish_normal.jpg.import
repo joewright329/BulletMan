@@ -2,27 +2,27 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dyty8almr3gvm"
-path.s3tc="res://.godot/imported/chef_Image_2.jpg-ab46633a583e7fd4f8ce08ea7694fdd1.s3tc.ctex"
+uid="uid://dcn1hwilxlq0j"
+path.s3tc="res://.godot/imported/fish_normal.jpg-498fd7ccf1e4996a8cd270d66235ad17.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "aba7b5c79a30613eff4569ec5d69902d"
+"md5": "e47a8c74c2220c1c8990c2917e216b8c"
 }
 
 [deps]
 
-source_file="res://assets/characters/chef_Image_2.jpg"
-dest_files=["res://.godot/imported/chef_Image_2.jpg-ab46633a583e7fd4f8ce08ea7694fdd1.s3tc.ctex"]
+source_file="res://assets/characters/fish_normal.jpg"
+dest_files=["res://.godot/imported/fish_normal.jpg-498fd7ccf1e4996a8cd270d66235ad17.s3tc.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
