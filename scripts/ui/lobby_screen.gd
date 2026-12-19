@@ -6,6 +6,7 @@ extends Control
 signal start_pressed
 signal leave_pressed
 signal fighter_pressed
+signal weapons_pressed(key: String)  # open the start-weapons picker for this setting
 
 const Look := preload("res://scripts/ui/menu_look.gd")
 const Maps := preload("res://scripts/maps.gd")
@@ -215,7 +216,13 @@ func _setting_row(spec: Dictionary) -> HBoxContainer:
 	b.add_theme_font_size_override("font_size", 15)
 	b.clip_text = true
 	var key: String = spec["key"]
-	b.pressed.connect(func() -> void: _cycle(key, 1))
+	if key in ["start_pack", "_my_pack"]:
+		# Start weapons get their own screen with the guns on show.
+		b.pressed.connect(func() -> void:
+			if key == "_my_pack" or _host():
+				weapons_pressed.emit(key))
+	else:
+		b.pressed.connect(func() -> void: _cycle(key, 1))
 	b.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
 			_cycle(key, -1)
@@ -324,7 +331,19 @@ func _cycle(key: String, step: int) -> void:
 	for j in choices.size():
 		if _same(choices[j][0], cur):
 			i = j
-	var v = choices[posmod(i + step, choices.size())][0]
+	set_choice(key, choices[posmod(i + step, choices.size())][0])
+
+
+## The current choice for a setting row (menus read this for the weapons picker).
+func current(key: String) -> Variant:
+	var cur = _value(key)
+	return cur if cur != null else _spec(key).get("default")
+
+
+## Sets one setting row to this value (the host's settings, or your own start pack).
+func set_choice(key: String, v: Variant) -> void:
+	if key != "_my_pack" and not _host():
+		return
 	if key == "_my_pack":
 		Net.submit_pack(str(v))
 		refresh()
