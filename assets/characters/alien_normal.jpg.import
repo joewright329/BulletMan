@@ -2,27 +2,27 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://drb8ik2ovag5k"
-path.s3tc="res://.godot/imported/chicken_Image_2.jpg-5ca2a215b36c5562fae1c851de434b96.s3tc.ctex"
+uid="uid://c6vclcjdb416d"
+path.s3tc="res://.godot/imported/alien_normal.jpg-611226082069f9dff3e30950db0d4b44.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "7e2dfe0aefa3ab07f3d5b60688e1b0eb"
+"md5": "32cdfe1db5a675f928a980af1e8ee5ab"
 }
 
 [deps]
 
-source_file="res://assets/characters/chicken_Image_2.jpg"
-dest_files=["res://.godot/imported/chicken_Image_2.jpg-5ca2a215b36c5562fae1c851de434b96.s3tc.ctex"]
+source_file="res://assets/characters/alien_normal.jpg"
+dest_files=["res://.godot/imported/alien_normal.jpg-611226082069f9dff3e30950db0d4b44.s3tc.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

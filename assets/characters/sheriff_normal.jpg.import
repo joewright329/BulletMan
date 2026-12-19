@@ -2,27 +2,27 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cyyunckoo5pde"
-path.s3tc="res://.godot/imported/ape_Image_2.jpg-112bf38d3b84cdfa3bbe487d180f59ce.s3tc.ctex"
+uid="uid://doc2pkb2nbuuy"
+path.s3tc="res://.godot/imported/sheriff_normal.jpg-564b92a6d98b8d022472668af78466ed.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "3510f3d3ac2f2c35d2c67c8e8569f69b"
+"md5": "d7a53ab1c0546d10eb990563528c4c50"
 }
 
 [deps]
 
-source_file="res://assets/characters/ape_Image_2.jpg"
-dest_files=["res://.godot/imported/ape_Image_2.jpg-112bf38d3b84cdfa3bbe487d180f59ce.s3tc.ctex"]
+source_file="res://assets/characters/sheriff_normal.jpg"
+dest_files=["res://.godot/imported/sheriff_normal.jpg-564b92a6d98b8d022472668af78466ed.s3tc.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

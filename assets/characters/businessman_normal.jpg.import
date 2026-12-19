@@ -2,27 +2,27 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://nhjb12trnr1n"
-path.s3tc="res://.godot/imported/businessman_Image_2.jpg-aa129c9d5c5629239d124687cf2ca965.s3tc.ctex"
+uid="uid://bg42umqsnvr3k"
+path.s3tc="res://.godot/imported/businessman_normal.jpg-3cbf370e491c543bd5d658ddba595c48.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "9621a69726f435730ff34c516e5af617"
+"md5": "bd63bb1fb44d679894dfb1ed73908a68"
 }
 
 [deps]
 
-source_file="res://assets/characters/businessman_Image_2.jpg"
-dest_files=["res://.godot/imported/businessman_Image_2.jpg-aa129c9d5c5629239d124687cf2ca965.s3tc.ctex"]
+source_file="res://assets/characters/businessman_normal.jpg"
+dest_files=["res://.godot/imported/businessman_normal.jpg-3cbf370e491c543bd5d658ddba595c48.s3tc.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
