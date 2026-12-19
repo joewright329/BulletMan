@@ -15,6 +15,8 @@ const Look := preload("res://scripts/ui/menu_look.gd")
 const Stage := preload("res://scripts/ui/char_stage.gd")
 const LobbyScreen := preload("res://scripts/ui/lobby_screen.gd")
 const Version := preload("res://scripts/version.gd")
+const Packs := preload("res://scripts/packs.gd")
+const GUNS_PATH := "res://scripts/art/weapon_models.gd"
 const CHARS_PATH := "res://scripts/art/characters.gd"
 const FALLBACK_IDS := ["chef", "sheriff", "fish", "ape", "businessman", "skeleton", "alien", "chicken", "hitari", "wizard"]
 const FALLBACK_NAMES := ["Chef", "Sheriff", "Fish Person", "Ape",
@@ -42,6 +44,14 @@ var _map_names: Array = []
 var _from_lobby := false  # picking a new fighter from the lobby
 var lobby_screen: Control
 var _loading_art: Control
+var _pack_ids: Array = []
+var _pack_picked := 0
+var _pack_key := "_my_pack"   # which lobby setting the weapons screen is choosing
+var _pack_tiles: Array[Button] = []
+var _gun_stage: Control
+var _gun_name: Label
+var _gun_list: Label
+var _gun_sub: Label
 var _click: AudioStreamPlayer
 var _tick: AudioStreamPlayer
 
@@ -57,12 +67,14 @@ func _ready() -> void:
 	_screens["title"] = _build_title()
 	_screens["join"] = _build_join()
 	_screens["chars"] = _build_chars()
+	_screens["weapons"] = _build_weapons()
 	lobby_screen = LobbyScreen.new()
 	lobby_screen.start_pressed.connect(func() -> void: start_pressed.emit())
 	lobby_screen.leave_pressed.connect(func() -> void: leave_pressed.emit())
 	lobby_screen.fighter_pressed.connect(func() -> void:
 		_from_lobby = true
 		show_screen("chars"))
+	lobby_screen.weapons_pressed.connect(_open_weapons)
 	lobby_screen.button_hook = _wire_sounds
 	_screens["lobby"] = lobby_screen
 	_screens["loading"] = _build_loading()
@@ -78,9 +90,15 @@ func show_screen(which: String) -> void:
 		_screens[k].visible = (k == which)
 	if _big_stage:
 		_big_stage.set_spinning(which == "chars")
+	if _gun_stage:
+		_gun_stage.set_spinning(which == "weapons")
 	if which == "lobby":
 		lobby_screen.refresh()
 	var first: Button = lobby_screen.main_button() if which == "lobby" else _first_button(_screens[which])
+	if which == "chars" and _picked < _tiles.size():
+		first = _tiles[_picked]   # keep the fighter you had, not the first tile
+	elif which == "weapons" and _pack_picked < _pack_tiles.size():
+		first = _pack_tiles[_pack_picked]
 	if first:
 		first.call_deferred("grab_focus")
 
@@ -229,27 +247,97 @@ func _build_chars() -> Control:
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.custom_minimum_size = Vector2(tile.custom_minimum_size.x, 0)
 		cell.add_child(lbl)
-	# Big panel: the picked fighter, slowly turning.
+	# Big panel: the picked fighter, laughing, with the camera circling round them.
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = "Card"
 	panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	panel.offset_left = -250
-	panel.offset_right = 250
-	panel.offset_top = -404
-	panel.offset_bottom = -76
+	panel.offset_left = -330
+	panel.offset_right = 330
+	panel.offset_top = -424
+	panel.offset_bottom = -56
 	s.add_child(panel)
 	var pv := VBoxContainer.new()
 	panel.add_child(pv)
 	_big_stage = Stage.new()
-	_big_stage.custom_minimum_size = Vector2(480, 250)
+	_big_stage.custom_minimum_size = Vector2(640, 250)
 	_big_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pv.add_child(_big_stage)
 	_big_name = Look.heading("", 30)
 	pv.add_child(_big_name)
 	var lock := _menu_button(pv, "LOCK IN ▶", _lock_in)
 	lock.size_flags_horizontal = Control.SIZE_FILL
-	_footer(s, "ARROWS TO PICK  ·  ENTER TO LOCK IN  ·  ESC BACK", "")
+	_footer(s, "ARROWS TO PICK  ·  DRAG TO SPIN  ·  ENTER TO LOCK IN  ·  ESC BACK", "")
 	_pick(_picked, false)
+	return s
+
+
+## Start weapons: one tile per start pack, and the picked pack's guns floating on a
+## plinth with the camera circling them. Opened from the lobby's start weapons rows.
+func _build_weapons() -> Control:
+	var s := _screen()
+	_header(s, "CHOOSE YOUR WEAPONS", "WHAT YOU SPAWN WITH")
+	_gun_sub = s.get_child(0).get_child(1) as Label
+	_pack_ids = Array(Packs.START_PACKS.keys())
+	var guns: Script = load(GUNS_PATH) if ResourceLoader.exists(GUNS_PATH) else null
+	var grid := HBoxContainer.new()
+	grid.add_theme_constant_override("separation", 16)
+	grid.alignment = BoxContainer.ALIGNMENT_CENTER
+	grid.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	grid.offset_top = 140
+	grid.offset_bottom = 300
+	s.add_child(grid)
+	for i in _pack_ids.size():
+		var pack: Dictionary = Packs.START_PACKS[_pack_ids[i]]
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", 6)
+		grid.add_child(cell)
+		var tile := Button.new()
+		tile.custom_minimum_size = Vector2(128, 128)
+		tile.toggle_mode = true
+		tile.theme_type_variation = "Tile"
+		tile.tooltip_text = pack["label"]
+		var icon: Control = Stage.new()
+		icon.setup_weapons(pack["weapons"], false, guns, true)
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		icon.offset_left = 4
+		icon.offset_top = 4
+		icon.offset_right = -4
+		icon.offset_bottom = -4
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(icon)
+		var idx := i
+		tile.pressed.connect(func() -> void: _pick_pack(idx))
+		tile.focus_entered.connect(func() -> void: _pick_pack(idx, false))
+		cell.add_child(tile)
+		_pack_tiles.append(tile)
+		var lbl := Look.caption(String(pack["label"]).to_upper(), 13, 1, Look.BONE, Look.serif())
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.custom_minimum_size = Vector2(128, 0)
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		cell.add_child(lbl)
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = "Card"
+	panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	panel.offset_left = -330
+	panel.offset_right = 330
+	panel.offset_top = -404
+	panel.offset_bottom = -56
+	s.add_child(panel)
+	var pv := VBoxContainer.new()
+	panel.add_child(pv)
+	_gun_stage = Stage.new()
+	_gun_stage.custom_minimum_size = Vector2(640, 205)
+	_gun_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_gun_stage.set_meta("guns", guns)
+	pv.add_child(_gun_stage)
+	_gun_name = Look.heading("", 30)
+	pv.add_child(_gun_name)
+	_gun_list = Look.caption("", 14, 3, Look.BONE)
+	pv.add_child(_gun_list)
+	var lock := _menu_button(pv, "LOCK IN ▶", _lock_weapons)
+	lock.size_flags_horizontal = Control.SIZE_FILL
+	_footer(s, "ARROWS TO PICK  ·  DRAG TO SPIN  ·  ENTER TO LOCK IN  ·  ESC BACK", "")
+	_pick_pack(0, false)
 	return s
 
 
@@ -323,6 +411,49 @@ func _pick(i: int, play_sound := true) -> void:
 		_click.play()
 
 
+## Lobby: opens the weapons screen for "start_pack" (host, everyone's) or "_my_pack" (yours).
+func _open_weapons(key: String) -> void:
+	_pack_key = key
+	_gun_sub.text = "EVERYONE SPAWNS WITH" if key == "start_pack" else "WHAT YOU SPAWN WITH"
+	var i := _pack_ids.find(str(lobby_screen.current(key)))
+	_pick_pack(maxi(i, 0), false)
+	show_screen("weapons")
+
+
+func _pick_pack(i: int, play_sound := true) -> void:
+	if _pack_picked == i and _gun_name and _gun_name.text != "" and not play_sound:
+		return
+	_pack_picked = i
+	for t in _pack_tiles.size():
+		_pack_tiles[t].set_pressed_no_signal(t == i)
+	var pack: Dictionary = Packs.START_PACKS[_pack_ids[i]]
+	var dual := bool(pack.get("dual", false))
+	if _gun_stage:
+		_gun_stage.setup_weapons(pack["weapons"], dual, _gun_stage.get_meta("guns"))
+		_gun_stage.set_spinning(is_showing("weapons"))
+	if _gun_name:
+		_gun_name.text = String(pack["label"]).to_upper()
+	if _gun_list:
+		var names: Array = []
+		for w in pack["weapons"]:
+			names.append(_weapon_name(str(w)).to_upper())
+		if dual and not names.is_empty():
+			names[0] = "TWO " + names[0] + "S"
+		_gun_list.text = "  ·  ".join(names)
+	if play_sound:
+		_click.play()
+
+
+func _weapon_name(id: String) -> String:
+	var w: Script = load("res://scripts/weapons.gd")
+	return str(w.def(id).get("name", id)) if w.has(id) else id.capitalize()
+
+
+func _lock_weapons() -> void:
+	lobby_screen.set_choice(_pack_key, _pack_ids[_pack_picked])
+	show_screen("lobby")
+
+
 func _lock_in() -> void:
 	var net := get_node_or_null("/root/Net")
 	if net:
@@ -344,7 +475,10 @@ func _lock_in() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not event.is_action_pressed("ui_cancel"):
 		return
-	if _screens["chars"].visible and _from_lobby:
+	if _screens["weapons"].visible:
+		show_screen("lobby")
+		accept_event()
+	elif _screens["chars"].visible and _from_lobby:
 		_from_lobby = false
 		show_screen("lobby")
 		accept_event()
