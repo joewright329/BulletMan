@@ -8,6 +8,7 @@ extends Node3D
 const Recorder := preload("res://scripts/replay_recorder.gd")
 const Chars := preload("res://scripts/art/characters.gd")
 const Guns := preload("res://scripts/art/weapon_models.gd")
+const MenuLook := preload("res://scripts/ui/menu_look.gd")
 const LENGTH := 4.0        # seconds replayed at most
 const SLOW_LAST := 0.8     # the last this many seconds play at half speed
 const MIN_LENGTH := 1.0
@@ -74,27 +75,21 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)
-	_banner = Label.new()
-	_banner.text = "KILLCAM"
-	_banner.add_theme_font_size_override("font_size", 30)
-	_banner.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
-	_banner.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	_banner.add_theme_constant_override("outline_size", 6)
-	_banner.position = Vector2(28, 64)
+	_banner = MenuLook.heading("KILLCAM", 34)  # the menus' gold Cinzel title
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_banner.position = Vector2(28, 58)
 	layer.add_child(_banner)
-	var how := Label.new()
+	var how := MenuLook.caption("", 20, 3, Color(0.92, 0.9, 0.85), MenuLook.sans(600))
+	how.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var wid := str(me.get("killed_with"))
 	var wname := str(load("res://scripts/weapons.gd").def(wid).get("name", "")) if Weapons_has(wid) else ""
-	how.text = Net.name_of(killer_id) + ("  ·  " + wname if wname != "" else "")
-	how.add_theme_font_size_override("font_size", 22)
+	how.text = (Net.name_of(killer_id) + ("  ·  " + wname if wname != "" else "")).to_upper()
 	how.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	how.add_theme_constant_override("outline_size", 5)
-	how.position = Vector2(30, 104)
+	how.position = Vector2(30, 106)
 	layer.add_child(how)
-	var skip := Label.new()
-	skip.text = "Fire to skip"
-	skip.add_theme_font_size_override("font_size", 15)
-	skip.modulate = Color(1, 1, 1, 0.6)
+	var skip := MenuLook.caption("FIRE TO SKIP", 14, 3, Color(1, 1, 1), MenuLook.sans(500))
+	skip.modulate = Color(1, 1, 1, 0.85)
 	skip.anchor_left = 1.0
 	skip.anchor_right = 1.0
 	skip.anchor_top = 1.0

@@ -3,6 +3,7 @@ extends Control
 ## you finish someone, tagged HEADSHOT, BEAT DOWN or BLAST, and counts up when
 ## the kills come quickly ("x2", "x3"). Fades after a moment.
 
+const Look := preload("res://scripts/ui/menu_look.gd")
 const SHOW := 1.6          # seconds a confirmation stays
 const CHAIN := 4.0         # kills this close together count up
 const TAGS := {"head": ["HEADSHOT", Color(1.0, 0.7, 0.2)], "melee": ["BEAT DOWN", Color(1.0, 0.45, 0.3)],
@@ -21,7 +22,11 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label = Label.new()
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_label.add_theme_font_size_override("font_size", 20)
+	var font := FontVariation.new()  # the game's Oswald, spaced like the menus' captions
+	font.base_font = Look.sans(700)
+	font.spacing_glyph = 2
+	_label.add_theme_font_override("font", font)
+	_label.add_theme_font_size_override("font_size", 22)
 	_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_label.add_theme_constant_override("outline_size", 6)
 	_label.anchor_left = 0.5
