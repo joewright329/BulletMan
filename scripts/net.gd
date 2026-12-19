@@ -7,6 +7,7 @@ signal kill_feed(text: String)
 signal match_over(winner_name: String)
 signal hit_confirmed
 signal kill_confirmed                          # your shot or blast finished someone
+signal kill_detail(victim: int, how: String)   # who you just killed, and how: "head", "melee", "blast" or "" (killer's computer)
 signal medal_earned(medal: String)             # you earned a medal (HUD, sounds)
 signal damage_taken(from: Vector3)             # you were hurt from this spot
 signal stats_changed                           # Net.stats.table was updated
@@ -661,6 +662,10 @@ func server_report_kill(killer: int, victim: int, cause: Dictionary = {}, assist
 		deaths[victim] = int(deaths.get(victim, 0)) + 1
 		stats.server_on_kill(killer, victim, cause, assists)
 	_announce.rpc(text)
+	if killer != victim and player_names.has(killer) and killer > 0:
+		var how := "head" if cause.get("head", false) else ("melee" if cause.get("melee", false) or str(cause.get("w", "")) in ["melee", "machete", "pan"] \
+			else ("blast" if cause.has("blast") else ""))
+		_kill_detail.rpc_id(killer, victim, how)
 	_sync_roster.rpc(player_names, kills, deaths, slots)
 	if match_running and killer != victim and player_names.has(killer) and mode() == "team_deathmatch":
 		server_team_score(team_of(killer))
@@ -857,6 +862,11 @@ func server_announce_to(id: int, text: String) -> void:
 @rpc("authority", "call_local", "reliable")
 func _started(mode: String) -> void:
 	match_started.emit(mode)
+
+
+@rpc("authority", "call_local", "reliable")
+func _kill_detail(victim: int, how: String) -> void:
+	kill_detail.emit(victim, how)
 
 
 @rpc("authority", "call_local", "reliable")

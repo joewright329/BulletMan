@@ -226,7 +226,7 @@ static func _swap_in_model(g: Node3D, path: String, size_frac := MODEL_LENGTH) -
 			c.free()
 	for f in found:
 		var mi := MeshInstance3D.new()
-		mi.mesh = (f[0] as MeshInstance3D).mesh
+		mi.mesh = _tuned((f[0] as MeshInstance3D).mesh)
 		mi.transform = fit * f[1]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.add_child(mi)
@@ -235,6 +235,29 @@ static func _swap_in_model(g: Node3D, path: String, size_frac := MODEL_LENGTH) -
 	if muzzle:
 		muzzle.position.z = tip
 	scene.free()
+
+
+## Close-up check (effects pass): a first-person gun is seen at a steep angle along
+## its length, where plain mipmapped textures smear. Anisotropic filtering keeps the
+## 1024 px Meshy textures sharp there. No new art needed.
+static var _tuned_meshes := {}
+
+
+static func _tuned(mesh: Mesh) -> Mesh:
+	if mesh == null:
+		return mesh
+	var key := mesh.get_rid()
+	if _tuned_meshes.has(key):
+		return _tuned_meshes[key]
+	var out: Mesh = mesh.duplicate()
+	for i in out.get_surface_count():
+		var m := out.surface_get_material(i)
+		if m is BaseMaterial3D:
+			var b: BaseMaterial3D = (m as BaseMaterial3D).duplicate()
+			b.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			out.surface_set_material(i, b)
+	_tuned_meshes[key] = out
+	return out
 
 
 static func _pistol(g: Node3D) -> void:

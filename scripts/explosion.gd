@@ -1,6 +1,8 @@
 extends RefCounted
 ## Shared blast logic for grenades, rockets and mines.
 
+const ExplosionFx := preload("res://scripts/art/explosion_fx.gd")
+
 static var _next_blast := 0
 const PUSH := 9.0      # m/s sideways at the centre of a blast
 const PUSH_UP := 5.5   # m/s upwards at the centre
@@ -39,26 +41,7 @@ static func server_blast(tree: SceneTree, space: PhysicsDirectSpaceState3D, at: 
 			p.server_push((away.normalized() if away.length() > 0.05 else Vector3.ZERO) * PUSH * k + Vector3.UP * PUSH_UP * k)
 
 
-## Everyone: flash and light.
+## Everyone: fire, smoke, debris and light (scripts/art/explosion_fx.gd).
 static func flash(parent: Node, at: Vector3, radius: float) -> void:
-	var fl := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = radius * 0.5
-	sm.height = radius
-	sm.radial_segments = 8
-	sm.rings = 4
-	fl.mesh = sm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(1.0, 0.7, 0.3, 0.6)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fl.material_override = m
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.7, 0.4)
-	light.light_energy = 4.0
-	light.omni_range = radius * 2.0
 	Net.explosion.emit(at)
-	parent.add_child(fl)
-	fl.global_position = at
-	fl.add_child(light)
-	parent.get_tree().create_timer(0.15).timeout.connect(fl.queue_free)
+	ExplosionFx.play(parent, at, radius)

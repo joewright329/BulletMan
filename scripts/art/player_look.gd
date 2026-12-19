@@ -47,7 +47,13 @@ static func hit_fx(player: Node3D, start: Vector3, end: Vector3) -> void:
 		if _on_body(other, end):
 			var look: Node = other.get_node_or_null("Look")
 			var col: Color = Fx.blood_color(look.get("_char_id")) if look else Fx.RED
-			Fx.blood(root, end, dir, 1.0, col)
+			var on_head := false
+			if other.has_method("body_height"):
+				var zone := 0.7 if look and look.has_method("_big_heads") and look._big_heads() else 0.38
+				on_head = end.y - (other as Node3D).global_position.y > float(other.body_height()) - zone
+			Fx.blood(root, end, dir, 1.7 if on_head else 1.0, col)
+			if on_head:   # a headshot sprays up and out as well
+				Fx.blood(root, end, (dir + Vector3.UP * 0.8).normalized(), 0.7, col)
 			if look and look.has_method("add_stain"):
 				look.add_stain(end, dir)
 			return
@@ -456,7 +462,8 @@ static func _point_bone(sk: Skeleton3D, b: int, dir: Vector3) -> void:
 
 
 ## Blood stuck to the character where a shot landed, on the side facing the shooter.
-func add_stain(at: Vector3, dir: Vector3) -> void:
+## col: paint colour in Paintball (default: this character's blood).
+func add_stain(at: Vector3, dir: Vector3, col := Color(0, 0, 0, 0)) -> void:
 	_last_hit_dir = dir
 	if model == null or not is_instance_valid(model):
 		return
@@ -476,7 +483,7 @@ func add_stain(at: Vector3, dir: Vector3) -> void:
 	var y := clampf(local.y, 0.25, 1.75)
 	var pos := Vector3(flat.x * 0.25, y, flat.y * 0.17)
 	var normal := Vector3(flat.x, 0, flat.y)
-	var s := Fx.stain(Fx.blood_color(_char_id))
+	var s := Fx.stain(col if col.a > 0.0 else Fx.blood_color(_char_id))
 	var parent: Node3D = torso if torso and y > 0.85 else model
 	parent.add_child(s)
 	s.global_position = model.to_global(pos)
@@ -551,6 +558,7 @@ func _spawn_corpse(headshot: bool) -> void:
 			Fx.gore_death(root, head_pos, up, col)
 			Fx.blood(root, head_pos, up, 3.0, col)
 			Fx.blood(root, head_pos, _last_hit_dir if _last_hit_dir.length() > 0.1 else Vector3.FORWARD, 2.0, col)
+			Fx.neck_spurt(root, head_pos, col, sk, 5.5)   # Joe: blood spurts out of the neck
 	# Lie there, then sink into the ground and go.
 	var tw := body.create_tween()
 	tw.tween_interval(7.0)
