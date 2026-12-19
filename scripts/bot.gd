@@ -135,18 +135,42 @@ func _ready() -> void:
 		skill = OS.get_environment("BOT_SKILL")  # testing: the --bot player at another skill
 	sk = SKILLS.get(skill, SKILLS["normal"])
 	skill_name = skill
-	Net.hit_confirmed.connect(func() -> void: hits += 1)
-	Net.hit_predicted.connect(func() -> void: hits_seen += 1)
-	Net.pinged.connect(func(_at: Vector3, _id: int) -> void: pings_seen += 1)
-	Net.powerup_picked.connect(func(id: int, kind: String) -> void:
-		if id == p.peer_id:
-			powerups.append(kind))
-	Net.medal_earned.connect(func(m: String) -> void: medals.append(m))
-	Net.slide_started.connect(func(id: int) -> void:
-		if id == p.peer_id:
-			slides_done += 1)
+	# Methods, not lambdas: Godot drops these when the bot is freed (a dedicated server
+	# makes and frees bots all day, and dead lambda connections pile up and print errors).
+	Net.hit_confirmed.connect(_on_hit_confirmed)
+	Net.hit_predicted.connect(_on_hit_predicted)
+	Net.pinged.connect(_on_pinged)
+	Net.powerup_picked.connect(_on_powerup_picked)
+	Net.medal_earned.connect(_on_medal_earned)
+	Net.slide_started.connect(_on_slide_started)
 	started = Time.get_ticks_msec() / 1000.0
 	_new_goal()
+
+
+func _on_hit_confirmed() -> void:
+	hits += 1
+
+
+func _on_hit_predicted() -> void:
+	hits_seen += 1
+
+
+func _on_pinged(_at: Vector3, _id: int) -> void:
+	pings_seen += 1
+
+
+func _on_powerup_picked(id: int, kind: String) -> void:
+	if id == p.peer_id:
+		powerups.append(kind)
+
+
+func _on_medal_earned(m: String) -> void:
+	medals.append(m)
+
+
+func _on_slide_started(id: int) -> void:
+	if id == p.peer_id:
+		slides_done += 1
 
 
 ## A jump pad or teleporter moved us: plan the walk again from here.

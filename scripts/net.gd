@@ -109,6 +109,9 @@ var bot := false                   # set by --bot: a playtest bot drives the loc
 var test_loadout := ""             # --loadout=random (or a weapon id): testing, spawn with that
 var test_port := PORT              # --port=N: testing, host on another port (parallel bot runs)
 var test_fill_to := MAX_PLAYERS    # --fill-to=N: testing, bots fill to N players instead of 6
+var dedicated := false             # this copy is a dedicated server (scripts/server.gd): it hosts but doesn't play
+var _pending_names: Dictionary = {}  # server: peer id -> name, until the lobby lets them in
+var join_password := ""            # joiner: the password to send to a server that asks for one
 var _match_gen := 0                # stops an old restart timer touching a newer match
 var stats: Node                    # match_stats.gd: per-player stats and medals
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
@@ -170,13 +173,16 @@ func _ready() -> void:
 
 func host(port: int = PORT) -> Error:
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_server(port, MAX_PLAYERS - 1)
+	# A dedicated server isn't a player, so every slot is for people. (Room for one
+	# extra connection, so a full server can say "it's full" instead of timing out.)
+	var err := peer.create_server(port, MAX_PLAYERS + 1 if dedicated else MAX_PLAYERS - 1)
 	if err != OK:
 		return err
 	multiplayer.multiplayer_peer = peer
 	_reset_state()
-	_register(1, local_name)
-	player_packs[1] = my_pack
+	if not dedicated:
+		_register(1, local_name)
+		player_packs[1] = my_pack
 	_apply_map_pack()
 	return OK  # the clock starts with begin_match(), when the host starts from the lobby
 
@@ -457,6 +463,11 @@ func ai_ids() -> Array:
 	return player_names.keys().filter(func(i) -> bool: return int(i) < 0)
 
 
+## People in the game (not bots, and not a dedicated server itself).
+func human_ids() -> Array:
+	return player_names.keys().filter(func(i) -> bool: return int(i) > 0)
+
+
 ## Host: add bots until there are MAX_PLAYERS (when settings.bot_fill is on).
 ## Returns the new bot ids; main.gd spawns them.
 func server_fill_bots() -> Array:
@@ -724,6 +735,7 @@ func _on_peer_connected(id: int) -> void:
 
 func _on_peer_disconnected(id: int) -> void:
 	heard.erase(id)
+	_pending_names.erase(id)
 	if not multiplayer.is_server() or not player_names.has(id):
 		return
 	_forget_peer(id)
@@ -731,7 +743,7 @@ func _on_peer_disconnected(id: int) -> void:
 
 ## Host: someone has gone (left, dropped, or came back on a new connection).
 func _forget_peer(id: int) -> void:
-	if in_match():
+	if in_match() and not (dedicated and human_ids().size() <= 1):
 		_remember_away(id)
 		server_announce("%s left the match (they keep their score if they rejoin)" % name_of(id))
 	player_names.erase(id)
@@ -763,6 +775,24 @@ func _submit_name(n: String) -> void:
 	if clean.is_empty():
 		clean = "Player"
 	var id := multiplayer.get_remote_sender_id()
+	if dedicated:
+		# A server only lets a player in once the lobby has checked their version and
+		# password (Lobby._hello calls server_admit).
+		var lobby = get_tree().current_scene.get("lobby")
+		if lobby == null or not lobby.accepted.has(id):
+			_pending_names[id] = clean
+			return
+	_admit(id, clean)
+
+
+## Server: the lobby let this player in. Register the name they sent.
+func server_admit(id: int) -> void:
+	if _pending_names.has(id):
+		_admit(id, str(_pending_names[id]))
+		_pending_names.erase(id)
+
+
+func _admit(id: int, clean: String) -> void:
 	_drop_stale_twin(id, clean)
 	if not player_names.has(id) and player_names.size() >= MAX_PLAYERS:
 		_server_drop_bot_node(server_remove_bot())  # a person takes a bot's place

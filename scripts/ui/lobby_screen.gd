@@ -57,6 +57,12 @@ func _host() -> bool:
 	return l != null and l.is_host()
 
 
+## Can we change the settings and start? The host, or the party leader on a dedicated server.
+func _boss() -> bool:
+	var l := _lobby()
+	return l != null and l.can_control()
+
+
 # ---------------------------------------------------------------- building
 
 func _build() -> void:
@@ -183,7 +189,7 @@ func _build() -> void:
 
 ## The button to focus first: Start for the host, Ready for everyone else.
 func main_button() -> Button:
-	return _start_btn if _host() else _ready_btn
+	return _start_btn if _host() else _ready_btn  # (a server's party leader readies up too)
 
 
 func _player_row(i: int) -> Control:
@@ -248,7 +254,7 @@ func _setting_row(spec: Dictionary) -> HBoxContainer:
 	if key in ["start_pack", "_my_pack"]:
 		# Start weapons get their own screen with the guns on show.
 		b.pressed.connect(func() -> void:
-			if key == "_my_pack" or _host():
+			if key == "_my_pack" or _boss():
 				weapons_pressed.emit(key))
 	else:
 		b.pressed.connect(func() -> void: _cycle(key, 1))
@@ -360,7 +366,7 @@ func _cycle(key: String, step: int) -> void:
 	var choices := _choices(key)
 	if choices.is_empty():
 		return
-	if key != "_my_pack" and not _host():
+	if key != "_my_pack" and not _boss():
 		return
 	var i := 0
 	var cur = _value(key)
@@ -380,7 +386,7 @@ func current(key: String) -> Variant:
 
 ## Sets one setting row to this value (the host's settings, or your own start pack).
 func set_choice(key: String, v: Variant) -> void:
-	if key != "_my_pack" and not _host():
+	if key != "_my_pack" and not _boss():
 		return
 	if key == "_my_pack":
 		Net.submit_pack(str(v))
@@ -399,6 +405,12 @@ func set_choice(key: String, v: Variant) -> void:
 		change = {"modifiers": mods}
 	else:
 		change = {key: v}
+	if not _host():  # the party leader on a server: the server applies it and tells everyone
+		var l := _lobby()
+		if key == "mode":
+			change = Net.with_mode_defaults(change)
+		l.request_settings(change)
+		return
 	Net.apply_settings(change)
 	refresh()
 
@@ -434,7 +446,13 @@ func refresh() -> void:
 	var ids: Array = l.member_ids()
 	_count.text = "PLAYERS  %d / %d" % [ids.size(), Net.MAX_PLAYERS]
 	var host_name := Net.name_of(1).to_upper()
-	_header_sub.text = ("YOU ARE HOSTING" if host else "HOSTED BY " + host_name) + "  ·  " + _label_for("map").to_upper()
+	var boss := _boss()
+	var server: bool = l.dedicated
+	if server:
+		host_name = (l.server_name if l.server_name != "" else "the server").to_upper()
+		_header_sub.text = host_name + "  ·  " + _label_for("map").to_upper()
+	else:
+		_header_sub.text = ("YOU ARE HOSTING" if host else "HOSTED BY " + host_name) + "  ·  " + _label_for("map").to_upper()
 	var bots: bool = bool(Net.settings.get("bot_fill", false))
 	for i in _rows.size():
 		var r: Dictionary = _rows[i]
@@ -466,6 +484,8 @@ func refresh() -> void:
 					r["fighter"].text = str(tn[t]).to_upper() + " TEAM  ·  " + r["fighter"].text
 			if id == 1:
 				_state(r, "HOST", Look.GOLD)
+			elif server and id == l.leader_id:
+				_state(r, "LEADER ✓" if l.is_ready(id) else "LEADER", Look.GOLD)
 			elif l.is_ready(id):
 				_state(r, "READY ✓", Color("8fd07a"))
 			else:
@@ -474,8 +494,9 @@ func refresh() -> void:
 			r["panel"].modulate = Color(1, 1, 1, 0.45)
 			r["voice"].peer_id = 0
 			r["swatch"].color = Look.IRON
-			r["name"].text = "BOT" if bots else "OPEN SLOT"
-			r["fighter"].text = "FILLS THIS SLOT" if bots else "WAITING…"
+			var bot_here: bool = bots and (not server or i < l.fill_to)  # a server fills up to its own count
+			r["name"].text = "BOT" if bot_here else "OPEN SLOT"
+			r["fighter"].text = "FILLS THIS SLOT" if bot_here else "WAITING…"
 			r["ping"].text = ""
 			_state(r, "", Look.DUST)
 	_refresh_address(host)
@@ -483,7 +504,7 @@ func refresh() -> void:
 	for key in _setting_buttons.keys():
 		var b: Button = _setting_buttons[key]
 		var txt := _label_for(key).to_upper()
-		var editable: bool = host or key == "_my_pack"
+		var editable: bool = boss or key == "_my_pack"
 		b.text = ("◀  " + txt + "  ▶") if editable else txt
 		b.disabled = not editable
 		b.focus_mode = Control.FOCUS_ALL if editable else Control.FOCUS_NONE
@@ -500,12 +521,26 @@ func refresh() -> void:
 		if spec["key"] == "kills_to_win":
 			(row.get_child(0) as Label).text = "TEAM KILLS TO WIN" if bool(Net.MODES.get(mode, {}).get("teams", false)) else "KILLS TO WIN"
 	# Buttons and status line.
-	_start_btn.visible = host
+	_start_btn.visible = boss
 	_ready_btn.visible = not host
+	var both := _start_btn.visible and _ready_btn.visible  # a server's party leader gets both: make room
+	_start_btn.custom_minimum_size.x = 250 if both else 360
+	_ready_btn.custom_minimum_size.x = 220 if both else 360
 	var waiting: Array = l.waiting_on()
-	if host:
+	if server:
+		var ready: bool = l.is_ready(me)
+		_ready_btn.text = "NOT READY ✗" if ready else "READY UP ✓"
+		_start_btn.text = "START MATCH ▶" if waiting.is_empty() else "START ANYWAY ▶"
+		if l.auto_start_in >= 0.0:
+			_status.text = "EVERYONE'S READY  ·  STARTING IN %d" % ceili(l.auto_start_in)
+		elif boss:
+			_status.text = "YOU'RE THE PARTY LEADER: PICK THE SETTINGS, THEN START (OR EVERYONE READIES UP)"
+		else:
+			_status.text = ("READY UP: THE MATCH STARTS WHEN EVERYONE'S READY, OR WHEN %s STARTS IT" % Net.name_of(l.leader_id).to_upper()) \
+				if not ready else "WAITING FOR %s" % (", ".join(waiting).to_upper() if not waiting.is_empty() else "THE MATCH")
+	elif host:
 		if ids.size() <= 1:
-			_status.text = "SHARE YOUR ADDRESS WITH FRIENDS, OR START NOW TO PLAY" + (" AGAINST BOTS" if bots else " ON YOUR OWN")
+			_status.text = "FRIENDS SEE YOUR MATCH ON THEIR JOIN SCREEN. OR START NOW TO PLAY" + (" AGAINST BOTS" if bots else " ON YOUR OWN")
 		elif waiting.is_empty():
 			_status.text = "EVERYONE'S READY. START WHEN YOU LIKE."
 		else:
@@ -541,7 +576,9 @@ func _refresh_address(host: bool) -> void:
 			addr = enet.get_peer(1).get_remote_address()
 		_address.text = addr if addr != "" else Net.name_of(1)
 		var ms := int(_lobby().pings.get(multiplayer.get_unique_id(), -1))
-		_address_note.text = "" if ms < 0 else ("YOUR PING TO THE HOST: %d MS" % ms
+		if _lobby().dedicated:
+			_address_title.text = "YOU'RE ON THE SERVER"
+		_address_note.text = "" if ms < 0 else ("YOUR PING TO THE %s: %d MS" % ["SERVER" if _lobby().dedicated else "HOST", ms]
 			+ ("  (GOOD)" if ms < 80 else ("  (OK)" if ms < 150 else "  (LAGGY: EXPECT HICCUPS)")))
 		_copy.visible = false
 		return
@@ -551,7 +588,7 @@ func _refresh_address(host: bool) -> void:
 	if not ts.is_empty():
 		_address_title.text = "FRIENDS JOIN WITH YOUR ADDRESS"
 		_address.text = ts[0]
-		_address_note.text = "Send this to your friends. They pick JOIN A MATCH and type it in. (Tailscale must be on for both of you.)"
+		_address_note.text = "Friends see your match listed under JOIN A MATCH (Tailscale on for both of you). If it isn't listed, send them this address to type in."
 	elif not lan.is_empty():
 		_address_title.text = "TAILSCALE ISN'T ON  ·  SAME WI-FI ADDRESS"
 		_address.text = lan[0]
