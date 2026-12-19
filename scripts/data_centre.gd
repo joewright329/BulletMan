@@ -11,6 +11,7 @@ extends "res://scripts/art/map_kit.gd"
 ## and over the middle doors into each wing. The hall turns into a maze until
 ## the shutters lift again.
 
+const Nav := preload("res://scripts/bot_nav.gd")
 const Loadout := preload("res://scripts/loadout.gd")
 
 const HX := 30.0     # building half length
@@ -245,6 +246,33 @@ func _shutter(base: Vector3, size: Vector3, m: Material) -> void:
 	var open_y := HH - 0.2 + size.y / 2.0  # tucked up into the ceiling
 	b.position.y = open_y
 	shutters.append([b, open_y, closed_y])
+
+
+## Bots (bot_nav.gd): one navmesh with the shutters up, one with them down.
+func bot_nav_variants() -> Array:
+	return ["open", "locked"]
+
+
+func bot_nav_variant() -> String:
+	var st := phase_name()
+	var frac := clampf(_ph_t / float(phases[_ph][1]), 0.0, 1.0) if not phases.is_empty() else 0.0
+	if st == "locked" or (st == "closing" and frac > 0.5) or (st == "opening" and frac < 0.5):
+		return "locked"
+	return "open"
+
+
+func bot_nav_begin(v: String) -> Array:
+	var movers := shutters.map(func(s) -> CSGBox3D: return s[0])
+	var blocks: Array = []
+	if v == "locked":
+		for s in shutters:
+			var b: CSGBox3D = s[0]
+			blocks.append([b, Vector3(b.position.x, float(s[2]), b.position.z)])
+	return [movers, Nav.stand_in(self, movers, blocks)]
+
+
+func bot_nav_end(tmp: Array) -> void:
+	Nav.stand_in_end(tmp[0], tmp[1])
 
 
 func _on_phase(state: String, frac: float, _delta: float) -> void:

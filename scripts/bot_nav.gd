@@ -132,6 +132,37 @@ static func snap(at: Vector3) -> Vector3:
 	return NavigationServer3D.map_get_closest_point(_region.get_world_3d().navigation_map, at)
 
 
+## Helper for a map's bot_nav_begin: the moving boxes in `movers` stop counting
+## as solid while the geometry is read, and invisible blocks stand in for the ones
+## that block in this variant. `blocks` is [[CSGBox3D, centre in the map's space]].
+## Returns what bot_nav_end hands to stand_in_end.
+static func stand_in(map: Node3D, movers: Array, blocks: Array) -> Array:
+	for b in movers:
+		(b as CSGBox3D).use_collision = false
+	var tmp: Array = []
+	for pair in blocks:
+		var b: CSGBox3D = pair[0]
+		var body := StaticBody3D.new()
+		body.collision_layer = 1
+		body.collision_mask = 0
+		var shape := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = b.size
+		shape.shape = bs
+		body.add_child(shape)
+		map.add_child(body)
+		body.global_position = map.to_global(pair[1])
+		tmp.append(body)
+	return tmp
+
+
+static func stand_in_end(movers: Array, tmp: Array) -> void:
+	for n in tmp:
+		(n as Node).free()
+	for b in movers:
+		(b as CSGBox3D).use_collision = true
+
+
 ## Which door set the bots' navmesh is using now ("" on maps without one).
 static func live_variant() -> String:
 	return _live
