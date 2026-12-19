@@ -26,6 +26,8 @@ signal powerup_picked(peer_id: int, kind: String)
 signal match_started(mode: String)
 signal settings_changed
 signal pinged(position: Vector3, peer_id: int)   # a marker appeared (yours or a teammate's)
+signal dry_fired(peer_id: int)                  # you pulled the trigger on an empty gun (local player)
+signal countdown_tick(n: int)                    # match start: 3, 2, 1, then 0 for GO (every peer)
 
 const PORT := 24680
 const MAX_PLAYERS := 6  # the free Tailscale plan allows 6 people

@@ -233,14 +233,14 @@ func _update_countdown(delta: float) -> void:
 		count_label.add_theme_font_size_override("font_size", 96)
 		if n != _last_count:
 			_last_count = n
-			Audio.play("ui_click", 0.0)
+			Net.countdown_tick.emit(n)  # audio.gd: beep or announcer
 		_go_t = 0.8
 	elif _go_t > 0.0:
 		_go_t -= delta
 		text = "GO!"
 		if _last_count != 0:
 			_last_count = 0
-			Audio.play("match_start", -4.0)
+			Net.countdown_tick.emit(0)
 	count_label.text = text
 	count_label.visible = text != ""
 

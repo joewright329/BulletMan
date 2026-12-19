@@ -1069,7 +1069,7 @@ func _predicts_fx() -> bool:
 ## Local player only: the click of an empty gun.
 func _dry_click() -> void:
 	if is_local_human():
-		Audio.play("dry_fire", -4.0)
+		Net.dry_fired.emit(peer_id)  # audio.gd plays the click
 
 
 ## A quick flash at the gun's muzzle (first person on your screen, in the hand for others).
