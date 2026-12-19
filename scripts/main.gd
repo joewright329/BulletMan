@@ -42,6 +42,9 @@ var _match_no := 0     # host: counts matches started from the lobby
 
 
 func _ready() -> void:
+	var recorder: Node = load("res://scripts/replay_recorder.gd").new()
+	recorder.name = "ReplayRecorder"
+	add_child(recorder)  # the last few seconds of play, for killcam replays
 	lobby = LobbyScript.new()
 	lobby.name = "Lobby"
 	add_child(lobby)
