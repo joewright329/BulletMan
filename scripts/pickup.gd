@@ -1,6 +1,8 @@
 extends Node3D
 
 const Weapons := preload("res://scripts/weapons.gd")
+const Guns := preload("res://scripts/art/weapon_models.gd")
+const Props := preload("res://scripts/art/prop_models.gd")
 ## A weapon on a fixed spot that comes back RESPAWN seconds after it is taken.
 ## Players press E nearby; the host decides who gets it.
 ## Power weapons (see weapons.gd) also show a respawn countdown on everyone's HUD.
@@ -13,7 +15,9 @@ var respawn := 25.0
 var available := true
 var ready_at := 0.0     # seconds (Time.get_ticks_msec / 1000) when it comes back, on every peer
 var _gen := 0           # stops an old respawn timer after a match restart
-var _mesh: MeshInstance3D
+var _mesh: Node3D        # holds the floating gun model
+var _glow: OmniLight3D
+var _shown := ""
 var _label: Label3D
 ## Floating name over the pickup. Off: Joe wants no words on the maps (2026-12-18);
 ## the HUD still shows the pick-up prompt and power weapon countdowns.
@@ -26,24 +30,32 @@ func setup(id: String, weapon_or_pool: Variant, respawn_time: float) -> void:
 	weapon_id = str(pool[0])
 	respawn = respawn_time
 	add_to_group("pickups")
-	var pad := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.7
-	cyl.bottom_radius = 0.8
-	cyl.height = 0.1
-	cyl.radial_segments = 8
-	pad.mesh = cyl
-	pad.position.y = 0.05
-	var pm := StandardMaterial3D.new()
-	pm.albedo_color = Color(0.2, 0.2, 0.22)
-	pad.material_override = pm
-	add_child(pad)
-	_mesh = MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.12, 0.14, 0.8)
-	_mesh.mesh = box
-	_mesh.position.y = 0.9
+	var stand := Props.fitted("pad_weapon", 1.3, false, true, 0.35)
+	var top := 0.1
+	if stand:
+		add_child(stand)
+		top = Props.height(stand)
+	else:
+		var pad := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.7
+		cyl.bottom_radius = 0.8
+		cyl.height = 0.1
+		cyl.radial_segments = 8
+		pad.mesh = cyl
+		pad.position.y = 0.05
+		var pm := StandardMaterial3D.new()
+		pm.albedo_color = Color(0.2, 0.2, 0.22)
+		pad.material_override = pm
+		add_child(pad)
+	_mesh = Node3D.new()
+	_mesh.position.y = top + 0.4
 	add_child(_mesh)
+	_glow = OmniLight3D.new()
+	_glow.omni_range = 1.8
+	_glow.light_energy = 0.8
+	_glow.position.y = top + 0.3
+	add_child(_glow)
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.position.y = 1.5
@@ -61,14 +73,26 @@ func _ready() -> void:
 
 
 func _show_weapon() -> void:
-	var c: Color = Weapons.def(weapon_id)["color"]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.emission_enabled = true
-	m.emission = c
-	m.emission_energy_multiplier = 0.6
-	_mesh.material_override = m
 	_label.text = display_name()
+	_glow.light_color = Weapons.def(weapon_id)["color"]
+	if _shown == weapon_id:
+		return
+	_shown = weapon_id
+	for c in _mesh.get_children():
+		c.queue_free()
+	# The real gun, centred over the stand (grip is at the model's origin).
+	var gun: Node3D = Guns.build(weapon_id)
+	var bb := AABB()
+	var first := true
+	for c in gun.get_children():
+		if c is MeshInstance3D:
+			var b: AABB = (c as MeshInstance3D).transform * (c as MeshInstance3D).get_aabb()
+			bb = b if first else bb.merge(b)
+			first = false
+	gun.position = -bb.get_center()
+	gun.scale = Vector3.ONE * 1.3   # a touch bigger than in hand, so it reads across the map
+	gun.position *= 1.3
+	_mesh.add_child(gun)
 
 
 ## Host: the next weapon from the pool, not the same as the last one.
