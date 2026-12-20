@@ -30,6 +30,12 @@ const ROWS := [-13.0, -9.0, -5.0, 5.0, 9.0, 13.0]
 const GAPS := [[-6.5, -4.0], [4.0, 6.5]]   # cross aisles through the rows
 const NOC_Y := 4.0
 const SHUT_H := 3.4
+## Expansion (Joe, 2026-12-20: "more expansive"): cable gantries over the rack rows
+## (a second level joined to the aisle walk and the NOC) and a cooling-tower yard
+## outside the west wall.
+const GANT_Y := 3.2      # gantry deck height (same as the aisle walk)
+const GANT_Z := 11.0     # north and south gantries run over the outer aisles
+const YX := -46.0        # cooling yard reaches west to here
 
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(-27, 0.2, -17), Vector3(28, 0.2, 18)]
@@ -44,6 +50,10 @@ const BOT_ROUTES := {
 	"east cross": [Vector3(5.2, 0, 16), Vector3(5.2, 0, -16)],
 	"cooling plant": [Vector3(-21, 0, -14), Vector3(-25, 0, 0), Vector3(-21, 0, 14)],
 	"noc": [Vector3(25, 0, 10), Vector3(25, NOC_Y, -7), Vector3(23, NOC_Y, -14)],
+	"north gantry": [Vector3(-14, 0, -2.6), Vector3(-5.25, GANT_Y, -2.6), Vector3(-5.25, GANT_Y, -GANT_Z), Vector3(17, GANT_Y, -GANT_Z), Vector3(23, NOC_Y, -GANT_Z)],
+	"south gantry": [Vector3(14, 0, -2.6), Vector3(5.25, GANT_Y, -2.6), Vector3(5.25, GANT_Y, GANT_Z), Vector3(-16, GANT_Y, GANT_Z)],
+	"cooling yard": [Vector3(-27, 0, -8.5), Vector3(-34, 0, -8.5), Vector3(-42, 0, -3), Vector3(-42, 0, 14), Vector3(-34, 0, 9.5), Vector3(-27, 0, 9.5)],
+	"chiller deck": [Vector3(-33, 0, -5), Vector3(-33, GANT_Y, -14), Vector3(-42, GANT_Y, -16)],
 }
 
 var look_views := [
@@ -53,6 +63,9 @@ var look_views := [
 	[Vector3(-21.5, 1.7, 18), Vector3(-26, 1.5, -8)],         # cooling plant
 	[Vector3(28, 1.7, 17), Vector3(22, 3, -6)],              # loading dock and stairs
 	[Vector3(-12, 1.7, 2.5), Vector3(14, 1.5, -1)],          # main aisle (lockdown shows shutters)
+	[Vector3(-16, GANT_Y + 1.7, 11), Vector3(16, 2, 0)],       # expansion: along the south gantry
+	[Vector3(-34, 1.7, 18), Vector3(-40, 3, -10)],           # expansion: the cooling yard
+	[Vector3(-44, GANT_Y + 1.7, -17), Vector3(-32, 1, 10)],  # expansion: from the chiller deck
 ]
 
 var tile: Material
@@ -87,6 +100,8 @@ func _ready() -> void:
 	_racks()
 	_cooling()
 	_noc()
+	_gantries()
+	_cooling_yard()
 	_shutters()
 	if REAL:
 		_clutter()
@@ -140,12 +155,14 @@ func _shell() -> void:
 	box(self, Vector3(0, HH + 0.25, 0), Vector3(HX * 2 + 2, 0.5, HZ * 2 + 2), dark)
 	wall(self, Vector3(-HX, 0, -HZ), Vector3(HX, 0, -HZ), HH, 0.5, wall_m)
 	wall(self, Vector3(-HX, 0, HZ), Vector3(HX, 0, HZ), HH, 0.5, wall_m)
-	wall(self, Vector3(-HX, 0, -HZ), Vector3(-HX, 0, HZ), HH, 0.5, wall_m)
+	# expansion: west wall doors out to the cooling yard
+	wall(self, Vector3(-HX, 0, -HZ), Vector3(-HX, 0, 0.5), HH, 0.5, wall_m, 3.0, 3.2, (HZ - 8.5) / (HZ + 0.5))
+	wall(self, Vector3(-HX, 0, 0.5), Vector3(-HX, 0, HZ), HH, 0.5, wall_m, 3.0, 3.2, 9.0 / (HZ - 0.5))
 	wall(self, Vector3(HX, 0, -HZ), Vector3(HX, 0, HZ), HH, 0.5, wall_m)
 	# west wing wall: three doors (north, middle, south)
 	_door_wall(-WING, [-15.0, 0.0, 15.0])
 	# east wing wall: doors at ground level, a long window for the NOC above
-	_door_wall(WING, [-15.0, 0.0, 15.0], true)
+	_door_wall(WING, [-15.0, 0.0, 15.0], true, -GANT_Z)
 	# ceiling: cable trays and light strips over each aisle
 	for z in [-11.0, -7.0, 0.0, 7.0, 11.0]:
 		box(self, Vector3(0, HH - 0.6, z), Vector3(WING * 2 - 1, 0.15, 0.6), dark, false)
@@ -159,7 +176,7 @@ func _shell() -> void:
 
 
 ## A wing wall at x with 3.2 m doors at the given z values; window = add the NOC window.
-func _door_wall(x: float, doors: Array, window := false) -> void:
+func _door_wall(x: float, doors: Array, window := false, gap_z := INF) -> void:
 	var edges: Array = [-HZ]
 	for z in doors:
 		edges.append(z - 1.6)
@@ -171,7 +188,12 @@ func _door_wall(x: float, doors: Array, window := false) -> void:
 		if window and z0 < -8.0:
 			# below the window, the window gap from 5 m to 7 m, then wall above
 			var zc := (z0 + z1) / 2.0
-			box(self, Vector3(x, 2.5, zc), Vector3(0.5, 5.0, z1 - z0), wall_m)
+			if gap_z > z0 and gap_z < z1:   # expansion: the north gantry's doorway into the NOC
+				box(self, Vector3(x, 2.5, (z0 + gap_z - 1.2) / 2.0), Vector3(0.5, 5.0, gap_z - 1.2 - z0), wall_m)
+				box(self, Vector3(x, 2.5, (gap_z + 1.2 + z1) / 2.0), Vector3(0.5, 5.0, z1 - gap_z - 1.2), wall_m)
+				box(self, Vector3(x, GANT_Y / 2.0, gap_z), Vector3(0.5, GANT_Y, 2.4), wall_m)
+			else:
+				box(self, Vector3(x, 2.5, zc), Vector3(0.5, 5.0, z1 - z0), wall_m)
 			box(self, Vector3(x, 7.5, zc), Vector3(0.5, 1.0, z1 - z0), wall_m)
 			box(self, Vector3(x, 6.0, zc), Vector3(0.1, 2.0, z1 - z0), glass_mat(Color(0.6, 0.8, 1.0, 0.12)), false)
 		else:
@@ -216,11 +238,11 @@ func _racks() -> void:
 	# Layout pass 2: a raised grating over the north side of the main aisle,
 	# 3.2 m up with a ramp at each end. Height with a cost: you see over the
 	# racks, and everyone in the aisle sees you (round 3: no height in the halls).
-	var gr := box(h, Vector3(0, 3.05, -2.6), Vector3(28.0, 0.3, 1.6), dark)
+	var gr := box(h, Vector3(0, 3.05, -2.6), Vector3(28.0, 0.3, 2.0), dark)   # expansion: 2.0 wide (was 1.6) so bots can path along it
 	gr.name = "AisleWalk"
-	box(h, Vector3(0, 3.7, -3.38), Vector3(28.0, 1.0, 0.06), dark, false)   # thin rail on the rack side (looks only)
-	wedge(h, Vector3(-19.0, 0, -2.6), Vector3(-14.0, 3.2, -2.6), 1.6, dark)
-	wedge(h, Vector3(19.0, 0, -2.6), Vector3(14.0, 3.2, -2.6), 1.6, dark)
+	box(h, Vector3(0, 3.7, -3.58), Vector3(28.0, 1.0, 0.06), dark, false)   # thin rail on the rack side (looks only)
+	wedge(h, Vector3(-19.0, 0, -2.6), Vector3(-14.0, 3.2, -2.6), 2.0, dark)
+	wedge(h, Vector3(19.0, 0, -2.6), Vector3(14.0, 3.2, -2.6), 2.0, dark)
 
 
 func _cooling() -> void:
@@ -263,14 +285,14 @@ func _noc() -> void:
 	box(h, Vector3(22.9, NOC_Y + 0.5, -6.35), Vector3(3.6, 1.0, 0.12), dark)  # railing beside the stairs
 	box(h, Vector3(28.5, NOC_Y + 0.5, -6.35), Vector3(2.4, 1.0, 0.12), dark)
 	# control desks and a wall of screens
-	var d1 := box(h, Vector3(22.2, NOC_Y + 0.45, -13.0), Vector3(1.0, 0.9, 8.0), dark)
+	var d1 := box(h, Vector3(23.4, NOC_Y + 0.45, -13.0), Vector3(1.0, 0.9, 8.0), dark)   # expansion: moved 1.2 m east for the gantry ramp
 	var d2 := box(h, Vector3(26.0, NOC_Y + 0.45, -16.0), Vector3(4.0, 0.9, 1.0), dark)
 	if REAL and Props.scene("data_centre", "desk") != null:   # three desks along the long block, facing the room
 		d1.visible = false
 		var db: AABB = Props.bounds("data_centre", "desk")
 		var long_x := db.size.x >= db.size.z
 		for i in 3:
-			var c := Vector3(22.2, NOC_Y, -13.0 - 8.0 / 3.0 + i * 8.0 / 3.0)
+			var c := Vector3(23.4, NOC_Y, -13.0 - 8.0 / 3.0 + i * 8.0 / 3.0)
 			Props.place(h, "data_centre", "desk", c, {"fit": Vector3(2.6, 0.9, 1.0) if long_x else Vector3(1.0, 0.9, 2.6), "yaw": 90.0 if long_x else 0.0})
 			Props.place(h, "data_centre", "chair", c + Vector3(1.1, 0, 0.3), {"height": 1.1, "yaw": 80.0 + i * 25.0})
 		dress(d2, "data_centre", "desk")
@@ -287,6 +309,93 @@ func _noc() -> void:
 			dress(dk, "data_centre", "pallet", {"metal": false})
 	box(h, Vector3(HX - 0.3, 2.0, 10.0), Vector3(0.1, 4.0, 6.0), stripe, false)
 	_light(h, Vector3(25, HH - 1.5, 10), Color(1.0, 0.92, 0.8), 1.2, 12.0, true)
+
+
+## Cable gantries (expansion 2026-12-20): grated walkways over the outer rack aisles,
+## joined to the aisle walk by two cross bridges over the cross aisles, with a ramp
+## up through the wing wall into the NOC. A second floor over the whole hall: you
+## see down every aisle, and every aisle can see you. Drop off anywhere.
+func _gantries() -> void:
+	var h := holder("Gantries", Vector3.ZERO)
+	var y := GANT_Y - 0.15
+	for s in [-1.0, 1.0]:
+		box(h, Vector3(0, y, s * GANT_Z), Vector3(35.0, 0.3, 2.4), dark)
+		for x in [-17.5, -8.0, 8.0, 17.5]:   # hangers up to the ceiling (looks only)
+			box(h, Vector3(x, (GANT_Y + HH) / 2.0, s * GANT_Z), Vector3(0.08, HH - GANT_Y, 0.08), dark, false)
+		box(h, Vector3(0, GANT_Y + 0.95, s * (GANT_Z + 1.18)), Vector3(35.0, 0.06, 0.06), dark, false)
+		box(h, Vector3(0, 2.9, s * GANT_Z), Vector3(34.0, 0.12, 0.5), glow(Color(0.5, 0.8, 1.0), 0.6), false)   # under-lights
+	for x in [-5.25, 5.25]:   # cross bridges over the cross aisles, through the aisle walk
+		box(h, Vector3(x, y, 0), Vector3(2.4, 0.3, GANT_Z * 2), dark)
+	# ramp from the north gantry's east end up through the wing wall into the NOC
+	wedge(h, Vector3(17.5, GANT_Y - 0.05, -GANT_Z), Vector3(21.5, NOC_Y, -GANT_Z), 2.0, dark)
+	for p in [Vector3(-12, GANT_Y + 2.0, -GANT_Z), Vector3(12, GANT_Y + 2.0, GANT_Z)]:
+		_light(h, p, Color(0.7, 0.85, 1.0), 0.6, 7.0)
+
+
+## Cooling yard (expansion 2026-12-20): outside the west wall at night. Two cooling
+## towers (tall cover), a generator container you can climb, a pipe rack, and a
+## raised chiller deck in the north-west corner that looks over the whole yard.
+func _cooling_yard() -> void:
+	var conc := RM.surface("steel_mill", "concrete", 4.0, {"grime": 0.9, "macro": 0.8, "tint": Color(0.6, 0.62, 0.65)}) if REAL else tile
+	var cx := (YX - HX) / 2.0
+	var lx := -HX - YX
+	box(self, Vector3((YX - 0.5 - HX - 1.0) / 2.0, -0.5, 0), Vector3(-HX - 1.0 - YX + 0.5, 1, HZ * 2 + 1), conc)
+	# walls (3.4 m) and an invisible fence above
+	box(self, Vector3(YX, 1.7, 0), Vector3(0.5, 3.4, HZ * 2 + 0.5), wall_m)
+	for s in [-1.0, 1.0]:
+		box(self, Vector3(cx, 1.7, s * HZ), Vector3(lx, 3.4, 0.5), wall_m)
+		barrier(Vector3(cx, 20.0, s * (HZ + 0.4)), Vector3(lx + 2, 40.0, 0.5))
+	barrier(Vector3(YX - 0.4, 20.0, 0), Vector3(0.5, 40.0, HZ * 2 + 2))
+	barrier(Vector3(-HX - 0.4, HH + 20.0, 0), Vector3(0.5, 40.0, HZ * 2 + 2))   # can't get on the hall roof
+	# cooling towers
+	for z in [-7.0, 9.0]:
+		var t := CSGCylinder3D.new()
+		t.radius = 3.0
+		t.height = 6.5
+		t.sides = 20
+		t.position = Vector3(-38.0, 3.25, z)
+		t.material = pipe
+		t.use_collision = true
+		add_child(t)
+		var lip := CSGCylinder3D.new()
+		lip.radius = 3.3
+		lip.height = 0.4
+		lip.position = Vector3(-38.0, 6.6, z)
+		lip.material = dark
+		add_child(lip)
+		box(self, Vector3(-38.0, 0.6, z + 3.4), Vector3(2.0, 1.2, 0.8), dark)   # pump skid (low cover)
+	# generator container, crates to climb it
+	box(self, Vector3(-42.5, 1.3, 0.5), Vector3(2.6, 2.6, 6.5), dark)
+	for c in [Vector3(-40.6, 0.6, 3.0), Vector3(-40.6, 0.6, 1.8)]:
+		var cr := box(self, c, Vector3(1.2, 1.2, 1.2), pipe)
+		if REAL:
+			dress(cr, "data_centre", "pallet", {"metal": false})
+	# pipe rack along the wall (looks only above, solid legs)
+	for z in [-16.0, -10.0, -2.0, 4.0, 12.0, 17.0]:
+		box(self, Vector3(-31.2, 2.0, z), Vector3(0.3, 4.0, 0.3), dark)
+	for k in 3:
+		box(self, Vector3(-31.2, 3.3 + k * 0.35, 0), Vector3(0.3, 0.3, HZ * 2 - 2), pipe, false)
+	# chiller deck in the north-west corner, stair up from the south
+	box(self, Vector3(-41.0, GANT_Y - 0.15, -16.5), Vector3(9.5, 0.3, 6.5), dark)
+	for p in [Vector3(-45.5, 0, -13.5), Vector3(-36.5, 0, -13.5)]:
+		box(self, p + Vector3(0, GANT_Y / 2.0, 0), Vector3(0.4, GANT_Y, 0.4), dark)
+	stairs(self, Vector3(-33.0, 0, -6.5), Vector3(-33.0, GANT_Y, -13.3), 2.0, dark, dark)
+	box(self, Vector3(-34.4, GANT_Y - 0.15, -15.5), Vector3(4.6, 0.3, 4.5), dark)
+	for p in [Vector3(-43.0, GANT_Y, -18.0), Vector3(-39.5, GANT_Y, -15.0)]:
+		var ch := box(self, p + Vector3(0, 1.0, 0), Vector3(2.6, 2.0, 1.8), pipe)
+		if REAL:
+			dress(ch, "data_centre", "chiller")
+	box(self, Vector3(-41.0, GANT_Y + 0.5, -13.3), Vector3(7.0, 1.0, 0.08), dark, false)   # deck rail (looks only)
+	# sodium yard lights
+	for p in [Vector3(-45.5, 4.5, -4.0), Vector3(-45.5, 4.5, 14.0), Vector3(-31.0, 5.5, -14.0), Vector3(-31.0, 5.5, 10.0)]:
+		box(self, p, Vector3(0.5, 0.2, 0.8), glow(Color(1.0, 0.7, 0.35), 2.0), false)
+		lamp(self, p + Vector3(0.8 if p.x < -40.0 else -0.8, -0.4, 0), Color(1.0, 0.72, 0.42), 1.3, 16.0)
+	if REAL:
+		var fx: Node3D = LifeFx.new()
+		add_child(fx)
+		for z in [-7.0, 9.0]:
+			fx.steam(Vector3(-38.0, 6.8, z), 2.2, Color(0.85, 0.9, 1.0, 0.16), false)   # plumes off the towers
+			fx.sound("fan", Vector3(-38.0, 6.0, z), -4.0, 16.0)
 
 
 # ---------------------------------------------------------------- lockdown twist
@@ -372,7 +481,7 @@ func _pickups() -> void:
 	Loadout.place(self, [
 		["Extra1", "standard", "any", Vector3(17.5, 0.0, -17.0)],  # 6-player spot
 		["Extra2", "standard", "any", Vector3(23.5, 0.0, -2.0)],  # 6-player spot
-		["NOCPower", "power", "long", Vector3(24, NOC_Y, -10)],
+		["NOCPower", "power", "long", Vector3(25.5, NOC_Y, -10)],
 		["CoolingPower", "power", "close", Vector3(-5.25, 0, 0.0)],  # layout pass 1: centre, contested
 		["Cooling", "standard", "close", Vector3(-27.5, 1.5, 1.0)],
 		["MainAisle", "standard", "any", Vector3(0, 0, -1.5)],
@@ -381,6 +490,9 @@ func _pickups() -> void:
 		["NorthAisle", "standard", "long", Vector3(-15, 0, -16.5)],
 		["SouthAisle", "standard", "long", Vector3(15, 0, 16.5)],
 		["Dock", "standard", "close", Vector3(25, 0, 14)],
+		["Gantry", "standard", "long", Vector3(0, GANT_Y, GANT_Z)],        # expansion: south gantry
+		["CoolingYard", "heavy", "any", Vector3(-42.5, 2.6, 0.5)],       # expansion: on the generator
+		["ChillerDeck", "standard", "long", Vector3(-38.0, GANT_Y, -18.5)], # expansion: yard deck
 	], [
 		["Overshield", "any", Vector3(0, 0, 18)],
 		["Camo", "camo", Vector3(-24, 0, -8)],
@@ -397,6 +509,9 @@ func _spawns() -> void:
 	# extra spawns for 6 players (tools/spawn_finder)
 	for extra in [Vector3(22.0, 0.2, -18.5), Vector3(-14.0, 0.2, 19.0), Vector3(11.5, 0.2, 7.0), Vector3(5.5, 0.2, -8.0)]:
 		spawn(extra)
+	# expansion: cooling yard and the gantries
+	for ex in [Vector3(-44.0, 0.2, 12.0), Vector3(-34.0, 0.2, 18.0), Vector3(-44.0, 0.2, -8.0), Vector3(-42.0, GANT_Y + 0.2, -15.0), Vector3(12.0, GANT_Y + 0.2, -GANT_Z)]:
+		spawn(ex)
 
 
 # ---------------------------------------------------------------- batch 3 dressing (looks only)
