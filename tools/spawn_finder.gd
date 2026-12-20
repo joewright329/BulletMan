@@ -8,7 +8,10 @@ const Maps := preload("res://scripts/maps.gd")
 func _ready() -> void:
 	var want := 4
 	var item_mode := false
+	var max_r := 99.0   # --max-r=N: only spots within N m of the middle (equipment: stay in play)
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--max-r="):
+			max_r = float(a.substr(8))
 		if a == "--items":
 			item_mode = true
 		if a.begins_with("--want="):
@@ -70,7 +73,7 @@ func _ready() -> void:
 							if it.distance_to(p) < 6.0:
 								bad = true
 
-						if Vector2(p.x, p.z).length() < 9.0:
+						if Vector2(p.x, p.z).length() < 9.0 or absf(p.x) > max_r or absf(p.z) > max_r:
 							bad = true
 						if not bad:
 							cands.append(p)

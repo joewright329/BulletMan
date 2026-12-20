@@ -2,6 +2,7 @@ extends RefCounted
 ## Shared blast logic for grenades, rockets and mines.
 
 const ExplosionFx := preload("res://scripts/art/explosion_fx.gd")
+const Equipment := preload("res://scripts/equipment.gd")
 
 static var _next_blast := 0
 const PUSH := 9.0      # m/s sideways at the centre of a blast
@@ -30,6 +31,8 @@ static func server_blast(tree: SceneTree, space: PhysicsDirectSpaceState3D, at: 
 		var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, center, 1)
 		if not space.intersect_ray(q).is_empty():
 			continue
+		if Equipment.bubble_blocks(tree, at, center) != null:
+			continue   # a bubble shield between: no damage, no shove
 		p.server_take_damage(max_damage * (1.0 - dist / radius), attacker, {
 			"w": weapon, "from": at, "blast": _next_blast,
 			"dist": thrown_from.distance_to(center)})

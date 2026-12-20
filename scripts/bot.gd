@@ -109,10 +109,11 @@ var _close_in := false
 var thrown_kinds: Dictionary = {}
 var weapons_used: Dictionary = {}
 var powerups: Array[String] = []
+var equipment_used: Array[String] = []
 var min_stamina := 3.0
 var started := 0.0
 var medals: Array[String] = []
-const CHAOS_ACTIONS := ["fire", "swap_weapon", "reload", "melee", "grenade", "grenade_switch", "zoom", "crouch", "jump", "inspect", "emote", "ping", "sprint"]
+const CHAOS_ACTIONS := ["fire", "swap_weapon", "reload", "melee", "grenade", "grenade_switch", "equipment", "zoom", "crouch", "jump", "inspect", "emote", "ping", "sprint"]
 var _chaos := OS.has_environment("BOT_CHAOS")
 var chaos: Dictionary = {}
 ## Testing: BOT_QUIT_ON=flag|killcam|ball|time:SECONDS makes this bot leave mid-match;
@@ -265,6 +266,8 @@ func think(delta: float) -> void:
 		var local: Vector3 = p.global_transform.basis.inverse() * walk_dir
 		move = Vector2(local.x, local.z).limit_length(1.0)
 
+	if p.equipment != "":
+		_maybe_use_equipment()
 	weapons_used[p.weapons[p.active]] = true
 	var pick: Node3D = p.nearby_pickup()
 	if pick and pick.weapon_id not in p.weapons:
@@ -454,6 +457,15 @@ func _new_goal() -> void:
 			_route.append(pu.global_position)
 			_leave_room_first()
 			return
+	# Or equipment, with empty hands.
+	if p.equipment == "":
+		for eq in p.get_tree().get_nodes_in_group("equipment_pickups"):
+			if eq.available and eq.allowed() and _rng.randf() < 0.3:
+				_goal = "equipment " + str(eq.name)
+				_route = _route_to(eq.global_position)
+				_route.append(eq.global_position)
+				_leave_room_first()
+				return
 	var names := ROUTES.keys()
 	_goal = names[_rng.randi() % names.size()]
 	_route = (ROUTES[_goal] as Array).duplicate()
@@ -624,6 +636,9 @@ func _fight(delta: float) -> void:
 		_aim_err_t = 0.5
 		# Further away, a small wobble misses by more: so aim error shrinks a little with range.
 		_aim_err = Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * float(sk["aim_err"]) * clampf(12.0 / maxf(dist, 1.0), 0.5, 1.5)
+		if p.blind_left > 0.0:   # whited out by a flare: spraying blind
+			_aim_err *= 6.0
+			_aim_err_t = 0.15
 	var on_target := _turn_towards(to, _aim_err.y, delta, _aim_err.x)
 	_react_t -= delta
 	var wtype0 := Weapons.type_of(p.weapons[p.active])
@@ -954,6 +969,7 @@ func print_report() -> void:
 	lines.append("  stuck moments: %d, highest point: %.1f m, hazard waits: %d" % [stuck_events, max_height, hazard_waits])
 	lines.append("  sprint frames: %d, lowest stamina: %.1f s, slides %d (%d planned), crouches %d" % [sprints, min_stamina, slides_done, slides, crouches])
 	lines.append("  power-ups: %s" % (", ".join(powerups) if powerups else "none"))
+	lines.append("  equipment used: %s" % (", ".join(equipment_used) if equipment_used else "none"))
 	lines.append("  weapons held: %s; frames firing two guns: %d" % [", ".join(weapons_used.keys()), duals])
 	lines.append("  throwables: %s" % _fmt(thrown_kinds))
 	lines.append("  skill %s: strafing fights %d, head aims %d, took cover %d, aimed lobs %d, rushed for melee %d" % [
@@ -995,3 +1011,34 @@ func _fmt(d: Dictionary) -> String:
 	for k in d.keys():
 		parts.append("%s x%d" % [k, int(d[k])])
 	return ", ".join(parts)
+
+
+## Equipment (scripts/equipment.gd): use it the way a person would.
+var _equip_think := 0.0
+func _maybe_use_equipment() -> void:
+	_equip_think -= p.get_physics_process_delta_time()
+	if _equip_think > 0.0:
+		return
+	_equip_think = 0.25
+	var foe: Node3D = _target if is_instance_valid(_target) else null
+	var dist: float = p.global_position.distance_to(foe.global_position) if foe else INF
+	var low: bool = float(p.shield) < p.MAX_SHIELD * 0.35
+	var use := false
+	match str(p.equipment):
+		"bubble":
+			use = foe != null and low and dist < 25.0
+		"regen":
+			use = low and (foe == null or dist > 12.0 or float(p.shield) <= 0.0)
+		"drainer":
+			use = foe != null and dist > 2.5 and dist < 9.0 and float(foe.shield) > 20.0
+		"cover":
+			use = foe != null and dist > 10.0 and float(p.shield) < p.MAX_SHIELD * 0.8
+		"flare":
+			if foe and dist < 16.0:
+				var look: Vector3 = -foe.head.global_transform.basis.z
+				use = look.dot((p.global_position - foe.global_position).normalized()) > 0.6
+		"jammer":
+			use = foe != null or _rng.randf() < 0.01
+	if use:
+		_want["equipment"] = true
+		equipment_used.append(str(p.equipment))

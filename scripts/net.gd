@@ -84,6 +84,7 @@ const DEFAULT_SETTINGS := {
 	"respawn_time": 3.0,      # seconds
 	"powerups": true,         # Overshield, Camo, Speed, Damage on the map
 	"grenade_pickups": true,  # grenade pickups on the map
+	"equipment": true,        # Bubble Shield, Regenerator, Drainer, Cover, Flare, Jammer on the map
 	"start_grenades": 2,      # frags you spawn with
 	"map_pack": "classic",    # Packs.MAP_PACKS: what the weapon spots hold
 	"start_pack": "classic",  # Packs.START_PACKS: what you spawn with
@@ -1027,7 +1028,7 @@ func _server_restart_match(gen: int) -> void:
 	_reset_gun_game()
 	for p in get_tree().get_nodes_in_group("players"):
 		p.server_force_respawn()
-	for group in ["pickups", "powerups"]:
+	for group in ["pickups", "powerups", "equipment_pickups"]:
 		for p in get_tree().get_nodes_in_group(group):
 			p.server_spawn_now()
 	_server_countdown()

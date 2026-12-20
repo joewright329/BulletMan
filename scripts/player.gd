@@ -16,6 +16,7 @@ const BotScript := preload("res://scripts/bot.gd")
 const GrenadeScript := preload("res://scripts/grenade.gd")
 const ProjectileScript := preload("res://scripts/projectile.gd")
 const PowerupScript := preload("res://scripts/powerup.gd")
+const EquipmentScript := preload("res://scripts/equipment.gd")
 const Explosion := preload("res://scripts/explosion.gd")
 const GunFx := preload("res://scripts/art/gun_fx.gd")
 const PaintFx := preload("res://scripts/art/paint_fx.gd")
@@ -146,6 +147,11 @@ var active := 0
 var ammo: Dictionary = {}  # weapon id -> {"mag": int, "reserve": int}
 var grenades: Dictionary = {}    # grenade kind -> count (see Weapons.GRENADES)
 var grenade_kind := "frag"       # the kind G throws; X picks the next one you have
+var equipment := ""              # equipment carried (scripts/equipment.gd), "" for none. Synced by the host.
+var blind_left := 0.0            # whited out by a flare: seconds left (set where this player is run)
+var blind_max := 1.0
+var _equip_cd := 0.0
+var equipment_used := 0          # for the bot report
 var left_wid := ""               # dual-wield: the gun in your left hand ("" = none). Synced for looks.
 var left_ammo := {"mag": 0, "reserve": 0}
 var _left_cd := 0.0
@@ -438,6 +444,8 @@ func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	_melee_cd = maxf(_melee_cd - delta, 0.0)
 	_grenade_cd = maxf(_grenade_cd - delta, 0.0)
+	_equip_cd = maxf(_equip_cd - delta, 0.0)
+	blind_left = maxf(blind_left - delta, 0.0)
 	_slide_cd = maxf(_slide_cd - delta, 0.0)
 	_tick_reload(delta)
 
@@ -1369,6 +1377,9 @@ func _handle_weapons() -> void:
 			if int(grenades[grenade_kind]) == 0 and grenade_kind != "remote":
 				_next_grenade_kind()
 
+	if _just("equipment") and equipment != "" and _equip_cd <= 0.0 and not Net.holds_ball(peer_id):
+		_use_equipment()
+
 	# Gun Game: there are no guns to pick up, so a ladder weapon that runs dry refills.
 	if Net.is_gun_game() and int(st["mag"]) + int(st["reserve"]) <= 0 and _cooldown <= 0.0 and _burst_left == 0 \
 			and Weapons.type_of(wid) != "melee":
@@ -1846,6 +1857,12 @@ func server_fire(wid: String, origin: Vector3, dir: Vector3, dirs := PackedVecto
 				if hit["collider"] != self and hit["collider"].has_method("server_take_damage"):
 					target = hit["collider"]
 					headshot = is_headshot(target, origin, shot, end)
+		# Bubble shields stop bullets at their skin.
+		var clipped := EquipmentScript.clip_shot(get_tree(), origin, end)
+		if clipped != end:
+			end = clipped
+			target = null
+			impact = true
 		if target:
 			var dmg := float(d["damage"])
 			var bonus: bool = headshot and (bool(d["head_always"]) or target.shield <= 0.0) and float(d["head_mult"]) > 1.0
@@ -2140,6 +2157,83 @@ func server_detonate(kind: String) -> void:
 			g.server_detonate()
 
 
+## Owner: use the equipment we carry. Works out where it goes (at our feet, on the
+## floor in front, or tossed ahead) and asks the host.
+func _use_equipment() -> void:
+	_equip_cd = 0.6
+	var eye := camera.global_position
+	var fwd := -camera.global_transform.basis.z
+	var flat := Vector3(fwd.x, 0, fwd.z).normalized()
+	var at := global_position
+	match equipment:
+		"cover":
+			var reach := 1.4
+			var hit := _raycast(eye, eye + flat * reach)
+			if hit:
+				reach = maxf(0.3, eye.distance_to(hit["position"]) - 0.45)
+			at = _floor_below(global_position + flat * reach + Vector3.UP * 1.0, 3.0)
+		"drainer":
+			var to := eye + fwd * EquipmentScript.TOSS
+			var hit2 := _raycast(eye, to)
+			if hit2:
+				to = (hit2["position"] as Vector3) - fwd * 0.4
+			at = _floor_below(to, 8.0)
+		"flare":
+			var to2 := eye + fwd * 2.0
+			var hit3 := _raycast(eye, to2)
+			at = (hit3["position"] as Vector3) - fwd * 0.3 if hit3 else to2
+	_throw_t = 0.35
+	server_use_equipment.rpc_id(1, equipment, at, rotation.y)
+
+
+## The floor under a spot (or the spot itself if there is none within `depth`).
+func _floor_below(from: Vector3, depth: float) -> Vector3:
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * depth, 1, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return hit["position"] if hit else from
+
+
+## Host: a player used their equipment here.
+@rpc("any_peer", "call_local", "reliable")
+func server_use_equipment(kind: String, at: Vector3, yaw: float) -> void:
+	if not _sender_is_owner() or not alive or kind != equipment or not EquipmentScript.KINDS.has(kind):
+		return
+	if at.distance_to(global_position) > 9.0:
+		Net.audit_add("equipment_far_rejected")
+		return
+	_protect_left = 0.0
+	_set_equipment.rpc("")
+	_spawn_equipment.rpc(kind, _new_thing_name(), at, yaw, float(EquipmentScript.KINDS[kind]["life"]))
+	Net.stats.add(peer_id, "equipment", 1)
+	equipment_used += 1
+	if Net.bot:
+		print("EQUIPLOG %.1f %d %s %.1f %.1f %.1f" % [Time.get_ticks_msec() / 1000.0, peer_id, kind, at.x, at.y, at.z])
+
+
+## Host: walked over an equipment spot.
+func server_give_equipment(kind: String) -> void:
+	if not multiplayer.is_server() or not alive:
+		return
+	_set_equipment.rpc(kind)
+	_fx_event.rpc("powerup", kind)
+	Net.server_announce_to(peer_id, "%s!" % EquipmentScript.display_name(kind))
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _set_equipment(kind: String) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	equipment = kind
+
+
+## Everyone: a piece of equipment goes down in the world.
+@rpc("any_peer", "call_local", "reliable")
+func _spawn_equipment(kind: String, thing_name: String, at: Vector3, yaw: float, left: float) -> void:
+	if multiplayer.get_remote_sender_id() != 1 or not EquipmentScript.KINDS.has(kind) or _fx_root().has_node(thing_name):
+		return
+	EquipmentScript.make(_fx_root(), kind, thing_name, peer_id, at, yaw, left)
+
+
 @rpc("any_peer", "call_local", "reliable")
 func server_pickup(pickup_name: String, dual: bool = false) -> void:
 	if not _sender_is_owner() or not alive:
@@ -2195,6 +2289,11 @@ func server_take_damage(amount: float, attacker: int, cause: Dictionary = {}) ->
 		var facing := -global_transform.basis.z
 		if Vector3(from_v.x, 0, from_v.z).normalized().dot(facing) < BACK_BLOCK:
 			_fx_impact.rpc(global_position + Vector3.UP * 1.2 - facing * 0.4)
+			return false
+	# A bubble shield between us and whatever hurt us: nothing gets through, either way.
+	if attacker != peer_id or cause.has("blast"):
+		var src: Vector3 = cause.get("from", atk.global_position if atk else global_position)
+		if EquipmentScript.bubble_blocks(get_tree(), src, global_position + Vector3.UP * 0.9) != null:
 			return false
 	if atk and atk != self and atk.damage_left > 0.0:
 		amount *= DAMAGE_BOOST
@@ -2356,6 +2455,21 @@ func _server_tick(delta: float) -> void:
 			server_take_damage(_burn_dps * _burn_acc, _burn_by, {"w": "flamer", "burn": true,
 				"from": global_position})
 			_burn_acc = 0.0
+	if alive and not get_tree().get_nodes_in_group("equipment_live").is_empty():
+		var chest := global_position + Vector3.UP * 0.9
+		if shield > 0.0 and EquipmentScript.drained_at(get_tree(), chest):
+			shield = maxf(0.0, shield - EquipmentScript.DRAIN_RATE * delta)
+			_since_damage = 0.0
+			_recharging = false
+			_vitals_dirty = true
+			if shield <= 0.0:
+				_fx_shield.rpc("break")
+		elif EquipmentScript.regen_at(get_tree(), global_position):
+			if shield < MAX_SHIELD:
+				shield = minf(MAX_SHIELD, shield + EquipmentScript.REGEN_SHIELD * delta)
+			elif health < MAX_HEALTH:
+				health = minf(MAX_HEALTH, health + EquipmentScript.REGEN_HEALTH * delta)
+			_vitals_dirty = true
 	if alive:
 		_since_damage += delta
 		if _since_damage > SHIELD_DELAY:
@@ -2392,6 +2506,10 @@ func server_send_state_to(id: int) -> void:
 	_sync_vitals.rpc_id(id, shield, health)
 	_sync_powerups.rpc_id(id, camo_left, speed_left, damage_left)
 	_show_gun.rpc_id(id, weapons[active])
+	_set_equipment.rpc_id(id, equipment)
+	for e in get_tree().get_nodes_in_group("equipment_live"):
+		if e.thrower == peer_id and e.life > 0.2:
+			_spawn_equipment.rpc_id(id, e.kind, String(e.name), e.global_position, e.rotation.y, e.life)
 	if not alive:
 		_set_dead.rpc_id(id)
 	# Grenades and mines of ours already out in the world (a late joiner would
@@ -2418,6 +2536,10 @@ func _server_respawn() -> void:
 	speed_left = 0.0
 	damage_left = 0.0
 	_sync_powerups.rpc(0.0, 0.0, 0.0)
+	if equipment != "":
+		_set_equipment.rpc("")   # equipment is lost when you die
+	if Net.bot and OS.has_environment("EQUIP_TEST"):   # testing: everyone spawns with a random piece
+		_set_equipment.rpc(EquipmentScript.ORDER.pick_random())
 	var main := get_tree().current_scene
 	var pos: Vector3 = main.pick_spawn_point(peer_id) if main.has_method("pick_spawn_point") else Vector3(0, 2, 0)
 	_respawn.rpc(pos)

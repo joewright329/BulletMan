@@ -26,6 +26,7 @@ const Weather := preload("res://scripts/art/weather.gd")
 const MapLife := preload("res://scripts/art/map_life.gd")
 const RoomEcho := preload("res://scripts/art/room_echo.gd")
 const Breakables := preload("res://scripts/breakables.gd")
+const EquipmentSpots := preload("res://scripts/equipment_spots.gd")
 const Landmarks := preload("res://scripts/art/landmarks.gd")
 const InteriorKit := preload("res://scripts/art/interior_kit.gd")
 
@@ -47,5 +48,6 @@ static func build(id: String) -> Node3D:
 	Weather.attach(m, id if MAPS.has(id) else DEFAULT)     # dust storms, blizzards, rain, power dips
 	MapLife.attach(m, id if MAPS.has(id) else DEFAULT)     # birds, dust, steam, flicker, swaying grass
 	RoomEcho.attach(m)                                     # gunfire rings to fit the room
+	EquipmentSpots.attach(m, id if MAPS.has(id) else DEFAULT)  # Halo 3 style equipment pickups
 	Breakables.attach(m, id if MAPS.has(id) else DEFAULT)  # explosive barrels and breakable glass
 	return m

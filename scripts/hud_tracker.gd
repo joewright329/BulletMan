@@ -8,6 +8,7 @@ extends Control
 ## with distance; a banner says when you carry the flag.
 
 const Style := preload("res://scripts/hud_style.gd")
+const Equipment := preload("res://scripts/equipment.gd")
 const RANGE := 25.0
 const RADIUS := 72.0
 const MOVE_SHOWS := 4.0      # m/s: walking and sprinting show, crouch-walking doesn't
@@ -29,6 +30,9 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	if player == null or not is_instance_valid(player) or not player.is_inside_tree():
 		return
+	if player.blind_left > 0.0:   # a flare went off in your face: white out, fading
+		var k: float = clampf(player.blind_left / maxf(player.blind_max, 0.01), 0.0, 1.0)
+		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 0.96, clampf(k * 1.4, 0.0, 0.97)))
 	if bool(Net.settings.get("motion_tracker", true)) and player.alive:
 		_draw_tracker()
 	var ctf := get_tree().get_first_node_in_group("ctf")
@@ -77,6 +81,20 @@ func _draw_tracker() -> void:
 		var dot := c + flat / RANGE * RADIUS
 		draw_circle(dot, r + 3.0, Color(col, col.a * 0.25))
 		draw_circle(dot, r, col)
+	# An enemy radar jammer near you: fake enemies swarm the dial.
+	var jam: Node3D = Equipment.jammer_near(get_tree(), me, my_id)
+	if jam:
+		var t := Time.get_ticks_msec() / 1000.0
+		var seed_n: int = jam.name.hash()
+		for i in 7:
+			var ph := float((seed_n >> (i * 3)) & 63) * 0.3 + i * 1.7
+			var wander := Vector2(sin(t * (0.7 + i * 0.13) + ph), cos(t * (0.5 + i * 0.11) + ph * 1.3)) * RANGE * 0.75
+			var off := Vector2((jam.global_position - me).dot(right), -(jam.global_position - me).dot(fwd)) * 0.4
+			var fake := (wander + off).limit_length(RANGE * 0.95)
+			var dot2 := c + fake / RANGE * RADIUS
+			var blink := 0.6 + 0.4 * sin(t * 9.0 + i)
+			draw_circle(dot2, 8.0, Color(Style.DANGER, 0.25 * blink))
+			draw_circle(dot2, 5.0, Color(Style.DANGER, blink))
 
 
 func _draw_flags(ctf: Node) -> void:

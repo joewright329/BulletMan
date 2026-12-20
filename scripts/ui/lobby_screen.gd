@@ -325,6 +325,7 @@ func _setting_specs() -> Array:
 		{"key": "start_pack", "label": "START WEAPONS", "choices": start_packs},
 		{"key": "player_packs", "label": "PLAYERS PICK START WEAPONS", "choices": [[false, "Off"], [true, "On"]]},
 		{"key": "powerups", "label": "POWER-UPS", "choices": on_off},
+		{"key": "equipment", "label": "EQUIPMENT", "choices": on_off},
 		{"key": "grenades", "label": "GRENADES", "choices": on_off},
 		{"key": "motion_tracker", "label": "MOTION TRACKER", "choices": on_off},
 		{"key": "weather", "label": "WEATHER AND EVENTS", "choices": on_off},

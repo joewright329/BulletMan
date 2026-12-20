@@ -5,6 +5,7 @@ extends Control
 ## "reserve"). There are no ammo packs: you top up by finding the same gun.
 ## Turns red when low, says when to reload, and shows the reload filling up.
 
+const Equipment := preload("res://scripts/equipment.gd")
 const Weapons := preload("res://scripts/weapons.gd")
 const Keybinds := preload("res://scripts/keybinds.gd")
 const Style := preload("res://scripts/hud_style.gd")
@@ -144,6 +145,8 @@ func _process(delta: float) -> void:
 			nades.append(label)
 	_nades.text = "GRENADES %d/%d   " % [player.grenade_total(), Weapons.MAX_GRENADES] + "  ".join(nades) \
 		+ ("   %s next" % Keybinds.hint("grenade_switch") if nades.size() > 1 else "")
+	if player.equipment != "":   # equipment carried (scripts/equipment.gd)
+		_nades.text += "\n%s %s" % [Keybinds.hint("equipment"), Equipment.display_name(player.equipment).to_upper()]
 	var other: String = player.weapons[1 - player.active]
 	var ost: Dictionary = player.ammo.get(other, {"mag": 0, "reserve": 0})
 	var other_count := "" if (Weapons.unlimited(other) or Weapons.is_melee(other)) else "  %d / %d" % [int(ost["mag"]), int(ost["reserve"])]
