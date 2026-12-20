@@ -32,6 +32,19 @@ const GZ1 := 26.0
 const CX0 := -21.5   # conservatory outer wall
 const CZ0 := -7.0
 const CZ1 := 5.0
+## Expansion (Joe, 2026-12-20: "more expansive"): a cellar under the house, a third
+## level, with stairs from the kitchen, bulkhead steps up into the back garden and a
+## ramp up into the east side yard.
+const CELLAR := -3.2        # cellar floor
+const CELLAR_X := 10.5      # cellar half width
+const CELLAR_Z := 6.5       # cellar half depth
+const NORTH_X := -4.5       # bulkhead steps (back garden)
+const NORTH_TOP := -14.5
+const EAST_Z := -5.0        # east ramp (side yard)
+const EAST_TOP := 17.0
+const KITCHEN_Z := 2.0      # kitchen stair, top at x0, foot at x1
+const KITCHEN_X0 := 4.2
+const KITCHEN_X1 := 10.2
 
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(22, 0.2, 22), Vector3(-22, 0.2, -18)]
@@ -47,6 +60,8 @@ const BOT_ROUTES := {
 	"back stair": [Vector3(13.3, 0, 7), Vector3(13.3, UP, -3.5), Vector3(8, UP, -5)],
 	"back garden": [Vector3(-18, 0, -14), Vector3(18, 0, -14)],
 	"conservatory": [Vector3(-24, 0, -1), Vector3(-19.8, 0, -1), Vector3(-19.8, 0, -4), Vector3(-13, 0, -4), Vector3(-9, 0, -4)],
+	"cellar": [Vector3(4, 0, 3.5), Vector3(KITCHEN_X1, CELLAR, KITCHEN_Z), Vector3(-3, CELLAR, 0), Vector3(NORTH_X, CELLAR, -7.5), Vector3(NORTH_X, 0, -16)],
+	"cellar east": [Vector3(-3, CELLAR, 0), Vector3(9, CELLAR, -4.5), Vector3(EAST_TOP + 1.5, 0, EAST_Z)],
 	"terrace": [Vector3(-22.5, 0, -8.2), Vector3(-13.7, UP, -8.2), Vector3(-13.2, UP, -5), Vector3(-16, UP, 2), Vector3(-10, UP, 2)],
 }
 
@@ -59,6 +74,8 @@ var look_views := [
 	[Vector3(23, 1.7, -20.5), Vector3(0, 3, -6)],             # back garden
 	[Vector3(-24.5, 1.7, 7), Vector3(-15, 1.2, -3)],         # the conservatory from the side garden
 	[Vector3(-20.5, UP + 1.7, 4), Vector3(-12.5, UP + 0.8, -6)],  # on the terrace, stair top and upstairs door
+	[Vector3(-9, CELLAR + 1.7, 5), Vector3(6, CELLAR + 0.8, -3)],  # expansion: the cellar
+	[Vector3(NORTH_X, 1.7, -18), Vector3(NORTH_X, -2.5, -6)],      # expansion: the bulkhead steps
 ]
 
 var siding: Material
@@ -107,6 +124,7 @@ func _ready() -> void:
 	_conservatory()
 	_house_shell()
 	_ground_floor()
+	_cellar()
 	_upstairs()
 	_roof()
 	if REAL:
@@ -172,7 +190,8 @@ func _light(pos: Vector3, energy := 1.2, range_ := 8.0) -> void:
 
 
 func _garden() -> void:
-	box(self, Vector3(0, -0.5, (GZ0 + GZ1) / 2.0), Vector3(GX * 2 + 2, 1, GZ1 - GZ0 + 2), dirt)
+	# expansion: the ground has holes for the cellar under the house and its two stair trenches
+	_ground([-GX - 1, GZ0 - 1, GX + 1, GZ1 + 1], [[-HX - 0.2, -HZ - 0.2, HX + 0.2, HZ + 0.2], [NORTH_X - 1.2, NORTH_TOP, NORTH_X + 1.2, -HZ - 0.2], [HX + 0.2, EAST_Z - 1.1, EAST_TOP, EAST_Z + 1.1]], 0.0, 1.0, dirt)
 	# iron fence all round (with stone posts), front gate gap stays closed off
 	# (chest high, so you look out into the woods; an invisible wall stops you)
 	box(self, Vector3(0, 0.8, GZ1), Vector3(GX * 2, 1.6, 0.3), fence)
@@ -183,7 +202,7 @@ func _garden() -> void:
 		for z in [GZ0, GZ1]:
 			box(self, Vector3(x, 1.0, z), Vector3(0.6, 2.0, 0.6), stone)
 	barrier_ring(GX, (GZ1 - GZ0) / 2.0, 40.0, 0.0, (GZ0 + GZ1) / 2.0)
-	box(self, Vector3(0, -0.52, 0), Vector3(240, 1, 240), dirt, false)
+	_ground([-120, -120, 120, 120], [[-GX - 1, GZ0 - 1, GX + 1, GZ1 + 1]], -0.02, 1.0, dirt, false)   # the woods floor, round the garden
 	# dark woods beyond the fence (looks only)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1313
@@ -388,6 +407,110 @@ func _house_shell() -> void:
 		box(self, Vector3(HX + 2.3, UP / 2.0, z), Vector3(0.2, UP, 0.2), dark_wood)
 
 
+## Solid ground for the garden with holes cut for the cellar (expansion 2026-12-20):
+## the house footprint (the cellar is under it) and the two stair trenches.
+## rect = [x0, z0, x1, z1]; holes the same. Cells between all the edges are kept
+## unless they fall inside a hole, merged along x so the box count stays small.
+func _ground(rect: Array, holes: Array, top: float, thick: float, mat: Material, solid := true) -> void:
+	var xs: Array = [rect[0], rect[2]]
+	var zs: Array = [rect[1], rect[3]]
+	for hh in holes:
+		xs.append_array([hh[0], hh[2]])
+		zs.append_array([hh[1], hh[3]])
+	xs.sort()
+	zs.sort()
+	for j in zs.size() - 1:
+		var z0: float = zs[j]
+		var z1: float = zs[j + 1]
+		if z1 - z0 < 0.01:
+			continue
+		var run_x0 := INF
+		for i in xs.size():
+			var keep := false
+			if i < xs.size() - 1 and xs[i + 1] - xs[i] > 0.01:
+				var cx := (float(xs[i]) + float(xs[i + 1])) / 2.0
+				var cz := (z0 + z1) / 2.0
+				keep = true
+				for hh in holes:
+					if cx > hh[0] and cx < hh[2] and cz > hh[1] and cz < hh[3]:
+						keep = false
+			if keep and run_x0 == INF:
+				run_x0 = xs[i]
+			elif not keep and run_x0 != INF and (i == xs.size() - 1 or xs[i + 1] - xs[i] > 0.01):
+				var x1: float = xs[i]
+				box(self, Vector3((run_x0 + x1) / 2.0, top - thick / 2.0, (z0 + z1) / 2.0), Vector3(x1 - run_x0, thick, z1 - z0), mat, solid)
+				run_x0 = INF
+
+
+## The cellar (expansion 2026-12-20): a third level under the whole house. Stone
+## walls, brick piers, wine racks, barrels and a coal heap (cover), lit by a few
+## guttering lamps. Three ways in: the kitchen stair, the bulkhead steps up into
+## the back garden, and a ramp up into the east side yard under the back stair.
+func _cellar() -> void:
+	var y := CELLAR
+	var cx := CELLAR_X
+	var cz := CELLAR_Z
+	var brick := RM.surface("haunted_house", "stone", 1.6, {"grime": 0.9, "macro": 0.6, "tint": Color(0.75, 0.72, 0.68)}) if REAL else stone
+	var earth := RM.surface("haunted_house", "dirt", 2.5, {"grime": 0.6, "tint": Color(0.7, 0.68, 0.64)}) if REAL else dirt
+	box(self, Vector3(0, y - 0.2, 0), Vector3(cx * 2 + 0.8, 0.4, cz * 2 + 0.8), earth)
+	# walls round the cellar, openings for the north passage and the east ramp
+	var hgt := -0.3 - y
+	var ym := y + hgt / 2.0
+	box(self, Vector3(-cx - 0.2, ym, 0), Vector3(0.4, hgt, cz * 2 + 0.8), brick)
+	box(self, Vector3(0, ym, cz + 0.2), Vector3(cx * 2 + 0.8, hgt, 0.4), brick)
+	box(self, Vector3((-cx - 0.4 + NORTH_X - 1.2) / 2.0, ym, -cz - 0.2), Vector3(NORTH_X - 1.2 + cx + 0.4, hgt, 0.4), brick)
+	box(self, Vector3((NORTH_X + 1.2 + cx + 0.4) / 2.0, ym, -cz - 0.2), Vector3(cx + 0.4 - NORTH_X - 1.2, hgt, 0.4), brick)
+	box(self, Vector3(cx + 0.2, ym, (-cz - 0.4 + EAST_Z - 1.1) / 2.0), Vector3(0.4, hgt, EAST_Z - 1.1 + cz + 0.4), brick)
+	box(self, Vector3(cx + 0.2, ym, (EAST_Z + 1.1 + cz + 0.4) / 2.0), Vector3(0.4, hgt, cz + 0.4 - EAST_Z - 1.1), brick)
+	# north passage under the back wall, then the bulkhead steps up into the garden
+	var nz0 := -cz - 0.4
+	box(self, Vector3(NORTH_X, y - 0.2, (nz0 - 8.5) / 2.0), Vector3(2.4, 0.4, 8.5 + nz0), earth)
+	stairs(self, Vector3(NORTH_X, y, -8.5), Vector3(NORTH_X, 0, NORTH_TOP), 2.4, brick, dark_wood)
+	for s in [-1.0, 1.0]:
+		box(self, Vector3(NORTH_X + s * 1.4, y / 2.0, (nz0 + NORTH_TOP) / 2.0), Vector3(0.4, -y, nz0 - NORTH_TOP), brick)
+	box(self, Vector3(NORTH_X, -0.15, (nz0 - HZ - 0.2) / 2.0), Vector3(3.2, 0.3, HZ + 0.2 + nz0), brick)   # lintel under the back wall
+	for s in [-1.0, 1.0]:   # the old bulkhead doors, flung open
+		var dd := box(self, Vector3(NORTH_X + s * 1.9, 0.08, NORTH_TOP + 2.5), Vector3(1.2, 0.12, 3.0), dark_wood, false)
+		dd.rotation_degrees.z = s * 18.0
+	# east ramp: out under the back stair into the side yard
+	stairs(self, Vector3(cx, y, EAST_Z), Vector3(EAST_TOP, 0, EAST_Z), 2.2, earth, dark_wood)
+	for s in [-1.0, 1.0]:
+		box(self, Vector3((cx + EAST_TOP) / 2.0, y / 2.0, EAST_Z + s * 1.3), Vector3(EAST_TOP - cx, -y, 0.4), brick)
+	box(self, Vector3((cx + HX + 0.2) / 2.0 + 0.2, -0.15, EAST_Z), Vector3(HX + 0.2 - cx, 0.3, 3.0), brick)   # lintel under the east wall
+	# kitchen stair down along z = KITCHEN_Z, with a low wall round the stairwell
+	stairs(self, Vector3(KITCHEN_X1, y, KITCHEN_Z), Vector3(KITCHEN_X0, 0.1, KITCHEN_Z), 2.0, dark_wood, dark_wood)
+	box(self, Vector3((KITCHEN_X0 + 0.6 + KITCHEN_X1) / 2.0, 0.6, KITCHEN_Z + 1.1), Vector3(KITCHEN_X1 - KITCHEN_X0 - 0.6, 1.0, 0.12), dark_wood)
+	box(self, Vector3(KITCHEN_X1 + 0.05, 0.6, KITCHEN_Z), Vector3(0.12, 1.0, 2.2), dark_wood)
+	# brick piers (cover) holding up the house
+	for p in [Vector3(-6, 0, -2.5), Vector3(-6, 0, 2.5), Vector3(0, 0, -2.5), Vector3(0, 0, 2.5), Vector3(6, 0, -2.5)]:
+		box(self, Vector3(p.x, ym, p.z), Vector3(0.9, hgt, 0.9), brick)
+	# wine racks along the west wall, barrels, a coal heap by the boiler
+	for z in [-3.5, 3.5]:
+		var wr := box(self, Vector3(-cx + 0.4, y + 1.0, z), Vector3(0.7, 2.0, 3.0), dark_wood)
+		if REAL:
+			dress(wr, "haunted_house", "bookcase", {"metal": false, "yaw": 90.0})
+	box(self, Vector3(-3.0, y + 0.7, -4.8), Vector3(3.0, 1.4, 0.6), dark_wood)   # a free-standing wine rack
+	for b in [Vector3(3.0, y, -4.5), Vector3(4.1, y, -5.2), Vector3(-7.5, y, 5.0), Vector3(2.5, y, 4.8)]:
+		var bc := CSGCylinder3D.new()
+		bc.radius = 0.5
+		bc.height = 1.1
+		bc.position = b + Vector3(0, 0.55, 0)
+		bc.material = dark_wood
+		bc.use_collision = true
+		add_child(bc)
+		if REAL:
+			bc.visible = false
+			Props.place(self, "mine", "barrel", b, {"fit": Vector3(1.0, 1.1, 1.0), "metal": false})
+	box(self, Vector3(8.5, y + 0.5, -1.0), Vector3(2.2, 1.0, 2.0), PT.material(PT.sand([Color("1a1a1c"), Color("222224")], 132), 0.5))   # coal heap
+	box(self, Vector3(9.4, y + 1.1, 4.8), Vector3(1.6, 2.2, 1.6), stone)   # the boiler
+	box(self, Vector3(9.4, y + 0.6, 4.0), Vector3(0.6, 0.4, 0.05), glow(Color(1.0, 0.4, 0.1), 1.5), false)
+	if REAL:
+		Props.place(self, "haunted_house", "candles", Vector3(-3.0, y + 1.4, -4.8), {"height": 0.5, "metal": false})
+		Props.place(self, "haunted_house", "chest", Vector3(-8.5, y, -5.0), {"height": 0.8, "metal": false})
+	for p in [Vector3(-6, y + 2.5, 0), Vector3(3, y + 2.5, 0), Vector3(NORTH_X, y + 2.5, -7.5), Vector3(9.0, y + 2.4, -3.5)]:
+		_light(p, 0.8, 7.0)
+
+
 func _door(pos: Vector3, size: Vector3, kind: String) -> void:
 	# kind "door": open normally (sunk out of sight), slams shut when haunted
 	# kind "secret": a wall panel normally, sinks away when haunted
@@ -399,7 +522,8 @@ func _door(pos: Vector3, size: Vector3, kind: String) -> void:
 
 
 func _ground_floor() -> void:
-	box(self, Vector3(0, 0.05, 0), Vector3(HX * 2, 0.1, HZ * 2), floor_m)
+	# expansion: a thicker floor over the cellar, with the kitchen stairwell cut out
+	_ground([-HX - 0.2, -HZ - 0.2, HX + 0.2, HZ + 0.2], [[KITCHEN_X0, KITCHEN_Z - 1.0, KITCHEN_X1 + 0.2, KITCHEN_Z + 1.0]], 0.1, 0.4, floor_m)
 	var h := 3.5
 	# hall walls (x = ±3): parlour door slams, kitchen door slams, the others stay open
 	for x in [-3.0, 3.0]:
@@ -571,6 +695,7 @@ func _pickups() -> void:
 		["Balcony", "standard", "long", Vector3(HX + 1.3, UP, -6)],
 		["Conservatory", "standard", "close", Vector3(-19.5, 0, -4.0)],   # west wing
 		["Terrace", "standard", "long", Vector3(-19.5, UP, 3.0)],         # west wing roof
+		["WineCellar", "heavy", "close", Vector3(-7.5, CELLAR, 0.0)],     # expansion: the cellar
 	], [
 		["Overshield", "any", Vector3(0, 0, 20)],
 		["Camo", "camo", Vector3(-20, 0, -18)],
@@ -589,6 +714,9 @@ func _spawns() -> void:
 		spawn(wing)
 	for extra in [Vector3(5.5, 0.2, -20.0), Vector3(-24.5, 0.2, 2.5), Vector3(-3.5, 0.2, 25.0), Vector3(25.0, 0.2, 5.5)]:
 		spawn(extra)
+	# expansion: the cellar
+	for ex in [Vector3(-8.5, CELLAR + 0.2, -1.0), Vector3(5.0, CELLAR + 0.2, 5.0)]:
+		spawn(ex)
 
 
 # ---------------------------------------------------------------- batch 3 dressing (looks only)
