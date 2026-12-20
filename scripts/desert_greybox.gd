@@ -224,6 +224,17 @@ func _layout() -> void:
 			sb.visible = false
 			Props.place(self, "desert", "sandbags", w[0], {"fit": Vector3(5.1, 1.25, 0.95), "yaw": w[1], "metal": false})
 
+	# Layout pass 3 (heavy): a raised ruin in the north-west and south-east of the
+	# middle ring, 2.6 m up with a ramp from each end and broken walls on top.
+	# Height with a cost: you see over the sandbags, and both towers see you.
+	for sd: float in [-1.0, 1.0]:
+		var c := Vector3(23, 0, 21) * sd
+		_box(c + Vector3(0, 1.3, 0), Vector3(6, 2.6, 5), stone)
+		_ramp(Vector3(c.x, -0.05, c.z + sd * -10.0), Vector3(c.x, 2.6, c.z + sd * -2.5), 2.4, stone)
+		_ramp(Vector3(c.x, -0.05, c.z + sd * 10.0), Vector3(c.x, 2.6, c.z + sd * 2.5), 2.4, stone)
+		_box(c + Vector3(sd * 2.7, 3.2, 0), Vector3(0.6, 1.2, 3.0), dark)
+		_box(c + Vector3(sd * -2.7, 3.2, -sd * 1.2), Vector3(0.6, 1.2, 1.6), dark)
+
 	# Dunes: low, gentle mounds you can walk over.
 	_dune(Vector3(-20, 0, 32))
 	_dune(Vector3(20, 0, -32))

@@ -84,6 +84,7 @@ func _ready() -> void:
 			_tree(Vector3(sx * TREE, 0, sz * TREE))
 	_river()
 	_cover()
+	_flank_towers()
 	_set_pieces()
 	_rain()
 	_pickups()
@@ -259,6 +260,21 @@ func _river() -> void:
 	fallen.rotation.y = 0.15
 	for z in [-14.0, -12.0, 20.0]:
 		box(self, Vector3(30 + fmod(absf(z), 3.0), 0.35, z), Vector3(1.4, 0.7, 1.2), stone)
+
+
+## Layout pass 3 (heavy): a ruined watchtower on each outer flank, 4 m up with
+## one ramp, so the temple is not the only strong spot (round 3 heatmap:
+## everything happened around the temple). Height with a cost: one way up and
+## open to the treehouse decks.
+func _flank_towers() -> void:
+	for sd: float in [-1.0, 1.0]:
+		var c := Vector3(-35, 0, 10) * sd
+		box(self, c + Vector3(0, 2.0, 0), Vector3(4, 4, 4), stone)
+		wedge(self, c + Vector3(0, 0, sd * 9.0), c + Vector3(0, 4.0, sd * 2.0), 2.4, stone)
+		# broken parapet: a full side facing the middle, stubs on the others
+		box(self, c + Vector3(sd * 1.85, 4.6, 0), Vector3(0.3, 1.2, 4.0), stone)
+		box(self, c + Vector3(-sd * 1.85, 4.4, -sd * 1.0), Vector3(0.3, 0.8, 2.0), stone)
+		box(self, c + Vector3(-sd * 0.8, 4.5, -sd * 1.85), Vector3(2.0, 1.0, 0.3), stone)
 
 
 func _cover() -> void:

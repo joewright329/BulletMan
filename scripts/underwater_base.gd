@@ -362,11 +362,18 @@ func _glow(col: Color) -> StandardMaterial3D:
 
 ## A glass tunnel from the centre chamber to a pod (built facing -Z, then rotated).
 func _spoke(h: Node3D) -> void:
-	_tunnel(h, Vector3(0, 0, -10.3), Vector3(0, 0, -19.7), 4.0)
+	# layout pass 3: a side opening 4.7 m along, where the cross link leaves
+	_tunnel(h, Vector3(0, 0, -10.3), Vector3(0, 0, -19.7), 4.0, [[1.0, 4.7, 3.2]])
+	# Layout pass 3 (heavy): a cross link from each spoke to the outer ring, turning
+	# the same way each time, so routes loop instead of dead-ending in a pod
+	# (round 3: the centre won and the ring and corners sat empty).
+	_tunnel(h, Vector3(2.2, 0, -15.0), Vector3(CORNER - 1.6, 0, -15.0), 3.0)
 
 
 ## Glass tunnel between two floor points (axis-aligned), width w, 3.4 m high.
-func _tunnel(parent: Node3D, a: Vector3, b: Vector3, w: float) -> void:
+## gaps: [[side (-1/1 along the tunnel's side axis), metres from a, width], ...]
+## leave an opening in that side wall for a joining tunnel.
+func _tunnel(parent: Node3D, a: Vector3, b: Vector3, w: float, gaps: Array = []) -> void:
 	var d := b - a
 	var length := d.length()
 	var dir := d / length
@@ -375,14 +382,32 @@ func _tunnel(parent: Node3D, a: Vector3, b: Vector3, w: float) -> void:
 	var lenv := _len(dir, length)
 	box(parent, mid + Vector3(0, -0.25, 0), lenv + side * w + Vector3(0, 0.5, 0), floorm)
 	for s in [-1.0, 1.0]:
-		box(parent, mid + side * s * (w / 2.0 + 0.1) + Vector3(0, 1.7, 0), lenv + side * 0.2 + Vector3(0, 3.4, 0), glass)
+		var cuts: Array = []
+		for g in gaps:
+			if float(g[0]) == s:
+				cuts.append([float(g[1]) - float(g[2]) / 2.0, float(g[1]) + float(g[2]) / 2.0])
+		var t0 := 0.0
+		cuts.sort_custom(func(x, y): return x[0] < y[0])
+		cuts.append([length, length])
+		for cut in cuts:
+			var seg: float = float(cut[0]) - t0
+			if seg > 0.05:
+				var sm := a + dir * (t0 + seg / 2.0)
+				box(parent, sm + side * s * (w / 2.0 + 0.1) + Vector3(0, 1.7, 0), _len(dir, seg) + side * 0.2 + Vector3(0, 3.4, 0), glass)
+			t0 = maxf(t0, float(cut[1]))
 	box(parent, mid + Vector3(0, 3.55, 0), lenv + side * (w + 0.4) + Vector3(0, 0.3, 0), glass)
 	# Metal ribs every 2.5 m.
 	var n := int(length / 2.5)
 	for i in range(n + 1):
 		var p := a + dir * (length * i / maxf(n, 1))
+		var tt := length * i / maxf(n, 1)
 		for s in [-1.0, 1.0]:
-			box(parent, p + side * s * (w / 2.0 + 0.15) + Vector3(0, 1.75, 0), side * 0.3 + _len(dir, 0.25) + Vector3(0, 3.5, 0), trim, false)
+			var open := false
+			for g in gaps:
+				if float(g[0]) == s and absf(tt - float(g[1])) < float(g[2]) / 2.0 + 0.2:
+					open = true
+			if not open:
+				box(parent, p + side * s * (w / 2.0 + 0.15) + Vector3(0, 1.75, 0), side * 0.3 + _len(dir, 0.25) + Vector3(0, 3.5, 0), trim, false)
 		box(parent, p + Vector3(0, 3.75, 0), side * (w + 0.6) + _len(dir, 0.25) + Vector3(0, 0.25, 0), trim, false)
 	lamp(parent, mid + Vector3(0, 3.0, 0), Color(0.6, 0.85, 1.0), 0.8, 7.0)
 
@@ -465,10 +490,14 @@ func _ring_tunnels() -> void:
 	var off := CORNER  # the pods' side doors and the corner rooms' doors line up here
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
+			# layout pass 3: half the ring tunnels open on the inner side where a
+			# spoke's cross link joins them (8.7 m along, at x or z = ±15)
+			var gx: Array = [[-sz, 8.7, 3.2]] if sx * sz > 0.0 else []
+			var gz: Array = [[-sx, 8.7, 3.2]] if sx * sz < 0.0 else []
 			# North/south pod to corner: runs along X.
-			_tunnel(self, Vector3(sx * 6.3, 0, sz * off), Vector3(sx * (CORNER - 5.3), 0, sz * off), 3.0)
+			_tunnel(self, Vector3(sx * 6.3, 0, sz * off), Vector3(sx * (CORNER - 5.3), 0, sz * off), 3.0, gx)
 			# East/west pod to corner: runs along Z.
-			_tunnel(self, Vector3(sx * off, 0, sz * 6.3), Vector3(sx * off, 0, sz * (CORNER - 5.3)), 3.0)
+			_tunnel(self, Vector3(sx * off, 0, sz * 6.3), Vector3(sx * off, 0, sz * (CORNER - 5.3)), 3.0, gz)
 
 
 # ---------------------------------------------------------------- flooding

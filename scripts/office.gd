@@ -273,8 +273,14 @@ func _atrium() -> void:
 	# atrium rail upstairs: see-through panels with blinds, gap where the stair arrives
 	_glass_wall(Vector3(-AX, UP, -AZ), Vector3(AX, UP, -AZ))
 	_glass_wall(Vector3(-AX, UP, AZ), Vector3(AX - 0.2, UP, AZ))
-	_glass_wall(Vector3(-AX, UP, -AZ), Vector3(-AX, UP, AZ))
-	_glass_wall(Vector3(AX, UP, -AZ), Vector3(AX, UP, AZ - 2.4))
+	_glass_wall(Vector3(-AX, UP, -AZ), Vector3(-AX, UP, AZ), 0.5, 2.0)
+	_glass_wall(Vector3(AX, UP, -AZ), Vector3(AX, UP, AZ - 2.4), AZ / (AZ * 2.0 - 2.4), 2.0)
+	# Layout pass 3 (heavy): a glass-sided bridge straight across the atrium at the
+	# upstairs level. Height with a cost: it looks down on the lobby and the whole
+	# lobby and both galleries can shoot at it (round 3: no height in the open plan).
+	box(self, Vector3(0, UP - 0.15, 0), Vector3(AX * 2, 0.3, 2.0), frame)
+	for zs in [-1.0, 1.0]:
+		box(self, Vector3(0, UP + 0.5, zs * 0.95), Vector3(AX * 2 - 0.4, 1.0, 0.06), glass_mat(Color(0.75, 0.85, 0.9, 0.18)))
 	# lobby sculpture and planters on the atrium floor (cover)
 	var orb := CSGSphere3D.new()
 	orb.radius = 1.1

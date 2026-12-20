@@ -24,6 +24,7 @@ const E := 25.0      # chambers reach out to here
 const GY := 4.5      # gallery floor (top of the tunnel roof)
 const TOP := 10.0    # cave ceiling
 const LOOP := 15.0   # rail loop runs on this square
+const NEST_Y := 7.0  # layout pass 3: lookout deck on the tower
 const CART_HIT := 150.0
 
 ## Team bases (Capture the Flag; team sides split around these).
@@ -83,7 +84,11 @@ func _ready() -> void:
 	_shell()
 	_tower()
 	_chambers()
-	_old_workings()
+	# Layout pass 3 (heavy): the old workings repeat in all four corners, turned a
+	# quarter each time, so every chamber (and both flag bases) has three ways in:
+	# the rail tunnel and a workings tunnel on each flank (round 3: one door each).
+	for k in 4:
+		_old_workings(holder("OldWorkings%d" % k, Vector3.ZERO, -90.0 * k))
 	_rails()
 	_cart()
 	if REAL:
@@ -186,7 +191,9 @@ func _shell() -> void:
 		_lantern(self, p, 1.6, 12.0)
 	# low lip around the pit edge, broken where the ramps and bridges arrive
 	for s in [-1.0, 1.0]:
-		box(self, Vector3(4.5 * s, GY + 0.2, s * C), Vector3(17.0, 0.4, 0.5), rock)
+		# (open at x = 0 where the lookout ramps arrive)
+		box(self, Vector3(s * 7.0, GY + 0.2, s * C), Vector3(12.0, 0.4, 0.5), rock)
+		box(self, Vector3(s * -2.5, GY + 0.2, s * C), Vector3(3.0, 0.4, 0.5), rock)
 		box(self, Vector3(s * C, GY + 0.2, -7.5), Vector3(0.5, 0.4, 11.0), rock)
 		box(self, Vector3(s * C, GY + 0.2, 7.5), Vector3(0.5, 0.4, 11.0), rock)
 
@@ -197,7 +204,16 @@ func _tower() -> void:
 		for pz in [-2.0, 2.0]:
 			box(h, Vector3(px, (GY + 3.0) / 2.0, pz), Vector3(0.4, GY + 3.0, 0.4), timber)
 	box(h, Vector3(0, GY - 0.15, 0), Vector3(4.8, 0.3, 4.8), plank)
-	box(h, Vector3(0, GY + 3.1, 0), Vector3(4.8, 0.2, 4.8), timber, false)
+	# Layout pass 3 (heavy): a lookout deck on top of the tower, 2.5 m above the
+	# gallery, reached by two long plank ramps from the north and south gallery.
+	# Height with a cost: it sees the whole cavern and the whole cavern sees it.
+	box(h, Vector3(0, NEST_Y - 0.15, 0), Vector3(4.8, 0.3, 4.8), plank)
+	for sd: float in [-1.0, 1.0]:
+		box(h, Vector3(sd * 2.3, NEST_Y + 0.25, 0), Vector3(0.2, 0.5, 4.8), timber)
+		for e: float in [-1.0, 1.0]:
+			box(h, Vector3(e * 1.65, NEST_Y + 0.25, sd * 2.3), Vector3(1.5, 0.5, 0.2), timber)
+		wedge(h, Vector3(0, GY, sd * C), Vector3(0, NEST_Y, sd * 2.4), 1.6, plank)
+	box(h, Vector3(0, TOP - 0.45, 0), Vector3(4.8, 0.2, 4.8), timber, false)
 	# cross braces (looks only)
 	for z in [-2.0, 2.0]:
 		var b := box(h, Vector3(0, GY / 2.0, z), Vector3(5.6, 0.2, 0.2), timber, false)
@@ -211,7 +227,7 @@ func _tower() -> void:
 	if REAL:
 		dress(tw, "mine", "winch")
 		dress(tc, "mine", "barrel", {"metal": false})
-	_lantern(h, Vector3(0, GY + 2.6, 0), 1.8, 14.0)
+	_lantern(h, Vector3(0, TOP - 1.0, 0), 1.8, 14.0)
 	# ore piles and carts parked on the cavern floor
 	for p in [Vector3(-7, 0, -6), Vector3(7, 0, 6), Vector3(-6, 0, 7), Vector3(6, 0, -7)]:
 		var cp := box(h, p + Vector3(0, 0.55, 0), Vector3(1.8, 1.1, 1.4), rock)
@@ -230,8 +246,8 @@ func _chambers() -> void:
 		var depth := E - R
 		wall(h, Vector3(-5, 0, -depth), Vector3(5, 0, -depth), 4.0, 0.6, rock)
 		# the Crystal cave's east wall and the Lift's north wall open into the old workings
-		var dw := 2.6 if d[0] == "Lift" else 0.0
-		var de := 2.6 if d[0] == "Crystal" else 0.0
+		var dw := 2.6   # layout pass 3: every chamber opens both side walls into the workings
+		var de := 2.6
 		wall(h, Vector3(-5, 0, 0), Vector3(-5, 0, -depth), 4.0, 0.6, rock, dw, 3.0)
 		wall(h, Vector3(5, 0, 0), Vector3(5, 0, -depth), 4.0, 0.6, rock, de, 3.0)
 		box(h, Vector3(0, 4.25, -depth / 2.0), Vector3(10.6, 0.5, depth), rock)
@@ -287,51 +303,51 @@ func _chambers() -> void:
 ## the north-east corner, from the crystal cave round to the lift, with a pump
 ## room at the bend. A second way between two chambers that skips the rail
 ## loop, so it's safe from the cart but easy to get trapped in.
-func _old_workings() -> void:
+func _old_workings(w: Node3D) -> void:
 	var h := 4.0
 	var t := 0.6
 	# west leg (z -23..-19), pump room (x 17.5..25, z -25..-17.5), south leg (x 19..23)
-	wall(self, Vector3(5, 0, -23), Vector3(17.5, 0, -23), h, t, rock)
-	wall(self, Vector3(5, 0, -19), Vector3(17.5, 0, -19), h, t, rock)
-	wall(self, Vector3(17.5, 0, -25), Vector3(25, 0, -25), h, t, rock)
-	wall(self, Vector3(25, 0, -25), Vector3(25, 0, -5), h, t, rock)
-	wall(self, Vector3(17.5, 0, -25), Vector3(17.5, 0, -23), h, t, rock)
-	wall(self, Vector3(17.5, 0, -19), Vector3(17.5, 0, -17.5), h, t, rock)
-	wall(self, Vector3(17.5, 0, -17.5), Vector3(19, 0, -17.5), h, t, rock)
-	wall(self, Vector3(19, 0, -17.5), Vector3(19, 0, -5), h, t, rock)
-	wall(self, Vector3(23, 0, -17.5), Vector3(23, 0, -5), h, t, rock)
-	box(self, Vector3(11.25, h + 0.25, -21), Vector3(12.5, 0.5, 4.6), rock)
-	box(self, Vector3(21.25, h + 0.25, -21.25), Vector3(8.1, 0.5, 8.1), rock)
-	box(self, Vector3(21, h + 0.25, -11.25), Vector3(4.6, 0.5, 12.5), rock)
+	wall(w, Vector3(5, 0, -23), Vector3(17.5, 0, -23), h, t, rock)
+	wall(w, Vector3(5, 0, -19), Vector3(17.5, 0, -19), h, t, rock)
+	wall(w, Vector3(17.5, 0, -25), Vector3(25, 0, -25), h, t, rock)
+	wall(w, Vector3(25, 0, -25), Vector3(25, 0, -5), h, t, rock)
+	wall(w, Vector3(17.5, 0, -25), Vector3(17.5, 0, -23), h, t, rock)
+	wall(w, Vector3(17.5, 0, -19), Vector3(17.5, 0, -17.5), h, t, rock)
+	wall(w, Vector3(17.5, 0, -17.5), Vector3(19, 0, -17.5), h, t, rock)
+	wall(w, Vector3(19, 0, -17.5), Vector3(19, 0, -5), h, t, rock)
+	wall(w, Vector3(23, 0, -17.5), Vector3(23, 0, -5), h, t, rock)
+	box(w, Vector3(11.25, h + 0.25, -21), Vector3(12.5, 0.5, 4.6), rock)
+	box(w, Vector3(21.25, h + 0.25, -21.25), Vector3(8.1, 0.5, 8.1), rock)
+	box(w, Vector3(21, h + 0.25, -11.25), Vector3(4.6, 0.5, 12.5), rock)
 	# sagging timber props and old rails (looks only)
 	for x in [8.0, 12.0, 16.0]:
 		for z in [-22.6, -19.4]:
-			box(self, Vector3(x, h / 2.0, z), Vector3(0.3, h, 0.3), timber, false)
-		var beam := box(self, Vector3(x, h - 0.2, -21), Vector3(0.3, 0.3, 4.0), timber, false)
+			box(w, Vector3(x, h / 2.0, z), Vector3(0.3, h, 0.3), timber, false)
+		var beam := box(w, Vector3(x, h - 0.2, -21), Vector3(0.3, 0.3, 4.0), timber, false)
 		beam.rotation.x = 0.08
 	for z in [-14.0, -9.0]:
 		for x in [19.4, 22.6]:
-			box(self, Vector3(x, h / 2.0, z), Vector3(0.3, h, 0.3), timber, false)
-		box(self, Vector3(21, h - 0.2, z), Vector3(4.0, 0.3, 0.3), timber, false)
+			box(w, Vector3(x, h / 2.0, z), Vector3(0.3, h, 0.3), timber, false)
+		box(w, Vector3(21, h - 0.2, z), Vector3(4.0, 0.3, 0.3), timber, false)
 	for o in [-0.6, 0.6]:
-		box(self, Vector3(11.25, 0.05, -21 + o), Vector3(12.0, 0.1, 0.08), iron, false)
-		box(self, Vector3(21 + o, 0.05, -11.5), Vector3(0.08, 0.1, 11.5), iron, false)
+		box(w, Vector3(11.25, 0.05, -21 + o), Vector3(12.0, 0.1, 0.08), iron, false)
+		box(w, Vector3(21 + o, 0.05, -11.5), Vector3(0.08, 0.1, 11.5), iron, false)
 	# rubble and a tipped-over cart (low cover, leaves a clear lane)
-	var r1 := box(self, Vector3(10.0, 0.45, -22.2), Vector3(2.0, 0.9, 1.2), rock)
-	var r2 := box(self, Vector3(14.5, 0.4, -19.8), Vector3(1.6, 0.8, 1.0), rock)
-	var tipped := box(self, Vector3(22.0, 0.6, -13.0), Vector3(1.4, 1.1, 2.2), iron)
+	var r1 := box(w, Vector3(10.0, 0.45, -22.2), Vector3(2.0, 0.9, 1.2), rock)
+	var r2 := box(w, Vector3(14.5, 0.4, -19.8), Vector3(1.6, 0.8, 1.0), rock)
+	var tipped := box(w, Vector3(22.0, 0.6, -13.0), Vector3(1.4, 1.1, 2.2), iron)
 	tipped.rotation.z = 0.5
-	var ob := box(self, Vector3(20.0, 0.35, -8.5), Vector3(1.2, 0.7, 1.2), plank)
+	var ob := box(w, Vector3(20.0, 0.35, -8.5), Vector3(1.2, 0.7, 1.2), plank)
 	if REAL:
 		dress(r1, "mine", "rubble", {"metal": false})
 		dress(r2, "mine", "rubble", {"metal": false})
 		dress(ob, "mine", "barrel", {"metal": false})
 		if Props.scene("mine", "cart") != null:
 			tipped.visible = false
-			var tc := Props.place(self, "mine", "cart", Vector3(22.0, 0.05, -13.0), {"fit": Vector3(1.4, 1.2, 2.2), "yaw": 90.0 if Props.bounds("mine", "cart").size.x > Props.bounds("mine", "cart").size.z else 0.0})
+			var tc := Props.place(w, "mine", "cart", Vector3(22.0, 0.05, -13.0), {"fit": Vector3(1.4, 1.2, 2.2), "yaw": 90.0 if Props.bounds("mine", "cart").size.x > Props.bounds("mine", "cart").size.z else 0.0})
 			tc.rotation.z = 0.45
 	# the pump room: a big rusting pump and its pipes, and a puddle that never dries
-	var pump := box(self, Vector3(23.4, 1.1, -23.4), Vector3(2.4, 2.2, 2.4), iron)
+	var pump := box(w, Vector3(23.4, 1.1, -23.4), Vector3(2.4, 2.2, 2.4), iron)
 	if REAL:
 		dress(pump, "mine", "winch")
 	var pipe := CSGCylinder3D.new()
@@ -340,17 +356,17 @@ func _old_workings() -> void:
 	pipe.position = Vector3(23.4, 2.5, -20.0)
 	pipe.rotation.x = PI / 2.0
 	pipe.material = iron
-	add_child(pipe)
-	var pc := box(self, Vector3(19.2, 0.5, -23.6), Vector3(1.2, 1.0, 1.0), plank)
+	w.add_child(pipe)
+	var pc := box(w, Vector3(19.2, 0.5, -23.6), Vector3(1.2, 1.0, 1.0), plank)
 	if REAL:
 		dress(pc, "mine", "dynamite", {"metal": false})
 	var puddle := StandardMaterial3D.new()
 	puddle.albedo_color = Color(0.12, 0.2, 0.18, 0.8)
 	puddle.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	puddle.roughness = 0.05
-	box(self, Vector3(21.0, 0.02, -20.5), Vector3(3.0, 0.03, 2.4), puddle, false)
+	box(w, Vector3(21.0, 0.02, -20.5), Vector3(3.0, 0.03, 2.4), puddle, false)
 	for p in [Vector3(11.25, 3.3, -21), Vector3(21.25, 3.3, -21.25), Vector3(21, 3.3, -11)]:
-		_lantern(self, p, 0.9, 8.0)
+		_lantern(w, p, 0.9, 8.0)
 
 
 # ---------------------------------------------------------------- runaway cart twist
@@ -465,6 +481,7 @@ func _pickups() -> void:
 		["Extra1", "standard", "any", Vector3(-3.5, 0.0, -11.0)],  # 6-player spot
 		["Extra2", "standard", "any", Vector3(5.5, 0.0, 11.5)],  # 6-player spot
 		["TowerPower", "power", "any", Vector3(0, GY, 0)],
+		["Lookout", "standard", "long", Vector3(0, NEST_Y, 0)],
 		["CrystalPower", "power", "close", Vector3(0, 0, -R - 6)],
 		["GalleryN", "standard", "long", Vector3(8, GY, -15)],
 		["GallerySouth", "standard", "long", Vector3(-8, GY, 15)],
@@ -490,8 +507,8 @@ func _spawns() -> void:
 	for wing in [Vector3(11.0, 0.2, -21.0), Vector3(21.0, 0.2, -11.0)]:   # old workings
 		spawn(wing)
 	# Map pass (round 3 heatmaps: 44% of deaths within 4 m of a spawn): these four left
-	# the middle pit for the gallery corners and the end rooms.
-	for extra in [Vector3(15.0, GY + 0.2, -14.5), Vector3(-15.0, GY + 0.2, 14.5), Vector3(0.0, 0.2, -R - 4.0), Vector3(0.0, 0.2, R + 4.0)]:
+	# the middle pit for the gallery corners and the side workings (layout pass 3).
+	for extra in [Vector3(15.0, GY + 0.2, -14.5), Vector3(-15.0, GY + 0.2, 14.5), Vector3(20.5, 0.2, 20.5), Vector3(-20.5, 0.2, -20.5)]:
 		spawn(extra)
 
 

@@ -35,7 +35,8 @@ const HEAT_R := 3.5
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(-34, 0.2, 30), Vector3(36, 0.2, -36)]
 ## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
-const JUMP_PADS := [[Vector3(-28, -2.5, -20), Vector3(-30, 1.2, -10)], [Vector3(22, -2.5, -20), Vector3(30, 1, -14)]]
+const JUMP_PADS := [[Vector3(-28, -2.5, -20), Vector3(-30, 1.2, -10)], [Vector3(22, -2.5, -20), Vector3(30, 1, -14)],
+		[Vector3(-3, 0, 29), Vector3(0, 3.5, 24.3)]]   # layout pass 3: third way up the south rig
 
 const BOT_ROUTES := {
 	"lab": [Vector3(0, 0, 9), Vector3(0, 0, 0), Vector3(0, 0, -9)],
@@ -92,6 +93,7 @@ func _ready() -> void:
 		_hut(s)
 	_north()
 	_lake()
+	_south_rig()
 	_heaters()
 	_snowfall()
 	if REAL:
@@ -392,6 +394,32 @@ func _lake() -> void:
 			dress(sm, "antarctica", "rocks", {"metal": false})
 
 
+## Layout pass 3 (heavy): a supply rig on the empty south ice, 3.5 m up, with the
+## power weapon on top. Height with a cost: ramps from the west and east and a
+## jump pad from the lake, and the top is open to the whole station (round 3
+## heatmap: nobody went south of the huts).
+const RIG := Vector3(0, 0, 21)
+const RIG_H := 3.5
+
+
+func _south_rig() -> void:
+	var h := holder("SouthRig", RIG)
+	box(h, Vector3(0, RIG_H / 2.0, 0), Vector3(10, RIG_H, 8), hut_dark)
+	box(h, Vector3(0, RIG_H + 0.02, 0), Vector3(10, 0.04, 8), floor_m, false)
+	wedge(h, Vector3(-13, 0, 0), Vector3(-5, RIG_H, 0), 2.4, floor_m)
+	wedge(h, Vector3(13, 0, 0), Vector3(5, RIG_H, 0), 2.4, floor_m)
+	# low cover on top: two crate stacks and a parapet facing the station
+	for x in [-3.0, 3.0]:
+		box(h, Vector3(x, RIG_H + 0.6, -3.8), Vector3(3.0, 1.2, 0.4), hut)
+	var c1 := box(h, Vector3(-2.5, RIG_H + 0.55, 1.8), Vector3(1.4, 1.1, 1.4), hut_dark)
+	var c2 := box(h, Vector3(2.8, RIG_H + 0.55, 2.4), Vector3(1.4, 1.1, 1.4), hut_dark)
+	if REAL:
+		dress(c1, "antarctica", "crates")
+		dress(c2, "antarctica", "drums")
+		Props.place(h, "antarctica", "mast", Vector3(4.2, RIG_H, -2.8), {"height": 6.0})
+	lamp(h, Vector3(0, RIG_H + 3.0, 0), Color(1.0, 0.85, 0.6), 1.0, 10.0)
+
+
 ## Burning barrels: safe from the cold within HEAT_R metres.
 func _heaters() -> void:
 	var drum := PT.material(PT.metal([Color("3a3c40"), Color("44464a")], Color("6a3a20"), 79), 1.0)
@@ -508,7 +536,8 @@ func _pickups() -> void:
 		["Extra2", "standard", "any", Vector3(40.0, 0.0, -23.0)],  # 6-player spot
 		# Map pass (round 3 heatmaps): the power weapon left the far radar corner for the
 		# open ground between the trench and the huts, where it gets fought over.
-		["FieldPower", "power", "long", Vector3(9, 0, -8)],
+		["FieldPower", "power", "long", RIG + Vector3(0, RIG_H, 0)],   # layout pass 3: on top of the south rig
+		["Field", "standard", "any", Vector3(9, 0, -8)],
 		["Radar", "standard", "long", Vector3(22.5, 5.0, -33)],
 		["CrevassePower", "power", "close", Vector3(0, -CREV_D, CREV_Z)],
 		["LabUpstairs", "standard", "long", Vector3(-5, UP, -1)],
