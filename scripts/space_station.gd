@@ -21,6 +21,14 @@ const A := 12.0          # atrium half-size
 const AH := 12.0         # atrium height
 const BAL := 5.0         # balcony / upper floor height
 const WING_X := 32.0     # wing centre
+## Expansion (Joe, 2026-12-20: "more expansive"): a hydroponics pod off each
+## glass side of the atrium (north and south, the station is point-symmetric),
+## two floors each, and a service corridor from each pod round to a wing.
+const POD_Z := 26.0      # pods reach out to here
+const POD_X := 10.0      # pod half width
+const POD_H := 9.0
+const DOOR_LO := -6.0    # pod ground door in the atrium wall (north side; south is mirrored)
+const DOOR_HI := 6.0     # pod upper door, from the balcony
 
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(30, 0.2, -7), Vector3(-30, 0.2, 7)]
@@ -40,6 +48,10 @@ const BOT_ROUTES := {
 	"east upper floor": [Vector3(30, 0, 6), Vector3(36.75, 0, 8), Vector3(36.75, 5, -4), Vector3(28, 5, -2)],
 	"west upper floor": [Vector3(-30, 0, -6), Vector3(-36.75, 0, -8), Vector3(-36.75, 5, 4), Vector3(-28, 5, 2)],
 	"globe": [Vector3(0, 0, 4)],
+	"north pod": [Vector3(-6, 0, -10), Vector3(-6, 0, -16), Vector3(-8.6, BAL, -24.5), Vector3(8.5, BAL, -20), Vector3(6, BAL, -11)],
+	"south pod": [Vector3(6, 0, 10), Vector3(6, 0, 16), Vector3(8.6, BAL, 24.5), Vector3(-8.5, BAL, 20), Vector3(-6, BAL, 11)],
+	"north service": [Vector3(6, 0, -20), Vector3(30, 0, -20), Vector3(30, 0, -8)],
+	"south service": [Vector3(-6, 0, 20), Vector3(-30, 0, 20), Vector3(-30, 0, 8)],
 }
 
 var look_views := [
@@ -48,6 +60,9 @@ var look_views := [
 	[Vector3(13, 6.7, 0), Vector3(30, 5.5, 0)],          # along the east sky-bridge
 	[Vector3(26, 6.7, 8), Vector3(38, 2, -6)],           # east wing upper floor over the hangar
 	[Vector3(-14, 1.7, 0.5), Vector3(-30, 1.5, 0)],      # west ground corridor
+	[Vector3(-8, 1.7, -13.5), Vector3(5, 3, -25)],       # expansion: into the north pod
+	[Vector3(8.5, BAL + 1.7, -14), Vector3(-6, 1, -20)],  # expansion: from the pod mezzanine
+	[Vector3(12, 1.7, -20), Vector3(30, 1.5, -16)],      # expansion: pod service corridor
 	[Vector3(30, 40, 60), Vector3(0, 0, 0)],             # the station from outside
 ]
 
@@ -80,6 +95,7 @@ func _ready() -> void:
 		var yaw := 0.0 if side > 0 else 180.0
 		_wing(holder("Wing", Vector3(side * WING_X, 0, 0), yaw))
 		_links(holder("Links", Vector3.ZERO, yaw))
+		_pod(holder("Pod", Vector3.ZERO, yaw))
 	_pickups()
 	_spawns()
 	if REAL:
@@ -190,7 +206,7 @@ func _exterior() -> void:
 	if REAL:   # batch 1 set pieces outside: dishes on the wing roofs, debris drifting by
 		for x in [-1.0, 1.0]:
 			Props.place(self, "space", "satdish", Vector3(x * WING_X, 10.5, x * 6.0), {"height": 5.0, "yaw": 90.0 - x * 60.0})
-		var wr := Props.place(self, "space", "wreck", Vector3(18, 2, -24), {"height": 4.0, "yaw": 30.0})
+		var wr := Props.place(self, "space", "wreck", Vector3(22, 2, -36), {"height": 4.0, "yaw": 30.0})   # moved out past the pod corridor
 		if wr:
 			wr.rotation_degrees.x = 25.0
 	# Underside hull so the station reads as one solid object from the windows.
@@ -218,8 +234,9 @@ func _atrium() -> void:
 	box(c, Vector3(0, -0.25, 0), Vector3(A * 2, 0.5, A * 2), floor_m)
 	# North and south: big windows onto space above a low hull band.
 	for z in [-A, A]:
-		box(c, Vector3(0, 0.6, z), Vector3(A * 2, 1.2, 0.6), panel)
-		box(c, Vector3(0, 1.2 + (AH - 2.2) / 2.0, z), Vector3(A * 2, AH - 2.2, 0.3), glass)
+		# expansion: a ground door and a balcony door through to each pod
+		var sg := signf(-z)   # +1 north (z = -A), -1 south: doors mirror
+		_window_wall(c, z, [[sg * DOOR_LO, 0.0, 3.4], [sg * DOOR_HI, BAL, BAL + 3.0]])
 		box(c, Vector3(0, AH - 0.5, z), Vector3(A * 2, 1.0, 0.8), panel)
 		for x in [-8.0, -4.0, 0.0, 4.0, 8.0]:  # window frames
 			box(c, Vector3(x, AH / 2.0, z), Vector3(0.4, AH, 0.7), dark_m)
@@ -283,6 +300,114 @@ func _atrium() -> void:
 	_light(c, Vector3(0, AH - 1.5, 0), Color(0.95, 0.97, 1.0), 2.0, 20.0, true)
 	_light(c, Vector3(-8, 3.5, 0), Color(0.9, 0.95, 1.0), 0.8, 9.0)
 	_light(c, Vector3(8, 3.5, 0), Color(0.9, 0.95, 1.0), 0.8, 9.0)
+
+
+## A glass atrium wall at z with doors: each door is [x centre, bottom, top], 3 m wide.
+## Glass and the hull band fill round them (expansion 2026-12-20).
+func _window_wall(c: Node3D, z: float, doors: Array) -> void:
+	var edges: Array = [-A, A]
+	for d in doors:
+		edges.append(float(d[0]) - 1.5)
+		edges.append(float(d[0]) + 1.5)
+	edges.sort()
+	for i in edges.size() - 1:
+		var x0: float = edges[i]
+		var x1: float = edges[i + 1]
+		if x1 - x0 < 0.01:
+			continue
+		var xm := (x0 + x1) / 2.0
+		var door = null
+		for d in doors:
+			if absf(float(d[0]) - xm) < 1.5:
+				door = d
+		if door == null:
+			box(c, Vector3(xm, 0.6, z), Vector3(x1 - x0, 1.2, 0.6), panel)
+			box(c, Vector3(xm, 1.2 + (AH - 2.2) / 2.0, z), Vector3(x1 - x0, AH - 2.2, 0.3), glass)
+			continue
+		var lo := float(door[1])
+		var hi := float(door[2])
+		if lo > 0.0:   # upper door: band and glass below it
+			box(c, Vector3(xm, 0.6, z), Vector3(x1 - x0, 1.2, 0.6), panel)
+			box(c, Vector3(xm, (1.2 + lo) / 2.0, z), Vector3(x1 - x0, lo - 1.2, 0.3), glass)
+		box(c, Vector3(xm, (hi + AH - 1.0) / 2.0, z), Vector3(x1 - x0, AH - 1.0 - hi, 0.3), glass)
+		box(c, Vector3(xm, hi + 0.15, z), Vector3(x1 - x0, 0.3, 0.7), dark_m)   # door head
+		_strip(c, Vector3(xm, lo + 0.03, z), Vector3(x1 - x0, 0.05, 0.7))
+
+
+## Hydroponics pod (expansion 2026-12-20), built for the north side; the south
+## copy is rotated 180 degrees. Planter beds on the ground floor (cover), a
+## mezzanine round two sides at balcony height with a ramp up, a big window onto
+## space, and a service corridor out of the east wall round to the wing.
+func _pod(h: Node3D) -> void:
+	var z0 := -A - 0.3
+	var zc := (z0 - POD_Z) / 2.0
+	var depth := POD_Z - (A + 0.3)
+	box(h, Vector3(0, -0.25, zc), Vector3(POD_X * 2, 0.5, depth), floor_m)
+	box(h, Vector3(0, -1.0, zc), Vector3(POD_X * 2 + 1, 1.5, depth), dark_m, false)   # underside hull
+	box(h, Vector3(0, POD_H + 0.1, zc), Vector3(POD_X * 2, 0.2, depth), glass)        # glass roof
+	for x in [-6.0, -2.0, 2.0, 6.0]:
+		box(h, Vector3(x, POD_H + 0.2, zc), Vector3(0.3, 0.3, depth), dark_m, false)
+	# side walls: the east one has the corridor door at z = -20
+	wall(h, Vector3(-POD_X, 0, z0), Vector3(-POD_X, 0, -POD_Z), POD_H, 0.6, panel)
+	wall(h, Vector3(POD_X, 0, z0), Vector3(POD_X, 0, -POD_Z), POD_H, 0.6, panel, 3.0, 3.2, (20.0 + z0) / (z0 + POD_Z))
+	# far wall: a big window onto space
+	box(h, Vector3(0, 0.6, -POD_Z), Vector3(POD_X * 2 + 0.6, 1.2, 0.6), panel)
+	box(h, Vector3(0, (1.2 + POD_H) / 2.0, -POD_Z), Vector3(POD_X * 2, POD_H - 1.2, 0.3), glass)
+	for x in [-5.0, 0.0, 5.0]:
+		box(h, Vector3(x, POD_H / 2.0, -POD_Z), Vector3(0.4, POD_H, 0.7), dark_m)
+	# mezzanine: along the far wall and the east wall, with a landing at the upper door
+	box(h, Vector3(0, BAL - 0.2, -POD_Z + 1.5), Vector3(POD_X * 2, 0.4, 3.0), floor_m)
+	box(h, Vector3(POD_X - 1.5, BAL - 0.2, (z0 - POD_Z) / 2.0), Vector3(3.0, 0.4, depth), floor_m)
+	box(h, Vector3((DOOR_HI - 1.6 + POD_X) / 2.0, BAL - 0.2, z0 - 1.4), Vector3(POD_X - DOOR_HI + 1.6, 0.4, 2.8), floor_m)
+	box(h, Vector3(-1.5, BAL + 0.95, -POD_Z + 3.0), Vector3(POD_X * 2 - 3.0 - 2.6, 0.08, 0.08), dark_m, false)   # rails (looks only)
+	box(h, Vector3(POD_X - 3.0, BAL + 0.95, -19.5), Vector3(0.08, 0.08, 9.0), dark_m, false)
+	# ramp up the west side to the far mezzanine
+	wedge(h, Vector3(-POD_X + 1.4, 0, -14.0), Vector3(-POD_X + 1.4, BAL, -POD_Z + 3.0), 2.4, panel)
+	# planter beds (crouch cover) and a water column (tall cover)
+	var soil := RM.surface("rainforest", "mud", 1.5, {"grime": 0.2}) if REAL else floor_m
+	for b in [Vector3(-3.0, 0, -15.8), Vector3(3.0, 0, -15.8), Vector3(-3.0, 0, -20.0), Vector3(3.0, 0, -20.0)]:
+		box(h, b + Vector3(0, 0.45, 0), Vector3(3.6, 0.9, 1.3), dark_m)
+		box(h, b + Vector3(0, 0.92, 0), Vector3(3.4, 0.04, 1.1), soil, false)
+		if REAL:
+			for k in [-1.0, 0.0, 1.0]:
+				Props.place(h, "space", "plants", b + Vector3(k * 1.1, 0.9, 0), {"height": 0.9})
+	var col := CSGCylinder3D.new()
+	col.radius = 1.1
+	col.height = POD_H
+	col.sides = 12
+	col.position = Vector3(0, POD_H / 2.0, -23.0)
+	col.material = glass_mat(Color(0.3, 0.7, 0.6, 0.35))
+	col.use_collision = true
+	h.add_child(col)
+	if REAL:
+		Props.place(h, "space", "tank", Vector3(-7.5, 0, -24.5), {"height": 2.4})
+		Props.place(h, "space", "lockers", Vector3(POD_X - 0.6, 0, -15.0), {"height": 2.1, "yaw": -90.0})
+	_strip(h, Vector3(0, 0.03, -18.0), Vector3(0.12, 0.05, 6.0))
+	_light(h, Vector3(0, POD_H - 1.2, -17.5), Color(0.8, 1.0, 0.85), 1.4, 14.0, true)   # grow lights
+	_light(h, Vector3(-5, 3.6, -21.0), Color(0.85, 1.0, 0.9), 0.7, 8.0)
+	# service corridor: east out of the pod along z = -20, then south to the wing's door
+	var cz := -20.0
+	var cx1 := WING_X - 2.0          # the turn, in line with the wing door
+	var run := cx1 + 2.0 - POD_X     # east-west leg length
+	var leg := -10.3 - cz            # north-south leg length (to the wing wall)
+	box(h, Vector3(POD_X + run / 2.0, -0.25, cz), Vector3(run, 0.5, 4.0), floor_m)
+	box(h, Vector3(cx1, -0.25, cz + 2.0 + (leg - 2.0) / 2.0), Vector3(4.0, 0.5, leg - 2.0), floor_m)
+	box(h, Vector3(POD_X + run / 2.0, 1.7, cz - 2.3), Vector3(run + 0.6, 3.4, 0.6), panel)            # north wall
+	box(h, Vector3(POD_X + (run - 4.0) / 2.0, 1.7, cz + 2.3), Vector3(run - 4.0, 3.4, 0.6), panel)     # south wall
+	box(h, Vector3(cx1 + 2.3, 1.7, cz + leg / 2.0), Vector3(0.6, 3.4, leg + 4.6), panel)             # east wall
+	box(h, Vector3(cx1 - 2.3, 1.7, cz + 2.3 + (leg - 2.3) / 2.0), Vector3(0.6, 3.4, leg - 2.3), panel) # west wall
+	box(h, Vector3(POD_X + run / 2.0, 3.6, cz), Vector3(run + 0.6, 0.4, 5.2), panel)
+	box(h, Vector3(cx1, 3.6, cz + 2.0 + (leg - 2.0) / 2.0), Vector3(5.2, 0.4, leg - 2.0), panel)
+	for k in range(int(POD_X) + 3, int(cx1) - 2, 5):   # little portholes
+		box(h, Vector3(k, 2.0, cz - 1.98), Vector3(1.2, 0.8, 0.05), glow(Color(0.6, 0.75, 1.0), 0.5), false)
+	for cc in [Vector3(15.0, 0, -21.0), Vector3(22.0, 0, -19.0), Vector3(cx1 + 1.0, 0, -14.0)]:
+		var cb := box(h, cc + Vector3(0, 0.55, 0), Vector3(1.3, 1.1, 1.5), dark_m)
+		if REAL and Props.scene("space", "crates2") != null:
+			cb.visible = false
+			Props.place(h, "space", "crates2", cc, {"fit": Vector3(1.3, 1.1, 1.5)})
+	_strip(h, Vector3(POD_X + run / 2.0, 0.03, cz), Vector3(run, 0.05, 0.1))
+	_light(h, Vector3(20.0, 3.1, cz), Color(0.9, 0.95, 1.0), 0.7, 8.0)
+	_light(h, Vector3(cx1, 3.1, -14.0), Color(0.9, 0.95, 1.0), 0.7, 8.0)
 
 
 func _process(delta: float) -> void:
@@ -351,7 +476,7 @@ func _wing(h: Node3D) -> void:
 	wall(h, Vector3(-8, 0, -4), Vector3(-8, 0, 10), BAL, 0.6, panel, 4.0, 3.4, 4.0 / 14.0)
 	wall(h, Vector3(-8, BAL, -10), Vector3(-8, BAL, 10), 3.0, 0.6, panel, 3.0, 3.0)
 	wall(h, Vector3(-8, BAL + 3.0, -10), Vector3(-8, BAL + 3.0, 10), wh - BAL - 3.0, 0.6, panel)
-	wall(h, Vector3(-8, 0, -10), Vector3(8, 0, -10), wh, 0.6, panel)
+	wall(h, Vector3(-8, 0, -10), Vector3(8, 0, -10), wh, 0.6, panel, 3.0, 3.2, 6.0 / 16.0)   # expansion: door to the pod corridor
 	wall(h, Vector3(-8, 0, 10), Vector3(8, 0, 10), wh, 0.6, panel)
 	# Far wall: a big hangar window onto space.
 	box(h, Vector3(8, 1.0, 0), Vector3(0.6, 2.0, 20), panel)
@@ -450,7 +575,7 @@ func _on_phase(state: String, frac: float, _delta: float) -> void:
 
 func _pickups() -> void:
 	Loadout.place(self, [
-		["Extra1", "standard", "any", Vector3(-6.5, 0.0, -11.0)],  # 6-player spot
+		["Extra1", "standard", "any", Vector3(-10.0, 0.0, -10.5)],  # 6-player spot (moved off the pod door)
 		["Extra2", "standard", "any", Vector3(34.0, 0.0, 8.5)],  # 6-player spot
 		["BalconyPower", "power", "long", Vector3(0, BAL, -A + 1.5)],
 		["HangarPower", "power", "close", Vector3(-WING_X - 5.5, 0, 6)],  # layout pass 1: west room was empty
@@ -460,6 +585,10 @@ func _pickups() -> void:
 		["WestUpper", "standard", "long", Vector3(-WING_X + 5, BAL, -6)],
 		["AtriumNE", "standard", "any", Vector3(9, 0, -9)],
 		["AtriumSW", "standard", "any", Vector3(-9, 0, 9)],
+		["PodNorth", "standard", "any", Vector3(0, 0, -18.0)],     # expansion: hydroponics pods
+		["PodSouth", "standard", "any", Vector3(0, 0, 18.0)],
+		["PodDeckN", "heavy", "long", Vector3(-6.0, BAL, -24.5)],
+		["PodDeckS", "heavy", "long", Vector3(6.0, BAL, 24.5)],
 	], [
 		["Overshield", "overshield", Vector3(0, BAL, A - 1.5)],
 		["Camo", "camo", Vector3(WING_X + 5.5, 0, -6)],
@@ -475,3 +604,7 @@ func _spawns() -> void:
 	# extra spawns for 6 players (tools/spawn_finder)
 	for extra in [Vector3(38.5, 0.2, 1.0), Vector3(-35.0, 5.2, 8.5), Vector3(-11.0, 0.2, 2.5), Vector3(-24.5, 0.2, -0.5)]:
 		spawn(extra)
+	# expansion: pods and their corridors (point-symmetric)
+	for ex in [Vector3(-6.0, 0.2, -24.0), Vector3(8.5, BAL + 0.2, -20.0), Vector3(20.0, 0.2, -20.0)]:
+		spawn(ex)
+		spawn(Vector3(-ex.x, ex.y, -ex.z))
