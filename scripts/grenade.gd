@@ -13,10 +13,10 @@ const Explosion := preload("res://scripts/explosion.gd")
 const Guns := preload("res://scripts/art/weapon_models.gd")
 const KINDS := {
 	"frag": {"fuse": 2.2, "damage": 110.0, "radius": 5.5, "color": Color(0.25, 0.35, 0.2)},
-	"sticky": {"fuse": 2.0, "damage": 150.0, "radius": 5.0, "color": Color(0.3, 0.6, 1.0)},
-	"prox": {"fuse": 60.0, "damage": 130.0, "radius": 4.0, "color": Color(1.0, 0.3, 0.2)},
-	"remote": {"fuse": 90.0, "damage": 140.0, "radius": 5.0, "color": Color(1.0, 0.85, 0.2)},
-	"bouncer": {"fuse": 2.0, "damage": 120.0, "radius": 4.5, "color": Color(0.35, 0.45, 0.2)},
+	"sticky": {"fuse": 2.0, "damage": 190.0, "radius": 5.0, "color": Color(0.3, 0.6, 1.0)},
+	"prox": {"fuse": 60.0, "damage": 165.0, "radius": 4.0, "color": Color(1.0, 0.3, 0.2)},
+	"remote": {"fuse": 90.0, "damage": 175.0, "radius": 5.0, "color": Color(1.0, 0.85, 0.2)},
+	"bouncer": {"fuse": 2.0, "damage": 150.0, "radius": 4.5, "color": Color(0.35, 0.45, 0.2)},
 }
 const PROX_RANGE := 3.0
 const PROX_ARM := 1.0
