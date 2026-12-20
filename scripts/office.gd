@@ -32,6 +32,15 @@ const HEAD := 2.2    # solid head rail starts here (doors are full height)
 const WX := 32.0     # east wing reaches out to here
 const WZ := 7.0      # east wing half depth
 const WING_DOOR_Z := 2.0
+## Expansion (Joe, 2026-12-20: "more expansive"): a loading yard outside the north
+## wall and a walkable roof with a skylight over the atrium, joined by two outside stairs.
+const DOCK_W := 5.0          # dock door in the north wall, centred on x = 0
+const DOCK_SPLIT := 10.0     # the north wall is built in two runs, split here
+const BACK_DOOR_X := 18.75   # break room back door
+const YARD_Z := -29.0        # yard's far wall
+const YARD_X0 := -22.0
+const YARD_X1 := 33.0
+const ROOF := TOP + 0.5      # roof deck height
 
 ## Team bases (Capture the Flag; team sides split around these).
 ## Round 4 (Joe): flags further apart. Red in the lobby corner, blue in the east wing
@@ -47,6 +56,10 @@ const BOT_ROUTES := {
 	"upstairs loop": [Vector3(-10, UP, -7), Vector3(10, UP, -7), Vector3(10, UP, 7), Vector3(-10, UP, 7)],
 	"corner office": [Vector3(10, UP, 7), Vector3(10, UP, 9.5), Vector3(16, UP, 12)],
 	"east wing": [Vector3(17, 0, 2), Vector3(23, 0, 2), Vector3(21.8, 0, -5.8), Vector3(30.5, UP, -5.8), Vector3(27, UP, 3), Vector3(17, UP, -2)],
+	"yard": [Vector3(0, 0, -12), Vector3(0, 0, -20), Vector3(-12, 0, -26), Vector3(16, 0, -26), Vector3(26, 0, -14), Vector3(18.75, 0, -12)],
+	"roof west": [Vector3(-6, 0, -17), Vector3(-17.5, UP + 0.25, -17.4), Vector3(-6.75, ROOF, -17.4), Vector3(-12, ROOF, -6), Vector3(-12, ROOF, 6)],
+	"roof east": [Vector3(30.75, UP, -5.8), Vector3(31.2, UP, -8.5), Vector3(20.0, ROOF, -8.4), Vector3(12, ROOF, 0), Vector3(0, ROOF, 9), Vector3(-6, ROOF, -9)],
+	"skylight": [Vector3(0, ROOF, -7.5), Vector3(0, UP, 0), Vector3(0, 0, 3)],
 }
 
 var look_views := [
@@ -58,6 +71,9 @@ var look_views := [
 	[Vector3(14, 1.7, -6), Vector3(-10, 1.2, 4)],            # ground floor cubicles
 	[Vector3(17, 1.7, 3.5), Vector3(30, 1.2, -2)],           # through the door into the mail room
 	[Vector3(21, UP + 1.7, 5.5), Vector3(31, UP + 0.6, -5)],  # east wing archive, stair down
+	[Vector3(-18, 1.7, -27), Vector3(10, 2, -17)],           # expansion: the loading yard
+	[Vector3(-16, ROOF + 1.7, -12), Vector3(10, ROOF, 8)],    # expansion: across the roof
+	[Vector3(-3, ROOF + 1.7, -7), Vector3(0, 0, 2)],          # expansion: down the skylight
 ]
 
 var carpet: Material
@@ -96,6 +112,8 @@ func _ready() -> void:
 	_ground_floor()
 	_upstairs()
 	_east_wing()
+	_yard()
+	_roof()
 	_skyline()
 	_pickups()
 	_spawns()
@@ -225,13 +243,20 @@ func _glass_wall(a: Vector3, b: Vector3, door_at := -1.0, door_w := 1.6) -> void
 func _shell() -> void:
 	box(self, Vector3(0, -0.5, 0), Vector3(BX * 2 + 30, 1, BZ * 2 + 30), RM.surface("office", "concrete", 3.0, {"two_scale": 0.5}) if REAL else PT.material(PT.blocks([Color("5a5c60"), Color("626468")], Color("3a3c40"), 148), 2.0))
 	box(self, Vector3(0, 0.05, 0), Vector3(BX * 2, 0.1, BZ * 2), carpet)
-	box(self, Vector3(0, TOP + 0.25, 0), Vector3(BX * 2 + 1, 0.5, BZ * 2 + 1), wall_m)
+	_roof_slab()   # expansion: walkable roof with a skylight over the atrium
 	# outer walls with ribbon windows (glow strips outside are the view)
 	var view_m := _view_mat()
-	for s in [-1.0, 1.0]:
-		box(self, Vector3(0, TOP / 2.0, s * BZ), Vector3(BX * 2 + 0.6, TOP, 0.5), wall_m)
-		for y in [2.2, UP + 2.2]:
-			box(self, Vector3(0, y, s * (BZ - 0.27)), Vector3(BX * 2 - 1, 1.6, 0.04), view_m, false)
+	box(self, Vector3(0, TOP / 2.0, BZ), Vector3(BX * 2 + 0.6, TOP, 0.5), wall_m)
+	for y in [2.2, UP + 2.2]:
+		box(self, Vector3(0, y, BZ - 0.27), Vector3(BX * 2 - 1, 1.6, 0.04), view_m, false)
+	# Expansion (2026-12-20): the north wall opens onto the loading yard: a wide dock
+	# door in the middle and the break room's back door in the corner.
+	wall(self, Vector3(-BX - 0.3, 0, -BZ), Vector3(DOCK_SPLIT, 0, -BZ), UP, 0.5, wall_m, DOCK_W, 3.6, (BX + 0.3) / (BX + 0.3 + DOCK_SPLIT))
+	wall(self, Vector3(DOCK_SPLIT, 0, -BZ), Vector3(BX + 0.3, 0, -BZ), UP, 0.5, wall_m, 1.8, 2.7, (BACK_DOOR_X - DOCK_SPLIT) / (BX + 0.3 - DOCK_SPLIT))
+	box(self, Vector3(0, (UP + TOP) / 2.0, -BZ), Vector3(BX * 2 + 0.6, TOP - UP, 0.5), wall_m)
+	box(self, Vector3(0, UP + 2.2, -(BZ - 0.27)), Vector3(BX * 2 - 1, 1.6, 0.04), view_m, false)
+	for seg in [[-BX + 0.5, -DOCK_W / 2.0 - 0.4], [DOCK_W / 2.0 + 0.4, BACK_DOOR_X - 1.3], [BACK_DOOR_X + 1.3, BX - 0.5]]:
+		box(self, Vector3((seg[0] + seg[1]) / 2.0, 2.2, -(BZ - 0.27)), Vector3(seg[1] - seg[0], 1.6, 0.04), view_m, false)
 	box(self, Vector3(-BX, TOP / 2.0, 0), Vector3(0.5, TOP, BZ * 2 + 0.6), wall_m)
 	for y in [2.2, UP + 2.2]:
 		box(self, Vector3(-(BX - 0.27), y, 0), Vector3(0.04, 1.6, BZ * 2 - 1), view_m, false)
@@ -354,7 +379,7 @@ func _ground_floor() -> void:
 	wall(self, Vector3(5.0, 0, -10.5), Vector3(5.0, 0, -BZ), UP - 0.3, 0.2, wall_m)
 	box(self, Vector3(12.5, 0.5, -13.8), Vector3(9.0, 1.0, 1.2), desk)          # kitchen counter
 	box(self, Vector3(11.0, 0.4, -12.0), Vector3(2.4, 0.8, 1.2), desk)          # table
-	box(self, Vector3(18.6, 1.0, -12.0), Vector3(1.0, 2.0, 1.0), wall_m)       # fridge
+	box(self, Vector3(6.0, 1.0, -14.2), Vector3(1.0, 2.0, 1.0), wall_m)        # fridge (moved off the back door)
 	for x in [-12.0, 0.0, 12.0]:
 		for z in [-7.0, 7.0]:
 			_ceiling_light(Vector3(x, UP - 0.35, z))
@@ -403,8 +428,10 @@ func _east_wing() -> void:
 	var lx := WX - BX
 	box(self, Vector3(cx, 0.05, 0), Vector3(lx, 0.1, WZ * 2), carpet2)
 	box(self, Vector3(cx, TOP + 0.25, 0), Vector3(lx + 0.5, 0.5, WZ * 2 + 0.5), wall_m)
-	for sz in [-1.0, 1.0]:
-		box(self, Vector3(cx, TOP / 2.0, sz * WZ), Vector3(lx, TOP, 0.5), wall_m)
+	box(self, Vector3(cx, TOP / 2.0, WZ), Vector3(lx, TOP, 0.5), wall_m)
+	box(self, Vector3(cx, UP / 2.0, -WZ), Vector3(lx, UP, 0.5), wall_m)
+	# expansion: an upstairs door from the archive stair's landing out to the roof stair
+	wall(self, Vector3(BX, UP, -WZ), Vector3(WX, UP, -WZ), TOP - UP, 0.5, wall_m, 1.8, 2.5, (30.75 - BX) / lx)
 	box(self, Vector3(WX, TOP / 2.0, 0), Vector3(0.5, TOP, WZ * 2 + 0.5), wall_m)
 	for y in [2.2, UP + 2.2]:
 		box(self, Vector3(WX - 0.27, y, 0), Vector3(0.04, 1.6, WZ * 2 - 1), _view_mat(), false)
@@ -437,6 +464,166 @@ func _east_wing() -> void:
 	box(self, Vector3(31.0, UP + 1.22, 5.8), Vector3(1.0, 0.04, 0.7), glow(Color(0.4, 1.0, 0.6), 1.5), false)
 	for p in [Vector3(26.0, UP - 0.35, 1.5), Vector3(26.0, TOP - 0.35, 1.5)]:
 		_ceiling_light(p)
+
+
+## Roof deck over the main building, with an open skylight over the atrium
+## (expansion 2026-12-20). The east wing keeps its own roof at the same height.
+func _roof_slab() -> void:
+	var t := 0.5
+	var y := TOP + t / 2.0
+	var w := BX * 2 + 1
+	box(self, Vector3(0, y, -(AZ + BZ + 0.5) / 2.0), Vector3(w, t, BZ + 0.5 - AZ), wall_m)
+	box(self, Vector3(0, y, (AZ + BZ + 0.5) / 2.0), Vector3(w, t, BZ + 0.5 - AZ), wall_m)
+	box(self, Vector3(-(AX + BX + 0.5) / 2.0, y, 0), Vector3(BX + 0.5 - AX, t, AZ * 2), wall_m)
+	box(self, Vector3((AX + BX + 0.5) / 2.0, y, 0), Vector3(BX + 0.5 - AX, t, AZ * 2), wall_m)
+
+
+func _mat(kit: String, name: String, metres: float, opts: Dictionary, fallback: Material) -> Material:
+	return RM.surface(kit, name, metres, opts) if REAL else fallback
+
+
+## Loading yard (expansion 2026-12-20): an open-air yard behind the building, reached
+## by the dock door, the break room's back door and the roof stairs. A shipping
+## container to climb, a box truck at the dock, pallets, dumpsters and a guard booth.
+func _yard() -> void:
+	var asphalt := _mat("steel_mill", "concrete", 4.0, {"grime": 0.9, "macro": 0.7, "tint": Color(0.62, 0.62, 0.64)}, carpet2)
+	var brick := _mat("steel_mill", "brick", 3.0, {"grime": 0.8, "macro": 0.5}, wall_m)
+	var steel := _mat("steel_mill", "rust", 2.0, {"grime": 0.5, "tint": Color(0.55, 0.62, 0.7)}, frame)
+	var green := _mat("steel_mill", "rust", 1.5, {"grime": 0.6, "tint": Color(0.35, 0.5, 0.36)}, partition)
+	var cx := (YARD_X0 + YARD_X1) / 2.0
+	var lx := YARD_X1 - YARD_X0
+	box(self, Vector3(cx, 0.02, (YARD_Z - BZ) / 2.0), Vector3(lx, 0.04, -BZ - YARD_Z), asphalt, false)
+	box(self, Vector3((BX + YARD_X1) / 2.0, 0.02, (-BZ - WZ) / 2.0), Vector3(YARD_X1 - BX, 0.04, BZ - WZ), asphalt, false)
+	# perimeter wall (3.2 m, can't be climbed) with an invisible fence above it
+	var H := 3.2
+	box(self, Vector3(cx, H / 2.0, YARD_Z - 0.25), Vector3(lx + 0.5, H, 0.5), brick)
+	box(self, Vector3(YARD_X0 - 0.25, H / 2.0, (YARD_Z - BZ) / 2.0), Vector3(0.5, H, -BZ - YARD_Z), brick)
+	box(self, Vector3((YARD_X0 - BX) / 2.0, H / 2.0, -BZ), Vector3(-BX - YARD_X0 + 0.6, H, 0.5), brick)
+	box(self, Vector3(YARD_X1 + 0.25, H / 2.0, (YARD_Z - WZ) / 2.0), Vector3(0.5, H, -WZ - YARD_Z), brick)
+	box(self, Vector3((WX + YARD_X1) / 2.0, H / 2.0, -WZ), Vector3(YARD_X1 - WX + 0.5, H, 0.5), brick)
+	barrier(Vector3(cx, 20.0, YARD_Z - 0.6), Vector3(lx + 2, 40, 0.6))
+	barrier(Vector3(YARD_X0 - 0.6, 20.0, (YARD_Z - BZ) / 2.0), Vector3(0.6, 40, -BZ - YARD_Z + 2))
+	barrier(Vector3(YARD_X1 + 0.6, 20.0, (YARD_Z - WZ) / 2.0), Vector3(0.6, 40, -WZ - YARD_Z + 2))
+	barrier(Vector3((YARD_X0 - BX) / 2.0 - 0.5, 20.0, -BZ + 0.1), Vector3(-BX - YARD_X0 + 1.5, 40, 0.4))
+	# dock: a raised loading platform east of the door (cover, and 1.2 m of height)
+	box(self, Vector3(6.5, 0.6, -16.6), Vector3(6.0, 1.2, 3.2), asphalt)
+	stairs(self, Vector3(12.8, 0, -16.6), Vector3(9.5, 1.2, -16.6), 2.0, asphalt, steel)
+	for x in [3.8, 9.2]:
+		box(self, Vector3(x, 0.6, -18.25), Vector3(0.5, 0.9, 0.1), PT.material(PT.hazard(), 1.0), false)
+	# box truck backed up to the dock
+	var truck := box(self, Vector3(6.5, 1.55, -22.0), Vector3(2.6, 3.1, 7.0), steel)
+	if REAL:
+		truck.visible = false
+		Props.place(self, "desert", "truck", Vector3(6.5, 0, -22.0), {"fit": Vector3(2.6, 3.1, 7.0), "yaw": 90.0})
+	# shipping container (climb it from the crates) and pallets
+	box(self, Vector3(-12.0, 1.3, -22.5), Vector3(6.1, 2.6, 2.5), green)
+	for k in 5:
+		box(self, Vector3(-15.0 + k * 1.5, 2.62, -21.24), Vector3(0.08, 0.04, 0.02), steel, false)
+	for c in [[Vector3(-8.2, 0.6, -22.0), Vector3(1.2, 1.2, 1.2)], [Vector3(-8.0, 0.6, -23.3), Vector3(1.2, 1.2, 1.2)], [Vector3(-8.1, 1.8, -22.6), Vector3(1.1, 1.2, 1.1)]]:
+		var cr := box(self, c[0], c[1], steel)
+		if REAL:
+			cr.visible = false
+			Props.place(self, "desert", "crates", c[0] - Vector3(0, c[1].y / 2.0, 0), {"fit": c[1]})
+	for p in [Vector3(-3.5, 0, -21.0), Vector3(-2.0, 0, -26.0), Vector3(16.0, 0, -24.5), Vector3(24.0, 0, -12.0)]:
+		var pl := box(self, p + Vector3(0, 0.6, 0), Vector3(1.3, 1.2, 1.3), desk)
+		if REAL:
+			pl.visible = false
+			Props.place(self, "data_centre", "pallet", p, {"fit": Vector3(1.3, 1.2, 1.3)})
+	# dumpsters and jersey barriers
+	for p in [Vector3(-17.5, 0.8, -27.2), Vector3(-14.5, 0.8, -27.2), Vector3(28.0, 0.8, -10.0)]:
+		box(self, p, Vector3(2.2, 1.6, 1.5), green)
+		box(self, p + Vector3(0, 0.85, 0), Vector3(2.3, 0.1, 1.6), steel, false)
+	for b in [[Vector3(1.0, 0.45, -24.5), 3.0, true], [Vector3(14.5, 0.45, -20.0), 3.0, false], [Vector3(22.0, 0.45, -24.0), 3.0, true], [Vector3(-18.0, 0.45, -20.0), 3.0, false]]:
+		box(self, b[0], Vector3(b[1], 0.9, 0.6) if b[2] else Vector3(0.6, 0.9, b[1]), asphalt)
+	# guard booth by the (shut) gate
+	box(self, Vector3(29.5, 1.4, -26.0), Vector3(3.0, 2.8, 3.0), brick)
+	box(self, Vector3(29.5, 2.9, -26.0), Vector3(3.6, 0.2, 3.6), steel, false)
+	box(self, Vector3(29.5, 1.6, -24.48), Vector3(2.2, 0.9, 0.04), glass, false)
+	box(self, Vector3(20.0, 1.6, YARD_Z + 0.05), Vector3(7.0, 3.2, 0.1), PT.material(PT.hazard(), 2.0), false)  # shut gate
+	# yard lights on the walls
+	for p in [Vector3(-12, 3.0, YARD_Z + 0.4), Vector3(6, 3.0, YARD_Z + 0.4), Vector3(22, 3.0, YARD_Z + 0.4), Vector3(26, UP - 0.4, -WZ - 0.4)]:
+		box(self, p, Vector3(0.6, 0.2, 0.3), glow(Color(1.0, 0.85, 0.6), 1.5), false)
+		lamp(self, p + Vector3(0, -0.3, 0.6 if p.z < -20 else -0.6), Color(1.0, 0.86, 0.66), 0.9, 12.0)
+	# West stair: two flights up the north wall from the yard to the roof
+	stairs(self, Vector3(-8.0, 0, -16.3), Vector3(-17.5, UP + 0.25, -16.3), 2.0, steel, steel)
+	box(self, Vector3(-19.25, UP + 0.1, -17.45), Vector3(3.5, 0.3, 4.3), steel)          # half landing
+	stairs(self, Vector3(-17.5, UP + 0.25, -18.5), Vector3(-8.0, ROOF, -18.5), 2.0, steel, steel)
+	box(self, Vector3(-6.75, ROOF - 0.15, -17.45), Vector3(2.5, 0.3, 4.3), steel)        # top landing
+	for p in [Vector3(-20.8, 0, -19.4), Vector3(-17.7, 0, -19.4), Vector3(-5.7, 0, -19.4)]:
+		box(self, p + Vector3(0, (UP if p.x < -10 else ROOF) / 2.0, 0), Vector3(0.25, UP if p.x < -10 else ROOF, 0.25), steel)
+	box(self, Vector3(-19.25, UP + 0.75, -19.55), Vector3(3.5, 1.0, 0.06), steel)           # landing rail
+	# East stair: from the archive's new door down the outside of the wing to the roof
+	box(self, Vector3(31.25, UP - 0.15, -8.5), Vector3(2.5, 0.3, 2.6), steel)            # door landing
+	stairs(self, Vector3(30.0, UP, -8.4), Vector3(20.6, ROOF, -8.4), 2.0, steel, steel)
+	box(self, Vector3(32.4, UP / 2.0, -9.6), Vector3(0.25, UP, 0.25), steel)
+	box(self, Vector3(26.0, (UP + ROOF) / 4.0, -9.3), Vector3(0.25, (UP + ROOF) / 2.0, 0.25), steel)
+
+
+## The roof (expansion 2026-12-20): a third level. Parapets you can hop on the yard
+## side (drop down into the yard), invisible fences on the street sides, a lift motor
+## room, AC units, a water tank, planters and solar panels for cover, and the skylight
+## over the atrium: jump the curb and drop to the bridge or the lobby floor.
+func _roof() -> void:
+	var deck := _mat("office", "concrete", 3.0, {"grime": 0.9, "macro": 0.8, "tint": Color(0.7, 0.7, 0.7)}, wall_m)
+	var steel := _mat("steel_mill", "rust", 2.0, {"grime": 0.5, "tint": Color(0.55, 0.62, 0.7)}, frame)
+	var y := ROOF
+	box(self, Vector3(0, y + 0.01, 0), Vector3(BX * 2 + 1, 0.02, BZ * 2 + 1), deck, false)
+	box(self, Vector3((BX + WX) / 2.0 + 0.25, y + 0.01, 0), Vector3(WX - BX - 0.5, 0.02, WZ * 2 + 0.5), deck, false)
+	var P := 1.1   # parapet height
+	var e := BX + 0.25
+	var n := -BZ - 0.25
+	# north (yard) side: hop over and drop into the yard; gap for the west stair
+	box(self, Vector3((-e - 8.0) / 2.0, y + P / 2.0, n), Vector3(e - 8.0, P, 0.4), wall_m)
+	box(self, Vector3((-5.5 + e) / 2.0, y + P / 2.0, n), Vector3(e + 5.5, P, 0.4), wall_m)
+	box(self, Vector3(e, y + P / 2.0, (n - 9.4) / 2.0), Vector3(0.4, P, -9.4 - n), wall_m)       # east, over the yard nook
+	box(self, Vector3((BX + WX) / 2.0 + 0.25, y + P / 2.0, -WZ - 0.05), Vector3(WX - BX + 0.5, P, 0.4), wall_m)
+	# street sides: parapet plus a fence nobody can jump
+	for wpart in [[Vector3(0, 0, BZ + 0.25), Vector3(BX * 2 + 1, 0, 0.4)], [Vector3(-e, 0, 0), Vector3(0.4, 0, BZ * 2 + 1)],
+			[Vector3(e, 0, (WZ + BZ) / 2.0 + 0.25), Vector3(0.4, 0, BZ - WZ + 0.5)], [Vector3(WX + 0.25, 0, 0), Vector3(0.4, 0, WZ * 2 + 0.5)],
+			[Vector3((BX + WX) / 2.0 + 0.25, 0, WZ + 0.25), Vector3(WX - BX + 0.5, 0, 0.4)]]:
+		box(self, wpart[0] + Vector3(0, y + P / 2.0, 0), wpart[1] + Vector3(0, P, 0), wall_m)
+		barrier(wpart[0] + Vector3(0, y + 20.0, 0), wpart[1] + Vector3(0, 40.0, 0))
+	# skylight curb round the atrium hole (hop over it to drop in)
+	var c := 0.85
+	for s in [-1.0, 1.0]:
+		box(self, Vector3(0, y + c / 2.0, s * (AZ + 0.15)), Vector3(AX * 2 + 0.6, c, 0.3), steel)
+		box(self, Vector3(s * (AX + 0.15), y + c / 2.0, 0), Vector3(0.3, c, AZ * 2), steel)
+	for k in 5:   # the skylight's old glazing bars, glass long gone
+		box(self, Vector3(-AX + 1.0 + k * 2.5, y + 0.05, 0), Vector3(0.12, 0.12, AZ * 2), steel, false)
+	# lift motor room (tall cover, its door faces the skylight)
+	wall(self, Vector3(-16.0, y, 8.0), Vector3(-10.0, y, 8.0), 3.0, 0.3, wall_m, 1.6, 2.4, 0.7)
+	wall(self, Vector3(-16.0, y, 12.0), Vector3(-10.0, y, 12.0), 3.0, 0.3, wall_m)
+	wall(self, Vector3(-16.0, y, 8.0), Vector3(-16.0, y, 12.0), 3.0, 0.3, wall_m)
+	wall(self, Vector3(-10.0, y, 8.0), Vector3(-10.0, y, 12.0), 3.0, 0.3, wall_m)
+	box(self, Vector3(-13.0, y + 3.1, 10.0), Vector3(6.4, 0.2, 4.4), steel)
+	box(self, Vector3(-14.5, y + 0.9, 10.5), Vector3(1.6, 1.8, 1.6), steel)   # winch
+	lamp(self, Vector3(-13.0, y + 2.6, 10.0), Color(1.0, 0.8, 0.55), 0.6, 6.0)
+	# AC units, vents and the water tank
+	for a in [[Vector3(8.0, y, -10.5), Vector3(3.2, 1.8, 2.0)], [Vector3(14.0, y, -10.5), Vector3(3.2, 1.8, 2.0)], [Vector3(-14.0, y, -9.0), Vector3(2.0, 1.8, 3.2)], [Vector3(26.0, y, 4.0), Vector3(3.2, 1.8, 2.0)]]:
+		box(self, a[0] + Vector3(0, a[1].y / 2.0, 0), a[1], steel)
+		box(self, a[0] + Vector3(0, a[1].y + 0.05, 0), Vector3(1.0, 0.1, 1.0), glow(Color(0.2, 0.2, 0.22), 0.0), false)
+	for v in [Vector3(-4.0, y, -10.5), Vector3(4.0, y, 10.5), Vector3(-2.0, y, 12.5), Vector3(17.5, y, 2.0)]:
+		box(self, v + Vector3(0, 0.7, 0), Vector3(0.9, 1.4, 0.9), steel)
+	for lx in [12.6, 15.4]:
+		for lz in [8.6, 11.4]:
+			box(self, Vector3(lx, y + 1.0, lz), Vector3(0.3, 2.0, 0.3), steel)
+	var tank := CSGCylinder3D.new()
+	tank.radius = 1.9
+	tank.height = 2.8
+	tank.sides = 16
+	tank.position = Vector3(14.0, y + 3.4, 10.0)
+	tank.material = steel
+	tank.use_collision = true
+	add_child(tank)
+	# rooftop garden: planters (crouch cover) and solar panels on the wing
+	for p in [[Vector3(-5.0, y, -12.5), Vector3(4.0, 0.9, 1.2)], [Vector3(6.0, y, 12.5), Vector3(4.0, 0.9, 1.2)], [Vector3(-8.5, y, 2.0), Vector3(1.2, 0.9, 4.0)], [Vector3(9.0, y, -2.0), Vector3(1.2, 0.9, 4.0)]]:
+		box(self, p[0] + Vector3(0, p[1].y / 2.0, 0), p[1], deck)
+		if REAL:
+			Props.place(self, "office", "deadplant", p[0] + Vector3(0, p[1].y, 0), {"fit": Vector3(1.0, 1.0, 1.0), "metal": false})
+	for z in [-3.5, 0.0]:
+		var sp := box(self, Vector3(25.0, y + 0.55, z), Vector3(7.0, 0.1, 2.0), glass_mat(Color(0.1, 0.15, 0.3, 0.9)))
+		sp.rotation_degrees.x = -20.0
+		box(self, Vector3(25.0, y + 0.3, z + 0.6), Vector3(7.0, 0.6, 0.2), steel)
 
 
 var _view: Material = null
@@ -503,6 +690,8 @@ func _pickups() -> void:
 		["FireStair", "standard", "close", Vector3(-BX + 1.25, UP, -9.0)],
 		["MailRoom", "standard", "close", Vector3(27.0, 0, -2.0)],   # east wing
 		["Archive", "heavy", "any", Vector3(30.0, UP, 2.5)],       # east wing
+		["Container", "standard", "long", Vector3(-12.0, 2.6, -22.5)],   # expansion: yard, on the container
+		["Rooftop", "power", "long", Vector3(-13.0, ROOF, 10.0)],      # expansion: roof, in the lift motor room
 	], [
 		["Overshield", "any", Vector3(0, 0, 2.5)],
 		["Camo", "camo", Vector3(-10.5, UP, 13.8)],
@@ -522,6 +711,9 @@ func _spawns() -> void:
 	# east wing
 	for wing in [Vector3(30.5, 0.3, 5.5), Vector3(23.0, UP + 0.3, 5.5)]:
 		spawn(wing)
+	# expansion: loading yard and roof
+	for ex in [Vector3(-4.0, 0.3, -27.0), Vector3(25.0, 0.3, -20.0), Vector3(-17.0, ROOF + 0.3, -3.0), Vector3(4.0, ROOF + 0.3, -13.0), Vector3(16.0, ROOF + 0.3, 13.0)]:
+		spawn(ex)
 
 
 ## Round 2 (loading art): long abandoned. Paper everywhere, office chairs left where they
