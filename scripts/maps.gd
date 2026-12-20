@@ -32,6 +32,7 @@ const GrenadeSpots := preload("res://scripts/grenade_spots.gd")
 const EquipmentSpots := preload("res://scripts/equipment_spots.gd")
 const Landmarks := preload("res://scripts/art/landmarks.gd")
 const InteriorKit := preload("res://scripts/art/interior_kit.gd")
+const CoverSpots := preload("res://scripts/cover_spots.gd")
 
 
 static func chosen() -> String:
@@ -56,5 +57,6 @@ static func build(id: String) -> Node3D:
 	EquipmentSpots.attach(m, id if MAPS.has(id) else DEFAULT)  # Halo 3 style equipment pickups
 	GrenadeSpots.attach(m, id if MAPS.has(id) else DEFAULT)    # Frag + one second kind, fixed spots
 	Breakables.attach(m, id if MAPS.has(id) else DEFAULT)  # explosive barrels and breakable glass
+	CoverSpots.attach(m, id if MAPS.has(id) else DEFAULT)  # extra cover across the long sightlines (big open maps)
 	ZfightFix.attach(m)                                    # boxes sharing a face: no flicker
 	return m
