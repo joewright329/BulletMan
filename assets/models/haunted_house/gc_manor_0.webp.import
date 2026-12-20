@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bbfmcbpxnq8ln"
-path="res://.godot/imported/gc_manor_0.webp-c6a873aa86bbfbcb27683cb76516a8d1.ctex"
+path.s3tc="res://.godot/imported/gc_manor_0.webp-c6a873aa86bbfbcb27683cb76516a8d1.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c894a2edaa4203b536de4584e54714e9"
@@ -14,18 +15,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/haunted_house/gc_manor_0.webp"
-dest_files=["res://.godot/imported/gc_manor_0.webp-c6a873aa86bbfbcb27683cb76516a8d1.ctex"]
+dest_files=["res://.godot/imported/gc_manor_0.webp-c6a873aa86bbfbcb27683cb76516a8d1.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -29,7 +29,7 @@ const LAB_Z := 5.0
 const LAB_H := 7.0
 const UP := 3.5         # lab upper floor
 const HUT_X := 22.0
-const COLD_DPS := 6.0
+const COLD_DPS := 0.0   # looks only (2026-12-20: Joe found the cold damage a surprise); was 6
 const HEAT_R := 3.5
 
 ## Team bases (Capture the Flag; team sides split around these).
@@ -477,7 +477,7 @@ func _on_phase(state: String, frac: float, delta: float) -> void:
 	env.fog_light_color = Color(0.82, 0.88, 0.95).lerp(Color(0.9, 0.93, 0.97), storm)
 	sun.light_energy = lerpf(1.2, 0.25, storm)
 	env.ambient_light_energy = lerpf(0.45, 0.7, storm)
-	if state == "whiteout" and multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+	if COLD_DPS > 0.0 and state == "whiteout" and multiplayer.has_multiplayer_peer() and multiplayer.is_server():
 		_freeze(delta)
 
 
@@ -505,7 +505,7 @@ func _freeze(delta: float) -> void:
 var _outdoor_cells: Array = []
 
 func bot_danger_zones() -> Array:
-	if not phase_danger(["wind", "whiteout"]):
+	if COLD_DPS <= 0.0 or not phase_danger(["wind", "whiteout"]):
 		return []
 	if _outdoor_cells.is_empty():
 		var cell := 6.0

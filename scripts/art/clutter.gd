@@ -1,7 +1,7 @@
 extends Node3D
 ## Map upgrade round 2 (2026-12-19): scatters looks-only clutter and decals over a
 ## finished map so it reads as lived-in and abandoned, like the loading-screen art.
-## Nothing here collides or changes routes. Spots are found with physics queries
+## Taller props are solid (2026-12-20, _make_solid); low bits stay walk-through. Spots are found with physics queries
 ## against the map's own collision, so clutter never pokes through walls or cover,
 ## and stays clear of spawn points, pickups and power-ups.
 ##
@@ -167,8 +167,33 @@ func _scatter_prop(kit: String, name: String, count: int, opts: Dictionary, rule
 		var h := Props.place(self, kit, name, p, o)
 		if h != null and opts.has("tilt"):
 			h.rotation_degrees.x = _rng.randf_range(-float(opts.tilt), float(opts.tilt))
+		# Solid now (Joe 2026-12-20: "when you go really close to props ... feels like
+		# you've gone inside them"): lockers, consoles, tanks and the like against walls
+		# and in corners, and anything tall out on the floor, get a body a little smaller
+		# than what you see. Low bits (cables, rubble, papers) stay walk-through.
+		if h != null and half.y * 2.0 >= SOLID_MIN_H and (rule != "floor" or half.y * 2.0 >= SOLID_MIN_H_FLOOR) \
+				and not opts.get("no_solid", false):
+			_make_solid(h, half)
 		_taken.append([p, r])
 		placed += 1
+
+
+const SOLID_MIN_H := 0.6         # wall and corner props at least this tall are solid
+const SOLID_MIN_H_FLOOR := 1.2   # props out on the open floor only if this tall
+
+
+func _make_solid(h: Node3D, half: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.name = "Solid"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(half.x * 2.0 * 0.85, half.y * 2.0, half.z * 2.0 * 0.85)
+	cs.shape = bx
+	cs.position.y = half.y
+	body.add_child(cs)
+	h.add_child(body)
 
 
 static var _tex := {}

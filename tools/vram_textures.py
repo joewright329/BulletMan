@@ -20,13 +20,17 @@ DIRS = ['assets/characters', 'assets/weapons', 'assets/models', 'assets/props', 
 IMG = ('.jpg', '.jpeg', '.png', '.webp')
 
 
-def set_params(path, normal_map, high_quality=None):
+def set_params(path, normal_map, high_quality=None, mipmaps=False):
     s = open(path).read()
     if not re.search(r'^importer="texture"', s, re.M):
         return False
     t = re.sub(r'^compress/mode=\d+', 'compress/mode=2', s, flags=re.M)
     t = re.sub(r'^compress/normal_map=\d+', 'compress/normal_map=%d' % normal_map, t, flags=re.M)
     t = re.sub(r'^detect_3d/compress_to=\d+', 'detect_3d/compress_to=0', t, flags=re.M)
+    if mipmaps:
+        # Smaller copies for far away: without them every wall and floor shimmers and
+        # sparkles as you move (Joe 2026-12-20: "all of the walls seem to flicker").
+        t = re.sub(r'^mipmaps/generate=\w+', 'mipmaps/generate=true', t, flags=re.M)
     if high_quality is not None:
         t = re.sub(r'^compress/high_quality=\w+', 'compress/high_quality=%s' % ('true' if high_quality else 'false'), t, flags=re.M)
     if t != s:
@@ -76,10 +80,13 @@ def main(dirs):
             if imp in done or not imp[:-7].lower().endswith(IMG):
                 continue
             stem = os.path.splitext(os.path.basename(imp[:-7]))[0]
+            # map surfaces, trim, decals and backdrops are seen from afar: mipmap them
+            # (the sky is one panorama, always at the same distance: no need)
+            mips = '/sky/' not in imp.replace(os.sep, '/')
             if stem.endswith('_n'):
-                changed += set_params(imp, 2, high_quality=True)
+                changed += set_params(imp, 2, high_quality=True, mipmaps=mips)
             else:
-                changed += set_params(imp, 2)
+                changed += set_params(imp, 2, mipmaps=mips)
     print('vram_textures: %d import settings changed' % changed)
 
 

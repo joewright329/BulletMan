@@ -26,8 +26,10 @@ const SIGHT := 70.0
 ##   finish    rushes in to melee someone whose shield is down
 ##   fire_gap  seconds between shots with a single-shot gun
 const SKILLS := {
-	"easy": {"react": 0.75, "aim_err": 0.075, "turn": 5.0, "head": 0.1, "strafe": 0.3, "jump": 0.0,
-		"nade": 0.0015, "lob_lost": 0.1, "cover": false, "finish": false, "fire_gap": 0.35},
+	# Easy made gentler too (2026-12-20, Joe is new to PC shooters): was react 0.75,
+	# aim_err 0.075, turn 5, head 0.1, nade 0.0015, fire_gap 0.35.
+	"easy": {"react": 0.95, "aim_err": 0.095, "turn": 4.0, "head": 0.04, "strafe": 0.2, "jump": 0.0,
+		"nade": 0.0008, "lob_lost": 0.05, "cover": false, "finish": false, "fire_gap": 0.45},
 	# Normal eased on 2026-12-20 (Joe found it "quite challenging"): slower to react and
 	# turn, wider aim, fewer headshots and grenades, a touch slower on the trigger.
 	# Was react 0.4, aim_err 0.035, turn 9, head 0.45, nade 0.004, fire_gap 0.2.

@@ -1,5 +1,6 @@
 extends CharacterBody3D
 
+const FlameTex := preload("res://scripts/art/fx_tex.gd")
 const Weapons := preload("res://scripts/weapons.gd")
 const GunModels := preload("res://scripts/art/weapon_models.gd")
 
@@ -168,7 +169,7 @@ var _burst_wid := ""
 var _pull_t := 0.0
 var _pull_dir := Vector3.ZERO
 var burn_left := 0.0             # on fire (flamethrower): every peer, for looks
-var _flame: MeshInstance3D
+var _flame: CPUParticles3D
 var _cooldown := 0.0
 var _reload_left := 0.0
 var _melee_cd := 0.0
@@ -300,18 +301,28 @@ func setup(id: int) -> void:
 	name_tag.modulate = color
 	add_child(name_tag)
 
-	_flame = MeshInstance3D.new()   # shown while burning
-	var fm := SphereMesh.new()
-	fm.radius = 0.45
-	fm.height = 1.4
-	fm.radial_segments = 6
-	fm.rings = 3
-	_flame.mesh = fm
+	_flame = CPUParticles3D.new()   # licks of fire while burning (was a flat orange ball)
+	_flame.amount = 14
+	_flame.lifetime = 0.6
+	_flame.mesh = FlameTex.quad(0.6)
+	_flame.material_override = FlameTex.flipbook_mat("fireball")
+	_flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flame.local_coords = false
+	_flame.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_flame.emission_box_extents = Vector3(0.25, 0.6, 0.25)
+	_flame.direction = Vector3.UP
+	_flame.spread = 15.0
+	_flame.gravity = Vector3(0, 2.5, 0)
+	_flame.initial_velocity_min = 0.4
+	_flame.initial_velocity_max = 1.0
+	_flame.angle_min = -180.0
+	_flame.angle_max = 180.0
+	_flame.anim_speed_min = 1.0
+	_flame.anim_speed_max = 1.0
+	_flame.scale_amount_curve = FlameTex.curve([[0.0, 0.4], [0.4, 1.0], [1.0, 0.3]])
+	_flame.color_ramp = FlameTex.ramp([[0.0, Color(1.0, 0.9, 0.6, 1.0)], [0.5, Color(1.0, 0.5, 0.15, 0.85)], [1.0, Color(0.3, 0.15, 0.08, 0.0)]])
 	_flame.position.y = 1.0
-	var fmat := _flat(Color(1.0, 0.45, 0.1, 0.55), true)
-	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_flame.material_override = fmat
-	_flame.visible = false
+	_flame.emitting = false
 	add_child(_flame)
 
 	head = Node3D.new()
@@ -835,9 +846,12 @@ func _process(delta: float) -> void:
 	damage_left = maxf(damage_left - delta, 0.0)
 	_reveal_t = maxf(_reveal_t - delta, 0.0)
 	burn_left = maxf(burn_left - delta, 0.0)
-	_flame.visible = burn_left > 0.0 and alive
-	if _flame.visible:
-		_flame.scale = Vector3.ONE * (0.8 + 0.3 * sin(Time.get_ticks_msec() * 0.03))
+	var burning := burn_left > 0.0 and alive
+	if _flame.emitting != burning:
+		_flame.emitting = burning
+	var fl: OmniLight3D = get_node_or_null("FlameLight")
+	if fl and fl.visible and Time.get_ticks_msec() > int(fl.get_meta("off_at", 0)):
+		fl.visible = false
 	if not is_multiplayer_authority():
 		_apply_crouch_shape()
 	# Crouch looks: lower the eyes, squash the body.
@@ -1656,9 +1670,11 @@ static func red_range(wid: String) -> float:
 
 ## Aim help: the nearest enemy whose body the shot passes within MAGNET of.
 ## Returns [player, point on their body] or [].
-const MAGNET := 0.15
+const MAGNET := 0.22       # people: was 0.15, a little more help for near misses (2026-12-20, new players)
+const BOT_MAGNET := 0.15   # bots keep the old amount
 func _magnet_target(origin: Vector3, shot: Vector3, max_dist: float) -> Array:
 	var best: Array = []
+	var mg := MAGNET if bot == null else BOT_MAGNET
 	var best_d := max_dist
 	for other in get_tree().get_nodes_in_group("players"):
 		if other == self or not other.alive or Net.same_team(peer_id, other.peer_id):
@@ -1671,7 +1687,7 @@ func _magnet_target(origin: Vector3, shot: Vector3, max_dist: float) -> Array:
 			continue
 		var p := origin + shot * along
 		var flat := Vector2(p.x - base.x, p.z - base.z).length()
-		if flat > 0.4 + MAGNET or p.y < base.y - MAGNET or p.y > base.y + other.body_height() + MAGNET:
+		if flat > 0.4 + mg or p.y < base.y - mg or p.y > base.y + other.body_height() + mg:
 			continue
 		var q := PhysicsRayQueryParameters3D.create(origin, p, 1)
 		if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
@@ -2919,23 +2935,66 @@ func _fx_beam(end: Vector3) -> void:
 func _fx_flame(end: Vector3) -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
+	# Rolling fire (the rendered fireball flipbook) that pours out of the nozzle,
+	# swells and turns to smoke; it used to be one flat orange ball (Joe, 2026-12-20).
 	var start := head.global_transform * Vector3(0.26, -0.2, -0.9)
-	var blob := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.25
-	sm.height = 0.5
-	sm.radial_segments = 6
-	sm.rings = 3
-	blob.mesh = sm
-	var m := _flat(Color(1.0, 0.5, 0.1, 0.7), true)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	blob.material_override = m
-	_fx_root().add_child(blob)
-	blob.global_position = start
-	var tw := blob.create_tween()
-	tw.tween_property(blob, "global_position", end, 0.25)
-	tw.parallel().tween_property(blob, "scale", Vector3.ONE * 3.0, 0.25)
-	tw.tween_callback(blob.queue_free)
+	var to := end - start
+	var dist := maxf(to.length(), 0.5)
+	var dir := to / dist
+	# a jet of fire along the whole shot, small at the nozzle and swelling with distance
+	var pts := PackedVector3Array()
+	for k in 7:
+		var t := pow((k + randf() * 0.6) / 7.0, 1.3)
+		pts.append(to * t)
+	var p := FlameTex.burst(_fx_root(), start, FlameTex.quad(0.5), FlameTex.flipbook_mat("fireball"), 7, 0.34)
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
+	p.emission_points = pts
+	p.direction = dir
+	p.spread = 10.0
+	p.initial_velocity_min = dist * 0.8
+	p.initial_velocity_max = dist * 1.6
+	p.damping_min = dist * 2.0
+	p.damping_max = dist * 3.0
+	p.gravity = Vector3(0, 2.5, 0)   # flames lick upward as they slow
+	p.angle_min = -180.0
+	p.angle_max = 180.0
+	p.anim_speed_min = 1.0
+	p.anim_speed_max = 1.0
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.5
+	p.scale_amount_curve = FlameTex.curve([[0.0, 0.5], [0.4, 1.4], [1.0, 2.0]])
+	p.color_ramp = FlameTex.ramp([[0.0, Color(1.0, 0.95, 0.75, 1.0)], [0.3, Color(1.0, 0.62, 0.22, 0.95)],
+			[0.7, Color(0.8, 0.28, 0.08, 0.6)], [1.0, Color(0.15, 0.12, 0.1, 0.0)]])
+	# a bright tongue right at the nozzle, so the jet visibly leaves the gun
+	var tg := FlameTex.burst(_fx_root(), start, FlameTex.quad(0.35), FlameTex.particle_mat(FlameTex.fire(5), false, true), 3, 0.14)
+	tg.local_coords = false
+	tg.direction = dir
+	tg.spread = 6.0
+	tg.initial_velocity_min = dist * 2.0
+	tg.initial_velocity_max = dist * 3.0
+	tg.scale_amount_curve = FlameTex.curve([[0.0, 0.6], [1.0, 1.8]])
+	tg.color_ramp = FlameTex.ramp([[0.0, Color(0.7, 0.8, 1.0, 0.9)], [0.3, Color(1.0, 0.8, 0.4, 0.9)], [1.0, Color(1.0, 0.4, 0.1, 0.0)]])
+	if randf() < 0.35:   # a little dark smoke off the tail
+		var sm := FlameTex.burst(_fx_root(), end.lerp(start, 0.3), FlameTex.quad(0.8), FlameTex.flipbook_mat("smoke", true), 1, 0.9)
+		sm.gravity = Vector3(0, 1.2, 0)
+		sm.anim_speed_min = 1.0
+		sm.anim_speed_max = 1.0
+		sm.scale_amount_curve = FlameTex.curve([[0.0, 0.6], [1.0, 1.8]])
+		sm.color_ramp = FlameTex.ramp([[0.0, Color(0.3, 0.27, 0.25, 0.0)], [0.25, Color(0.3, 0.27, 0.25, 0.45)], [1.0, Color(0.3, 0.27, 0.25, 0.0)]])
+	# a warm flicker on nearby walls, one light per flamer, reused
+	var lt: OmniLight3D = get_node_or_null("FlameLight")
+	if lt == null:
+		lt = OmniLight3D.new()
+		lt.name = "FlameLight"
+		lt.light_color = Color(1.0, 0.55, 0.2)
+		lt.omni_range = 6.0
+		lt.shadow_enabled = false
+		add_child(lt)
+	lt.global_position = start.lerp(end, 0.45)
+	lt.light_energy = randf_range(1.0, 1.5)
+	lt.visible = true
+	lt.set_meta("off_at", Time.get_ticks_msec() + 120)
 
 
 @rpc("any_peer", "call_local", "unreliable")
