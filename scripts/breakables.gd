@@ -16,7 +16,7 @@ const Props := preload("res://scripts/art/props.gd")
 
 const BARREL_HP := 30.0          # about five rifle rounds, two pistol shots, one shotgun blast
 const BARREL_FUSE := 0.7         # seconds burning before it goes off
-const BARREL_DAMAGE := 110.0     # the same punch as a frag grenade
+const BARREL_DAMAGE := 110.0     # a frag's old punch (frags went to 125 in bot test round 4)
 const BARREL_RADIUS := 5.0
 const BARREL_BACK := 45.0        # seconds before a destroyed barrel is replaced
 const GLASS_BACK := 90.0
