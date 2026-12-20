@@ -27,6 +27,7 @@ const MapLife := preload("res://scripts/art/map_life.gd")
 const RoomEcho := preload("res://scripts/art/room_echo.gd")
 const Breakables := preload("res://scripts/breakables.gd")
 const Landmarks := preload("res://scripts/art/landmarks.gd")
+const InteriorKit := preload("res://scripts/art/interior_kit.gd")
 
 
 static func chosen() -> String:
@@ -42,6 +43,7 @@ static func build(id: String) -> Node3D:
 	TrimKit.attach(m, id if MAPS.has(id) else DEFAULT)     # skirting, mouldings, posts, caps, pipes
 	GroundCover.attach(m, id if MAPS.has(id) else DEFAULT) # grass, scrub, weeds, pebbles outdoors
 	Landmarks.attach(m, id if MAPS.has(id) else DEFAULT)   # one big set piece per map
+	InteriorKit.attach(m, id if MAPS.has(id) else DEFAULT) # ribs, door frames, beams, consoles indoors
 	Weather.attach(m, id if MAPS.has(id) else DEFAULT)     # dust storms, blizzards, rain, power dips
 	MapLife.attach(m, id if MAPS.has(id) else DEFAULT)     # birds, dust, steam, flicker, swaying grass
 	RoomEcho.attach(m)                                     # gunfire rings to fit the room
