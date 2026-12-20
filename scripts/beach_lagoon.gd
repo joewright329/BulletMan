@@ -307,7 +307,11 @@ func _lighthouse() -> void:
 	box(h, Vector3(1.2, 21.6, -1.2), Vector3(3.0, 0.5, 3.0), PT.material(PT.metal([Color("3a3a3a"), Color("444444")], Color("222222"), 164), 1.0), false)
 	# low wall round the top of the base (cover for snipers)
 	box(h, Vector3(-3.85, 6.4, -1.5), Vector3(0.3, 0.8, 5.0), rock)
-	box(h, Vector3(0, 6.4, -3.85), Vector3(8, 0.8, 0.3), rock)
+	# Layout pass 2: a second stair up the north face (round 3: the one south ramp
+	# was the only way up, so whoever held the top saw everyone coming). The
+	# north parapet is open where it arrives.
+	wedge(h, Vector3(-2.0, 0, -12.5), Vector3(-2.0, 6.0, -4.3), 2.2, rock)
+	box(h, Vector3(1.6, 6.4, -3.85), Vector3(4.8, 0.8, 0.3), rock)
 
 
 func _hut(p: Vector3, mat: Material, door_side := 1.0) -> void:
@@ -388,6 +392,13 @@ func _beach_stuff() -> void:
 	ball.position = Vector3(2, 0.4, 18)
 	ball.material = glow(Color(1.0, 0.4, 0.4), 0.2)
 	add_child(ball)
+	# Layout pass 2: rock cover by each flag on the south beach, so a flag run
+	# does not start in the open (round 3: carriers died within a few steps).
+	for p in [Vector3(-34, 0, 23.5), Vector3(-41, 0, 25), Vector3(34, 0, 23.5), Vector3(41, 0, 25)]:
+		var rk := box(self, p + Vector3(0, 0.65, 0), Vector3(2.4, 1.3, 1.4), rock)
+		if REAL and Props.scene("beach", "rocks") != null:
+			rk.visible = false
+			Props.place(self, "beach", "rocks", p, {"fit": Vector3(2.6, 1.4, 1.6), "metal": false})
 	# palms along the beach and on the headlands
 	for p in [[Vector3(-24, 0, 28), 0.2], [Vector3(-16, 0, 31), -0.15], [Vector3(18, 0, 29), 0.18], [Vector3(30, 0, 25), -0.22],
 			[Vector3(-36, 0, -6), 0.25], [Vector3(34, 0, 4), -0.2], [Vector3(-38, 0, 8), 0.1], [Vector3(0, 0, 32), 0.12]]:
@@ -448,7 +459,7 @@ func _pickups() -> void:
 	], [
 		["Overshield", "any", Vector3(-2, ISLE, -19)],
 		["Camo", "camo", Vector3(-12, 0, 25)],
-		["SpeedBoost", "any", Vector3(-36, 0, -16)],
+		["SpeedBoost", "any", Vector3(-37, 0, -28)],
 		["DamageBoost", "any", Vector3(22, 0, 20)],
 		["Grenades", "nade", Vector3(30, 0, 14)],
 	])

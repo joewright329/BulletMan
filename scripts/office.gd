@@ -234,10 +234,13 @@ func _shell() -> void:
 	for y in [2.2, UP + 2.2]:
 		box(self, Vector3(-(BX - 0.27), y, 0), Vector3(0.04, 1.6, BZ * 2 - 1), view_m, false)
 	# east wall: doors through to the east wing (one downstairs, two upstairs)
-	wall(self, Vector3(BX, 0, -BZ - 0.3), Vector3(BX, 0, BZ + 0.3), UP, 0.5, wall_m, 2.2, 2.7, (BZ + 0.3 + WING_DOOR_Z) / (BZ * 2 + 0.6))
+	# Layout pass 2: a second ground-floor door into the east wing at z = -3.5, so
+	# the wing (and the east flag) is no longer held from one doorway (round 3).
+	wall(self, Vector3(BX, 0, -BZ - 0.3), Vector3(BX, 0, -1.0), UP, 0.5, wall_m, 1.8, 2.7, (BZ + 0.3 - 3.5) / (BZ - 0.7))
+	wall(self, Vector3(BX, 0, -1.0), Vector3(BX, 0, BZ + 0.3), UP, 0.5, wall_m, 2.2, 2.7, (1.0 + WING_DOOR_Z) / (BZ + 1.3))
 	wall(self, Vector3(BX, UP, -BZ - 0.3), Vector3(BX, UP, 1.0), TOP - UP, 0.5, wall_m, 1.8, 2.5, (BZ + 0.3 - 2.0) / (BZ + 1.3))
 	wall(self, Vector3(BX, UP, 1.0), Vector3(BX, UP, BZ + 0.3), TOP - UP, 0.5, wall_m, 1.8, 2.5, 3.0 / (BZ - 0.7))
-	for seg in [[2.2, -BZ + 0.5, WING_DOOR_Z - 1.3], [2.2, WING_DOOR_Z + 1.3, BZ - 0.5],
+	for seg in [[2.2, -BZ + 0.5, -4.6], [2.2, -2.4, WING_DOOR_Z - 1.3], [2.2, WING_DOOR_Z + 1.3, BZ - 0.5],
 			[UP + 2.2, -BZ + 0.5, -3.1], [UP + 2.2, -0.9, 2.9], [UP + 2.2, 5.1, BZ - 0.5]]:
 		box(self, Vector3(BX - 0.27, seg[0], (seg[1] + seg[2]) / 2.0), Vector3(0.04, 1.6, seg[2] - seg[1]), _view_mat(), false)
 	# upstairs floor slab with the atrium hole and the fire-stair hole
@@ -506,7 +509,7 @@ func _spawns() -> void:
 			Vector3(-14, UP + 0.2, -8.3), Vector3(14, UP + 0.2, 8.3), Vector3(-3, UP + 0.2, -8), Vector3(3, UP + 0.2, 8.5)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)
-	for extra in [Vector3(1.0, 0.3, -14.0), Vector3(1.0, 0.3, 13.0), Vector3(11.5, 4.7, -6.5), Vector3(11.5, 0.3, 1.0)]:
+	for extra in [Vector3(1.0, 0.3, -14.0), Vector3(1.0, 0.3, 13.0), Vector3(11.5, 4.7, -6.5), Vector3(14.5, 0.3, -2.0)]:
 		spawn(extra)
 	# east wing
 	for wing in [Vector3(30.5, 0.3, 5.5), Vector3(23.0, UP + 0.3, 5.5)]:

@@ -268,6 +268,9 @@ func _cover() -> void:
 	for w in [[Vector3(-14, 0, -8), Vector3(5, 2.2, 0.8)], [Vector3(14, 0, 9), Vector3(5, 2.2, 0.8)],
 			[Vector3(-9, 0, 26), Vector3(0.8, 1.6, 6)], [Vector3(9, 0, -26), Vector3(0.8, 1.6, 6)],
 			[Vector3(-30, 0, 2), Vector3(0.8, 2.4, 7)], [Vector3(20, 0, 30), Vector3(6, 1.2, 0.8)],
+			# layout pass 2: cover on the outer jungle flanks so they work as routes
+			[Vector3(-34, 0, -22), Vector3(0.8, 1.6, 5)], [Vector3(34, 0, 22), Vector3(0.8, 1.6, 5)],
+			[Vector3(-1.5, 0, -30), Vector3(6, 1.4, 0.8)], [Vector3(1.5, 0, 30), Vector3(6, 1.4, 0.8)],
 			[Vector3(-20, 0, -31), Vector3(6, 1.2, 0.8)]]:
 		box(self, w[0] + Vector3(0, w[1].y / 2.0, 0), w[1], stone)
 	# boulders
@@ -280,6 +283,15 @@ func _cover() -> void:
 		if REAL:   # mossy boulders over the same solid block
 			bl.visible = false
 			Props.place(self, "rainforest", "rocks", p, {"fit": Vector3(s * 1.1, s * 0.75, s), "metal": false})
+	# Layout pass 1: two set boulders break the long open SW corner sightline
+	# (heatmap: kills there all came from across the clearing).
+	for b in [[Vector3(-31, 0, 29), 2.0], [Vector3(-29, 0, 23), 1.8]]:
+		var bp: Vector3 = b[0]
+		var bs: float = b[1]
+		var sb := box(self, bp + Vector3(0, bs * 0.35, 0), Vector3(bs, bs * 0.7, bs * 0.9), moss)
+		if REAL:
+			sb.visible = false
+			Props.place(self, "rainforest", "rocks", bp, {"fit": Vector3(bs * 1.1, bs * 0.75, bs), "metal": false})
 	# bushes and ferns: hide you, but bullets go through (no collision)
 	for i in 34:
 		var p := Vector3(rng.randf_range(-37, 37), 0, rng.randf_range(-37, 37))
@@ -415,6 +427,8 @@ func _pickups() -> void:
 		["WestRuin", "heavy", "close", Vector3(-14, 0, -6.5)],
 		["EastRuin", "standard", "close", Vector3(14, 0, 10.5)],
 		["River", "standard", "any", Vector3(31, 0, -3)],
+		["NorthFlank", "standard", "long", Vector3(0, 0, -32.5)],   # layout pass 2: a reason to run the flanks
+		["SouthFlank", "heavy", "close", Vector3(0, 0, 32.5)],
 	], [
 		["Overshield", "any", Vector3(-6, T1, -4.8)],
 		["Camo", "camo", Vector3(-30, 0, 30)],

@@ -157,6 +157,12 @@ func _layout() -> void:
 	for z in [-h, h]:
 		_barrier(Vector3(0, 20, z), Vector3(SIZE + 2, 40, 1))
 		_barrier(Vector3(z, 20, 0), Vector3(1, 40, SIZE + 2))
+	# Lids over the broken outer wall (layout pass 1): the glitch hunt found the
+	# ruin tops along the edge were out-of-bounds perches over half the map.
+	# Ground play under 2 m is untouched; the lids start above it.
+	for z in [-h + 1.2, h - 1.2]:
+		_barrier(Vector3(0, 12, z), Vector3(SIZE, 20, 2.4))
+		_barrier(Vector3(z, 12, 0), Vector3(2.4, 20, SIZE))
 	_edge_ruins(h)
 
 	# Central ruin: platform 3 m up, ramps north and south, low parapets.
@@ -207,6 +213,15 @@ func _layout() -> void:
 		b.rotation_degrees.y = w[1]
 		if REAL and w[1] == 90.0:   # the army's sandbag walls, same size and place (block hidden, still solid)
 			b.visible = false
+			Props.place(self, "desert", "sandbags", w[0], {"fit": Vector3(5.1, 1.25, 0.95), "yaw": w[1], "metal": false})
+
+	# Layout pass 2: four more sandbag walls across the open middle ring, so no
+	# line from the centre ruin to the edge runs clear (round 3 heatmap).
+	for w in [[Vector3(-8, 0, -12), 90.0], [Vector3(8, 0, 12), 90.0], [Vector3(-20, 0, -2), 0.0], [Vector3(20, 0, 2), 0.0]]:
+		var sb := _box(w[0] + Vector3(0, 0.6, 0), Vector3(5, 1.2, 0.7), dark)
+		sb.rotation_degrees.y = w[1]
+		if REAL:
+			sb.visible = false
 			Props.place(self, "desert", "sandbags", w[0], {"fit": Vector3(5.1, 1.25, 0.95), "yaw": w[1], "metal": false})
 
 	# Dunes: low, gentle mounds you can walk over.
@@ -524,7 +539,10 @@ func _pickups() -> void:
 	# (Loadout.override) swaps the pool like on every other map (bot test round 3:
 	# Desert kept its own lists, so "Snipers Only" still had frying pans here).
 	for spec in [["PowerCentre", power_long, Vector3(0, 3, 2.5), 120.0, "power", "any"],
-			["PowerTower", ["sniper", "railgun", "sheriff"], Vector3(-30, 7, -31.5), 120.0, "power", "long"],
+			# Layout pass 1: the sniper left the NW tower (a camp nobody could
+			# contest) for the open ground in front of it; the tower keeps a rifle.
+			["PowerTower", ["sniper", "railgun", "sheriff"], Vector3(-16, 0, -8), 120.0, "power", "long"],
+			["TowerTop", precise, Vector3(-30, 7, -31.5), 30.0, "standard", "long"],
 			["PowerTunnel", power_close, Vector3(0, 0, 0), 120.0, "power", "close"],
 			["RoomWest", close, Vector3(-24, 0, 16), 30.0, "heavy", "close"],
 			["RoomEast", close, Vector3(24, 0, -16), 30.0, "heavy", "close"],

@@ -116,6 +116,7 @@ func _ready() -> void:
 			_shop(sx, sz)
 	_stalls()
 	_cold_store()
+	_west_dock()
 	_lanterns()
 	_pickups()
 	_spawns()
@@ -326,6 +327,18 @@ func _shop(sx: float, sz: float) -> void:
 	# awning over the square-side door and a neon shop sign
 	box(self, Vector3(x0 + sx * -0.9, 3.4, cz), Vector3(1.8, 0.1, 4.0), tarp_b if sx > 0 else tarp_r, false)
 	box(self, Vector3(x0 - sx * 0.25, 3.7, cz + sz * 3.0), Vector3(0.1, 0.6, 2.0), glow([Color(1.0, 0.25, 0.35), Color(0.3, 1.0, 0.6)][int(sx > 0)], 3.0), false)
+
+
+## Layout pass 2: a stacked-crate loading dock in the west alley, 2.2 m up with
+## a ramp from the east, so the quiet west half has height like the cold store
+## dock in the east (round 3 heatmap: the west alley was a dead zone).
+func _west_dock() -> void:
+	var d := box(self, Vector3(-23, 1.1, 3), Vector3(4, 2.2, 4), wood)
+	if REAL and Props.scene("wet_market", "pallets") != null:
+		d.visible = false
+		Props.place(self, "wet_market", "pallets", Vector3(-23, 0, 3), {"fit": Vector3(4, 2.2, 4), "metal": false})
+	wedge(self, Vector3(-17.5, 0, 4), Vector3(-21, 2.2, 4), 1.8, wood)
+	box(self, Vector3(-24.6, 2.6, 3), Vector3(0.8, 0.8, 1.6), wood)   # a crate on top for cover
 
 
 ## Cold store (added for 6 players): an ice warehouse behind the east alley.
@@ -613,7 +626,8 @@ func _pickups() -> void:
 	Loadout.place(self, [
 		["Extra1", "standard", "any", Vector3(28.0, 0.0, 23.5)],  # 6-player spot
 		["Extra2", "standard", "any", Vector3(13.0, 0.0, 23.5)],  # 6-player spot
-		["HallPower", "power", "close", Vector3(0, 0, 2.0)],
+		["HallPower", "power", "close", Vector3(-16, 0, 2.0)],  # layout pass 1: pulls fights into the quiet west square
+		["Hall", "standard", "close", Vector3(0, 0, 2.0)],
 		["RoofPower", "power", "long", Vector3(21, SHOP_H, -18)],
 		["NWRoof", "standard", "long", Vector3(-21, SHOP_H, -18)],
 		["SERoof", "heavy", "long", Vector3(21, SHOP_H, 18)],

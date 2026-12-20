@@ -213,6 +213,14 @@ func _racks() -> void:
 			t.rotation_degrees.z = 90.0
 	if REAL:
 		dress(pb, "data_centre", "pallet")
+	# Layout pass 2: a raised grating over the north side of the main aisle,
+	# 3.2 m up with a ramp at each end. Height with a cost: you see over the
+	# racks, and everyone in the aisle sees you (round 3: no height in the halls).
+	var gr := box(h, Vector3(0, 3.05, -2.6), Vector3(28.0, 0.3, 1.6), dark)
+	gr.name = "AisleWalk"
+	box(h, Vector3(0, 3.7, -3.38), Vector3(28.0, 1.0, 0.06), dark, false)   # thin rail on the rack side (looks only)
+	wedge(h, Vector3(-19.0, 0, -2.6), Vector3(-14.0, 3.2, -2.6), 1.6, dark)
+	wedge(h, Vector3(19.0, 0, -2.6), Vector3(14.0, 3.2, -2.6), 1.6, dark)
 
 
 func _cooling() -> void:
@@ -271,7 +279,9 @@ func _noc() -> void:
 	box(h, Vector3(HX - 0.3, NOC_Y + 2.0, -13.0), Vector3(0.1, 2.0, 9.0), scr, false)
 	_light(h, Vector3(25, NOC_Y + 3.0, -13), Color(0.8, 0.9, 1.0), 1.0, 9.0)
 	# loading dock below: crates, a pallet jack and the roll-up door
-	for p in [Vector3(23, 0, 3), Vector3(27.5, 0, 12), Vector3(22.5, 0, 16), Vector3(28.9, 0, -1)]:
+	# layout pass 2: two more pallet stacks break up the long east aisle
+	for p in [Vector3(23, 0, 3), Vector3(27.5, 0, 12), Vector3(22.5, 0, 16), Vector3(28.9, 0, -1),
+			Vector3(22.5, 0, -11), Vector3(22.0, 0, 8.5)]:
 		var dk := box(h, p + Vector3(0, 0.6, 0), Vector3(1.6, 1.2, 1.6), PT.material(PT.planks([Color("8a6a44"), Color("94744c")], Color("4a3a22"), 96), 1.0))
 		if REAL:
 			dress(dk, "data_centre", "pallet", {"metal": false})
@@ -363,7 +373,8 @@ func _pickups() -> void:
 		["Extra1", "standard", "any", Vector3(17.5, 0.0, -17.0)],  # 6-player spot
 		["Extra2", "standard", "any", Vector3(23.5, 0.0, -2.0)],  # 6-player spot
 		["NOCPower", "power", "long", Vector3(24, NOC_Y, -10)],
-		["CoolingPower", "power", "close", Vector3(-27.5, 1.5, 1.0)],
+		["CoolingPower", "power", "close", Vector3(-5.25, 0, 0.0)],  # layout pass 1: centre, contested
+		["Cooling", "standard", "close", Vector3(-27.5, 1.5, 1.0)],
 		["MainAisle", "standard", "any", Vector3(0, 0, -1.5)],
 		["WestCross", "heavy", "close", Vector3(-5.25, 0, -15.5)],
 		["EastCross", "heavy", "close", Vector3(5.25, 0, 15.5)],

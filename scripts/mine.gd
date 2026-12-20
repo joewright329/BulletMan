@@ -489,7 +489,9 @@ func _spawns() -> void:
 	# extra spawns for 6 players (tools/spawn_finder)
 	for wing in [Vector3(11.0, 0.2, -21.0), Vector3(21.0, 0.2, -11.0)]:   # old workings
 		spawn(wing)
-	for extra in [Vector3(-8.0, 0.2, 8.5), Vector3(10.0, 0.2, -8.0), Vector3(1.0, 0.2, -11.0), Vector3(1.0, 0.2, 11.5)]:
+	# Map pass (round 3 heatmaps: 44% of deaths within 4 m of a spawn): these four left
+	# the middle pit for the gallery corners and the end rooms.
+	for extra in [Vector3(15.0, GY + 0.2, -14.5), Vector3(-15.0, GY + 0.2, 14.5), Vector3(0.0, 0.2, -R - 4.0), Vector3(0.0, 0.2, R + 4.0)]:
 		spawn(extra)
 
 

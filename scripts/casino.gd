@@ -323,6 +323,11 @@ func _slots() -> void:
 						_slot_machine(Vector3(sx * x - 0.5, 0, z), 90.0)
 						_slot_machine(Vector3(sx * x + 0.5, 0, z), -90.0)
 					z += 1.25
+	# Layout pass 1: the east flag stood in the open (heatmap: carriers died on
+	# the first step). A short back-to-back row gives the base cover.
+	for z in [11.5, 12.75]:
+		_slot_machine(Vector3(22.5, 0, z), 90.0)
+		_slot_machine(Vector3(23.5, 0, z), -90.0)
 
 
 func _tables() -> void:
