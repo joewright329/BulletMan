@@ -532,7 +532,7 @@ func bot_danger_zones() -> Array:
 
 func _pickups() -> void:
 	Loadout.place(self, [
-		["Extra1", "standard", "any", Vector3(-39.5, 0.0, -39.5)],  # 6-player spot
+		["Extra1", "standard", "any", Vector3(-15.0, 0.0, 29.0)],   # moved south (2026-12-20)  # 6-player spot
 		["Extra2", "standard", "any", Vector3(40.0, 0.0, -23.0)],  # 6-player spot
 		# Map pass (round 3 heatmaps): the power weapon left the far radar corner for the
 		# open ground between the trench and the huts, where it gets fought over.
@@ -550,7 +550,7 @@ func _pickups() -> void:
 		["Overshield", "any", Vector3(-24, 0, 33)],
 		["Camo", "camo", Vector3(-20, -CREV_D, CREV_Z)],
 		["SpeedBoost", "any", Vector3(30, 0, 30)],
-		["DamageBoost", "any", Vector3(-9, 0, -38)],
+		["DamageBoost", "any", Vector3(15, 0, 28)],   # moved south (2026-12-20)
 		["Grenades", "nade", Vector3(-HUT_X + 3, 0, 2.5)],
 	])
 
@@ -560,7 +560,8 @@ func _spawns() -> void:
 			Vector3(-34, 0.2, -34), Vector3(36, 0.2, -36), Vector3(0, 0.2, 38), Vector3(-6, 0.2, -31)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)
-	for extra in [Vector3(1.0, 0.2, 13.0), Vector3(16.0, 0.2, -24.5), Vector3(-0.5, 0.2, -9.5), Vector3(40.0, 0.2, -14.0)]:
+	# free upgrade (2026-12-20): two of these moved from the busy north to the quiet south ice
+	for extra in [Vector3(1.0, 0.2, 13.0), Vector3(14.0, 0.2, 24.0), Vector3(-14.0, 0.2, 16.0), Vector3(40.0, 0.2, -14.0)]:
 		spawn(extra)
 
 

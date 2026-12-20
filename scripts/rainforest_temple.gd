@@ -155,8 +155,13 @@ func _ground() -> void:
 		t.material = bark
 		t.position = p + Vector3(0, th / 2.0, 0)
 		var c := randf_range(7.0, 13.0)
+		var yaw := randf() * 360.0
+		# Free upgrade (2026-12-20): a clearing in the north treeline lines up with the
+		# hero pyramid behind it (landmarks.gd, at x -6), so it shows from the ground.
+		if p.z < -40.0 and p.x > -26.0 and p.x < 14.0:
+			continue
 		if REAL:   # batch 1: real jungle trees in place of cylinders and leaf blocks
-			Props.place(self, "rainforest", ["tree1", "tree2", "tree1", "palm"][int(th) % 4], p, {"height": th + 6.0, "yaw": randf() * 360.0, "metal": false})
+			Props.place(self, "rainforest", ["tree1", "tree2", "tree1", "palm"][int(th) % 4], p, {"height": th + 6.0, "yaw": yaw, "metal": false})
 			continue
 		add_child(t)
 		box(self, p + Vector3(0, th, 0), Vector3(c, c * 0.35, c), leaf if t.sides % 2 == int(th) % 2 else leaf_dark, false).rotation.y = randf() * TAU
