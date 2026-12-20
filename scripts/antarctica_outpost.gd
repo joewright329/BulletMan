@@ -29,7 +29,7 @@ const LAB_Z := 5.0
 const LAB_H := 7.0
 const UP := 3.5         # lab upper floor
 const HUT_X := 22.0
-const COLD_DPS := 6.0
+const COLD_DPS := 0.0   # looks only (2026-12-20: Joe found the cold damage a surprise); was 6
 const HEAT_R := 3.5
 
 ## Team bases (Capture the Flag; team sides split around these).
@@ -169,11 +169,8 @@ func _ground() -> void:
 		wedge(self, Vector3(s * 22, -CREV_D, CREV_Z), Vector3(s * 29.9, 0, CREV_Z), CREV_W, ice)
 	box(self, Vector3(0, -CREV_D - 0.5, CREV_Z), Vector3(60, 1, CREV_W), ice)
 	shelters.append(AABB(Vector3(-30, -CREV_D - 1, z0), Vector3(60, CREV_D, CREV_W)))
-	# ice chunks down in the crevasse (cover)
-	for x in [-12.0, 3.0, 16.0]:
-		var ch := box(self, Vector3(x, -CREV_D + 0.5, CREV_Z + (0.8 if int(x) % 2 else -0.8)), Vector3(1.6, 1.0, 1.4), ice)
-		if REAL:
-			dress(ch, "antarctica", "ice", {"metal": false})
+	# (The three ice chunks down in the crevasse were taken out on 2026-12-20: Joe
+	# asked for the ice in the underground run to go; they snagged players and bots.)
 	# Edge: low snow banks and pressure ridges with an invisible wall behind,
 	# then the ice sheet runs off to far mountains.
 	box(self, Vector3(0, -1.52, 0), Vector3(320, 3, 320), snow, false)
@@ -265,7 +262,9 @@ func _lab() -> void:
 	box(h, Vector3(0, LAB_H + 0.2, 0), Vector3(LAB_X * 2 + 0.8, 0.4, LAB_Z * 2 + 0.8), hut_dark)
 	# upper floor over the west half, a ramp up along the north wall
 	box(h, Vector3(-3.2, UP - 0.15, 0.6), Vector3(7.2, 0.3, 8.8), floor_m)
-	wedge(h, Vector3(5.6, 0, -3.6), Vector3(-0.4, UP, -3.6), 2.2, floor_m)
+	# top meets the upper floor's edge (x 0.4); it used to run on under the floor to
+	# x -0.4, leaving a lip that stopped you near the top (2026-12-20)
+	wedge(h, Vector3(5.6, 0, -3.6), Vector3(0.4, UP, -3.6), 2.2, floor_m)
 	box(h, Vector3(0.45, UP + 0.5, 1.6), Vector3(0.12, 1.0, 6.8), hut_dark)  # railing
 	# benches, a big freezer and a computer desk (cover)
 	var bench := box(h, Vector3(3.5, 0.55, 2.5), Vector3(3, 1.1, 1.2), hut_dark)
@@ -478,7 +477,7 @@ func _on_phase(state: String, frac: float, delta: float) -> void:
 	env.fog_light_color = Color(0.82, 0.88, 0.95).lerp(Color(0.9, 0.93, 0.97), storm)
 	sun.light_energy = lerpf(1.2, 0.25, storm)
 	env.ambient_light_energy = lerpf(0.45, 0.7, storm)
-	if state == "whiteout" and multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+	if COLD_DPS > 0.0 and state == "whiteout" and multiplayer.has_multiplayer_peer() and multiplayer.is_server():
 		_freeze(delta)
 
 
@@ -506,7 +505,7 @@ func _freeze(delta: float) -> void:
 var _outdoor_cells: Array = []
 
 func bot_danger_zones() -> Array:
-	if not phase_danger(["wind", "whiteout"]):
+	if COLD_DPS <= 0.0 or not phase_danger(["wind", "whiteout"]):
 		return []
 	if _outdoor_cells.is_empty():
 		var cell := 6.0

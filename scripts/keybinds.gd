@@ -19,6 +19,7 @@ const ACTIONS := [
 	["grenade_switch", "Next grenade kind"], ["equipment", "Use equipment (bubble shield, flare...)"], ["ping", "Ping a spot for your team"],
 	["scoreboard", "Scoreboard (hold)"], ["inspect", "Inspect gun"],
 	["voice_mic", "Voice chat mic on / off"], ["emote", "Taunt (wave, shrug, bow, fist pump)"],
+	["music_toggle", "Music on / off (sound effects stay on)"],
 ]
 
 ## Built-in controls: two slots per action, "" for none.
@@ -44,6 +45,7 @@ const DEFAULTS := {
 	"inspect": ["key:%d" % KEY_T, ""],
 	"voice_mic": ["key:%d" % KEY_M, ""],
 	"emote": ["key:%d" % KEY_B, ""],
+	"music_toggle": ["key:%d" % KEY_N, ""],
 }
 
 ## Controller buttons, Halo style: triggers shoot and throw, bumpers melee and
@@ -68,6 +70,7 @@ const PAD_DEFAULTS := {
 	"inspect": "",   # (was d-pad left; bind one in Controls)
 	"voice_mic": "joy:%d" % JOY_BUTTON_DPAD_RIGHT,
 	"emote": "",   # no free button on a pad; bind one in Controls
+	"music_toggle": "",
 }
 const PAD_RESERVED := [JOY_BUTTON_START, JOY_BUTTON_GUIDE]
 
@@ -78,6 +81,10 @@ const RESERVED := [KEY_ESCAPE, KEY_F8, KEY_F3]
 static var bindings: Dictionary = {}   # action -> [slot 0, slot 1] as "key:N" / "mouse:N" / ""
 static var sensitivity := 1.0          # times the normal mouse speed (0.25 to 3)
 static var invert_y := false
+## Zoom: click once to scope in, again to come out (Halo style, the default), or
+## hold the button. Toggle also suits Mac trackpads, which can't hold a right click
+## while clicking to fire (Joe 2026-12-20: "when using scope fire gun doesn't work").
+static var zoom_toggle := true
 static var pad_bindings: Dictionary = {}  # action -> "joy:N" / "axis:N" / ""
 static var pad_sensitivity := 1.0         # controller look speed (0.25 to 3)
 static var pad_invert_y := false
@@ -97,6 +104,7 @@ static func load_and_apply() -> void:
 				bindings[a] = [str(v[0]), str(v[1])]
 		sensitivity = clampf(float(cfg.get_value("mouse", "sensitivity", 1.0)), 0.25, 3.0)
 		invert_y = bool(cfg.get_value("mouse", "invert_y", false))
+		zoom_toggle = bool(cfg.get_value("mouse", "zoom_toggle", true))
 	_load_pad(cfg)
 	apply()
 	if not InputMap.has_action("pause"):
@@ -151,6 +159,7 @@ static func save() -> void:
 		cfg.set_value("bindings", a, bindings[a])
 	cfg.set_value("mouse", "sensitivity", sensitivity)
 	cfg.set_value("mouse", "invert_y", invert_y)
+	cfg.set_value("mouse", "zoom_toggle", zoom_toggle)
 	for a in pad_bindings.keys():
 		cfg.set_value("pad", a, pad_bindings[a])
 	cfg.set_value("pad", "_sensitivity", pad_sensitivity)

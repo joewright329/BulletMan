@@ -22,67 +22,69 @@ extends RefCounted
 ## Optional: "burst" shots per click, "spin_up" seconds before firing,
 ## "move_mult" speed while holding it, "charge" seconds, "blocks_back" (pan).
 
+## 2026-12-20: spare ammo up 50% on every ordinary gun (Joe: "you run out of ammo
+## pretty quickly"); power weapons unchanged.
 const DATA := {
 	# ---- you spawn with these
 	"rifle": {
 		"name": "Assault Rifle", "auto": true, "rate": 9.0, "damage": 7.5, "pellets": 1,
-		"spread": 0.016, "mag": 32, "reserve": 160, "reload": 2.0, "range": 150.0,
+		"spread": 0.016, "mag": 32, "reserve": 240, "reload": 2.0, "range": 150.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 0.75, "color": Color(0.35, 0.4, 0.35),
 	},
 	"pistol": {
 		"name": "Pistol", "auto": false, "rate": 3.0, "damage": 16.0, "pellets": 1,
-		"spread": 0.003, "mag": 12, "reserve": 48, "reload": 1.4, "range": 120.0,
+		"spread": 0.003, "mag": 12, "reserve": 72, "reload": 1.4, "range": 120.0,
 		"head_mult": 3.0, "head_always": false, "zoom": 0.6, "color": Color(0.3, 0.3, 0.35),
 		"dual": true,
 	},
 	# ---- everyday pickups
 	"shotgun": {
 		"name": "Shotgun", "auto": false, "rate": 1.1, "damage": 12.5, "pellets": 8,
-		"spread": 0.06, "mag": 6, "reserve": 18, "reload": 2.6, "range": 30.0,
+		"spread": 0.06, "mag": 6, "reserve": 30, "reload": 2.6, "range": 30.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.55, 0.35, 0.2),
 	},
 	"burst": {
 		"name": "Burst Rifle", "auto": false, "rate": 2.7, "damage": 8.0, "pellets": 1, "burst": 3,
-		"spread": 0.006, "mag": 36, "reserve": 108, "reload": 2.1, "range": 180.0,
+		"spread": 0.006, "mag": 36, "reserve": 162, "reload": 2.1, "range": 180.0,
 		"head_mult": 2.0, "head_always": false, "zoom": 0.55, "color": Color(0.3, 0.35, 0.4),
 	},
 	"smg": {
 		"name": "Buzzsaw SMG", "auto": true, "rate": 14.0, "damage": 5.5, "pellets": 1,
-		"spread": 0.026, "mag": 48, "reserve": 192, "reload": 1.8, "range": 60.0,
+		"spread": 0.026, "mag": 48, "reserve": 288, "reload": 1.8, "range": 60.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.25, 0.25, 0.28),
 		"dual": true,
 	},
 	"hornet": {
 		"name": "Hornet Machine Pistol", "auto": true, "rate": 11.0, "damage": 6.0, "pellets": 1,
-		"spread": 0.028, "mag": 30, "reserve": 150, "reload": 1.5, "range": 70.0,
+		"spread": 0.028, "mag": 30, "reserve": 225, "reload": 1.5, "range": 70.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.7, 0.6, 0.15),
 		"dual": true,
 	},
 	"revolver": {
 		"name": "Six-Shooter", "auto": false, "rate": 2.0, "damage": 36.0, "pellets": 1,
-		"spread": 0.002, "mag": 6, "reserve": 30, "reload": 2.2, "range": 120.0,
+		"spread": 0.002, "mag": 6, "reserve": 45, "reload": 2.2, "range": 120.0,
 		"head_mult": 2.0, "head_always": false, "zoom": 0.6, "color": Color(0.45, 0.3, 0.2),
 		"dual": true,
 	},
 	"longhorn": {
 		"name": "Longhorn Marksman", "auto": false, "rate": 2.4, "damage": 24.0, "pellets": 1,
-		"spread": 0.0, "mag": 10, "reserve": 40, "reload": 2.2, "range": 250.0,
+		"spread": 0.0, "mag": 10, "reserve": 60, "reload": 2.2, "range": 250.0,
 		"head_mult": 2.5, "head_always": false, "scope": "marksman", "zoom": 0.45, "color": Color(0.5, 0.42, 0.3),
 	},
 	"twinbarrel": {
 		"name": "Twin Barrel", "auto": false, "rate": 3.0, "damage": 12.0, "pellets": 10,
-		"spread": 0.08, "mag": 2, "reserve": 16, "reload": 2.4, "range": 22.0,
+		"spread": 0.08, "mag": 2, "reserve": 24, "reload": 2.4, "range": 22.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.4, 0.25, 0.15),
 	},
 	"crossbow": {
 		"name": "Pin Cushion Crossbow", "type": "bolt", "auto": false, "rate": 1.2, "damage": 30.0, "pellets": 1,
-		"spread": 0.0, "mag": 5, "reserve": 10, "reload": 2.0, "range": 200.0, "speed": 70.0, "gravity": 4.0,
+		"spread": 0.0, "mag": 5, "reserve": 15, "reload": 2.0, "range": 200.0, "speed": 70.0, "gravity": 4.0,
 		"blast_damage": 120.0, "blast_radius": 2.5, "fuse": 1.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 0.6, "color": Color(0.35, 0.25, 0.15),
 	},
 	"harpoon": {
 		"name": "Fish Hook Harpoon", "type": "harpoon", "auto": false, "rate": 1.0, "damage": 35.0, "pellets": 1,
-		"spread": 0.0, "mag": 1, "reserve": 8, "reload": 1.3, "range": 35.0,
+		"spread": 0.0, "mag": 1, "reserve": 12, "reload": 1.3, "range": 35.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.2, 0.45, 0.5),
 	},
 	"machete": {

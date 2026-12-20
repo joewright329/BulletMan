@@ -238,7 +238,10 @@ func _tree(at: Vector3) -> void:
 		else:
 			box(h, off + Vector3(sx * 1.5, 0, sz * 3.4), Vector3(4, 1.0, 0.15), plank)
 	# ramp up along the outer x side, from the river/edge side toward the deck
-	wedge(h, Vector3(-sx * 4.5, 0, sz * 11.0), Vector3(-sx * 4.5, DECK, -sz * 0.4), 2.4, plank)
+	# (2026-12-20: the top used to run on under the deck to z -0.4, so the deck's edge
+	# made a lip across the ramp 0.6 m above it and you got stuck; it now meets the
+	# deck's edge at z 1.5)
+	wedge(h, Vector3(-sx * 4.5, 0, sz * 11.0), Vector3(-sx * 4.5, DECK, sz * 1.5), 2.4, plank)
 	# rope bridge from the deck corner to the temple top
 	var deck_c := Vector3(-sx * 5.3, DECK, -sz * 5.3)
 	var top := -at + Vector3(sx * 4.2, T2, sz * 4.2)
@@ -292,7 +295,7 @@ func _cover() -> void:
 			# layout pass 2: cover on the outer jungle flanks so they work as routes
 			[Vector3(-34, 0, -22), Vector3(0.8, 1.6, 5)], [Vector3(34, 0, 22), Vector3(0.8, 1.6, 5)],
 			[Vector3(-1.5, 0, -30), Vector3(6, 1.4, 0.8)], [Vector3(1.5, 0, 30), Vector3(6, 1.4, 0.8)],
-			[Vector3(-20, 0, -31), Vector3(6, 1.2, 0.8)]]:
+			[Vector3(-22.5, 0, -31), Vector3(6, 1.2, 0.8)]]:   # was x -20: it blocked the foot of a treehouse ramp
 		box(self, w[0] + Vector3(0, w[1].y / 2.0, 0), w[1], stone)
 	# boulders
 	for i in 10:
@@ -460,7 +463,9 @@ func _pickups() -> void:
 
 
 func _spawns() -> void:
-	for p in [Vector3(-34, 0.2, -10), Vector3(-34, 0.2, 12), Vector3(36, 0.2, -12), Vector3(36, 0.2, 14),
+	# (36, 0.2, -12) became (39, 0.2, -10) on 2026-12-20: layout pass 3's east flank
+	# tower was built over it, so you spawned inside the tower and couldn't move (Joe).
+	for p in [Vector3(-34, 0.2, -10), Vector3(-34, 0.2, 12), Vector3(39, 0.2, -10), Vector3(36, 0.2, 14),
 			Vector3(-10, 0.2, -34), Vector3(12, 0.2, -34), Vector3(-12, 0.2, 34), Vector3(10, 0.2, 34)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)

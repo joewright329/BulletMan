@@ -129,6 +129,9 @@ func _ready() -> void:
 	_build_pause(root)
 
 	Net.kill_feed.connect(_on_feed)
+	Audio.music_toggled.connect(func(on: bool) -> void:
+		if player and player.is_local_human():
+			_show_center("MUSIC ON" if on else "MUSIC OFF  ·  SOUND EFFECTS STAY ON", 1.6))
 	if OS.has_environment("HUD_FEED_TEST"):  # screenshots: a few made-up kill feed lines
 		for line in ["Bot Biscuit killed Bot Noodle", "%s killed Bot Pickles" % Net.local_name, "Bot Noodle killed %s" % Net.local_name]:
 			_on_feed(line)
@@ -392,8 +395,19 @@ func _build_pause(root: Control) -> void:
 	graphics.pressed.connect(func() -> void: graphics_overlay.visible = true)
 	box.add_child(graphics)
 	pause_panel.size.y += 36
+	var music := Button.new()   # one click: music off, sound effects and voice chat stay on
+	var music_text := func() -> String:
+		return "Music: %s  (click, or press %s)" % ["ON" if Audio.music_on else "OFF", Keybinds.hint("music_toggle")]
+	music.text = music_text.call()
+	music.pressed.connect(func() -> void:
+		Audio.set_music_on(not Audio.music_on))
+	Audio.settings_changed.connect(func() -> void:
+		if is_instance_valid(music):
+			music.text = music_text.call())
+	box.add_child(music)
+	pause_panel.size.y += 36
 	var sound := Button.new()
-	sound.text = "Sound / music"
+	sound.text = "Sound volumes"
 	sound.pressed.connect(func() -> void: sound_overlay.visible = true)
 	box.add_child(sound)
 	pause_panel.size.y += 36

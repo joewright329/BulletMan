@@ -249,7 +249,7 @@ func _build_title() -> Control:
 	settings.alignment = BoxContainer.ALIGNMENT_CENTER
 	settings.add_theme_constant_override("separation", 8)
 	col.add_child(settings)
-	for e in [["CONTROLS", "controls"], ["GRAPHICS", "graphics"], ["SOUND", "sound"]]:
+	for e in [["CONTROLS", "controls"], ["GRAPHICS", "graphics"], ["SOUND & MUSIC", "sound"]]:
 		var screen: String = e[1]
 		var b := _menu_button(settings, e[0], func() -> void: show_screen(screen))
 		b.custom_minimum_size = Vector2(128, 48)
@@ -331,7 +331,7 @@ func _build_join() -> Control:
 	_match_list.add_theme_constant_override("separation", 8)
 	_match_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_match_list)
-	col.add_child(Look.caption("NOT LISTED? TYPE THE HOST'S ADDRESS (TAILSCALE IP, E.G. 100.101.102.103)", 14, 2))
+	col.add_child(Look.caption("NOT LISTED? TYPE THE HOST'S ADDRESS", 14, 2))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
@@ -383,7 +383,7 @@ func _refresh_matches() -> void:
 	if list.is_empty():
 		_find_note.text = "NO OPEN MATCHES YET. WHEN A FRIEND HOSTS, THEIR MATCH SHOWS UP HERE BY ITSELF."
 		if not finder.tailscale_found:
-			_find_note.text += " (IS TAILSCALE ON? YOU CAN ALSO TYPE THEIR ADDRESS ONCE BELOW: AFTER THAT THEY'RE REMEMBERED.)"
+			_find_note.text += " YOU CAN ALSO TYPE THEIR ADDRESS ONCE BELOW: AFTER THAT THEY'RE REMEMBERED."
 	else:
 		_find_note.text = "%d MATCH%s FOUND · CLICK ONE TO JUMP IN" % [list.size(), "" if list.size() == 1 else "ES"]
 	if refocus:

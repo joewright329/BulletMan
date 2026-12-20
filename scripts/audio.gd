@@ -40,6 +40,7 @@ const POOL := 24
 
 const SETTINGS_FILE := "user://sound.cfg"
 signal settings_changed
+signal music_toggled(on: bool)   # by key in a match: the HUD says so
 
 var music_on := true
 var music_volume := 1.0       # 0 to 1, the Sound screen's sliders
@@ -417,7 +418,8 @@ func _watch_bits() -> void:
 				if n > 3:
 					continue
 				var kind := _bit_kind(m)
-				play_at("%s_%d" % [kind, randi() % 4], m.global_position, -6.0 - 5.0 * (n - 1) + clampf(-last - 3.0, -6.0, 3.0))
+				var base := -9.0 if kind == "brass" else -6.0   # brass: a few dB under (rifles drop a lot of it)
+				play_at("%s_%d" % [kind, randi() % 4], m.global_position, base - 5.0 * (n - 1) + clampf(-last - 3.0, -6.0, 3.0))
 				played += 1
 	if _bit_vy.size() > 400:
 		_bit_vy.clear()
@@ -622,8 +624,13 @@ func _save_settings() -> void:
 # ---------------- music ----------------
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F8:
+	# F8 (fixed), or the Controls screen's "Music on / off" key (N to start with).
+	# On a Mac laptop F8 is the play/pause key unless fn is held, hence the second key.
+	var f8: bool = event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F8
+	var key: bool = InputMap.has_action("music_toggle") and event.is_action_pressed("music_toggle") and not event.is_echo()
+	if f8 or key:
 		set_music_on(not music_on)
+		music_toggled.emit(music_on)
 
 
 func _process(delta: float) -> void:

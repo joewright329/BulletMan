@@ -6,7 +6,9 @@ extends Node3D
 ## Jump pads ([from, lands on]) and teleporters ([one end, other end]): launchers.gd.
 const Loadout := preload("res://scripts/loadout.gd")
 const JUMP_PADS := [[Vector3(-22, 0, -24), Vector3(-30, 7, -30)]]  # up to the sniper tower
-const TELEPORTERS := [[Vector3(-20, 0, -20), Vector3(20, 0, 20)]]
+## Moved 3.5 m in from (±20, 0, ±20) on 2026-12-20: layout pass 3's raised ruins had
+## half-buried both ends, so the teleporter dropped you inside a wall (Joe got stuck).
+const TELEPORTERS := [[Vector3(-16.5, 0, -20), Vector3(16.5, 0, 20)]]
 const SIZE := 80.0
 
 ## Playtest bot routes (see scripts/bot.gd): name -> points to walk through in order.
@@ -528,7 +530,9 @@ func _room(origin: Vector3, ramp_on_back := false) -> void:
 	_box(origin + Vector3(half + 0.05, top + 0.6, -0.25), Vector3(0.4, 0.8, 3.5), stone)
 	# Outside ramp up to the roof: along the left wall, or along the back wall.
 	if ramp_on_back:
-		_wedge(origin + Vector3(7.0, 0, -6.0), origin + Vector3(-2.0, top + 0.2, -6.0), 2.5, stone)
+		# 1 m further out than before (2026-12-20): the roof's edge hung 1 m over the
+		# ramp, so your head hit it near the top and you stopped. Now flush with it.
+		_wedge(origin + Vector3(7.0, 0, -7.0), origin + Vector3(-2.0, top + 0.2, -7.0), 2.5, stone)
 	else:
 		_wedge(origin + Vector3(-6.0, 0, -7.0), origin + Vector3(-6.0, top + 0.2, 2.0), 2.5, stone)
 		_box(origin + Vector3(-5.3, top, 3.4), Vector3(1.2, 0.4, 2.8), dark)  # landing joins ramp to roof

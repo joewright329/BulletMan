@@ -20,6 +20,7 @@ const CtfScript := preload("res://scripts/ctf.gd")
 const KothScript := preload("res://scripts/koth.gd")
 const OddballScript := preload("res://scripts/oddball.gd")
 const LaunchersScript := preload("res://scripts/launchers.gd")
+const Warmup := preload("res://scripts/art/warmup.gd")
 const Gfx := preload("res://scripts/gfx.gd")
 const VoteScript := preload("res://scripts/match_vote.gd")
 const Playlists := preload("res://scripts/playlists.gd")
@@ -90,7 +91,9 @@ func _ready() -> void:
 	if not Net.settings.has("after_match"):
 		Net.settings["after_match"] = "lobby"
 	if not Net.settings.has("bot_fill"):
-		Net.settings["bot_fill"] = false
+		# On for players (Joe 2026-12-20: hosting on your own should give you bots to fight);
+		# test runs with command-line options keep it off unless they pass --bot-fill.
+		Net.settings["bot_fill"] = OS.get_cmdline_user_args().is_empty()
 	_handle_cmdline()
 
 
@@ -116,6 +119,10 @@ func _handle_cmdline() -> void:
 			Net.bot = true
 		elif a == "--pad-test":  # testing: controller look, aim assist, menus, remapping (tools/pad_test.gd)
 			add_child(load("res://tools/pad_test.gd").new())
+		elif a == "--ramp-check":  # testing: walk every ramp (tools/ramp_check.gd)
+			add_child(load("res://tools/ramp_check.gd").new())
+		elif a == "--fix-check":  # testing: Joe's playtest fixes (tools/fix_check.gd)
+			add_child(load("res://tools/fix_check.gd").new())
 		elif a == "--weapon-test":  # testing: the weapon test range (tools/weapon_test.gd)
 			add_child(load("res://tools/weapon_test.gd").new())
 			return
@@ -297,7 +304,7 @@ func _on_rejected(reason: String) -> void:
 func _cant_connect_text() -> String:
 	if ServerConfig.is_known_server(addr_edit.text.strip_edges()):
 		return "Couldn't reach the BulletMan server. Check your internet, then try again in a minute (it may be restarting)."
-	return ("Couldn't reach %s. Check that: Tailscale is on (on both computers), the address is right, " % addr_edit.text.strip_edges()
+	return ("Couldn't reach %s. Check that: you're both online, the address is right, " % addr_edit.text.strip_edges()
 		+ "and the host has clicked Host a match.")
 
 
@@ -570,8 +577,17 @@ func _spawn_player(data: Variant) -> Node:
 	p.setup(int(data["id"]))
 	p.position = data["pos"]
 	if p.peer_id == multiplayer.get_unique_id():
-		menu.hide()  # we are in: show the game
+		_warm_then_show.call_deferred(p)  # we are in: warm up under the loading screen, then show the game
 	return p
+
+
+## Builds every shader the arena and its effects need while the loading screen is
+## still up (scripts/art/warmup.gd), so the match doesn't stutter as it starts.
+func _warm_then_show(p: Node3D) -> void:
+	if is_instance_valid(p) and p.is_inside_tree() and world:
+		menu.show_loading("GETTING THE ARENA READY…", 1.0)
+		await Warmup.run(p, world)
+	menu.hide()
 
 
 ## Spawn point farthest from living players, picked at random among the best few.

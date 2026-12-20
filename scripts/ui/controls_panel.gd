@@ -20,6 +20,7 @@ var _note: Label
 var _sens: HSlider
 var _sens_label: Label
 var _invert: CheckButton
+var _zoom_toggle: CheckButton
 var _pad_sens: HSlider
 var _pad_sens_label: Label
 var _pad_invert: CheckButton
@@ -97,6 +98,13 @@ func _ready() -> void:
 		Keybinds.invert_y = on
 		Keybinds.save())
 	mouse_row.add_child(_invert)
+	_zoom_toggle = CheckButton.new()
+	_zoom_toggle.text = "CLICK TO ZOOM (OFF = HOLD)"
+	_zoom_toggle.tooltip_text = "On: click zoom once to scope in, again to come out. Off: hold the zoom button."
+	_zoom_toggle.toggled.connect(func(on: bool) -> void:
+		Keybinds.zoom_toggle = on
+		Keybinds.save())
+	mouse_row.add_child(_zoom_toggle)
 
 	# Controller: look speed, invert, aim assist, rumble.
 	var pad_row := HBoxContainer.new()
@@ -173,6 +181,7 @@ func _refresh() -> void:
 	_sens.set_value_no_signal(Keybinds.sensitivity)
 	_sens_label.text = "MOUSE SPEED  %d%%" % roundi(Keybinds.sensitivity * 100.0)
 	_invert.set_pressed_no_signal(Keybinds.invert_y)
+	_zoom_toggle.set_pressed_no_signal(Keybinds.zoom_toggle)
 	_pad_sens.set_value_no_signal(Keybinds.pad_sensitivity)
 	_pad_sens_label.text = "CONTROLLER LOOK  %d%%" % roundi(Keybinds.pad_sensitivity * 100.0)
 	_pad_invert.set_pressed_no_signal(Keybinds.pad_invert_y)

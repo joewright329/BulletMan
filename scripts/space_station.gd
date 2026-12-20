@@ -26,7 +26,11 @@ const WING_X := 32.0     # wing centre
 const FLAG_BASES := [Vector3(30, 0.2, -7), Vector3(-30, 0.2, 7)]
 ## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
 const JUMP_PADS := [[Vector3(4, 0, -6), Vector3(12, 5, 0)], [Vector3(-6, 0, 8), Vector3(-12, 5, 0)]]
-const TELEPORTERS := [[Vector3(-38, 0, -8), Vector3(38, 0, 4)]]
+## Moved 2026-12-20 (Joe: "stuck in the ramp in orbital"): the east end at (38, 0, 4)
+## sat against the side of the wing ramp, so arriving put you inside the ramp, and
+## the west end at (-38, 0, -8) was on the foot of the other ramp. Now on the open
+## hangar floor beside each escape pod.
+const TELEPORTERS := [[Vector3(-33.5, 0, 2), Vector3(33.5, 0, -2)]]
 
 const BOT_ROUTES := {
 	"east wing": [Vector3(14, 0, 0), Vector3(30, 0, 0)],
