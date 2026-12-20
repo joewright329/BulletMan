@@ -256,6 +256,10 @@ func _catwalks() -> void:
 	wedge(h, Vector3(-10.5, 0, 11.2), Vector3(-19.5, CW, 11.2), 2.2, floor_m)
 	wedge(h, Vector3(10.5, 0, 11.2), Vector3(19.5, CW, 11.2), 2.2, floor_m)
 	wedge(h, Vector3(-5.0, 0, 11.2), Vector3(4.0, CW, 11.2), 2.2, floor_m)
+	# Layout pass 2: two staggered steel shields on the south catwalk break its
+	# end-to-end sightline (round 3: most catwalk kills ran its full 50 m).
+	for sh in [[-11.0, HZ - 0.85], [11.0, HZ - 2.15]]:
+		box(h, Vector3(sh[0], CW + 1.1, sh[1]), Vector3(0.3, 2.2, 1.2), rust)
 
 
 func _furnace() -> void:

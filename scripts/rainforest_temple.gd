@@ -268,6 +268,9 @@ func _cover() -> void:
 	for w in [[Vector3(-14, 0, -8), Vector3(5, 2.2, 0.8)], [Vector3(14, 0, 9), Vector3(5, 2.2, 0.8)],
 			[Vector3(-9, 0, 26), Vector3(0.8, 1.6, 6)], [Vector3(9, 0, -26), Vector3(0.8, 1.6, 6)],
 			[Vector3(-30, 0, 2), Vector3(0.8, 2.4, 7)], [Vector3(20, 0, 30), Vector3(6, 1.2, 0.8)],
+			# layout pass 2: cover on the outer jungle flanks so they work as routes
+			[Vector3(-34, 0, -22), Vector3(0.8, 1.6, 5)], [Vector3(34, 0, 22), Vector3(0.8, 1.6, 5)],
+			[Vector3(-1.5, 0, -30), Vector3(6, 1.4, 0.8)], [Vector3(1.5, 0, 30), Vector3(6, 1.4, 0.8)],
 			[Vector3(-20, 0, -31), Vector3(6, 1.2, 0.8)]]:
 		box(self, w[0] + Vector3(0, w[1].y / 2.0, 0), w[1], stone)
 	# boulders
@@ -424,6 +427,8 @@ func _pickups() -> void:
 		["WestRuin", "heavy", "close", Vector3(-14, 0, -6.5)],
 		["EastRuin", "standard", "close", Vector3(14, 0, 10.5)],
 		["River", "standard", "any", Vector3(31, 0, -3)],
+		["NorthFlank", "standard", "long", Vector3(0, 0, -32.5)],   # layout pass 2: a reason to run the flanks
+		["SouthFlank", "heavy", "close", Vector3(0, 0, 32.5)],
 	], [
 		["Overshield", "any", Vector3(-6, T1, -4.8)],
 		["Camo", "camo", Vector3(-30, 0, 30)],

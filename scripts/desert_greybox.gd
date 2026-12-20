@@ -215,6 +215,15 @@ func _layout() -> void:
 			b.visible = false
 			Props.place(self, "desert", "sandbags", w[0], {"fit": Vector3(5.1, 1.25, 0.95), "yaw": w[1], "metal": false})
 
+	# Layout pass 2: four more sandbag walls across the open middle ring, so no
+	# line from the centre ruin to the edge runs clear (round 3 heatmap).
+	for w in [[Vector3(-8, 0, -12), 90.0], [Vector3(8, 0, 12), 90.0], [Vector3(-20, 0, -2), 0.0], [Vector3(20, 0, 2), 0.0]]:
+		var sb := _box(w[0] + Vector3(0, 0.6, 0), Vector3(5, 1.2, 0.7), dark)
+		sb.rotation_degrees.y = w[1]
+		if REAL:
+			sb.visible = false
+			Props.place(self, "desert", "sandbags", w[0], {"fit": Vector3(5.1, 1.25, 0.95), "yaw": w[1], "metal": false})
+
 	# Dunes: low, gentle mounds you can walk over.
 	_dune(Vector3(-20, 0, 32))
 	_dune(Vector3(20, 0, -32))

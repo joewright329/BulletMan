@@ -298,6 +298,13 @@ func _links(h: Node3D) -> void:
 	_strip(h, mid + Vector3(0, 0.03, -1.9), Vector3(length, 0.05, 0.1))
 	_strip(h, mid + Vector3(0, 0.03, 1.9), Vector3(length, 0.05, 0.1))
 	_light(h, mid + Vector3(0, 3.1, 0), Color(0.9, 0.95, 1.0), 0.7, 7.0)
+	# Layout pass 2: two cargo crates stagger the ground corridor into two lanes,
+	# so it is no longer one straight shooting gallery (round 3 heatmap).
+	for c in [Vector3(mid.x - 2.5, 0, -1.25), Vector3(mid.x + 2.5, 0, 1.25)]:
+		var cb := box(h, c + Vector3(0, 0.55, 0), Vector3(1.3, 1.1, 1.5), dark_m)
+		if REAL and Props.scene("space", "crates2") != null:
+			cb.visible = false
+			Props.place(h, "space", "crates2", c, {"fit": Vector3(1.3, 1.1, 1.5)})
 	# Sky-bridge on top: glass sides and roof, narrow (3 m).
 	box(h, mid + Vector3(0, BAL - 0.25, 0), Vector3(length, 0.5, 3), floor_m)
 	for z in [-1.6, 1.6]:

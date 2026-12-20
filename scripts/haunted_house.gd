@@ -325,8 +325,15 @@ func _dead_tree(p: Vector3, rng: RandomNumberGenerator, solid: bool) -> void:
 ## Exterior walls on both floors, porch, back stair and its balcony.
 func _house_shell() -> void:
 	# ground floor (front door, back door, west French doors, east kitchen door)
-	wall(self, Vector3(-HX, 0, HZ), Vector3(HX, 0, HZ), UP, 0.4, siding, 2.4, 2.9)
-	wall(self, Vector3(-HX, 0, -HZ), Vector3(HX, 0, -HZ), UP, 0.4, siding, 2.0, 2.6)
+	# Layout pass 2: a side door from the front yard into the library and one from
+	# the back garden into the dining room, so the hall is one of three ways through
+	# (round 3: nearly every manor kill was in the central hall).
+	wall(self, Vector3(-HX, 0, HZ), Vector3(-3, 0, HZ), UP, 0.4, siding, 1.6, 2.5, 0.639)
+	wall(self, Vector3(-3, 0, HZ), Vector3(3, 0, HZ), UP, 0.4, siding, 2.4, 2.9)
+	wall(self, Vector3(3, 0, HZ), Vector3(HX, 0, HZ), UP, 0.4, siding)
+	wall(self, Vector3(-HX, 0, -HZ), Vector3(-3, 0, -HZ), UP, 0.4, siding)
+	wall(self, Vector3(-3, 0, -HZ), Vector3(3, 0, -HZ), UP, 0.4, siding, 2.0, 2.6)
+	wall(self, Vector3(3, 0, -HZ), Vector3(HX, 0, -HZ), UP, 0.4, siding, 1.6, 2.5, 0.361)
 	wall(self, Vector3(-HX, 0, -HZ), Vector3(-HX, 0, HZ), UP, 0.4, siding, 2.4, 2.7, 0.25)
 	wall(self, Vector3(HX, 0, -HZ), Vector3(HX, 0, HZ), UP, 0.4, siding, 2.0, 2.6, 0.25)
 	# upstairs (one door out to the back stair balcony on the east side)

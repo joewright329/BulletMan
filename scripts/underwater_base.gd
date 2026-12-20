@@ -34,7 +34,9 @@ const CYCLE := [["drained", 40.0], ["warning", 6.0], ["filling", 6.0], ["flooded
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(23.5, 0.2, -23.5), Vector3(-23.5, 0.2, 23.5)]
 ## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
-const JUMP_PADS := [[Vector3(0, -3, 4), Vector3(6, 0, -4)]]
+const JUMP_PADS := [[Vector3(0, -3, 4), Vector3(6, 0, -4)],
+		# layout pass 2: one pad up to each hub catwalk (the other way up is a stair)
+		[Vector3(8, 0, -3.5), Vector3(5, 3.6, -8.8)], [Vector3(-8, 0, 3.5), Vector3(-5, 3.6, 8.8)]]
 const TELEPORTERS := [[Vector3(-20, 0, -24), Vector3(26, 0, 20)]]
 
 const BOT_ROUTES := {
@@ -303,6 +305,15 @@ func _centre() -> void:
 	# Ramps down into each half of the pit.
 	wedge(c, Vector3(0, PIT_FLOOR, -3.6), Vector3(-PIT, 0, -3.6), 2.6, floorm)
 	wedge(c, Vector3(0, PIT_FLOOR, 3.6), Vector3(PIT, 0, 3.6), 2.6, floorm)
+	# Layout pass 2: catwalks along the north and south hub walls, 3.6 m up, over
+	# the doorways. Height with a cost: one stair and one jump pad each, and the
+	# whole pit can see you up there (round 3: the hub was all ground fighting).
+	for sd: float in [-1.0, 1.0]:
+		var cz := sd * 8.8
+		box(c, Vector3(0, 3.45, cz), Vector3(19.4, 0.3, 1.8), grate)
+		box(c, Vector3(-sd * 0.9, 4.1, cz - sd * 0.95), Vector3(17.6, 1.0, 0.1), trim)   # low lip on the pit side, open at the stair
+		# stair along the side wall, clear of the side doorway (|z| < 2)
+		wedge(c, Vector3(sd * 8.9, 0, sd * 2.4), Vector3(sd * 8.9, 3.6, sd * 7.9), 1.8, grate)
 	# Walls: doorways to the four spokes, big windows high up.
 	for spec in [[Vector3(-10, 0, -10), Vector3(10, 0, -10)], [Vector3(10, 0, -10), Vector3(10, 0, 10)],
 			[Vector3(10, 0, 10), Vector3(-10, 0, 10)], [Vector3(-10, 0, 10), Vector3(-10, 0, -10)]]:
