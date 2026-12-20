@@ -174,6 +174,8 @@ func _handle_cmdline() -> void:
 			Net.settings["player_packs"] = true
 		elif a == "--no-powerups":
 			Net.settings["powerups"] = false
+		elif a == "--no-equipment":
+			Net.settings["equipment"] = false
 		elif a == "--no-weather":  # testing: weather and timed map events off
 			Net.settings["weather"] = false
 		elif a == "--no-grenades":
@@ -484,6 +486,8 @@ func _map_ready() -> void:
 	for p in get_tree().get_nodes_in_group("pickups"):
 		p.server_send_state_to(id)
 	for p in get_tree().get_nodes_in_group("powerups"):
+		p.server_send_state_to(id)
+	for p in get_tree().get_nodes_in_group("equipment_pickups"):
 		p.server_send_state_to(id)
 	for pl in get_tree().get_nodes_in_group("players"):
 		if pl.peer_id != id:

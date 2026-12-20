@@ -5,6 +5,7 @@ extends Control
 ## "reserve"). There are no ammo packs: you top up by finding the same gun.
 ## Turns red when low, says when to reload, and shows the reload filling up.
 
+const Equipment := preload("res://scripts/equipment.gd")
 const Weapons := preload("res://scripts/weapons.gd")
 const Keybinds := preload("res://scripts/keybinds.gd")
 const Style := preload("res://scripts/hud_style.gd")
@@ -23,6 +24,7 @@ var _reserve: Label
 var _status: Label
 var _left: Label
 var _nades: Label
+var _equip: Label   # equipment carried, above the panel in its own colour
 var _swap: Label
 var _flash := 0.0
 
@@ -55,6 +57,9 @@ func _ready() -> void:
 	_swap = _label(15, HORIZONTAL_ALIGNMENT_RIGHT)
 	_swap.position = Vector2(0, 150)
 	_swap.size = Vector2(W, 20)
+	_equip = _label(17, HORIZONTAL_ALIGNMENT_RIGHT)
+	_equip.position = Vector2(0, -46)
+	_equip.size = Vector2(W, 22)
 
 
 func _label(size_px: int, align: HorizontalAlignment) -> Label:
@@ -144,6 +149,11 @@ func _process(delta: float) -> void:
 			nades.append(label)
 	_nades.text = "GRENADES %d/%d   " % [player.grenade_total(), Weapons.MAX_GRENADES] + "  ".join(nades) \
 		+ ("   %s next" % Keybinds.hint("grenade_switch") if nades.size() > 1 else "")
+	if player.equipment != "":   # equipment carried (scripts/equipment.gd)
+		_equip.text = "%s %s" % [Keybinds.hint("equipment"), Equipment.display_name(player.equipment).to_upper()]
+		_equip.add_theme_color_override("font_color", Equipment.KINDS[player.equipment]["color"])
+	else:
+		_equip.text = ""
 	var other: String = player.weapons[1 - player.active]
 	var ost: Dictionary = player.ammo.get(other, {"mag": 0, "reserve": 0})
 	var other_count := "" if (Weapons.unlimited(other) or Weapons.is_melee(other)) else "  %d / %d" % [int(ost["mag"]), int(ost["reserve"])]

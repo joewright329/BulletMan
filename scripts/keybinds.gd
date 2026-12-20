@@ -16,7 +16,7 @@ const ACTIONS := [
 	["zoom", "Zoom / fire left gun"], ["reload", "Reload"],
 	["swap_weapon", "Swap weapon"], ["interact", "Pick up (hold: dual-wield)"],
 	["melee", "Melee"], ["grenade", "Throw grenade / set off mines"],
-	["grenade_switch", "Next grenade kind"], ["ping", "Ping a spot for your team"],
+	["grenade_switch", "Next grenade kind"], ["equipment", "Use equipment (bubble shield, flare...)"], ["ping", "Ping a spot for your team"],
 	["scoreboard", "Scoreboard (hold)"], ["inspect", "Inspect gun"],
 	["voice_mic", "Voice chat mic on / off"], ["emote", "Taunt (wave, shrug, bow, fist pump)"],
 ]
@@ -38,6 +38,7 @@ const DEFAULTS := {
 	"melee": ["key:%d" % KEY_V, "key:%d" % KEY_F],
 	"grenade": ["key:%d" % KEY_G, ""],
 	"grenade_switch": ["key:%d" % KEY_X, ""],
+	"equipment": ["key:%d" % KEY_H, "key:%d" % KEY_4],
 	"ping": ["key:%d" % KEY_Z, "mouse:%d" % MOUSE_BUTTON_MIDDLE],
 	"scoreboard": ["key:%d" % KEY_TAB, ""],
 	"inspect": ["key:%d" % KEY_T, ""],
@@ -63,7 +64,8 @@ const PAD_DEFAULTS := {
 	"grenade_switch": "joy:%d" % JOY_BUTTON_DPAD_DOWN,
 	"ping": "joy:%d" % JOY_BUTTON_DPAD_UP,
 	"scoreboard": "joy:%d" % JOY_BUTTON_BACK,
-	"inspect": "joy:%d" % JOY_BUTTON_DPAD_LEFT,
+	"equipment": "joy:%d" % JOY_BUTTON_DPAD_LEFT,   # Halo 3 had equipment on a face button; ours are taken
+	"inspect": "",   # (was d-pad left; bind one in Controls)
 	"voice_mic": "joy:%d" % JOY_BUTTON_DPAD_RIGHT,
 	"emote": "",   # no free button on a pad; bind one in Controls
 }

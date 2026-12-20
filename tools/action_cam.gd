@@ -51,8 +51,19 @@ func _ready() -> void:
 			_shoot_soon(0.0, "shield-break"))
 
 
+var _equip_seen := {}
 func _process(delta: float) -> void:
 	_now += delta
+	# Equipment set down where the camera can see it (bubble shields, drainers, flares...).
+	for e in get_tree().get_nodes_in_group("equipment_live"):
+		if _equip_seen.has(e.name):
+			continue
+		_equip_seen[e.name] = true
+		var c := get_viewport().get_camera_3d()
+		if c and e.global_position.distance_to(c.global_position) < 30.0 \
+				and (e.global_position - c.global_position).normalized().dot(-c.global_transform.basis.z) > 0.4:
+			_shoot_soon(0.15 if e.kind == "flare" else 0.6, "equip-" + str(e.kind))
+			_shoot_soon(1.6, "equip-" + str(e.kind) + "-after")
 	if map_id == "":
 		map_id = str(Net.settings.get("map", ""))
 	_switch_t -= delta

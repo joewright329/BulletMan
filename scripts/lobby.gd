@@ -145,7 +145,7 @@ func request_start() -> void:
 const LEADER_KEYS := {"playlist": TYPE_STRING, "map": TYPE_STRING, "mode": TYPE_STRING, "kills_to_win": TYPE_INT,
 	"captures_to_win": TYPE_INT, "points_to_win": TYPE_INT, "time_limit": TYPE_INT, "respawn_time": TYPE_FLOAT,
 	"bot_fill": TYPE_BOOL, "bot_skill": TYPE_STRING, "map_pack": TYPE_STRING, "start_pack": TYPE_STRING,
-	"player_packs": TYPE_BOOL, "powerups": TYPE_BOOL, "grenade_pickups": TYPE_BOOL, "start_grenades": TYPE_INT,
+	"player_packs": TYPE_BOOL, "powerups": TYPE_BOOL, "equipment": TYPE_BOOL, "grenade_pickups": TYPE_BOOL, "start_grenades": TYPE_INT,
 	"motion_tracker": TYPE_BOOL, "weather": TYPE_BOOL, "modifiers": TYPE_ARRAY, "after_match": TYPE_STRING}
 
 

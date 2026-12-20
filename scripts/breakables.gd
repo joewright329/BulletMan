@@ -113,7 +113,7 @@ func _pick_barrel_spots(n: int) -> Array:
 		return []
 	var bounds := _map_bounds()
 	var keep_clear: Array = []
-	for g in ["spawn_points", "pickups", "powerups", "launchers"]:
+	for g in ["spawn_points", "pickups", "powerups", "equipment_pickups", "launchers"]:
 		for k in get_tree().get_nodes_in_group(g):
 			if k is Node3D:
 				keep_clear.append((k as Node3D).global_position)
