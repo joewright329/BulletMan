@@ -9,6 +9,9 @@ const A := 12.0
 const AH := 12.0
 const BAL := 5.0
 const WING_X := 32.0
+const POD_Z := 26.0   # hydroponics pods, as in space_station.gd
+const POD_X := 10.0
+const POD_H := 9.0
 
 var lamp_mats: Array[StandardMaterial3D] = []
 
@@ -71,6 +74,19 @@ func dress() -> void:
 		cor.lights = {"len": 1.6, "w": 0.4, "mat": white, "frame": alu}
 		cor.erase("ceil_pipes")
 		room({"rect": _r(s, 12.3, -2.0, 23.7, 2.0), "y": 0.0, "top": 3.4, "sides": "ns", "ceil": 3.4}, cor)
+	# hydroponics pods (map expansion 2026-12-20), north and south of the atrium: side
+	# walls only (glass roof and glass end), frames to the mezzanine, then up to the roof
+	var pod := st.duplicate()
+	pod.erase("beam")
+	pod.erase("lights")
+	pod.erase("ceil_pipes")
+	for s: float in [1.0, -1.0]:
+		var z0 := A + 0.6 if s > 0 else -POD_Z + 0.3
+		room({"rect": Rect2(-POD_X + 0.3, z0, POD_X * 2 - 0.6, POD_Z - A - 0.9), "y": 0.0, "top": BAL - 0.42, "sides": "ew", "ceiling": false}, pod)
+		var pod_up := pod.duplicate()
+		pod_up.erase("items")
+		pod_up.erase("bands")
+		room({"rect": Rect2(-POD_X + 0.3, z0, POD_X * 2 - 0.6, POD_Z - A - 0.9), "y": BAL, "top": POD_H - 0.1, "sides": "ew", "ceiling": false, "scan_top": 2.8}, pod_up)
 	# hatches in the floor plates of the wings and corridors
 	for p: Vector3 in [Vector3(27, 0, -8.6), Vector3(-27, 0, 8.6), Vector3(36.5, 0, -8.5), Vector3(-36.5, 0, 8.5), Vector3(17.0, 0, 0.9), Vector3(-17.0, 0, -0.9)]:
 		hatch(p, 1.1, alu, plate)
