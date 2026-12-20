@@ -613,7 +613,8 @@ func _pickups() -> void:
 	Loadout.place(self, [
 		["Extra1", "standard", "any", Vector3(28.0, 0.0, 23.5)],  # 6-player spot
 		["Extra2", "standard", "any", Vector3(13.0, 0.0, 23.5)],  # 6-player spot
-		["HallPower", "power", "close", Vector3(0, 0, 2.0)],
+		["HallPower", "power", "close", Vector3(-16, 0, 2.0)],  # layout pass 1: pulls fights into the quiet west square
+		["Hall", "standard", "close", Vector3(0, 0, 2.0)],
 		["RoofPower", "power", "long", Vector3(21, SHOP_H, -18)],
 		["NWRoof", "standard", "long", Vector3(-21, SHOP_H, -18)],
 		["SERoof", "heavy", "long", Vector3(21, SHOP_H, 18)],

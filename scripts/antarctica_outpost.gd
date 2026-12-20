@@ -101,7 +101,7 @@ func _ready() -> void:
 	_pickups()
 	_spawns()
 	train_stop(Vector3(-26, 0, 8), 0)  # Hitari-san's Line 9
-	phases = [["clear", 50.0], ["wind", 6.0], ["whiteout", 22.0], ["easing", 5.0]]
+	phases = [["clear", 50.0], ["wind", 6.0], ["whiteout", 14.0], ["easing", 5.0]]
 	start_phases()
 
 
@@ -506,7 +506,10 @@ func _pickups() -> void:
 	Loadout.place(self, [
 		["Extra1", "standard", "any", Vector3(-39.5, 0.0, -39.5)],  # 6-player spot
 		["Extra2", "standard", "any", Vector3(40.0, 0.0, -23.0)],  # 6-player spot
-		["RadarPower", "power", "long", Vector3(22.5, 5.0, -33)],
+		# Map pass (round 3 heatmaps): the power weapon left the far radar corner for the
+		# open ground between the trench and the huts, where it gets fought over.
+		["FieldPower", "power", "long", Vector3(9, 0, -8)],
+		["Radar", "standard", "long", Vector3(22.5, 5.0, -33)],
 		["CrevassePower", "power", "close", Vector3(0, -CREV_D, CREV_Z)],
 		["LabUpstairs", "standard", "long", Vector3(-5, UP, -1)],
 		["LabFloor", "heavy", "close", Vector3(3.5, 0, -2)],

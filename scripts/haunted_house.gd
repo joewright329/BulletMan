@@ -480,6 +480,9 @@ func _roof() -> void:
 	g.material = siding
 	g.position = Vector3(0, TOP, HZ + 0.6)
 	add_child(g)
+	# Lid over the wall tops and roof (layout pass 1): the glitch hunt reached
+	# the 7 m wall tops from the balconies and camped the whole yard from there.
+	barrier(Vector3(0, TOP + 3.55, 0.5), Vector3(HX * 2 + 1.6, 7.0, HZ * 2 + 2.0))
 	for x in [-2.6, 2.6]:
 		var e := box(self, Vector3(x, TOP + 3.0, HZ + 0.65), Vector3(1.6, 1.1, 0.05), eyes, false)
 		e.rotation.z = 0.35 * signf(x)
@@ -552,11 +555,11 @@ func _pickups() -> void:
 		["Extra1", "standard", "any", Vector3(25.0, 0.0, 14.5)],  # 6-player spot
 		["Extra2", "standard", "any", Vector3(25.0, 0.0, -2.0)],  # 6-player spot
 		["LandingPower", "power", "any", Vector3(0, UP, -6.5)],
-		["CellarPower", "power", "close", Vector3(-7.5, 0, 6.5)],
+		["CellarPower", "power", "close", Vector3(17, 0, -16)],  # layout pass 1: out of the cellar camp, into the yard shed
 		["WestBedroom", "standard", "close", Vector3(-6, UP, -2.0)],
 		["EastBedroom", "standard", "close", Vector3(6, UP, 2.0)],
 		["Dining", "heavy", "close", Vector3(10, 0, -6.5)],
-		["Shed", "heavy", "any", Vector3(17, 0, -16)],
+		["Shed", "heavy", "any", Vector3(-7.5, 0, 6.5)],
 		["FrontYard", "standard", "long", Vector3(-15, 0, 21)],
 		["Balcony", "standard", "long", Vector3(HX + 1.3, UP, -6)],
 		["Conservatory", "standard", "close", Vector3(-19.5, 0, -4.0)],   # west wing

@@ -420,7 +420,7 @@ func _pickups() -> void:
 		["Extra1", "standard", "any", Vector3(-6.5, 0.0, -11.0)],  # 6-player spot
 		["Extra2", "standard", "any", Vector3(34.0, 0.0, 8.5)],  # 6-player spot
 		["BalconyPower", "power", "long", Vector3(0, BAL, -A + 1.5)],
-		["HangarPower", "power", "close", Vector3(WING_X + 5.5, 0, -6)],
+		["HangarPower", "power", "close", Vector3(-WING_X - 5.5, 0, 6)],  # layout pass 1: west room was empty
 		["EastCorridor", "heavy", "close", Vector3(18, 0, 0)],
 		["WestCorridor", "heavy", "close", Vector3(-18, 0, 0)],
 		["EastUpper", "standard", "long", Vector3(WING_X - 5, BAL, 6)],
@@ -429,7 +429,7 @@ func _pickups() -> void:
 		["AtriumSW", "standard", "any", Vector3(-9, 0, 9)],
 	], [
 		["Overshield", "overshield", Vector3(0, BAL, A - 1.5)],
-		["Camo", "camo", Vector3(-WING_X - 5.5, 0, 6)],
+		["Camo", "camo", Vector3(WING_X + 5.5, 0, -6)],
 		["SpeedBoost", "speed", Vector3(0, 0, 4)],
 		["DamageBoost", "damage", Vector3(WING_X + 3, BAL, -7)],
 	])

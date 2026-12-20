@@ -506,7 +506,7 @@ func _spawns() -> void:
 			Vector3(-14, UP + 0.2, -8.3), Vector3(14, UP + 0.2, 8.3), Vector3(-3, UP + 0.2, -8), Vector3(3, UP + 0.2, 8.5)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)
-	for extra in [Vector3(1.0, 0.3, -14.0), Vector3(1.0, 0.3, 13.0), Vector3(11.5, 4.7, -6.5), Vector3(11.5, 0.3, 1.0)]:
+	for extra in [Vector3(1.0, 0.3, -14.0), Vector3(1.0, 0.3, 13.0), Vector3(11.5, 4.7, -6.5), Vector3(14.5, 0.3, -2.0)]:
 		spawn(extra)
 	# east wing
 	for wing in [Vector3(30.5, 0.3, 5.5), Vector3(23.0, UP + 0.3, 5.5)]:

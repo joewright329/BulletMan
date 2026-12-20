@@ -363,7 +363,8 @@ func _pickups() -> void:
 		["Extra1", "standard", "any", Vector3(17.5, 0.0, -17.0)],  # 6-player spot
 		["Extra2", "standard", "any", Vector3(23.5, 0.0, -2.0)],  # 6-player spot
 		["NOCPower", "power", "long", Vector3(24, NOC_Y, -10)],
-		["CoolingPower", "power", "close", Vector3(-27.5, 1.5, 1.0)],
+		["CoolingPower", "power", "close", Vector3(-5.25, 0, 0.0)],  # layout pass 1: centre, contested
+		["Cooling", "standard", "close", Vector3(-27.5, 1.5, 1.0)],
 		["MainAisle", "standard", "any", Vector3(0, 0, -1.5)],
 		["WestCross", "heavy", "close", Vector3(-5.25, 0, -15.5)],
 		["EastCross", "heavy", "close", Vector3(5.25, 0, 15.5)],

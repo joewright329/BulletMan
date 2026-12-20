@@ -280,6 +280,15 @@ func _cover() -> void:
 		if REAL:   # mossy boulders over the same solid block
 			bl.visible = false
 			Props.place(self, "rainforest", "rocks", p, {"fit": Vector3(s * 1.1, s * 0.75, s), "metal": false})
+	# Layout pass 1: two set boulders break the long open SW corner sightline
+	# (heatmap: kills there all came from across the clearing).
+	for b in [[Vector3(-31, 0, 29), 2.0], [Vector3(-29, 0, 23), 1.8]]:
+		var bp: Vector3 = b[0]
+		var bs: float = b[1]
+		var sb := box(self, bp + Vector3(0, bs * 0.35, 0), Vector3(bs, bs * 0.7, bs * 0.9), moss)
+		if REAL:
+			sb.visible = false
+			Props.place(self, "rainforest", "rocks", bp, {"fit": Vector3(bs * 1.1, bs * 0.75, bs), "metal": false})
 	# bushes and ferns: hide you, but bullets go through (no collision)
 	for i in 34:
 		var p := Vector3(rng.randf_range(-37, 37), 0, rng.randf_range(-37, 37))

@@ -448,7 +448,7 @@ func _pickups() -> void:
 	], [
 		["Overshield", "any", Vector3(-2, ISLE, -19)],
 		["Camo", "camo", Vector3(-12, 0, 25)],
-		["SpeedBoost", "any", Vector3(-36, 0, -16)],
+		["SpeedBoost", "any", Vector3(-37, 0, -28)],
 		["DamageBoost", "any", Vector3(22, 0, 20)],
 		["Grenades", "nade", Vector3(30, 0, 14)],
 	])

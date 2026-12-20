@@ -386,7 +386,10 @@ func _pickups() -> void:
 		["Extra1", "standard", "any", Vector3(-26.0, 0.0, 17.5)],  # 6-player spot
 		["Extra2", "standard", "any", Vector3(23.5, 0.0, -14.0)],  # 6-player spot
 		["PulpitPower", "power", "long", Vector3(0, CW, 6.5)],
-		["FurnacePower", "power", "close", Vector3(-HX + 4, 0, 0)],
+		# Map pass (bot test round 3 heatmaps): the power weapon moved from the west wall,
+		# where nobody fought over it, into the open middle bay.
+		["BayPower", "power", "close", Vector3(-3.5, 0, -6)],
+		["Furnace", "standard", "close", Vector3(-HX + 4, 0, 0)],
 		["NorthCatwalk", "standard", "long", Vector3(-10, CW, -HZ + 1.35)],
 		["EastCatwalk", "heavy", "long", Vector3(HX - 1.55, CW, 0)],
 		["WestLane", "standard", "close", Vector3(-17, 0, -2)],

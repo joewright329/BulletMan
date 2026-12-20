@@ -534,7 +534,7 @@ func _pickups() -> void:
 		["Extra1", "standard", "any", Vector3(1.0, 0.0, -17.0)],  # 6-player spot
 		["Extra2", "standard", "any", Vector3(1.0, 0.0, 16.0)],  # 6-player spot
 		["PitPower", "power", "close", Vector3(3, PIT_FLOOR, -3.6)],
-		["NorthLedge", "power", "long", Vector3(0, 3.5, -POD_DIST - 4.0)],
+		["NorthLedge", "power", "long", Vector3(22, 0, 22)],  # layout pass 1: off the camped ledge, into the open SE corner
 		["EastPod", "heavy", "close", Vector3(POD_DIST, 0, 0)],
 		["WestPod", "heavy", "close", Vector3(-POD_DIST, 0, 0)],
 		["NorthEastCorner", "standard", "close", Vector3(CORNER - 2.0, 0, -CORNER + 2.0)],
@@ -542,7 +542,7 @@ func _pickups() -> void:
 		["SouthLedge", "standard", "long", Vector3(3.0, 3.5, POD_DIST + 4.0)],
 	], [
 		["Overshield", "overshield", Vector3(0, 3.5, POD_DIST + 4.0)],
-		["Camo", "camo", Vector3(CORNER, 0, CORNER)],
+		["Camo", "camo", Vector3(0, 3.5, -POD_DIST - 4.0)],  # the north ledge keeps a power-up
 		["SpeedBoost", "speed", Vector3(-CORNER, 0, -CORNER)],
 		["DamageBoost", "damage", Vector3(-3, PIT_FLOOR, 3.6)],
 	])
