@@ -221,7 +221,13 @@ func _atrium() -> void:
 			box(c, Vector3(x, AH / 2.0, z), Vector3(0.4, AH, 0.7), dark_m)
 	# East and west: ground door, balcony door, solid above.
 	for x in [-A, A]:
-		wall(c, Vector3(x, 0, -A), Vector3(x, 0, A), BAL, 0.6, panel, 4.0, 3.4)
+		# layout pass 3: a second, smaller door to the maintenance tube (z = -8 east, +8 west)
+		if x > 0.0:
+			wall(c, Vector3(x, 0, -A), Vector3(x, 0, -4), BAL, 0.6, panel, 2.4, 2.8, 0.5)
+			wall(c, Vector3(x, 0, -4), Vector3(x, 0, A), BAL, 0.6, panel, 4.0, 3.4, 0.25)
+		else:
+			wall(c, Vector3(x, 0, -A), Vector3(x, 0, 4), BAL, 0.6, panel, 4.0, 3.4, 0.75)
+			wall(c, Vector3(x, 0, 4), Vector3(x, 0, A), BAL, 0.6, panel, 2.4, 2.8, 0.5)
 		wall(c, Vector3(x, BAL, -A), Vector3(x, BAL, A), 3.0, 0.6, panel, 3.0, 3.0)
 		wall(c, Vector3(x, BAL + 3.0, -A), Vector3(x, BAL + 3.0, A), AH - BAL - 3.0, 0.6, panel)
 	# Glass roof in a frame.
@@ -305,6 +311,20 @@ func _links(h: Node3D) -> void:
 		if REAL and Props.scene("space", "crates2") != null:
 			cb.visible = false
 			Props.place(h, "space", "crates2", c, {"fit": Vector3(1.3, 1.1, 1.5)})
+	# Layout pass 3 (heavy): a glass maintenance tube at z = -8, a second ground
+	# link between the atrium and the wing, so each corridor is one of two ways
+	# (round 3: every fight between rooms funnelled through the one corridor).
+	var tz := -8.0
+	box(h, Vector3(mid.x, -0.25, tz), Vector3(length, 0.5, 3.0), floor_m)
+	for z in [tz - 1.5, tz + 1.5]:
+		box(h, Vector3(mid.x, 0.3, z), Vector3(length, 0.6, 0.3), panel)
+		box(h, Vector3(mid.x, 1.75, z), Vector3(length, 2.3, 0.15), glass)
+	box(h, Vector3(mid.x, 3.0, tz), Vector3(length, 0.2, 3.2), glass)
+	for x in range(int(a.x) + 2, int(b.x), 3):
+		for z in [tz - 1.55, tz + 1.55]:
+			box(h, Vector3(x, 1.5, z), Vector3(0.2, 3.0, 0.2), dark_m, false)
+	_strip(h, Vector3(mid.x, 0.03, tz), Vector3(length, 0.05, 0.1))
+	_light(h, Vector3(mid.x, 2.6, tz), Color(0.7, 0.9, 1.0), 0.6, 6.0)
 	# Sky-bridge on top: glass sides and roof, narrow (3 m).
 	box(h, mid + Vector3(0, BAL - 0.25, 0), Vector3(length, 0.5, 3), floor_m)
 	for z in [-1.6, 1.6]:
@@ -322,7 +342,9 @@ func _wing(h: Node3D) -> void:
 	var wh := 10.0
 	box(h, Vector3(0, -0.25, 0), Vector3(16, 0.5, 20), floor_m)
 	box(h, Vector3(0, wh + 0.25, 0), Vector3(16.6, 0.5, 20.6), panel)
-	wall(h, Vector3(-8, 0, -10), Vector3(-8, 0, 10), BAL, 0.6, panel, 4.0, 3.4)
+	# layout pass 3: the near wall also opens onto the maintenance tube at z = -8
+	wall(h, Vector3(-8, 0, -10), Vector3(-8, 0, -4), BAL, 0.6, panel, 2.4, 2.8, 2.0 / 6.0)
+	wall(h, Vector3(-8, 0, -4), Vector3(-8, 0, 10), BAL, 0.6, panel, 4.0, 3.4, 4.0 / 14.0)
 	wall(h, Vector3(-8, BAL, -10), Vector3(-8, BAL, 10), 3.0, 0.6, panel, 3.0, 3.0)
 	wall(h, Vector3(-8, BAL + 3.0, -10), Vector3(-8, BAL + 3.0, 10), wh - BAL - 3.0, 0.6, panel)
 	wall(h, Vector3(-8, 0, -10), Vector3(8, 0, -10), wh, 0.6, panel)

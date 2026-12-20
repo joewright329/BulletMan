@@ -22,7 +22,7 @@ const SPOTS := {
 	"wet_market": [["lm_market_gate", Vector3(0, 7.4, 0), {"height": 4.0, "metal": false}, null]],
 	"haunted_house": [["lm_manor_tree", Vector3(-36, -0.3, 6), {"height": 18.0, "yaw": 40.0, "metal": false}, null],
 		["lm_manor_mausoleum", Vector3(35, -0.2, -12), {"height": 8.0, "yaw": -90.0, "metal": false}, null]],
-	"office": [["lm_office_sculpture", Vector3(0, 5.5, 0), {"fit": Vector3(7.0, 3.2, 7.0), "metal": false, "tint": Color(1.25, 1.15, 1.0), "lamp": 2.2}, null]],
+	"office": [["lm_office_sculpture", Vector3(0, 6.7, 0), {"fit": Vector3(4.8, 2.2, 4.8), "metal": false, "tint": Color(1.25, 1.15, 1.0), "lamp": 2.2}, null]],
 	"beach": [["lm_beach_lighthouse", Vector3(-50, -0.5, -58), {"height": 28.0, "metal": false}, null]],
 	"casino": [],        # dressed in casino._entrance() in place of the fountain statue
 }

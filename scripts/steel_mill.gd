@@ -31,7 +31,11 @@ const BURN_DPS := 45.0
 const YARD_Z := 33.0
 
 ## The two molten channels.
-const BOT_AVOID := [AABB(Vector3(-9.75, -1.5, -15), Vector3(3.5, 1.2, 30)), AABB(Vector3(6.25, -1.5, -15), Vector3(3.5, 1.2, 30))]
+## Layout pass 3 (heavy): the channels are cut by the north-bay bridges at z = BRIDGE_Z.
+const BRIDGE_Z := -6.0
+const BRIDGE_W := 2.6
+const BOT_AVOID := [AABB(Vector3(-9.75, -1.5, -15), Vector3(3.5, 1.2, 7.7)), AABB(Vector3(-9.75, -1.5, -4.7), Vector3(3.5, 1.2, 19.7)),
+		AABB(Vector3(6.25, -1.5, -15), Vector3(3.5, 1.2, 7.7)), AABB(Vector3(6.25, -1.5, -4.7), Vector3(3.5, 1.2, 19.7))]
 
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(-20, 0.2, -12), Vector3(24, 0.2, 26)]
@@ -40,6 +44,7 @@ const BOT_ROUTES := {
 	"hall west": [Vector3(-20, 0, 8), Vector3(-14, 0, -8)],
 	"hall east": [Vector3(20, 0, -8), Vector3(14, 0, 8)],
 	"hall middle": [Vector3(0, 0, -6), Vector3(0, 0, 6)],
+	"north bridges": [Vector3(-16, 0, BRIDGE_Z), Vector3(0, 0, BRIDGE_Z), Vector3(16, 0, BRIDGE_Z)],
 	"west stairs": [Vector3(-10.5, 0, 11.2), Vector3(-19.5, CW, 11.2), Vector3(-19.5, CW, 13.7)],
 	"east stairs": [Vector3(10.5, 0, 11.2), Vector3(19.5, CW, 11.2), Vector3(19.5, CW, 13.7)],
 	"pulpit": [Vector3(-5, 0, 11.2), Vector3(4, CW, 11.2), Vector3(4, CW, 13.7), Vector3(HX - 1.55, CW, 13.7), Vector3(HX - 1.55, CW, -13.7), Vector3(0, CW, -13.7), Vector3(0, CW, 6)],
@@ -167,6 +172,12 @@ func _ground() -> void:
 		# hazard stripes along the channel edges
 		for e in [-1.0, 1.0]:
 			box(self, Vector3(x + e * (CH_W / 2.0 + 0.2), 0.01, 0), Vector3(0.4, 0.02, HZ * 2), stripe, false)
+		# Layout pass 3: a steel plate bridge over each channel in the north bays,
+		# so the lanes join on the ground as well as on the catwalk and in the yard
+		# (round 3: the south catwalk carried nearly every crossing).
+		box(self, Vector3(x, -0.12, BRIDGE_Z), Vector3(CH_W + 0.8, 0.24, BRIDGE_W), steel)
+		for e in [-1.0, 1.0]:
+			box(self, Vector3(x, 0.03, BRIDGE_Z + e * (BRIDGE_W / 2.0 - 0.15)), Vector3(CH_W + 0.8, 0.06, 0.3), stripe, false)
 	# outside: north strip behind the hall and the whole yard
 	box(self, Vector3(0, -1.5, -HZ - 2.5), Vector3(HX * 2 + 6, 3, 5), concrete)
 	box(self, Vector3(0, -1.5, (HZ + YARD_Z + 3) / 2.0), Vector3(HX * 2 + 6, 3, YARD_Z + 3 - HZ), concrete)
@@ -379,7 +390,8 @@ func _burn(delta: float) -> void:
 		if not (p is Node3D) or not p.get("alive"):
 			continue
 		var pos: Vector3 = p.global_position
-		if absf(absf(pos.x) - CH_X) < CH_W / 2.0 and absf(pos.z) < HZ and pos.y < level + 0.4:
+		var on_bridge := absf(pos.z - BRIDGE_Z) < BRIDGE_W / 2.0 + 0.3 and pos.y > -0.3
+		if absf(absf(pos.x) - CH_X) < CH_W / 2.0 and absf(pos.z) < HZ and pos.y < level + 0.4 and not on_bridge:
 			p.server_take_damage(BURN_DPS * delta, p.peer_id, {"w": "molten"})
 
 
