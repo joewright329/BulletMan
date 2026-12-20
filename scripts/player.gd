@@ -50,12 +50,12 @@ const ASSIST_PULL := 0.7          # radians a second of pull at full stick, righ
 const EYE_HEIGHT := 1.6
 const BASE_FOV := 75.0
 
-const MAX_SHIELD := 70.0
-const MAX_HEALTH := 45.0
+const MAX_SHIELD := 90.0   # 25% tougher than Halo 3 (Joe 2026-12-20: "dying too fast")
+const MAX_HEALTH := 55.0
 const SHIELD_DELAY := 4.0
-const SHIELD_RATE := 35.0
-const HEALTH_RATE := 15.0
-const MELEE_DAMAGE := 70.0
+const SHIELD_RATE := 45.0   # a full refill still takes 2 s
+const HEALTH_RATE := 18.0
+const MELEE_DAMAGE := 90.0   # one melee still pops a full shield
 const MELEE_RANGE := 3.0         # host check, measured from the eyes
 const MELEE_CONE := 0.8           # cos of ~37 degrees: how far off-centre a melee still lands
 const LUNGE_RANGE := 5.0          # melee pulls you toward an enemy this close in front of you

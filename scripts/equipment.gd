@@ -30,10 +30,10 @@ const Props := preload("res://scripts/art/prop_models.gd")
 ## Longest side of each Meshy model, in metres.
 const MODEL_SIZE := {"bubble": 0.42, "regen": 0.5, "drainer": 0.4, "cover": 0.55, "flare": 0.4, "jammer": 0.5}
 
-const REGEN_SHIELD := 55.0    # shield points a second inside a regenerator
-const REGEN_HEALTH := 30.0    # health points a second once the shield is full
+const REGEN_SHIELD := 70.0    # shield points a second inside a regenerator
+const REGEN_HEALTH := 37.0    # health points a second once the shield is full
 const DRAIN_ARM := 1.0        # seconds before a drainer starts
-const DRAIN_RATE := 90.0      # shield points a second it takes
+const DRAIN_RATE := 115.0      # shield points a second it takes
 const COVER_HP := 260.0       # about two rifle bursts and a bit
 const COVER_W := 2.6
 const COVER_H := 1.9

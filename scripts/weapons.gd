@@ -1,5 +1,9 @@
 extends RefCounted
-## Weapon definitions. Damage numbers assume 70 shield + 45 health = 115 total.
+## Weapon definitions. Damage numbers assume 90 shield + 55 health = 145 total.
+## Toughness pass (2026-12-20, Joe: "dying too fast to react"): 70+45 (Halo 3) -> 90+55, so the
+## rifle kills in 20 hits (~2.1 s). Pistol 16 -> 17 and Burst Rifle 8 dmg at 2.7 -> 10 dmg at 2.0
+## bursts/s keep their headshot finish; Twin Barrel 12 -> 14.5 a pellet keeps its point-blank
+## kill; blasts of power weapons, stickies, mines and crossbow scaled x1.26 so they kill as before.
 ## Weapon balance pass (bot test round 3, 2026-12-19): rifle 7 -> 7.5 damage (a kill in
 ## 16 hits, ~1.7 s, Joe's ~2 s target with misses), Longhorn 2.8 -> 2.4 shots a second (it
 ## out-killed everything), Hornet 5.5 -> 6 damage, Shotgun 11 -> 12.5 damage and tighter
@@ -32,7 +36,7 @@ const DATA := {
 		"head_mult": 1.0, "head_always": false, "zoom": 0.75, "color": Color(0.35, 0.4, 0.35),
 	},
 	"pistol": {
-		"name": "Pistol", "auto": false, "rate": 3.0, "damage": 16.0, "pellets": 1,
+		"name": "Pistol", "auto": false, "rate": 3.0, "damage": 17.0, "pellets": 1,
 		"spread": 0.003, "mag": 12, "reserve": 72, "reload": 1.4, "range": 120.0,
 		"head_mult": 3.0, "head_always": false, "zoom": 0.6, "color": Color(0.3, 0.3, 0.35),
 		"dual": true,
@@ -44,7 +48,7 @@ const DATA := {
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.55, 0.35, 0.2),
 	},
 	"burst": {
-		"name": "Burst Rifle", "auto": false, "rate": 2.7, "damage": 8.0, "pellets": 1, "burst": 3,
+		"name": "Burst Rifle", "auto": false, "rate": 2.0, "damage": 10.0, "pellets": 1, "burst": 3,
 		"spread": 0.006, "mag": 36, "reserve": 162, "reload": 2.1, "range": 180.0,
 		"head_mult": 2.0, "head_always": false, "zoom": 0.55, "color": Color(0.3, 0.35, 0.4),
 	},
@@ -72,14 +76,14 @@ const DATA := {
 		"head_mult": 2.5, "head_always": false, "scope": "marksman", "zoom": 0.45, "color": Color(0.5, 0.42, 0.3),
 	},
 	"twinbarrel": {
-		"name": "Twin Barrel", "auto": false, "rate": 3.0, "damage": 12.0, "pellets": 10,
+		"name": "Twin Barrel", "auto": false, "rate": 3.0, "damage": 14.5, "pellets": 10,
 		"spread": 0.08, "mag": 2, "reserve": 24, "reload": 2.4, "range": 22.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.4, 0.25, 0.15),
 	},
 	"crossbow": {
 		"name": "Pin Cushion Crossbow", "type": "bolt", "auto": false, "rate": 1.2, "damage": 30.0, "pellets": 1,
 		"spread": 0.0, "mag": 5, "reserve": 15, "reload": 2.0, "range": 200.0, "speed": 70.0, "gravity": 4.0,
-		"blast_damage": 120.0, "blast_radius": 2.5, "fuse": 1.0,
+		"blast_damage": 150.0, "blast_radius": 2.5, "fuse": 1.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 0.6, "color": Color(0.35, 0.25, 0.15),
 	},
 	"harpoon": {
@@ -103,7 +107,7 @@ const DATA := {
 		"name": "Rocket Launcher", "type": "rocket", "auto": false, "rate": 0.85, "damage": 0.0, "pellets": 1,
 		"spread": 0.0, "mag": 2, "reserve": 4, "reload": 3.0, "range": 200.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 0.6, "color": Color(0.35, 0.45, 0.25),
-		"power": true, "blast_damage": 160.0, "blast_radius": 5.0, "speed": 45.0,
+		"power": true, "blast_damage": 200.0, "blast_radius": 5.0, "speed": 45.0,
 	},
 	"sheriff": {
 		"name": "Sheriff's Delight", "auto": false, "rate": 1.0, "damage": 9999.0, "pellets": 1,
@@ -120,7 +124,7 @@ const DATA := {
 	"bouncer": {
 		"name": "Bouncer Grenade Launcher", "type": "bouncer", "auto": false, "rate": 1.3, "damage": 0.0, "pellets": 1,
 		"spread": 0.0, "mag": 6, "reserve": 6, "reload": 2.8, "range": 0.0, "speed": 28.0,
-		"blast_damage": 120.0, "blast_radius": 4.5, "fuse": 2.0,
+		"blast_damage": 150.0, "blast_radius": 4.5, "fuse": 2.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.3, 0.4, 0.2), "power": true,
 	},
 	"railgun": {
