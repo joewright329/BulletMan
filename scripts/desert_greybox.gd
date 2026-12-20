@@ -567,22 +567,22 @@ func _pickups() -> void:
 			["FieldSouth", fast, Vector3(20, 0, 24), 30.0, "standard", "close"]]:
 		var p := preload("res://scripts/pickup.gd").new()
 		var pool: Array = spec[1]
-		if Loadout.override.has(spec[4]):
+		var fixed: String = Loadout.fixed_gun(spec[0], spec[4], spec[5])
+		if fixed != "":   # Halo style: this spot always holds the same gun (Loadout.MAP_GUNS)
+			pool = [fixed]
+		elif Loadout.override.has(spec[4]):
 			pool = Loadout.pool_for(spec[4], spec[5])
 		p.setup(spec[0], pool, spec[3])
 		holder.add_child(p)
 		p.position = spec[2]
 	# Power-ups and grenades: [node name, kind, spot, respawn seconds]. Walk through to take.
+	# Grenades: Frag + Sticky only on this map (Loadout.MAP_NADES, Joe 2026-12-20).
 	for spec in [["Overshield", "overshield", Vector3(30, 7, 31.5), 120.0],
 			["Camo", "camo", Vector3(0, 0, -25), 120.0],
 			["SpeedBoost", "speed", Vector3(0, 0, 25), 90.0],
 			["DamageBoost", "damage", Vector3(-9, 0, -11), 90.0],
 			["StickyWest", "nade_sticky", Vector3(-20, 0, 0), 30.0],
 			["StickyEast", "nade_sticky", Vector3(20, 0, 0), 30.0],
-			["ProxNorth", "nade_prox", Vector3(12, 0, -26), 45.0],
-			["ProxSouth", "nade_prox", Vector3(-12, 0, 26), 45.0],
-			["RemoteWest", "nade_remote", Vector3(-30, 0, 24), 45.0],
-			["RemoteEast", "nade_remote", Vector3(32, 0, -27), 45.0],
 			["FragNorthWest", "nade_frag", Vector3(-34, 0, -20), 30.0],
 			["FragSouthEast", "nade_frag", Vector3(34, 0, 20), 30.0]]:
 		var u := preload("res://scripts/powerup.gd").new()
