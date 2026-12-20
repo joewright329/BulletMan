@@ -31,6 +31,10 @@ func _ready() -> void:
 		await get_tree().process_frame
 	cam.look_at_from_position(AT + Vector3(4, 1.6, -1.8), AT + Vector3(4, 0.6, 3))
 	await _snap(out + "/pickups.png")
+	cam.look_at_from_position(AT + Vector3(1.6, 1.3, 1.0), AT + Vector3(1.6, 0.7, 3))
+	await _snap(out + "/pickups_close_a.png")
+	cam.look_at_from_position(AT + Vector3(6.4, 1.3, 1.0), AT + Vector3(6.4, 0.7, 3))
+	await _snap(out + "/pickups_close_b.png")
 	# Each piece in turn on the same open patch, seen from a few metres off.
 	var at := Vector3(10, 0, 11.5)
 	var view := {"bubble": [Vector3(-5.0, 2.2, 7.0), Vector3(0, 1.0, 0)], "regen": [Vector3(-5.0, 3.0, 7.0), Vector3(0, 0.4, 0)],

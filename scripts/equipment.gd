@@ -26,6 +26,9 @@ const KINDS := {
 	"jammer": {"name": "Radar Jammer", "color": Color(1.0, 0.85, 0.25), "life": 15.0, "radius": 30.0},
 }
 const ORDER := ["bubble", "regen", "drainer", "cover", "flare", "jammer"]
+const Props := preload("res://scripts/art/prop_models.gd")
+## Longest side of each Meshy model, in metres.
+const MODEL_SIZE := {"bubble": 0.42, "regen": 0.5, "drainer": 0.4, "cover": 0.55, "flare": 0.4, "jammer": 0.5}
 
 const REGEN_SHIELD := 55.0    # shield points a second inside a regenerator
 const REGEN_HEALTH := 30.0    # health points a second once the shield is full
@@ -448,6 +451,10 @@ static func _metal(c: Color) -> StandardMaterial3D:
 
 ## The item itself, about 0.5 m tall: on its pickup stand and where it was set down.
 static func build_model(k: String) -> Node3D:
+	# The Meshy model when there is one (assets/props/eq_<kind>.glb), else built here.
+	var made: Node3D = Props.fitted("eq_" + k, float(MODEL_SIZE.get(k, 0.45)), true, true)
+	if made:
+		return made
 	var root := Node3D.new()
 	var c: Color = KINDS[k]["color"] if KINDS.has(k) else Color.WHITE
 	var dark := _metal(Color(0.2, 0.21, 0.23))
