@@ -29,10 +29,6 @@ func _ready() -> void:
 	cam.current = true
 	for i in 40:
 		await get_tree().process_frame
-	# The film finish currently hides see-through things (it samples the screen before
-	# they are drawn), so it is switched off for these pictures.
-	for f in get_tree().root.find_children("FilmFx", "", true, false):
-		f.configure({})
 	cam.look_at_from_position(AT + Vector3(4, 1.6, -1.8), AT + Vector3(4, 0.6, 3))
 	await _snap(out + "/pickups.png")
 	# Each piece in turn on the same open patch, seen from a few metres off.

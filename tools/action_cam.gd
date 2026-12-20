@@ -64,9 +64,6 @@ func _process(delta: float) -> void:
 				and (e.global_position - c.global_position).normalized().dot(-c.global_transform.basis.z) > 0.4:
 			_shoot_soon(0.15 if e.kind == "flare" else 0.6, "equip-" + str(e.kind))
 			_shoot_soon(1.6, "equip-" + str(e.kind) + "-after")
-	if OS.get_environment("ACTION_NO_FILM") == "1":   # the film finish hid see-through things (fix pending)
-		for f in get_tree().root.find_children("FilmFx", "", true, false):
-			f.configure({})
 	if map_id == "":
 		map_id = str(Net.settings.get("map", ""))
 	_switch_t -= delta
