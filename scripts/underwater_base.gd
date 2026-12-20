@@ -20,6 +20,10 @@ const RM := preload("res://scripts/art/real_mat.gd")
 ## Photographic Meshy surfaces (map upgrade 2026-12-18); false = the old code-drawn look.
 const REAL := true
 const POD_DIST := 26.0
+## Expansion (Joe, 2026-12-20): corner rooms grown outwards, an observation deck on the hub roof.
+const CORNER_GROW := 3.0   # each corner room grows this much outwards on both axes
+const DECK_Y := 9.5        # observation deck floor (the hub's roof)
+const STAIR_X := 8.8       # deck stairs run along the side walls here
 const CORNER := 23.5
 const PIT := 6.0           # pit half-size
 const PIT_FLOOR := -3.0
@@ -49,6 +53,9 @@ const BOT_ROUTES := {
 	"south-west corner": [Vector3(0, 0, 14), Vector3(0, 0, 22), Vector3(-4, 0, 23.5), Vector3(-23.5, 0, 23.5)],
 	"pit (when drained)": [Vector3(-8, 0, -3.5), Vector3(-6, 0, -3.5), Vector3(0, -3, -3.5), Vector3(3, -3, -3.5)],
 	"bridge": [Vector3(-12, 0, 0), Vector3(12, 0, 0)],
+	"deck north": [Vector3(-8.9, 0, -2.4), Vector3(-8.9, 3.6, -7.9), Vector3(STAIR_X, 3.6, -8.8), Vector3(STAIR_X, DECK_Y, 3.8), Vector3(0, DECK_Y, 6)],
+	"deck south": [Vector3(8.9, 0, 2.4), Vector3(8.9, 3.6, 7.9), Vector3(-STAIR_X, 3.6, 8.8), Vector3(-STAIR_X, DECK_Y, -3.8), Vector3(0, DECK_Y, -6)],
+	"lab north-east": [Vector3(CORNER, 0, -CORNER), Vector3(CORNER + 1.0, 0, -CORNER + 3.0), Vector3(CORNER + 1.0, 3.5, -CORNER - 4.0), Vector3(CORNER + 6.0, 3.5, -CORNER - 6.0)],
 }
 
 ## Camera spots for tools/look_test.gd: [eye, look-at].
@@ -58,6 +65,8 @@ var look_views := [
 	[Vector3(0, 1.7, -21.5), Vector3(0, 3.5, -30)],       # inside the north pod
 	[Vector3(-12, 1.7, -23.5), Vector3(-22, 1.5, -23.5)], # ring tunnel to a corner room
 	[Vector3(-0.5, 1.7, 0), Vector3(4, -3, -4)],          # from the bridge into the pit
+	[Vector3(-6, DECK_Y + 1.7, 7), Vector3(5, DECK_Y, -6)],     # expansion: the observation deck
+	[Vector3(CORNER - 1.5, 1.7, CORNER - 1.5), Vector3(CORNER + 7, 3.5, CORNER + 7)],   # expansion: a corner lab
 	[Vector3(-60, 18, 55), Vector3(0, 0, 0)],             # the base from outside
 ]
 
@@ -104,6 +113,7 @@ func _ready() -> void:
 	for c in [Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(-1, 0, -1)]:
 		_corner(c * CORNER)
 	_ring_tunnels()
+	_obs_deck()
 	_pickups()
 	_spawns()
 	if REAL:
@@ -311,7 +321,7 @@ func _centre() -> void:
 	for sd: float in [-1.0, 1.0]:
 		var cz := sd * 8.8
 		box(c, Vector3(0, 3.45, cz), Vector3(19.4, 0.3, 1.8), grate)
-		box(c, Vector3(-sd * 0.9, 4.1, cz - sd * 0.95), Vector3(17.6, 1.0, 0.1), trim)   # low lip on the pit side, open at the stair
+		box(c, Vector3(0, 4.1, cz - sd * 0.95), Vector3(15.8, 1.0, 0.1), trim)   # low lip on the pit side, open at both stairs (floor stair and deck stair)
 		# stair along the side wall, clear of the side doorway (|z| < 2)
 		wedge(c, Vector3(sd * 8.9, 0, sd * 2.4), Vector3(sd * 8.9, 3.6, sd * 7.9), 1.8, grate)
 	# Walls: doorways to the four spokes, big windows high up.
@@ -322,7 +332,8 @@ func _centre() -> void:
 		var along: Vector3 = (spec[1] - spec[0]).normalized()
 		box(c, mid + Vector3.UP * 6.25, Vector3(absf(along.x) * 20 + absf(along.z) * 0.2, 2.5, absf(along.z) * 20 + absf(along.x) * 0.2), glass)
 		box(c, mid + Vector3.UP * 8.25, Vector3(absf(along.x) * 20 + absf(along.z) * 0.6, 1.5, absf(along.z) * 20 + absf(along.x) * 0.6), hullm)
-	box(c, Vector3(0, h + 0.25, 0), Vector3(21, 0.5, 21), hullm)  # roof
+	# roof (expansion: two stair hatches up to the observation deck, at the catwalk stair tops)
+	_roof_with_hatches(c, h)
 	# Big glass dome over the pit.
 	box(c, Vector3(0, h + 0.3, 0), Vector3(8, 0.4, 8), glass)
 	lamp(c, Vector3(0, 7.5, 0), Color(0.75, 0.9, 1.0), 2.2, 18.0, true)
@@ -465,24 +476,117 @@ func _porthole(parent: Node3D, pos: Vector3) -> void:
 	parent.add_child(disc)
 
 
-## Corner room: 10x10, low ceiling, doors facing the two neighbouring pods.
+## Corner room. Expansion (Joe, 2026-12-20: "more expansive"): was a 10 x 10 room
+## with a low ceiling; now a 16 x 16 two-storey lab grown outwards (the inner walls
+## and their doors stay where the ring tunnels meet them), with an L-shaped
+## mezzanine along the two outer walls and a ramp up the middle.
 func _corner(center: Vector3) -> void:
-	var h := holder("Corner", center)
-	var hh := 4.5
-	box(h, Vector3(0, -0.25, 0), Vector3(10, 0.5, 10), floorm)
-	box(h, Vector3(0, hh + 0.25, 0), Vector3(10.6, 0.5, 10.6), hullm)
+	var cc := center + Vector3(signf(center.x), 0, signf(center.z)) * CORNER_GROW
+	var h := holder("Corner", cc)
+	var hh := 7.5
+	var r := 5.0 + CORNER_GROW   # half size
+	box(h, Vector3(0, -0.25, 0), Vector3(r * 2, 0.5, r * 2), floorm)
+	box(h, Vector3(0, hh + 0.25, 0), Vector3(r * 2 + 0.6, 0.5, r * 2 + 0.6), hullm)
 	var sx := -signf(center.x)  # side facing the north/south pod (towards x = 0)
 	var sz := -signf(center.z)  # side facing the east/west pod (towards z = 0)
-	wall(h, Vector3(sx * 5, 0, -5), Vector3(sx * 5, 0, 5), hh, 0.6, hullm, 3.0, 3.4, 0.5)
-	wall(h, Vector3(-sx * 5, 0, -5), Vector3(-sx * 5, 0, 5), hh, 0.6, hullm)
-	wall(h, Vector3(-5, 0, sz * 5), Vector3(5, 0, sz * 5), hh, 0.6, hullm, 3.0, 3.4, 0.5)
-	wall(h, Vector3(-5, 0, -sz * 5), Vector3(5, 0, -sz * 5), hh, 0.6, hullm)
-	var cv := box(h, Vector3(-sx * 2.0, 0.55, -sz * 2.0), Vector3(2.4, 1.1, 1.0), trim)  # cover
-	if REAL:
-		cv.visible = false
-		Props.place(h, "underwater", "crates", Vector3(-sx * 2.0, 0, -sz * 2.0), {"fit": Vector3(2.45, 1.15, 1.05)})
-	_porthole(h, Vector3(0, 2.4, -sz * 4.68))
-	lamp(h, Vector3(0, 3.8, 0), Color(1.0, 0.85, 0.6), 0.9, 9.0)
+	# inner walls keep their doors on the old room's centre line (CORNER_GROW from ours)
+	wall(h, Vector3(sx * r, 0, -r), Vector3(sx * r, 0, r), hh, 0.6, hullm, 3.0, 3.4, (sz * CORNER_GROW + r) / (r * 2))
+	wall(h, Vector3(-sx * r, 0, -r), Vector3(-sx * r, 0, r), hh, 0.6, hullm)
+	wall(h, Vector3(-r, 0, sz * r), Vector3(r, 0, sz * r), hh, 0.6, hullm, 3.0, 3.4, (sx * CORNER_GROW + r) / (r * 2))
+	wall(h, Vector3(-r, 0, -sz * r), Vector3(r, 0, -sz * r), hh, 0.6, hullm)
+	# L-shaped mezzanine along the outer walls, 3.5 m up, and a ramp to it
+	var mz := 3.5
+	var md := 4.0
+	box(h, Vector3(-sx * (r - md / 2.0), mz - 0.2, 0), Vector3(md, 0.4, r * 2), grate)
+	box(h, Vector3(0, mz - 0.2, -sz * (r - md / 2.0)), Vector3(r * 2, 0.4, md), grate)
+	box(h, Vector3(-sx * (r - md), mz + 0.45, sz * 1.0), Vector3(0.1, 0.9, r * 2 - 2.0 - md), trim, false)   # rails (looks only)
+	box(h, Vector3(sx * 1.0, mz + 0.45, -sz * (r - md)), Vector3(r * 2 - 2.0 - md, 0.9, 0.1), trim, false)
+	wedge(h, Vector3(sx * 1.0, 0, sz * 3.0), Vector3(sx * 1.0, mz, -sz * (r - md)), 2.4, trim)
+	# cover: crates on the floor, lab benches on the mezzanine
+	for cv in [[Vector3(sx * 4.5, 0, -sz * 0.5), Vector3(2.4, 1.1, 1.0)], [Vector3(-sx * 3.0, 0, sz * 4.0), Vector3(1.2, 1.2, 1.2)], [Vector3(sx * 4.0, 0, sz * 4.5), Vector3(1.2, 1.2, 1.6)]]:
+		var cb := box(h, cv[0] + Vector3(0, cv[1].y / 2.0, 0), cv[1], trim)
+		if REAL:
+			cb.visible = false
+			Props.place(h, "underwater", "crates", cv[0], {"fit": cv[1] + Vector3(0.05, 0.05, 0.05)})
+	for bp in [Vector3(-sx * (r - 1.0), mz, -sz * 0.5), Vector3(-sx * 1.5, mz, -sz * (r - 1.0))]:
+		var bench := box(h, bp + Vector3(0, 0.5, 0), Vector3(1.0 if absf(bp.x) > absf(bp.z) else 2.6, 1.0, 2.6 if absf(bp.x) > absf(bp.z) else 1.0), trim)
+		if REAL:
+			bench.visible = false
+			Props.place(h, "underwater", "console", bp, {"fit": bench.size})
+	_porthole(h, Vector3(-sx * 3.0, 2.0, -sz * (r - 0.32)))
+	_porthole(h, Vector3(-sx * (r - 0.32), 5.6, sz * 2.0))
+	_porthole(h, Vector3(sx * 2.0, 5.6, -sz * (r - 0.32)))
+	lamp(h, Vector3(0, 6.6, 0), Color(1.0, 0.85, 0.6), 1.1, 12.0)
+	lamp(h, Vector3(-sx * 5.0, 3.0, -sz * 5.0), Color(0.7, 0.9, 1.0), 0.6, 6.0)
+
+
+## The hub roof with the two stair hatches to the observation deck cut out.
+func _roof_with_hatches(c: Node3D, h: float) -> void:
+	var holes := [[-STAIR_X - 1.1, -4.1, -STAIR_X + 1.1, 1.1], [STAIR_X - 1.1, -1.1, STAIR_X + 1.1, 4.1]]
+	var xs: Array = [-10.5, 10.5]
+	var zs: Array = [-10.5, 10.5]
+	for hh in holes:
+		xs.append_array([hh[0], hh[2]])
+		zs.append_array([hh[1], hh[3]])
+	xs.sort()
+	zs.sort()
+	for j in zs.size() - 1:
+		for i in xs.size() - 1:
+			var x0: float = xs[i]
+			var x1: float = xs[i + 1]
+			var z0: float = zs[j]
+			var z1: float = zs[j + 1]
+			if x1 - x0 < 0.01 or z1 - z0 < 0.01:
+				continue
+			var inside := false
+			for hh in holes:
+				if (x0 + x1) / 2.0 > hh[0] and (x0 + x1) / 2.0 < hh[2] and (z0 + z1) / 2.0 > hh[1] and (z0 + z1) / 2.0 < hh[3]:
+					inside = true
+			if not inside:
+				box(c, Vector3((x0 + x1) / 2.0, h + 0.25, (z0 + z1) / 2.0), Vector3(x1 - x0, 0.5, z1 - z0), hullm)
+
+
+## Observation deck (expansion 2026-12-20): on top of the central chamber, under a
+## glass dome with the sea all round. A stair climbs from the east end of the north
+## catwalk (and the west end of the south one) through a hatch in the roof. The old
+## skylight over the pit is solid glass you can stand on.
+func _obs_deck() -> void:
+	var c := holder("ObsDeck", Vector3.ZERO)
+	var y := DECK_Y
+	for sd: float in [-1.0, 1.0]:
+		# stair from the catwalk (3.6 m) up the side wall to the deck
+		stairs(c, Vector3(-sd * STAIR_X, 3.6, sd * 8.0), Vector3(-sd * STAIR_X, y, -sd * 3.8), 1.8, grate, trim)
+	# deck floor (the roof, with the two stair hatches cut out)
+	var gl := glass_mat(Color(0.6, 0.85, 0.95, 0.12))
+	box(c, Vector3(0, y + 0.02, 0), Vector3(16.0, 0.04, 16.0), floorm, false)
+	# glass dome: low glass walls with frames round the deck, and a glass roof
+	var dh := 3.6
+	for s: float in [-1.0, 1.0]:
+		box(c, Vector3(0, y + dh / 2.0, s * 10.3), Vector3(21.0, dh, 0.2), gl)
+		box(c, Vector3(s * 10.3, y + dh / 2.0, 0), Vector3(0.2, dh, 21.0), gl)
+		for t in [-10.0, -5.0, 0.0, 5.0, 10.0]:
+			box(c, Vector3(t, y + dh / 2.0, s * 10.35), Vector3(0.3, dh, 0.3), trim, false)
+			box(c, Vector3(s * 10.35, y + dh / 2.0, t), Vector3(0.3, dh, 0.3), trim, false)
+	box(c, Vector3(0, y + dh + 0.1, 0), Vector3(21.0, 0.2, 21.0), gl)
+	for t in [-5.0, 0.0, 5.0]:
+		box(c, Vector3(t, y + dh + 0.25, 0), Vector3(0.25, 0.25, 21.0), trim, false)
+		box(c, Vector3(0, y + dh + 0.25, t), Vector3(21.0, 0.25, 0.25), trim, false)
+	# cover: consoles, a periscope column, specimen tanks
+	for cp in [[Vector3(-6.0, y, -6.0), Vector3(2.4, 1.1, 1.0)], [Vector3(6.0, y, 6.0), Vector3(2.4, 1.1, 1.0)], [Vector3(-6.5, y, 5.5), Vector3(1.0, 1.1, 2.4)], [Vector3(6.5, y, -5.5), Vector3(1.0, 1.1, 2.4)]]:
+		var cb := box(c, cp[0] + Vector3(0, cp[1].y / 2.0, 0), cp[1], trim)
+		if REAL:
+			cb.visible = false
+			Props.place(c, "underwater", "console", cp[0], {"fit": cp[1]})
+	for tp in [Vector3(-7.5, y, 0.0), Vector3(7.5, y, 0.0)]:
+		var tk := CSGCylinder3D.new()
+		tk.radius = 0.9
+		tk.height = 2.6
+		tk.position = tp + Vector3(0, 1.3, 0)
+		tk.material = glass_mat(Color(0.3, 0.7, 0.6, 0.4))
+		tk.use_collision = true
+		c.add_child(tk)
+	lamp(c, Vector3(0, y + 3.0, 0), Color(0.7, 0.9, 1.0), 1.2, 14.0)
+	lamp(c, Vector3(0, y + 1.0, -8.0), Color(1.0, 0.85, 0.6), 0.6, 7.0)
 
 
 ## Outer ring: glass tunnels from each pod's side doors to the corner rooms.
@@ -580,6 +684,9 @@ func _pickups() -> void:
 		["NorthEastCorner", "standard", "close", Vector3(CORNER - 2.0, 0, -CORNER + 2.0)],
 		["SouthWestCorner", "standard", "close", Vector3(-CORNER + 2.0, 0, CORNER - 2.0)],
 		["SouthLedge", "standard", "long", Vector3(3.0, 3.5, POD_DIST + 4.0)],
+		["ObsDeck", "heavy", "long", Vector3(0, DECK_Y, -8.0)],                       # expansion: observation deck
+		["LabNE", "standard", "any", Vector3(CORNER + 8.5, 3.5, -CORNER + 1.0)],      # expansion: corner lab mezzanines
+		["LabSW", "standard", "any", Vector3(-CORNER - 8.5, 3.5, CORNER - 1.0)],
 	], [
 		["Overshield", "overshield", Vector3(0, 3.5, POD_DIST + 4.0)],
 		["Camo", "camo", Vector3(0, 3.5, -POD_DIST - 4.0)],  # the north ledge keeps a power-up
@@ -596,6 +703,11 @@ func _spawns() -> void:
 	# extra spawns for 6 players (tools/spawn_finder)
 	for extra in [Vector3(1.0, 0.2, -9.5), Vector3(1.0, 0.2, 10.0), Vector3(11.5, 0.2, -23.0), Vector3(-12.5, 0.2, 23.6)]:   # levelling: was hard against a wall
 		spawn(extra)
+	# expansion: the bigger corner labs (mezzanine) and the observation deck
+	for c in [Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(-1, 0, -1)]:
+		spawn(Vector3(c.x * (CORNER + 8.5), 3.7, c.z * (CORNER - 1.0)))
+	for dp in [Vector3(-4.0, DECK_Y + 0.2, 7.5), Vector3(4.0, DECK_Y + 0.2, -7.5)]:
+		spawn(dp)
 
 
 ## For bots: the pit while it floods, is flooded or drains (and 3 s before).

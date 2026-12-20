@@ -37,7 +37,13 @@ const LASER_DPS := 45.0
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(20, 0.2, 18), Vector3(-22.5, 0.2, -15)]
 ## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
-const JUMP_PADS := [[Vector3(-12, 0, 12), Vector3(-20, 4.5, 18)]]
+const JUMP_PADS := [[Vector3(-12, 0, 12), Vector3(-20, 4.5, 18)], [Vector3(16.0, 0, 9.0), Vector3(23.0, 4.5, 9.0)]]   # 2nd: up to the east gallery
+## Expansion (Joe, 2026-12-20: "more expansive"): a back-of-house ring behind the north
+## and east walls (kitchen, backstage, counting room, staff corridor) and a second
+## balcony, the east gallery, over the cashier and the vault.
+const BZ := -28.0     # back-of-house reaches north to here
+const BX := 32.0      # and east to here
+const DOOR_W := 1.8
 const TELEPORTERS := [[Vector3(-24, 0, 16), Vector3(24, 0, -6)]]
 
 const BOT_ROUTES := {
@@ -50,6 +56,10 @@ const BOT_ROUTES := {
 	"vault": [Vector3(20, 0, -9), Vector3(20, 0, -16)],
 	"cashier": [Vector3(21.5, 0, 8), Vector3(21.5, 0, 0)],
 	"show stage": [Vector3(-12, 0, -16), Vector3(-8, 1.2, -17.5), Vector3(8, 1.2, -17.5)],
+	"back of house": [Vector3(-19.5, 0, -18), Vector3(-19.5, 0, -24), Vector3(0, 0, -25.5), Vector3(17, 0, -25), Vector3(28.5, 0, -20), Vector3(28.5, 0, 10), Vector3(23, 0, 8.5)],
+	"stage doors": [Vector3(-4, 1.2, -18.5), Vector3(-4, 1.2, -21.5), Vector3(8, 0, -25)],
+	"east gallery": [Vector3(28.5, 0, 8), Vector3(30.5, VIP, -4.5), Vector3(22, VIP, -5.5), Vector3(21, VIP, 8), Vector3(20, VIP, -16)],
+	"vault door east": [Vector3(28.5, 0, -8.7), Vector3(21, 0, -8.7), Vector3(12, 0, -8)],
 }
 
 var look_views := [
@@ -59,6 +69,9 @@ var look_views := [
 	[Vector3(17.2, 1.7, -6.5), Vector3(20, 1.2, -16)],           # the vault door
 	[Vector3(6, STAGE_H + 1.7, 5), Vector3(-3, 3, -18)],     # roulette stage toward the show stage
 	[Vector3(22.5, 2.2, 18.5), Vector3(-6, 1.5, -4)],              # whole floor from the south-east
+	[Vector3(23.5, VIP + 1.7, 10.5), Vector3(-18, 3.5, -4)],      # expansion: from the east gallery
+	[Vector3(-23, 1.7, -21.5), Vector3(-6, 1.2, -25)],            # expansion: kitchen into backstage
+	[Vector3(28.5, 1.7, 18.5), Vector3(29, 2.5, -14)],            # expansion: the staff corridor
 ]
 
 var look_phases := [["jackpot", 3], ["jackpot", 4], ["security", 0], ["blackout", 5]]
@@ -106,6 +119,8 @@ func _ready() -> void:
 	_bar_and_vip()
 	_cashier_and_vault()
 	_show_stage()
+	_back_of_house()
+	_east_gallery()
 	_lasers()
 	_confetti()
 	_pickups()
@@ -180,9 +195,9 @@ const NEON_COLS := [Color(1.0, 0.2, 0.6), Color(0.2, 0.9, 1.0), Color(1.0, 0.85,
 func _shell() -> void:
 	box(self, Vector3(0, -0.5, 0), Vector3(CX * 2 + 2, 1, CZ * 2 + 2), carpet)
 	box(self, Vector3(0, CH + 0.25, 0), Vector3(CX * 2 + 2, 0.5, CZ * 2 + 2), wall_m)
-	for s in [-1.0, 1.0]:
-		box(self, Vector3(0, CH / 2.0, s * CZ), Vector3(CX * 2 + 0.6, CH, 0.5), wall_m)
-		box(self, Vector3(s * CX, CH / 2.0, 0), Vector3(0.5, CH, CZ * 2 + 0.6), wall_m)
+	box(self, Vector3(0, CH / 2.0, CZ), Vector3(CX * 2 + 0.6, CH, 0.5), wall_m)
+	box(self, Vector3(-CX, CH / 2.0, 0), Vector3(0.5, CH, CZ * 2 + 0.6), wall_m)
+	_door_walls()
 	# neon stripes round the walls at two heights, and on the ceiling
 	var i := 0
 	for y in [3.2, 7.6]:
@@ -441,6 +456,120 @@ func _show_stage() -> void:
 		box(self, Vector3(x, 2.1, -18.6), Vector3(1.4, 1.8, 1.2), dark)
 
 
+## North and east walls (expansion): doors through to the back of house.
+## North: the kitchen door (NW corner) and two stage doors at stage height behind
+## the speakers. East: two staff doors on the floor and the gallery's door upstairs.
+func _door_walls() -> void:
+	var n := -CZ
+	# north wall: ground run with the kitchen door, then a 1.2 m sill under the stage doors
+	wall(self, Vector3(-CX - 0.3, 0, n), Vector3(-10.0, 0, n), CH, 0.5, wall_m, DOOR_W, 2.7, (-19.5 + CX + 0.3) / (CX + 0.3 - 10.0))
+	box(self, Vector3(0, 0.6, n), Vector3(20.0, 1.2, 0.5), wall_m)
+	wall(self, Vector3(-10.0, 1.2, n), Vector3(0, 1.2, n), CH - 1.2, 0.5, wall_m, DOOR_W, 2.5, 0.4)
+	wall(self, Vector3(0, 1.2, n), Vector3(10.0, 1.2, n), CH - 1.2, 0.5, wall_m, DOOR_W, 2.5, 0.6)
+	box(self, Vector3((10.0 + CX + 0.3) / 2.0, CH / 2.0, n), Vector3(CX + 0.3 - 10.0, CH, 0.5), wall_m)
+	# east wall: doors at z = -8.7 and 8.5 on the floor, and z = -5.5 onto the gallery
+	var e := CX
+	wall(self, Vector3(e, 0, -CZ - 0.3), Vector3(e, 0, 0), VIP - 0.3, 0.5, wall_m, DOOR_W, 2.7, (CZ + 0.3 - 8.7) / (CZ + 0.3))
+	wall(self, Vector3(e, 0, 0), Vector3(e, 0, CZ + 0.3), VIP - 0.3, 0.5, wall_m, DOOR_W, 2.7, 8.5 / (CZ + 0.3))
+	wall(self, Vector3(e, VIP - 0.3, -CZ - 0.3), Vector3(e, VIP - 0.3, CZ + 0.3), CH - VIP + 0.3, 0.5, wall_m, DOOR_W, 2.8, (CZ + 0.3 - 5.5) / (CZ * 2 + 0.6))
+
+
+## Back of house (expansion 2026-12-20): a ring of staff rooms round the north and
+## east of the hall. Kitchen (NW), backstage behind the show stage, the counting
+## room (NE) and the staff corridor down the east side, with the staff stair up
+## to the east gallery. Plain, bright, scruffy: the side guests never see.
+func _back_of_house() -> void:
+	var tile := RM.surface("data_centre", "tile", 2.0, {"grime": 0.9, "macro": 0.6, "tint": Color(0.9, 0.86, 0.8)}) if REAL else carpet
+	var plain := RM.surface("data_centre", "wall", 3.0, {"grime": 0.9, "macro": 0.5, "tint": Color(0.85, 0.8, 0.72)}) if REAL else wall_m
+	var steel := RM.surface("data_centre", "rack", 1.5, {"grime": 0.4, "roughness": 0.4}) if REAL else dark
+	var n := -CZ
+	# floor, roof, outer walls
+	box(self, Vector3((-CX - 1 + BX) / 2.0, 0.02, (BZ + n) / 2.0), Vector3(BX + CX + 1, 0.04, n - BZ), tile, false)
+	box(self, Vector3((CX + BX) / 2.0, 0.02, 0), Vector3(BX - CX, 0.04, CZ * 2), tile, false)
+	box(self, Vector3((BX - CX) / 2.0, -0.5, (BZ + n) / 2.0), Vector3(BX + CX + 2, 1, n - BZ + 1), tile)
+	box(self, Vector3((CX + BX) / 2.0 + 0.5, -0.5, 0), Vector3(BX - CX + 1, 1, CZ * 2 + 1), tile)
+	box(self, Vector3((BX - CX) / 2.0, CH + 0.3, (BZ + n) / 2.0), Vector3(BX + CX + 1, 0.5, n - BZ + 0.5), plain)
+	box(self, Vector3((CX + BX) / 2.0, CH + 0.3, 0.25), Vector3(BX - CX + 0.5, 0.5, CZ * 2 + 0.5), plain)
+	box(self, Vector3((BX - CX) / 2.0, CH / 2.0, BZ), Vector3(BX + CX + 0.5, CH, 0.5), plain)
+	box(self, Vector3(-CX - 0.25, CH / 2.0, (BZ + n) / 2.0), Vector3(0.5, CH, n - BZ), plain)
+	box(self, Vector3(BX, CH / 2.0, (BZ + CZ) / 2.0), Vector3(0.5, CH, CZ - BZ + 0.5), plain)
+	box(self, Vector3((CX + BX) / 2.0, CH / 2.0, CZ), Vector3(BX - CX, CH, 0.5), plain)
+	# room walls: kitchen | backstage | counting room, each with a door; the east corridor
+	wall(self, Vector3(-9.5, 0, BZ), Vector3(-9.5, 0, n), 4.0, 0.3, plain, 2.2, 2.7, 0.35)
+	wall(self, Vector3(10.0, 0, BZ), Vector3(10.0, 0, n), 4.0, 0.3, plain, 2.2, 2.7, 0.3)
+	wall(self, Vector3(CX, 0, BZ), Vector3(CX, 0, n - 0.25), 4.0, 0.3, plain, 2.4, 2.7, 0.5)
+	for k in [Vector3(-9.5, 0, 0), Vector3(10.0, 0, 0), Vector3(CX, 0, 0)]:
+		box(self, Vector3(k.x, (4.0 + CH) / 2.0, (BZ + n) / 2.0), Vector3(0.3, CH - 4.0, n - BZ), plain, false)
+	# kitchen: steel counters in two islands and along the wall (cover), hanging lamps
+	for c in [[Vector3(-19.0, 0.5, -24.5), Vector3(6.0, 1.0, 1.4)], [Vector3(-13.0, 0.5, -24.5), Vector3(1.4, 1.0, 4.0)], [Vector3(-21.0, 0.5, -27.2), Vector3(7.5, 1.0, 1.0)], [Vector3(-12.5, 1.0, -27.3), Vector3(2.5, 2.0, 0.9)]]:
+		box(self, c[0], c[1], steel)
+	for p in [Vector3(-19.0, 3.4, -24.5), Vector3(-13.0, 3.4, -24.5)]:
+		box(self, p, Vector3(2.0, 0.1, 0.6), glow(Color(1.0, 0.95, 0.85), 1.2), false)
+		lamp(self, p + Vector3(0, -0.4, 0), Color(1.0, 0.92, 0.8), 1.1, 9.0)
+	# backstage: a raised dock behind the stage doors, steps down each end, road cases
+	box(self, Vector3(0, 0.6, n - 1.5), Vector3(19.0, 1.2, 3.0), dark)
+	for s in [-1.0, 1.0]:
+		stairs(self, Vector3(s * 8.0, 0, n - 5.4), Vector3(s * 8.0, 1.2, n - 3.0), 2.0, dark)
+	for c in [Vector3(-5.0, 0.7, -25.5), Vector3(-3.6, 0.7, -25.5), Vector3(3.5, 0.7, -26.5), Vector3(5.5, 0.55, -24.6), Vector3(0, 0.9, -27.0)]:
+		box(self, c, Vector3(1.2, c.y * 2.0, 1.0), dark)
+	box(self, Vector3(-7.0, 1.5, -27.6), Vector3(3.0, 3.0, 0.4), _neon(Color(0.6, 0.2, 1.0), 0.6), false)   # rolled backdrop
+	for p in [Vector3(-4, 3.6, -24.0), Vector3(4, 3.6, -24.0)]:
+		lamp(self, p, Color(0.85, 0.85, 1.0), 0.9, 9.0)
+	# counting room: tables of cash (cover), a cash cage, a strong light
+	for t in [Vector3(14.5, 0.45, -24.0), Vector3(19.5, 0.45, -24.0)]:
+		box(self, t, Vector3(3.0, 0.9, 1.6), felt)
+		box(self, t + Vector3(0, 0.5, 0), Vector3(2.2, 0.1, 1.0), _neon(Color(0.4, 0.9, 0.4), 0.5), false)
+	wall(self, Vector3(22.0, 0, BZ), Vector3(22.0, 0, -25.5), 2.8, 0.1, PT.material(PT.grate([Color("c8a040"), Color("d4ac4a")], Color("1a1410"), 178), 0.5))
+	box(self, Vector3(23.6, 0.5, -27.0), Vector3(2.4, 1.0, 1.4), _neon(Color(0.4, 0.9, 0.4), 0.4))
+	lamp(self, Vector3(17.0, 3.6, -24.0), Color(1.0, 0.95, 0.8), 1.2, 10.0)
+	# staff corridor: lockers (cover), a security desk with screens
+	for z in [12.0, -13.0, -18.5]:
+		box(self, Vector3(BX - 0.6, 1.0, z), Vector3(0.9, 2.0, 3.0), steel)
+	box(self, Vector3(27.5, 0.55, 15.5), Vector3(1.0, 1.1, 4.0), dark)
+	for k in 3:
+		box(self, Vector3(BX - 0.3, 2.4, 14.0 + k * 1.2), Vector3(0.05, 0.7, 1.0), glow(Color(0.5, 0.8, 1.0), 0.8), false)
+	for z in [16.0, 6.0, -2.0, -12.0, -22.0]:
+		lamp(self, Vector3(28.5, 3.8, z), Color(1.0, 0.95, 0.85), 0.9, 9.0)
+		box(self, Vector3(28.5, 4.2, z), Vector3(0.6, 0.08, 1.6), glow(Color(1.0, 0.96, 0.9), 1.0), false)
+	# staff stair up the outer wall to the gallery door (z = -5.5, upstairs)
+	stairs(self, Vector3(30.5, 0, 6.0), Vector3(30.5, VIP, -3.8), 2.4, steel, steel)
+	box(self, Vector3((CX + BX) / 2.0, VIP - 0.15, -5.6), Vector3(BX - CX, 0.3, 3.6), steel)
+	box(self, Vector3(27.15, VIP + 0.5, -3.8), Vector3(4.3, 1.0, 0.1), steel)    # landing rail
+
+
+## East gallery (expansion 2026-12-20): a second balcony over the cashier and the
+## vault, facing the VIP balcony across the floor. Reached by the staff stair and a
+## jump pad by the cashier. Hop the rail to drop back to the floor.
+func _east_gallery() -> void:
+	var gx := 18.5
+	box(self, Vector3((gx + CX) / 2.0, VIP - 0.15, 0.0), Vector3(CX - gx, 0.3, 24.0), carpet)
+	box(self, Vector3((15.0 + CX) / 2.0, VIP - 0.15, -16.0), Vector3(CX - 15.0, 0.3, 8.0), carpet)
+	# rails: along the gallery edge (gap for the pad landing) and round the vault deck
+	box(self, Vector3(gx, VIP + 0.5, -2.0), Vector3(0.12, 1.0, 20.0), gold)
+	box(self, Vector3(gx, VIP + 0.5, 11.0), Vector3(0.12, 1.0, 2.0), gold)
+	box(self, Vector3((gx + CX) / 2.0, VIP + 0.5, 12.0), Vector3(CX - gx, 1.0, 0.12), gold)
+	box(self, Vector3(16.75, VIP + 0.5, -12.0), Vector3(3.5, 1.0, 0.12), gold)
+	box(self, Vector3(15.0, VIP + 0.5, -16.0), Vector3(0.12, 1.0, 8.0), gold)
+	box(self, Vector3(gx + 0.05, VIP - 0.4, 0.0), Vector3(0.15, 0.5, 24.0), _neon(Color(0.2, 0.8, 1.0), 2.5), false)
+	# high-roller tables and sofas (cover)
+	for sz in [-9.0, 3.0]:
+		var so := box(self, Vector3(24.0, VIP + 0.45, sz), Vector3(1.0, 0.9, 4.0), carpet)
+		if REAL:
+			so.visible = false
+			Props.place(self, "casino", "sofa", Vector3(24.0, VIP, sz), {"fit": Vector3(4.0, 0.95, 1.05), "yaw": -90.0, "metal": false})
+	for tp in [Vector3(21.5, VIP, -3.0), Vector3(19.5, VIP, -17.0)]:
+		var t := CSGCylinder3D.new()
+		t.radius = 1.2
+		t.height = 0.95
+		t.position = tp + Vector3(0, 0.475, 0)
+		t.material = felt
+		t.use_collision = true
+		add_child(t)
+	box(self, Vector3(23.0, VIP + 0.6, -14.0), Vector3(2.4, 1.2, 1.0), dark)   # a safe on the vault deck
+	_main_light(Vector3(21.5, CH - 1.0, 0), Color(0.75, 0.9, 1.0), 1.0, 11.0)
+	_main_light(Vector3(20.0, CH - 1.0, -16.0), Color(1.0, 0.85, 0.6), 0.9, 10.0)
+
+
 # ---------------------------------------------------------------- chaos events
 
 func _lasers() -> void:
@@ -574,6 +703,9 @@ func _pickups() -> void:
 		["Bar", "standard", "close", Vector3(-22.5, 0, 5)],
 		["WestSlots", "standard", "close", Vector3(-12.5, 0, -10)],
 		["EastSlots", "standard", "close", Vector3(12.5, 0, 10)],
+		["Kitchen", "standard", "close", Vector3(-16.0, 0, -22.0)],   # expansion: back of house
+		["Counting", "standard", "any", Vector3(17.0, 0, -26.5)],    # expansion: back of house
+		["Gallery", "heavy", "long", Vector3(22.0, VIP, -18.5)],     # expansion: east gallery, vault deck
 	], [
 		["Overshield", "any", Vector3(0, STAGE_H, -3.0)],
 		["Camo", "camo", Vector3(-12.5, 0, 10)],
@@ -590,6 +722,9 @@ func _spawns() -> void:
 	# extra spawns for 6 players (tools/spawn_finder)
 	for extra in [Vector3(23.5, 0.2, 7.0), Vector3(10.0, 0.2, 19.0), Vector3(-14.0, 0.2, -18.5), Vector3(-18.5, 0.2, -9.5)]:
 		spawn(extra)
+	# expansion: back of house and the east gallery
+	for ex in [Vector3(-22.5, 0.2, -22.5), Vector3(0.0, 0.2, -24.5), Vector3(14.0, 0.2, -26.8), Vector3(28.0, 0.2, 18.0), Vector3(28.5, 0.2, -18.0), Vector3(22.0, VIP + 0.2, 6.0)]:
+		spawn(ex)
 
 
 ## Round 2 (loading art): chairs round the card tables, stools at the bar, marble columns
