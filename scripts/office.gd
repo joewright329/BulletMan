@@ -691,7 +691,7 @@ func _pickups() -> void:
 		["MailRoom", "standard", "close", Vector3(27.0, 0, -2.0)],   # east wing
 		["Archive", "heavy", "any", Vector3(30.0, UP, 2.5)],       # east wing
 		["Container", "standard", "long", Vector3(-12.0, 2.6, -22.5)],   # expansion: yard, on the container
-		["Rooftop", "power", "long", Vector3(-13.0, ROOF, 10.0)],      # expansion: roof, in the lift motor room
+		["Rooftop", "standard", "long", Vector3(-13.0, ROOF, 10.0)],      # expansion: roof, in the lift motor room (not a power spot: one railgun per map)
 	], [
 		["Overshield", "any", Vector3(0, 0, 2.5)],
 		["Camo", "camo", Vector3(-10.5, UP, 13.8)],
