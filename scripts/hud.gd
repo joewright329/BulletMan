@@ -240,7 +240,7 @@ func _process(delta: float) -> void:
 	_center_timer -= delta
 	if not player.alive:
 		var k := int(player.killed_by)
-		var wait := float(Net.settings.get("respawn_time", 3.0)) - (Time.get_ticks_msec() / 1000.0 - float(player.dead_at))
+		var wait := float(Net.settings.get("respawn_time", 5.0)) - (Time.get_ticks_msec() / 1000.0 - float(player.dead_at))
 		var line := "Respawning in %d" % maxi(ceili(wait), 0) if wait > 0.0 else "Respawning..."
 		if k != 0 and k != player.peer_id and Net.player_names.has(k):
 			var how := String(player.killed_with)

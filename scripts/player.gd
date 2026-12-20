@@ -26,7 +26,7 @@ const SurfaceFx := preload("res://scripts/art/surface_fx.gd")
 const HitPause := preload("res://scripts/art/hit_pause.gd")
 
 const WALK_SPEED := 7.0
-const SPRINT_SPEED := 10.5
+const SPRINT_SPEED := 9.5    # calmer pace (Joe 2026-12-20); Halo 3 had no sprint
 const STAMINA_MAX := 3.0          # seconds of sprint from full
 const STAMINA_REGEN_DELAY := 1.2  # wait after sprinting before stamina refills
 const STAMINA_REGEN := 1.0        # seconds of sprint regained per second
@@ -40,7 +40,7 @@ const TUCK := CROUCH_HEIGHT - STAND_HEIGHT  # crouching in the air pulls your fe
 const MANTLE_MIN := 0.7      # ledges this high (from your feet) up to MANTLE_MAX can be climbed
 const MANTLE_MAX := 2.1
 const MANTLE_REACH := 0.75   # how far in front of you the ledge can be
-const MOUSE_SENS := 0.0022
+const MOUSE_SENS := 0.00155  # calmer default (was 0.0022); the settings slider multiplies it
 # Controller aim assist (controller players only, scripts/pad.gd): looking
 # slows down over an enemy, and moving or aiming near one pulls a little toward them.
 const ASSIST_RANGE := 45.0
@@ -48,11 +48,12 @@ const ASSIST_RADIUS := 1.1        # metres around the enemy's chest that count a
 const ASSIST_SLOW := 0.45         # look speed right on target (1 = no slow-down)
 const ASSIST_PULL := 0.7          # radians a second of pull at full stick, right next to the target
 const EYE_HEIGHT := 1.6
-const BASE_FOV := 75.0
+const BASE_FOV := 59.0   # vertical: about 90 degrees across on 16:9 (was 75 / ~107). Halo 3: 70 across
+const VM_SQUEEZE := 0.738      # tan(59/2) / tan(75/2): keeps the gun where it sat in the old wide view
 
 const MAX_SHIELD := 90.0   # 25% tougher than Halo 3 (Joe 2026-12-20: "dying too fast")
 const MAX_HEALTH := 55.0
-const SHIELD_DELAY := 4.0
+const SHIELD_DELAY := 5.0   # Halo 3
 const SHIELD_RATE := 45.0   # a full refill still takes 2 s
 const HEALTH_RATE := 18.0
 const MELEE_DAMAGE := 90.0   # one melee still pops a full shield
@@ -66,7 +67,7 @@ const GRENADE_COOLDOWN := 0.8
 const PULL_SPEED := 15.0           # harpoon drag
 const PULL_TIME := 0.35
 const BACK_BLOCK := -0.3          # pan: shots from behind (dot with facing below this) are blocked
-const RESPAWN_TIME := 3.0          # default; the host's custom game setting wins
+const RESPAWN_TIME := 5.0          # default; the host's custom game setting wins
 const BIG_HEAD_ZONE := 0.7         # "Big Heads" modifier: headshot zone from the top
 const DUAL_HOLD := 0.45            # hold E this long on a one-handed gun to dual-wield it
 const HEAD_ZONE := 0.38           # hits this close to the top of the body count as headshots
@@ -585,7 +586,7 @@ func _start_killcam() -> void:
 	var died := dead_at
 	get_tree().create_timer(0.5).timeout.connect(func() -> void:
 		if not alive and dead_at == died and _killcam:
-			var wait: float = float(Net.settings.get("respawn_time", 3.0)) - 0.5
+			var wait: float = float(Net.settings.get("respawn_time", RESPAWN_TIME)) - 0.5
 			_replay = load("res://scripts/killcam_replay.gd").try_start(self, killed_by, died, wait))
 	if OS.has_environment("KILLCAM_SHOTS"):  # testing: picture of the killcam
 		get_tree().create_timer(1.8).timeout.connect(func() -> void:
@@ -970,7 +971,7 @@ func _update_viewmodel(delta: float) -> void:
 		Net.explosion.connect(func(at: Vector3) -> void:
 			if alive and is_inside_tree():
 				_shake = maxf(_shake, clampf(1.0 - at.distance_to(global_position) / 14.0, 0.0, 1.0)))
-		Net.damage_taken.connect(func(_from: Vector3) -> void: _shake = maxf(_shake, 0.35))
+		Net.damage_taken.connect(func(_from: Vector3) -> void: _shake = maxf(_shake, 0.12))   # a nudge, not a jolt (calmer pace)
 	# Recoil settles back; a melee or headshot kill holds everything still for a beat.
 	var back := recoil.step(delta)
 	if alive and back != Vector2.ZERO:
@@ -1031,11 +1032,15 @@ func _update_viewmodel(delta: float) -> void:
 	camera.v_offset = randf_range(-sk, sk) + recoil.jolt * recoil.jolt * 0.05 * (1.0 - ads * 0.6) + hit_pause.offset.y
 	camera.rotation.z = deg_to_rad(recoil.jolt_roll) * (1.0 - ads * 0.6)
 	pos.z += recoil.jolt * 0.035
-	gun_mesh.position = pos
+	# The gun poses were laid out for the old, wider 75-degree view. Pull them in
+	# toward the middle so the gun sits where it did on screen (aiming is untouched).
+	var squeeze := lerpf(VM_SQUEEZE, 1.0, ads)
+	var gun_pos := Vector3(pos.x * squeeze, pos.y * squeeze, pos.z)
+	gun_mesh.position = gun_pos
 	gun_mesh.rotation = rot
 	if left_gun_mesh.visible:
 		var lp := LEFT_REST + (pos - _ads_pos) * Vector3(-1, 1, 1)
-		left_gun_mesh.position = lp
+		left_gun_mesh.position = Vector3(lp.x * squeeze, lp.y * squeeze, lp.z)
 		left_gun_mesh.rotation = Vector3(rot.x, -rot.y, -rot.z)
 	viewmodel_posed.emit()
 
@@ -1073,10 +1078,17 @@ func scope_kind() -> String:
 	return str(Weapons.def(weapons[active]).get("scope", ""))
 
 
+## A gun's "zoom" was tuned as a share of the old 75-degree view. Keep each scope's
+## magnification the same against today's narrower view.
+static func zoom_fov(zoom: float) -> float:
+	var mag := tan(deg_to_rad(75.0 * zoom) / 2.0) / tan(deg_to_rad(75.0) / 2.0)
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(BASE_FOV) / 2.0) * mag))
+
+
 func _update_fov(delta: float) -> void:
 	var target := BASE_FOV
 	if _zoomed:
-		target *= float(Weapons.def(weapons[active])["zoom"])
+		target = zoom_fov(float(Weapons.def(weapons[active])["zoom"]))
 	elif sprinting:
 		target *= 1.08
 	if not _zoomed:
