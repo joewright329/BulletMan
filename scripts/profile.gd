@@ -43,8 +43,8 @@ static func data() -> Dictionary:
 
 static func _load() -> void:
 	_loaded = true
-	_data = {"stats": {}, "weapons": {}, "medals": {}, "xp": 0, "hat": "party",
-		"matches": 0, "wins": 0, "best_spree": 0}
+	_data = {"stats": {}, "weapons": {}, "medals": {}, "xp": 0, "hat": "none",
+		"hat_picked": false, "matches": 0, "wins": 0, "best_spree": 0}
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) != OK:
 		return
@@ -52,6 +52,10 @@ static func _load() -> void:
 		var v = cfg.get_value("profile", k, _data[k])
 		if typeof(v) == typeof(_data[k]):
 			_data[k] = v
+	# Older profiles saved the party hat as everyone's default; only a hat the
+	# player actually picked on PROFILE & HATS stays on.
+	if not bool(_data["hat_picked"]):
+		_data["hat"] = "none"
 
 
 static func save() -> void:
@@ -143,6 +147,7 @@ static func set_hat(id: String) -> void:
 	if not has_hat(id):
 		return
 	data()["hat"] = id
+	_data["hat_picked"] = true
 	save()
 
 
