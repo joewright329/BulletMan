@@ -81,7 +81,7 @@ const DEFAULT_SETTINGS := {
 	"captures_to_win": 3,     # Capture the Flag
 	"points_to_win": 60,      # King of the Hill and Oddball: seconds on the hill or with the ball
 	"time_limit": 10,         # minutes, 0 = none (most kills when time runs out wins)
-	"respawn_time": 3.0,      # seconds
+	"respawn_time": 5.0,      # seconds
 	"powerups": true,         # Overshield, Camo, Speed, Damage on the map
 	"grenade_pickups": true,  # grenade pickups on the map
 	"equipment": true,        # Bubble Shield, Regenerator, Drainer, Cover, Flare, Jammer on the map
