@@ -103,6 +103,8 @@ var slides := 0
 var slides_done := 0
 var duals := 0
 var hazard_waits := 0
+var _escape_path := PackedVector3Array()
+var _escape_t := 0.0
 var crouches := 0
 var _crouch_t := 0.0
 var _path := PackedVector3Array()
@@ -381,8 +383,11 @@ func _walk(delta: float) -> Vector3:
 	if not zones.is_empty():
 		var here: Variant = _zone_at(zones, pos)
 		if here != null:
+			var way := _escape_dir(zones, pos, delta)
+			if way != Vector3.ZERO:
+				return way
 			var out: Vector3 = pos - (here as AABB).get_center()
-			return Vector3(out.x, 0, out.z).normalized()  # get out the shortest way
+			return Vector3(out.x, 0, out.z).normalized()  # no walkable way found: straight out
 		if _zone_at(zones, next + flat.normalized() * 1.0) != null:
 			hazard_waits += 1
 			return Vector3.ZERO  # wait at the edge until it is safe
@@ -416,7 +421,68 @@ func _walk(delta: float) -> Vector3:
 	if _unstick_t > 0.0:
 		_unstick_t -= delta
 		return (flat.normalized() * 0.3 + Vector3(_unstick_dir.x, 0, _unstick_dir.y)).normalized()
-	return flat.normalized()
+	return _feel_sides(pos, flat)
+
+
+## The navmesh keeps paths about 0.3 m from walls (less after rounding to its
+## 0.3 m cells) but a player is 0.4 m wide, so a path that hugs a door jamb can
+## snag the body on it for good (bot test 2026-12-20: Foundry's middle door, the
+## most common stuck spot). Two feelers down the sides of the body: when only one
+## touches something, lean away from it.
+func _feel_sides(pos: Vector3, flat: Vector3) -> Vector3:
+	var dir := flat.normalized()
+	if dir == Vector3.ZERO:
+		return dir
+	var side := dir.cross(Vector3.UP)
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	var reach := dir * minf(flat.length() + 0.2, 0.9)
+	var hit: Array[bool] = []
+	for s: float in [1.0, -1.0]:
+		var from: Vector3 = pos + Vector3.UP * 0.6 + side * s * 0.4
+		var q := PhysicsRayQueryParameters3D.create(from, from + reach, 1)
+		q.exclude = [p.get_rid()]
+		hit.append(not space.intersect_ray(q).is_empty())
+	if hit[0] == hit[1]:
+		return dir
+	return (dir - side * (1.0 if hit[0] else -1.0) * 0.7).normalized()
+
+
+## Inside a timed hazard: walk the shortest navmesh route to a safe spot. Running
+## "away from the middle" fails in long or walled zones: in Deep Shaft's rail tunnel
+## it ran bots along the rails into the cart, and in Sunken Base's pit it ran them
+## at the sheer pit wall instead of up a ramp (bot test 2026-12-20: 23 cart deaths
+## and 18 drownings in 8 matches).
+func _escape_dir(zones: Array, pos: Vector3, delta: float) -> Vector3:
+	_escape_t -= delta
+	if _escape_t <= 0.0 or _escape_path.is_empty():
+		_escape_t = 0.5
+		_escape_path = PackedVector3Array()
+		var best := INF
+		for r: float in [2.5, 4.0, 6.0, 9.0, 13.0]:
+			for k in 12:
+				var a := TAU * k / 12.0
+				var s := Nav.snap(pos + Vector3(cos(a), 0.0, sin(a)) * r)
+				if _zone_at(zones, s) != null or absf(s.y - pos.y) > 4.0:
+					continue
+				var pth := Nav.path(pos, s)
+				if pth.size() < 2 or pth[pth.size() - 1].distance_to(s) > 0.8:
+					continue
+				var length := 0.0
+				for i in pth.size() - 1:
+					length += pth[i].distance_to(pth[i + 1])
+				if length < best:
+					best = length
+					_escape_path = pth
+			if best < INF:
+				break
+	while _escape_path.size() > 0:
+		var pt: Vector3 = _escape_path[0]
+		var flat := Vector3(pt.x - pos.x, 0, pt.z - pos.z)
+		if flat.length() < 0.6:
+			_escape_path.remove_at(0)
+			continue
+		return flat.normalized()
+	return Vector3.ZERO
 
 
 func _danger_zones() -> Array:
@@ -806,10 +872,14 @@ func _take_cover(delta: float) -> Vector3:
 		_cpath_i = 1
 		covers += 1
 		# Leave a proximity mine behind on the way, if we have one.
-		if int(p.grenades.get("prox", 0)) > 0 and p.grenade_kind == "prox" and not _prev.has("grenade"):
+		# Remote mines too (set off later when the enemy walks near one): bot test
+		# 2026-12-20 found bots never threw a remote mine on the four remote-mine maps.
+		var mine_kind := str(p.grenade_kind)
+		if mine_kind in ["prox", "remote"] and int(p.grenades.get(mine_kind, 0)) > 0 and not _prev.has("grenade") \
+				and not (mine_kind == "remote" and p._own_live("remote")):
 			_want["grenade"] = true
 			grenades_thrown += 1
-			thrown_kinds["prox"] = int(thrown_kinds.get("prox", 0)) + 1
+			thrown_kinds[mine_kind] = int(thrown_kinds.get(mine_kind, 0)) + 1
 	_cover_t += delta
 	var pos: Vector3 = p.global_position
 	var shield_back: bool = float(p.shield) >= p.MAX_SHIELD * 0.7
