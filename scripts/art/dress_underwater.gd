@@ -6,6 +6,7 @@ extends "res://scripts/art/interior_kit.gd"
 
 const POD_DIST := 26.0
 const CORNER := 23.5
+const CORNER_GROW := 3.0   # must match underwater_base.gd
 const PIT := 6.0
 const PIT_FLOOR := -3.0
 
@@ -54,12 +55,14 @@ func dress() -> void:
 		for k: float in [-3.5, 0.0, 3.5]:
 			var p: Vector3 = c + d * 2.3 + side * k + Vector3(0, 2.98, 0)
 			_cage_lamp(p, warm, steel)
-	# Corner rooms: 10 x 10, 4.5 m high.
+	# Corner labs (map expansion 2026-12-20): grown outward by CORNER_GROW to 16 x 16 and
+	# 7.5 m high, with a mezzanine at 3.5 m; frames run full height, beams under the roof.
 	for cn: Vector3 in [Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(-1, 0, -1)]:
 		var c: Vector3 = cn * CORNER
+		var cc: Vector3 = cn * (CORNER + CORNER_GROW)
 		var low := st.duplicate()
-		low.beam = {"every": 2.0, "d": 0.3, "w": 0.26, "mat": steel, "ibeam": true}
-		room({"rect": Rect2(c.x - 4.7, c.z - 4.7, 9.4, 9.4), "y": 0.0, "top": 4.45, "ceil": 4.5}, low)
+		low.beam = {"every": 2.2, "d": 0.4, "w": 0.3, "mat": steel, "ibeam": true}
+		room({"rect": Rect2(cc.x - 7.7, cc.z - 7.7, 15.4, 15.4), "y": 0.0, "top": 7.45, "ceil": 7.5}, low)
 		hatch(c + Vector3(-cn.x * 0.5, 0, cn.z * 2.6), 1.0, steel, plate)
 	for d: Vector3 in [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)]:
 		hatch(d * (POD_DIST + 1.5) + d.cross(Vector3.UP) * 3.5, 1.1, steel, plate)
