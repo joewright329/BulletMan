@@ -263,6 +263,28 @@ S['ui_click'] = inst_fm(hz(midi('A5')), 0.03, 1.0, ratio=2.0, index=0.6, decay=6
 S['ui_back'] = inst_fm(hz(midi('E5')), 0.03, 1.0, ratio=2.0, index=0.6, decay=60, gain=0.5)
 
 
+# ---- brass casings v2 (Joe 2026-12-20: "assault rifle shells sound too tinny") ----
+# Lower, heavier and duller than v1: a soft knock on the floor plus a short ring
+# around 1.1-1.7 kHz, with everything above 5 kHz rolled off. Own random numbers,
+# so the other sounds above stay exactly as they were.
+_RB = np.random.default_rng(2026)
+
+
+def _brass_v2(i):
+    sec = 0.22
+    t = t_(sec)
+    f0 = 1150 + 170 * i
+    ring = sum(a * np.sin(2 * np.pi * f0 * r * t + _RB.uniform(0, 6.28)) * np.exp(-t * d)
+               for r, a, d in [(1.0, 1.0, 26), (2.31, 0.45, 38), (3.87, 0.18, 55)])
+    knock = lowpass(_RB.normal(0, 1, len(t)), 900) * np.exp(-t * 90) * 2.2
+    tick = bandpass(_RB.normal(0, 1, len(t)), 1800, 3200) * np.exp(-t * 260) * 0.5
+    return lowpass(ring * 0.55 + knock + tick, 5000, 4)
+
+
+for i in range(4):
+    S[f'brass_{i}'] = _brass_v2(i)
+
+
 def write_mono(path, x, peak=0.85):
     x = x / (np.max(np.abs(x)) + 1e-9) * peak
     fade = min(len(x), int(0.005 * SR))
@@ -276,6 +298,9 @@ def write_mono(path, x, peak=0.85):
 if __name__ == '__main__':
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
+    only = os.environ.get('SFX_ONLY', '')  # e.g. SFX_ONLY=brass_ writes just those
     for k, v in S.items():
+        if only and not k.startswith(only):
+            continue
         write_mono(f'{out}/{k}.wav', np.asarray(v, dtype=float))
     print(len(S), 'sounds')

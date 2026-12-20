@@ -19,6 +19,7 @@ const MAPS := {
 }
 const NAMES := {"desert": "Desert Ruins", "underwater": "Sunken Base", "space": "Orbital Station", "rainforest": "Jungle Temple", "antarctica": "Polar Outpost", "steel_mill": "Foundry", "data_centre": "Server Farm", "mine": "Deep Shaft", "wet_market": "Lantern Market", "haunted_house": "Hollow Manor", "office": "Head Office", "beach": "Sunny Lagoon", "casino": "High Roller"}
 const DEFAULT := "desert"
+const ZfightFix := preload("res://scripts/art/zfight_fix.gd")
 const LightPass := preload("res://scripts/art/light_pass.gd")
 const TrimKit := preload("res://scripts/art/trim_kit.gd")
 const GroundCover := preload("res://scripts/art/ground_cover.gd")
@@ -53,4 +54,5 @@ static func build(id: String) -> Node3D:
 	StepFx.attach(m, id if MAPS.has(id) else DEFAULT)      # dust puffs underfoot, water splashes
 	EquipmentSpots.attach(m, id if MAPS.has(id) else DEFAULT)  # Halo 3 style equipment pickups
 	Breakables.attach(m, id if MAPS.has(id) else DEFAULT)  # explosive barrels and breakable glass
+	ZfightFix.attach(m)                                    # boxes sharing a face: no flicker
 	return m

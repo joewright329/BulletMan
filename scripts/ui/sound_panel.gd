@@ -21,7 +21,7 @@ func _ready() -> void:
 	add_child(Look.caption("TURN THE MUSIC OFF HERE.  VOICE CHAT AND YOUR MIC STAY JUST AS THEY ARE.", 13, 2, Look.DUST))
 
 	_music_on = CheckButton.new()
-	_music_on.text = "MUSIC ON  (F8)"
+	_music_on.text = "MUSIC ON  (%s IN A MATCH)" % preload("res://scripts/keybinds.gd").hint("music_toggle").trim_prefix("[").trim_suffix("]")
 	_music_on.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_music_on.toggled.connect(func(on: bool) -> void: Audio.set_music_on(on))
 	add_child(_music_on)

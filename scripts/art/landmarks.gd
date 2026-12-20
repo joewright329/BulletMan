@@ -18,7 +18,8 @@ const SPOTS := {
 		["lm_foundry_ladle", Vector3(0, 7.4, -3), {"height": 4.2, "yaw": 90.0}, null]],
 	"data_centre": [],   # dressed in data_centre._cooling() over the middle chiller
 	"mine": [["lm_mine_headframe", Vector3(0, 0, 0), {"fit": Vector3(5.6, 9.7, 5.6), "metal": false}, null],
-		["lm_mine_hopper", Vector3(-11.2, 0, 11.2), {"height": 4.6, "yaw": 45.0, "metal": false}, Vector3(2.2, 4.6, 2.2)]],
+		["lm_mine_hopper", Vector3(11.2, 0, 11.2),   # was (-11.2, 0, 11.2), on the foot of the west cavern ramp (2026-12-20)
+			 {"height": 4.6, "yaw": 45.0, "metal": false}, Vector3(2.2, 4.6, 2.2)]],
 	"wet_market": [["lm_market_gate", Vector3(0, 7.4, 0), {"height": 4.0, "metal": false}, null]],
 	"haunted_house": [["lm_manor_tree", Vector3(-36, -0.3, 6), {"height": 18.0, "yaw": 40.0, "metal": false}, null],
 		["lm_manor_mausoleum", Vector3(35, -0.2, -12), {"height": 8.0, "yaw": -90.0, "metal": false}, null]],

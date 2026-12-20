@@ -169,11 +169,8 @@ func _ground() -> void:
 		wedge(self, Vector3(s * 22, -CREV_D, CREV_Z), Vector3(s * 29.9, 0, CREV_Z), CREV_W, ice)
 	box(self, Vector3(0, -CREV_D - 0.5, CREV_Z), Vector3(60, 1, CREV_W), ice)
 	shelters.append(AABB(Vector3(-30, -CREV_D - 1, z0), Vector3(60, CREV_D, CREV_W)))
-	# ice chunks down in the crevasse (cover)
-	for x in [-12.0, 3.0, 16.0]:
-		var ch := box(self, Vector3(x, -CREV_D + 0.5, CREV_Z + (0.8 if int(x) % 2 else -0.8)), Vector3(1.6, 1.0, 1.4), ice)
-		if REAL:
-			dress(ch, "antarctica", "ice", {"metal": false})
+	# (The three ice chunks down in the crevasse were taken out on 2026-12-20: Joe
+	# asked for the ice in the underground run to go; they snagged players and bots.)
 	# Edge: low snow banks and pressure ridges with an invisible wall behind,
 	# then the ice sheet runs off to far mountains.
 	box(self, Vector3(0, -1.52, 0), Vector3(320, 3, 320), snow, false)
@@ -265,7 +262,9 @@ func _lab() -> void:
 	box(h, Vector3(0, LAB_H + 0.2, 0), Vector3(LAB_X * 2 + 0.8, 0.4, LAB_Z * 2 + 0.8), hut_dark)
 	# upper floor over the west half, a ramp up along the north wall
 	box(h, Vector3(-3.2, UP - 0.15, 0.6), Vector3(7.2, 0.3, 8.8), floor_m)
-	wedge(h, Vector3(5.6, 0, -3.6), Vector3(-0.4, UP, -3.6), 2.2, floor_m)
+	# top meets the upper floor's edge (x 0.4); it used to run on under the floor to
+	# x -0.4, leaving a lip that stopped you near the top (2026-12-20)
+	wedge(h, Vector3(5.6, 0, -3.6), Vector3(0.4, UP, -3.6), 2.2, floor_m)
 	box(h, Vector3(0.45, UP + 0.5, 1.6), Vector3(0.12, 1.0, 6.8), hut_dark)  # railing
 	# benches, a big freezer and a computer desk (cover)
 	var bench := box(h, Vector3(3.5, 0.55, 2.5), Vector3(3, 1.1, 1.2), hut_dark)

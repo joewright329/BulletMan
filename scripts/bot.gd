@@ -28,8 +28,11 @@ const SIGHT := 70.0
 const SKILLS := {
 	"easy": {"react": 0.75, "aim_err": 0.075, "turn": 5.0, "head": 0.1, "strafe": 0.3, "jump": 0.0,
 		"nade": 0.0015, "lob_lost": 0.1, "cover": false, "finish": false, "fire_gap": 0.35},
-	"normal": {"react": 0.4, "aim_err": 0.035, "turn": 9.0, "head": 0.45, "strafe": 0.8, "jump": 0.003,
-		"nade": 0.004, "lob_lost": 0.3, "cover": true, "finish": true, "fire_gap": 0.2},
+	# Normal eased on 2026-12-20 (Joe found it "quite challenging"): slower to react and
+	# turn, wider aim, fewer headshots and grenades, a touch slower on the trigger.
+	# Was react 0.4, aim_err 0.035, turn 9, head 0.45, nade 0.004, fire_gap 0.2.
+	"normal": {"react": 0.55, "aim_err": 0.05, "turn": 7.5, "head": 0.25, "strafe": 0.7, "jump": 0.003,
+		"nade": 0.003, "lob_lost": 0.25, "cover": true, "finish": true, "fire_gap": 0.25},
 	"hard": {"react": 0.18, "aim_err": 0.016, "turn": 14.0, "head": 0.8, "strafe": 1.0, "jump": 0.007,
 		"nade": 0.007, "lob_lost": 0.5, "cover": true, "finish": true, "fire_gap": 0.13},
 }
