@@ -145,7 +145,7 @@ func _environment() -> void:
 		env.glow_intensity = 0.8
 		# round 2 (loading art): dim, smoky, warm; light hangs in the air round the chandeliers
 		env.tonemap_exposure = 1.05
-		amb_base = 0.18   # round 4: less flat fill
+		amb_base = 0.24   # round 4: less flat fill (colour fix: 0.18 left the far side black)
 		env.ambient_light_energy = amb_base
 		Atmos.air(env, {"density": 0.035, "albedo": Color(0.85, 0.7, 0.58), "anisotropy": 0.65, "length": 48.0, "ambient": 0.15})
 		Atmos.grade(env, 0.82, 1.06)
@@ -198,6 +198,13 @@ func _shell() -> void:
 	for x in [-14.0, 0.0, 14.0]:
 		for z in [-10.0, 10.0]:
 			_main_light(Vector3(x, CH - 1.0, z), Color(1.0, 0.9, 0.75), 1.4, 14.0, x == 0.0)
+	if REAL:   # colour fix (audit 2, 2026-12-20): the north half (show stage, back slots) sat in
+		# murk past the reach of the main lights, so a row of warm wall washes lights it
+		for x in [-15.0, 0.0, 15.0]:
+			_main_light(Vector3(x, CH - 2.0, -CZ + 3.5), Color(1.0, 0.86, 0.7), 1.8, 12.0)
+		for z in [-12.0, 12.0]:   # and the far east and west walls past the slot rows
+			for xs in [-1.0, 1.0]:
+				_main_light(Vector3(xs * (CX - 3.5), CH - 2.0, z), Color(1.0, 0.86, 0.7), 1.0, 10.0)
 	for k in 6:
 		var d := lamp(self, Vector3(-15 + k * 6, CH - 2.0, (k % 2) * 10.0 - 5.0), NEON_COLS[k % 5], 0.0, 14.0)
 		disco.append(d)
