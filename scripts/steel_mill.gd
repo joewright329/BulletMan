@@ -277,6 +277,9 @@ func _furnace() -> void:
 	var h := holder("Furnace", Vector3(-HX + 6, 0, -6))
 	box(h, Vector3(0, 4.5, 0), Vector3(5, 9, 5), rust)
 	box(h, Vector3(0, 10.5, 0), Vector3(2.4, 3, 2.4), dark)
+	# Bot test 2026-12-20 (glitch hunter): a jump and mantle from the west catwalk
+	# reached the furnace top, a 9 m perch. Fill it with an invisible block.
+	barrier(h.position + Vector3(0, 10.0, 0), Vector3(5.2, 2.0, 5.2))
 	box(h, Vector3(2.55, 2.4, 0), Vector3(0.2, 2.0, 2.6), glow(Color(1.0, 0.5, 0.1), 3.0), false)
 	lamp(h, Vector3(4, 2.4, 0), Color(1.0, 0.5, 0.15), 2.0, 12.0, true)
 	# ladles hanging over the top end of each channel, and their pour streams

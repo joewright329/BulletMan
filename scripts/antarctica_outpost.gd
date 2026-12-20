@@ -260,6 +260,9 @@ func _lab() -> void:
 	wall(h, Vector3(-LAB_X, 0, -LAB_Z), Vector3(-LAB_X, 0, LAB_Z), LAB_H, 0.4, hut, 2.6, 3.0, 0.5)
 	wall(h, Vector3(LAB_X, 0, -LAB_Z), Vector3(LAB_X, 0, LAB_Z), LAB_H, 0.4, hut, 2.6, 3.0, 0.5)
 	box(h, Vector3(0, LAB_H + 0.2, 0), Vector3(LAB_X * 2 + 0.8, 0.4, LAB_Z * 2 + 0.8), hut_dark)
+	# Bot test 2026-12-20 (glitch hunter): a jump from the corridor roof reached the lab
+	# roof, a 7 m perch over two spawns. Fill it with an invisible block.
+	barrier(Vector3(0, LAB_H + 0.4 + 1.0, 0), Vector3(LAB_X * 2 + 0.8, 2.0, LAB_Z * 2 + 0.8))
 	# upper floor over the west half, a ramp up along the north wall
 	box(h, Vector3(-3.2, UP - 0.15, 0.6), Vector3(7.2, 0.3, 8.8), floor_m)
 	# top meets the upper floor's edge (x 0.4); it used to run on under the floor to
