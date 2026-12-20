@@ -35,6 +35,9 @@ var _ready_btn: Button
 var _start_btn: Button
 var _status: Label
 var _header_sub: Label
+var _map_pic: TextureRect      # the chosen arena's picture, over the settings (Joe 2026-12-20)
+var _map_pic_name: Label
+var _map_pic_id := ""
 var _count: Label
 var _my_pack_btn: Button
 var _built := false
@@ -126,10 +129,34 @@ func _build() -> void:
 	right.position = Vector2(656, 118)
 	right.size = Vector2(568, 470)
 	add_child(right)
+	var right_col := VBoxContainer.new()
+	right_col.add_theme_constant_override("separation", 6)
+	right.add_child(right_col)
+	# The arena's picture (its loading-screen art), with its name across the bottom.
+	var pic_frame := Control.new()
+	pic_frame.custom_minimum_size = Vector2(540, 168)
+	pic_frame.clip_contents = true
+	right_col.add_child(pic_frame)
+	_map_pic = TextureRect.new()
+	_map_pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_map_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_map_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic_frame.add_child(_map_pic)
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.55)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	shade.offset_top = -34
+	pic_frame.add_child(shade)
+	_map_pic_name = Look.caption("", 18, 4, Look.GOLD, Look.serif())
+	_map_pic_name.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_map_pic_name.offset_top = -32
+	_map_pic_name.offset_left = 12
+	_map_pic_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	pic_frame.add_child(_map_pic_name)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size = Vector2(540, 446)
-	right.add_child(scroll)
+	scroll.custom_minimum_size = Vector2(540, 272)
+	right_col.add_child(scroll)
 	_settings_box = VBoxContainer.new()
 	_settings_box.add_theme_constant_override("separation", 3)
 	_settings_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -310,6 +337,9 @@ func _setting_specs() -> Array:
 		playlists.append([id, Playlists.PLAYLISTS[id]["label"]])
 	var specs := [
 		{"key": "playlist", "label": "PLAYLIST", "choices": playlists, "default": "custom"},
+		# Bots near the top, so a solo player finds them (Joe 2026-12-20).
+		{"key": "bot_fill", "label": "BOTS FILL EMPTY SLOTS", "choices": [[true, "On"], [false, "Off"]], "default": true},
+		{"key": "bot_skill", "label": "BOT SKILL", "choices": [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"]]},
 		{"key": "map", "label": "ARENA", "choices": maps},
 		{"key": "mode", "label": "MODE", "choices": modes},
 		{"key": "captures_to_win", "label": "CAPTURES TO WIN", "only_mode": "ctf", "default": 3,
@@ -319,8 +349,6 @@ func _setting_specs() -> Array:
 		{"key": "kills_to_win", "label": "KILLS TO WIN", "choices": [[5, "5"], [10, "10"], [15, "15"], [20, "20"], [25, "25"], [30, "30"], [0, "No limit"]]},
 		{"key": "time_limit", "label": "TIME LIMIT", "choices": [[0, "None"], [3, "3 minutes"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [20, "20 minutes"]]},
 		{"key": "respawn_time", "label": "RESPAWN WAIT", "choices": [[1.0, "1 second"], [3.0, "3 seconds"], [5.0, "5 seconds"], [8.0, "8 seconds"]]},
-		{"key": "bot_fill", "label": "BOTS FILL EMPTY SLOTS", "choices": [[false, "Off"], [true, "On"]]},
-		{"key": "bot_skill", "label": "BOT SKILL", "choices": [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"]]},
 		{"key": "map_pack", "label": "WEAPONS ON THE MAP", "choices": map_packs},
 		{"key": "start_pack", "label": "START WEAPONS", "choices": start_packs},
 		{"key": "player_packs", "label": "PLAYERS PICK START WEAPONS", "choices": [[false, "Off"], [true, "On"]]},
@@ -454,6 +482,7 @@ func refresh() -> void:
 		_header_sub.text = host_name + "  ·  " + _label_for("map").to_upper()
 	else:
 		_header_sub.text = ("YOU ARE HOSTING" if host else "HOSTED BY " + host_name) + "  ·  " + _label_for("map").to_upper()
+	_show_map_pic()
 	var bots: bool = bool(Net.settings.get("bot_fill", false))
 	for i in _rows.size():
 		var r: Dictionary = _rows[i]
@@ -589,12 +618,23 @@ func _refresh_address(host: bool) -> void:
 	if not ts.is_empty():
 		_address_title.text = "FRIENDS JOIN WITH YOUR ADDRESS"
 		_address.text = ts[0]
-		_address_note.text = "Friends see your match listed under JOIN A MATCH (Tailscale on for both of you). If it isn't listed, send them this address to type in."
+		_address_note.text = "Friends see your match listed under JOIN A MATCH. If it isn't listed, send them this address to type in."
 	elif not lan.is_empty():
-		_address_title.text = "TAILSCALE ISN'T ON  ·  SAME WI-FI ADDRESS"
+		_address_title.text = "FRIENDS ON YOUR WI-FI JOIN WITH"
 		_address.text = lan[0]
-		_address_note.text = "Friends on your Wi-Fi can join with this. For friends elsewhere, open the Tailscale app, turn it on, then come back."
+		_address_note.text = "Friends on your Wi-Fi can join with this address."
 	else:
 		_address_title.text = "NO NETWORK FOUND"
 		_address.text = "127.0.0.1"
-		_address_note.text = "Only this computer can join. Turn on Tailscale so friends can join."
+		_address_note.text = "Only this computer can join. Connect to the internet so friends can join."
+
+
+## The chosen arena's picture over the settings (its loading-screen art).
+func _show_map_pic() -> void:
+	var id := str(Net.settings.get("map", ""))
+	if id == _map_pic_id or _map_pic == null:
+		return
+	_map_pic_id = id
+	var path := "res://assets/ui/loading/%s.jpg" % id
+	_map_pic.texture = load(path) if ResourceLoader.exists(path) else null
+	_map_pic_name.text = str(Maps.NAMES.get(id, id)).to_upper()
