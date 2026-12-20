@@ -1164,21 +1164,37 @@ func _assist_miss(target: Vector3) -> float:
 
 
 ## Ammo from guns on the floor. The most you can carry of a gun is a full
-## magazine plus its full reserve (weapons.gd).
+## magazine plus its full reserve (weapons.gd). A dual-wielded left gun of the
+## same kind counts too: rounds fill the right hand first, then the left.
 func ammo_room(wid: String) -> int:
-	if not ammo.has(wid) or Weapons.unlimited(wid) or Weapons.is_melee(wid):
+	if Weapons.unlimited(wid) or Weapons.is_melee(wid):
 		return 0
 	var d := Weapons.def(wid)
-	return maxi(0, int(d["mag"]) + int(d["reserve"]) - int(ammo[wid]["mag"]) - int(ammo[wid]["reserve"]))
+	var full := int(d["mag"]) + int(d["reserve"])
+	var room := 0
+	if wid in weapons and ammo.has(wid):
+		room += maxi(0, full - int(ammo[wid]["mag"]) - int(ammo[wid]["reserve"]))
+	if left_wid == wid:
+		room += maxi(0, full - int(left_ammo["mag"]) - int(left_ammo["reserve"]))
+	return room
 
 
 func _add_rounds(wid: String, n: int) -> void:
-	if not ammo.has(wid) or n <= 0:
+	if n <= 0:
 		return
 	var d := Weapons.def(wid)
-	var st: Dictionary = ammo[wid]
-	st["reserve"] = mini(int(st["reserve"]) + n, int(d["mag"]) + int(d["reserve"]) - int(st["mag"]))
-	ammo_picked += n
+	var full := int(d["mag"]) + int(d["reserve"])
+	var given := 0
+	if wid in weapons and ammo.has(wid):
+		var st: Dictionary = ammo[wid]
+		var put := mini(n, maxi(0, full - int(st["mag"]) - int(st["reserve"])))
+		st["reserve"] = int(st["reserve"]) + put
+		given += put
+	if left_wid == wid and given < n:
+		var put := mini(n - given, maxi(0, full - int(left_ammo["mag"]) - int(left_ammo["reserve"])))
+		left_ammo["reserve"] = int(left_ammo["reserve"]) + put
+		given += put
+	ammo_picked += given
 
 
 ## Owner: dying drops the gun in your hands, with its rounds, for others to take.
@@ -1200,10 +1216,17 @@ func server_drop_gun(wid: String, mag: int, reserve: int, at: Vector3) -> void:
 	Net.server_spawn_drop(wid, clampi(mag, 0, int(d["mag"])), clampi(reserve, 0, int(d["reserve"])), at)
 
 
-## Owner: standing on a dropped gun you already carry takes its rounds.
+## Owner: walking over a gun you already carry (in either slot, or the left hand)
+## takes its rounds, whether it was dropped by a dead player or sits on a weapon spot.
 func _check_floor_ammo() -> void:
-	for g in get_tree().get_nodes_in_group("drops"):
-		if g.available and g.weapon_id in weapons and global_position.distance_to(g.global_position) < g.WALK_OVER:
+	if Net.is_gun_game():
+		return
+	for g in get_tree().get_nodes_in_group("pickups"):
+		if not g.has_method("server_give_rounds") or not g.available:
+			continue
+		if not (g.weapon_id in weapons or g.weapon_id == left_wid):
+			continue
+		if global_position.distance_to(g.global_position) < g.WALK_OVER:
 			var room := ammo_room(g.weapon_id)
 			if room > 0:
 				server_take_floor_ammo.rpc_id(1, String(g.name), room)
@@ -1211,11 +1234,12 @@ func _check_floor_ammo() -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func server_take_floor_ammo(drop_name: String, room: int) -> void:
+func server_take_floor_ammo(gun_name: String, room: int) -> void:
 	if not _sender_is_owner() or not alive:
 		return
-	for g in get_tree().get_nodes_in_group("drops"):
-		if String(g.name) == drop_name and g.available and global_position.distance_to(g.global_position) < g.WALK_OVER + 0.8:
+	for g in get_tree().get_nodes_in_group("pickups"):
+		if String(g.name) == gun_name and g.has_method("server_give_rounds") and g.available \
+				and global_position.distance_to(g.global_position) < g.WALK_OVER + 0.8:
 			var take: int = g.server_give_rounds(room)
 			if take > 0:
 				_take_rounds.rpc_id(owner_peer(), g.weapon_id, take)
@@ -2251,6 +2275,10 @@ func server_pickup(pickup_name: String, dual: bool = false) -> void:
 	if p.has_method("is_drop"):  # a gun someone dropped: it has what they left in it
 		m = int(p.mag)
 		r = int(p.reserve)
+	elif p.has_method("load_left"):  # a spot someone already stripped some rounds from
+		var lr: Array = p.load_left()
+		m = int(lr[0])
+		r = int(lr[1])
 	p.server_take()
 	_give_weapon.rpc_id(owner_peer(), p.weapon_id, dual, m, r)
 	_fx_event.rpc("pick", p.weapon_id)

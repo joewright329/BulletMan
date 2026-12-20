@@ -8,6 +8,9 @@ const Props := preload("res://scripts/art/prop_models.gd")
 ## Power weapons (see weapons.gd) also show a respawn countdown on everyone's HUD.
 ## A spot can have a pool of weapons: each time it comes back, the host picks one
 ## at random (never the same twice in a row), so every match plays a bit differently.
+## Like Halo: walk over it while you carry the same gun and you strip its rounds
+## (up to what you can carry). The gun stays on its spot with what is left, and
+## only goes (and starts its respawn timer) once it has nothing left.
 
 var weapon_id := "shotgun"
 var pool: Array = []    # weapon ids this spot can hold
@@ -23,6 +26,9 @@ var _mesh: Node3D        # holds the floating gun model
 var _glow: OmniLight3D
 var _shown := ""
 var _label: Label3D
+const WALK_OVER := 1.3      # metres: walking this close takes the ammo (same as a dropped gun)
+## Host: rounds still in the gun on the spot, -1 = a full load (mag + reserve).
+var rounds := -1
 ## Floating name over the pickup. Off: Joe wants no words on the maps (2026-12-18);
 ## the HUD still shows the pick-up prompt and power weapon countdowns.
 const SHOW_NAME := false
@@ -130,10 +136,41 @@ func seconds_left() -> float:
 	return maxf(0.0, ready_at - Time.get_ticks_msec() / 1000.0)
 
 
+## Host: rounds the gun on the spot still holds.
+func rounds_left() -> int:
+	if rounds >= 0:
+		return rounds
+	var d := Weapons.def(weapon_id)
+	return int(d["mag"]) + int(d["reserve"])
+
+
+## Host: hand over up to `n` rounds to someone who carries this gun. Returns how many.
+## When the spot is stripped bare it is taken, so its respawn timer starts.
+func server_give_rounds(n: int) -> int:
+	if not multiplayer.is_server() or not available or Net.is_gun_game() \
+			or Weapons.unlimited(weapon_id) or Weapons.is_melee(weapon_id):
+		return 0
+	var left := rounds_left()
+	var take := mini(n, left)
+	rounds = left - take
+	if rounds <= 0:
+		server_take()
+	return take
+
+
+## Host: what pressing E on it hands over, as [mag, reserve]; [-1, -1] = a full load.
+func load_left() -> Array:
+	if rounds < 0:
+		return [-1, -1]
+	var m := mini(rounds, int(Weapons.def(weapon_id)["mag"]))
+	return [m, rounds - m]
+
+
 ## Host only.
 func server_take() -> void:
 	if not multiplayer.is_server() or not available:
 		return
+	rounds = -1
 	# Pick what comes back now, so the countdown can say what it will be.
 	set_available.rpc(false, respawn, _pick_next())
 	_waiting = true  # comes back when seconds_left() runs out (checked every frame)
@@ -145,6 +182,7 @@ func server_spawn_now() -> void:
 		return
 	_gen += 1
 	_waiting = false
+	rounds = -1
 	var was_gone := not available
 	set_available.rpc(true, 0.0, weapon_id)
 	if is_power() and was_gone and Net.match_running:
