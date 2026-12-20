@@ -596,6 +596,9 @@ func _roof() -> void:
 	wall(self, Vector3(-16.0, y, 8.0), Vector3(-16.0, y, 12.0), 3.0, 0.3, wall_m)
 	wall(self, Vector3(-10.0, y, 8.0), Vector3(-10.0, y, 12.0), 3.0, 0.3, wall_m)
 	box(self, Vector3(-13.0, y + 3.1, 10.0), Vector3(6.4, 0.2, 4.4), steel)
+	# Bot test 2026-12-20 (glitch hunter): a jump from the street parapet reached the
+	# motor room's roof, a perch over three spawns. Fill it with an invisible block.
+	barrier(Vector3(-13.0, y + 3.2 + 1.5, 10.0), Vector3(6.6, 3.0, 4.6))
 	box(self, Vector3(-14.5, y + 0.9, 10.5), Vector3(1.6, 1.8, 1.6), steel)   # winch
 	lamp(self, Vector3(-13.0, y + 2.6, 10.0), Color(1.0, 0.8, 0.55), 0.6, 6.0)
 	# AC units, vents and the water tank

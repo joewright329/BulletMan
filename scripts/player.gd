@@ -2211,6 +2211,8 @@ func server_throw(kind: String, origin: Vector3, dir: Vector3, thing := "") -> v
 	dir = dir.normalized()
 	_spawn_grenade.rpc(kind, _thing_name_from(thing), origin + dir * 0.7, throw_velocity(kind, dir))
 	Net.stats.add(peer_id, "grenades", 1)
+	if Net.bot:  # playtest: where and what gets thrown
+		print("THROWLOG %.1f %d %s %.1f %.1f %.1f" % [Time.get_ticks_msec() / 1000.0, peer_id, kind, origin.x, origin.y, origin.z])
 
 
 static func throw_velocity(kind: String, dir: Vector3) -> Vector3:
@@ -2287,6 +2289,8 @@ func server_give_equipment(kind: String) -> void:
 		return
 	_set_equipment.rpc(kind)
 	_fx_event.rpc("powerup", kind)
+	if Net.bot:
+		print("EQUIPGET %.1f %d %s" % [Time.get_ticks_msec() / 1000.0, peer_id, kind])
 	Net.server_announce_to(peer_id, "%s!" % EquipmentScript.display_name(kind))
 
 
