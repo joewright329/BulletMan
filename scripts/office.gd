@@ -83,9 +83,9 @@ func _ready() -> void:
 	frame = PT.material(PT.metal([Color("9aa0a8"), Color("a4aab2"), Color("aeb4bc")], Color("6a7078"), 146), 1.0)
 	blind_m = PT.material(PT.planks([Color("e8e4d8"), Color("dedad0"), Color("f0ece0")], Color("b8b4a8"), 147), 0.4)
 	if REAL:
-		carpet = RM.surface("office", "carpet", 3.0, {"grime": 0.5, "macro": 0.6, "under": "ceiling", "tint": Color(0.82, 0.84, 0.78)})
+		carpet = RM.surface("office", "carpet", 3.0, {"grime": 0.5, "macro": 0.6, "under": "ceiling", "tint": Color(0.82, 0.82, 0.82)})   # colour fix: no green cast
 		carpet2 = RM.surface("office", "carpet2", 3.0, {"grime": 0.0, "macro": 0.3, "under": "ceiling"})
-		wall_m = RM.surface("office", "wall", 3.0, {"grime": 0.95, "macro": 0.6, "under": "ceiling", "tint": Color(0.74, 0.76, 0.7)})   # round 2: dingy
+		wall_m = RM.surface("office", "wall", 3.0, {"grime": 0.95, "macro": 0.6, "under": "ceiling", "tint": Color(0.76, 0.76, 0.75)})   # round 2: dingy (colour fix: grey, not olive)
 		desk = RM.surface("office", "desk", 1.6, {"grime": 0.2, "roughness": 0.6})
 		partition = RM.surface("office", "partition", 1.5, {"grime": 0.3})
 		frame = RM.surface("office", "wall", 2.0, {"grime": 0.4, "roughness": 0.5, "tint": Color(0.72, 0.74, 0.78)})   # painted metal
@@ -153,17 +153,19 @@ func _environment() -> void:
 		env.adjustment_saturation = 0.95
 		env.adjustment_contrast = 1.06
 		# round 2 (loading art): long abandoned. Grey overcast daylight through dirty windows,
-		# a green-grey cast, dust hanging in the air, half the ceiling lights dead.
-		sm.sky_top_color = Color("8a948e")
-		sm.sky_horizon_color = Color("c4c8bc")
-		sun.light_color = Color(0.92, 0.95, 0.86)
+		# dust hanging in the air, half the ceiling lights dead.
+		# Colour fix (audit 2, 2026-12-20): the old green-grey cast read as a green filter, so
+		# daylight is now neutral overcast and the tubes cool white, like Halo 3 / Reach offices.
+		sm.sky_top_color = Color("8c9298")
+		sm.sky_horizon_color = Color("c6c8ca")
+		sun.light_color = Color(0.97, 0.96, 0.93)
 		sun.light_energy = 0.9
-		env.ambient_light_color = Color(0.78, 0.84, 0.74)
+		env.ambient_light_color = Color(0.82, 0.84, 0.88)
 		env.ambient_light_energy = 0.15   # round 4: less flat fill, lamps do more
 		light_k = 1.35
 		env.tonemap_exposure = 0.82
-		Atmos.air(env, {"density": 0.025, "albedo": Color(0.82, 0.86, 0.78), "anisotropy": 0.55, "length": 48.0, "ambient": 0.2})
-		Atmos.grade(env, 0.72, 1.08)
+		Atmos.air(env, {"density": 0.025, "albedo": Color(0.85, 0.85, 0.86), "anisotropy": 0.55, "length": 48.0, "ambient": 0.2})
+		Atmos.grade(env, 0.8, 1.08)
 
 
 var _light_n := 0
@@ -173,10 +175,10 @@ var fx   # round 3: flickering tubes, drips, hum (LifeFx)
 func _ceiling_light(pos: Vector3) -> void:
 	_light_n += 1
 	if REAL and _light_n % 3 == 0:   # round 2: a dead tube, no light
-		box(self, pos + Vector3(0, 0.05, 0), Vector3(1.8, 0.08, 0.6), glow(Color(0.5, 0.52, 0.48), 0.0), false)
+		box(self, pos + Vector3(0, 0.05, 0), Vector3(1.8, 0.08, 0.6), glow(Color(0.5, 0.5, 0.5), 0.0), false)
 		return
-	var tube_m := glow(Color(0.92, 1.0, 0.9), 0.9 if REAL else 1.5)
-	var l := lamp(self, pos + Vector3(0, -0.4, 0), Color(0.92, 1.0, 0.9) if REAL else Color(1.0, 0.98, 0.94), 0.75 if REAL else 0.9, 9.0)
+	var tube_m := glow(Color(0.95, 0.98, 1.0), 0.9 if REAL else 1.5)
+	var l := lamp(self, pos + Vector3(0, -0.4, 0), Color(0.96, 0.98, 1.0) if REAL else Color(1.0, 0.98, 0.94), 0.75 if REAL else 0.9, 9.0)
 	if REAL and (_light_n % 5 == 1 or _light_n % 11 == 4):   # round 3: a failing tube that stutters
 		if fx == null:
 			fx = LifeFx.new()
