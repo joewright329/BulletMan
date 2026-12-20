@@ -19,7 +19,7 @@ func _ready() -> void:
 	var x := 0.0
 	for k in Equipment.ORDER:
 		var p: Node3D = preload("res://scripts/equipment_pickup.gd").new()
-		p.setup("eq_" + k, Equipment.ORDER.find(k))
+		p.setup("eq_" + k, k)
 		add_child(p)
 		p.position = AT + Vector3(x, 0, 3)
 		x += 1.6

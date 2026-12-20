@@ -29,6 +29,9 @@ func _ready() -> void:
 		marks["weapons"].append({"at": _v(n.global_position), "power": n.is_power(), "name": str(n.name)})
 	for n in get_tree().get_nodes_in_group("powerups"):
 		marks["powerups"].append({"at": _v(n.global_position), "name": str(n.name)})
+	marks["equipment"] = []
+	for n in get_tree().get_nodes_in_group("equipment_pickups"):
+		marks["equipment"].append({"at": _v(n.global_position), "kind": str(n.kind)})
 	if map.get("FLAG_BASES") != null:
 		for f in map.FLAG_BASES:
 			marks["flags"].append(_v(f))
