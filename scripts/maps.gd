@@ -40,6 +40,7 @@ static func chosen() -> String:
 
 
 static func build(id: String) -> Node3D:
+	preload("res://scripts/loadout.gd").map_id = id if MAPS.has(id) else DEFAULT   # each map's own weapons
 	var m: Node3D = (MAPS.get(id, MAPS[DEFAULT]) as GDScript).new()
 	LightPass.attach(m, id if MAPS.has(id) else DEFAULT)   # reflections, bloom, exposure, gun fill
 	TrimKit.attach(m, id if MAPS.has(id) else DEFAULT)     # skirting, mouldings, posts, caps, pipes

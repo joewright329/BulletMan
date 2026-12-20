@@ -42,6 +42,48 @@ const POWERUPS := ["overshield", "camo", "speed", "damage"]
 ## Set by a mode or weapon pack: same shape as POOLS (any tier/role left out falls back).
 static var override := {}
 
+## Each map's own weapons (Joe, 2026-12-20: not every weapon on every map). "power":
+## the power weapons that suit the map (a power spot only ever holds these). "out":
+## everyday weapons that don't fit it (snipers in tight tunnels, machetes on open
+## sand). Weapon packs and weapon-lock modifiers (override) ignore this.
+const MAP_WEAPONS := {
+	"desert": {"power": ["sniper", "rocket", "railgun", "sheriff"], "out": ["hornet", "machete"]},
+	"underwater": {"power": ["flamer", "pan", "minigun", "bouncer"], "out": ["longhorn", "crossbow"]},
+	"space": {"power": ["railgun", "rocket", "pan", "bouncer"], "out": ["crossbow"]},
+	"rainforest": {"power": ["bouncer", "sniper", "flamer", "sheriff"], "out": ["revolver"]},
+	"antarctica": {"power": ["sniper", "railgun", "rocket", "minigun"], "out": ["hornet", "machete"]},
+	"steel_mill": {"power": ["flamer", "minigun", "rocket", "bouncer"], "out": ["longhorn"]},
+	"data_centre": {"power": ["railgun", "minigun", "pan", "sheriff"], "out": ["crossbow"]},
+	"mine": {"power": ["bouncer", "flamer", "rocket", "pan"], "out": ["longhorn", "crossbow"]},
+	"wet_market": {"power": ["flamer", "pan", "sheriff", "bouncer"], "out": ["longhorn"]},
+	"haunted_house": {"power": ["pan", "flamer", "sheriff", "rocket"], "out": ["longhorn"]},
+	"office": {"power": ["minigun", "railgun", "pan", "rocket"], "out": ["crossbow"]},
+	"beach": {"power": ["sniper", "rocket", "minigun", "sheriff"], "out": ["hornet", "machete"]},
+	"casino": {"power": ["sheriff", "pan", "minigun", "rocket"], "out": ["harpoon"]},
+}
+## The map being played (set by Maps.build before the map places its pickups).
+static var map_id := ""
+
+
+## A spot's pool, trimmed to what this map uses. Power pools keep the map's power
+## weapons that fit the spot (or, if none fit, all of the map's power weapons).
+static func for_map(pool: Array) -> Array:
+	if not override.is_empty() or not MAP_WEAPONS.has(map_id) or pool.is_empty():
+		return pool
+	var rules: Dictionary = MAP_WEAPONS[map_id]
+	var out: Array = []
+	if Weapons.is_power(str(pool[0])):
+		for w in pool:
+			if w in rules["power"]:
+				out.append(w)
+		if out.is_empty():
+			out = (rules["power"] as Array).filter(func(w) -> bool: return Weapons.has(w))
+	else:
+		for w in pool:
+			if not w in rules["out"]:
+				out.append(w)
+	return out if not out.is_empty() else pool
+
 
 static func _pool(tier: String, role: String) -> Array:
 	for src in [override, POOLS]:

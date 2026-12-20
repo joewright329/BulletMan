@@ -31,6 +31,7 @@ const SHOW_NAME := false
 func setup(id: String, weapon_or_pool: Variant, respawn_time: float) -> void:
 	name = id
 	pool = weapon_or_pool if weapon_or_pool is Array else [weapon_or_pool]
+	pool = preload("res://scripts/loadout.gd").for_map(pool)   # this map's own weapons
 	weapon_id = str(pool[0])
 	respawn = respawn_time
 	add_to_group("pickups")

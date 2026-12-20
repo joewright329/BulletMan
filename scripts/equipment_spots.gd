@@ -1,22 +1,25 @@
 extends RefCounted
-## Where equipment sits on each map: four spots per map, on open floor away from
-## the other pickups (found with tools/spawn_finder.gd --items --want=4, the open
-## maps with --max-r=30 so nothing ends up out in a far corner).
+## Where equipment sits on each map, and what. Like Halo, each spot always holds the
+## same item, and each map only has the two or three items that suit it (Joe,
+## 2026-12-20: no rows of identical spots, not every item on every map).
+## Spots: open, reachable floor away from other pickups and spawns, spread over the
+## map, an upper floor first where there is one, never two in a line (tools/map_grid
+## JSON + the picker in tools/equipment_spots.py).
 
 const SPOTS := {
-	"desert": [Vector3(10.0, 0.0, 11.5), Vector3(10.0, 0.0, -11.0), Vector3(-9.5, 0.0, 11.5), Vector3(25.0, 0.0, 11.5)],
-	"underwater": [Vector3(-14.0, 0.0, -9.5), Vector3(-9.5, 0.0, -24.5), Vector3(-5.0, 0.0, 28.0), Vector3(7.0, 0.0, -24.5)],
-	"space": [Vector3(-35.0, 0.0, -8.0), Vector3(-30.5, 5.0, 8.5), Vector3(-26.0, 0.0, 8.5), Vector3(10.0, 0.0, 10.0)],
-	"rainforest": [Vector3(29.5, 0.0, -29.0), Vector3(-12.5, 0.0, 16.0), Vector3(13.0, 0.0, -15.5), Vector3(-24.5, 0.0, -21.5)],
-	"antarctica": [Vector3(-29.0, 0.0, 16.0), Vector3(-6.5, 0.0, 13.0), Vector3(10.0, 0.0, 13.0), Vector3(29.5, 0.0, 14.5)],
-	"steel_mill": [Vector3(-5.0, 0.0, 16.0), Vector3(-14.0, 0.0, -14.0), Vector3(-26.0, 0.0, 29.5), Vector3(11.5, 0.0, -11.0)],
-	"data_centre": [Vector3(-11.0, 0.0, 11.5), Vector3(11.5, 0.0, 2.5), Vector3(8.5, 0.0, -11.0), Vector3(-21.5, 0.0, 7.0)],
-	"mine": [Vector3(22.0, 0.0, 16.0), Vector3(-15.5, 0.0, -21.5), Vector3(-15.5, 4.5, 4.0), Vector3(11.5, 0.0, 20.5)],
-	"wet_market": [Vector3(34.0, 0.0, 5.5), Vector3(8.5, 0.0, -24.5), Vector3(13.0, 0.0, 11.5), Vector3(10.0, 0.0, -11.0)],
-	"haunted_house": [Vector3(14.5, 0.0, 25.0), Vector3(11.5, 0.0, 10.0), Vector3(-5.0, 0.0, -20.0), Vector3(-11.0, 0.0, -11.0)],
-	"office": [Vector3(16.0, 4.5, -0.5), Vector3(-11.0, 0.1, -0.5), Vector3(10.0, 0.1, -0.5), Vector3(26.5, 0.1, 7.0)],
-	"beach": [Vector3(11.5, 0.0, 5.5), Vector3(-29.0, 0.0, 5.5), Vector3(-14.0, 0.0, 5.5), Vector3(14.5, 0.0, 29.5)],
-	"casino": [Vector3(-15.5, 0.0, 19.0), Vector3(-5.0, 0.0, 19.0), Vector3(14.5, 0.0, 19.0), Vector3(-23.0, 0.0, -11.0)],
+	"desert": [["bubble", Vector3(-1.0, 3.0, -3.0)], ["cover", Vector3(-11.0, 0.0, 36.0)], ["jammer", Vector3(34.0, 0.0, 14.0)], ["cover", Vector3(-36.0, 0.0, -15.0)]],
+	"underwater": [["regen", Vector3(29.0, 3.5, 0.0)], ["flare", Vector3(-23.0, 0.0, 14.0)], ["drainer", Vector3(-2.0, 0.0, -29.0)]],
+	"space": [["bubble", Vector3(27.0, 5.0, -4.0)], ["drainer", Vector3(-31.0, 5.0, 7.0)], ["jammer", Vector3(-5.0, 0.0, 1.0)]],
+	"rainforest": [["cover", Vector3(-9.0, 0.0, 0.0)], ["flare", Vector3(28.0, 0.0, -23.0)], ["regen", Vector3(22.0, 0.0, 18.0)], ["flare", Vector3(-15.0, 0.2, -35.0)]],
+	"antarctica": [["bubble", Vector3(-1.0, 0.1, 2.0)], ["cover", Vector3(36.0, 0.0, 22.0)], ["jammer", Vector3(30.0, 0.0, -24.0)], ["bubble", Vector3(-13.0, 0.0, 38.0)]],
+	"steel_mill": [["drainer", Vector3(-4.0, 0.0, 8.0)], ["regen", Vector3(18.0, 0.0, 26.0)], ["flare", Vector3(12.0, 0.0, -12.0)]],
+	"data_centre": [["flare", Vector3(5.0, 0.0, 0.0)], ["jammer", Vector3(-17.0, 0.0, 16.0)], ["drainer", Vector3(-10.0, 0.0, -17.0)]],
+	"mine": [["regen", Vector3(0.0, 0.0, -1.0)], ["flare", Vector3(10.0, 0.0, -8.0)], ["bubble", Vector3(-10.0, 0.0, 7.0)]],
+	"wet_market": [["jammer", Vector3(17.0, 4.6, 15.0)], ["cover", Vector3(-20.0, 0.0, -18.0)], ["drainer", Vector3(5.0, 0.0, -1.0)]],
+	"haunted_house": [["flare", Vector3(-14.0, 3.8, 2.0)], ["drainer", Vector3(22.0, 0.0, -6.0)], ["regen", Vector3(4.0, 0.0, 23.0)]],
+	"office": [["cover", Vector3(8.0, 4.5, 6.0)], ["jammer", Vector3(-6.0, 0.1, -8.0)], ["bubble", Vector3(25.0, 4.5, -1.0)]],
+	"beach": [["bubble", Vector3(5.0, 0.0, 6.0)], ["cover", Vector3(-33.0, 0.0, -13.0)], ["regen", Vector3(-27.0, 0.0, 28.0)], ["cover", Vector3(42.0, 0.0, -1.0)]],
+	"casino": [["flare", Vector3(-20.0, 4.5, 2.0)], ["bubble", Vector3(21.0, 0.0, -9.0)], ["jammer", Vector3(-1.0, 0.0, 9.0)]],
 }
 
 
@@ -27,9 +30,9 @@ static func attach(map: Node3D, id: String) -> void:
 	holder.name = "Equipment"
 	map.add_child(holder)
 	var i := 0
-	for at in SPOTS[id]:
+	for spot in SPOTS[id]:
 		var e: Node3D = load("res://scripts/equipment_pickup.gd").new()
-		e.setup("Equip%d" % i, i)
+		e.setup("Equip%d" % i, str(spot[0]))
 		holder.add_child(e)
-		e.position = at
+		e.position = spot[1]
 		i += 1

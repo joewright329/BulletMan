@@ -1,8 +1,7 @@
 extends Node3D
 ## An equipment spot on a map (scripts/equipment.gd has what each item does).
-## Walk over it to take it, if your hands are free of equipment. Each time it
-## comes back the host picks one of the six (never the same twice running) and
-## tells everyone. Spots per map: scripts/equipment_spots.gd.
+## Walk over it to take it, if your hands are free of equipment. A spot always
+## holds the same item (scripts/equipment_spots.gd says which, per map).
 
 const Equipment := preload("res://scripts/equipment.gd")
 const Props := preload("res://scripts/art/prop_models.gd")
@@ -18,13 +17,11 @@ var _model: Node3D
 var _light: OmniLight3D
 var _t := 0.0
 var _base_y := 1.0
-var _n := 0
 
 
-func setup(id: String, first: int) -> void:
+func setup(id: String, k: String) -> void:
 	name = id
-	_n = first
-	kind = Equipment.ORDER[first % Equipment.ORDER.size()]
+	kind = k if Equipment.KINDS.has(k) else "bubble"
 	add_to_group("equipment_pickups")
 	var stand := Props.fitted("pad_weapon", 1.0, false, true, 0.3)
 	var top := 0.08
@@ -93,13 +90,12 @@ func _physics_process(_delta: float) -> void:
 			return
 
 
-## Host only: put a fresh item here (a different one from last time).
+## Host only: the item comes back.
 func server_spawn_now() -> void:
 	if not multiplayer.is_server():
 		return
 	_waiting = false
-	_n += 1 + randi() % (Equipment.ORDER.size() - 1)
-	_set_state.rpc(true, 0.0, Equipment.ORDER[_n % Equipment.ORDER.size()])
+	_set_state.rpc(true, 0.0, kind)
 
 
 func server_send_state_to(id: int) -> void:
