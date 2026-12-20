@@ -465,7 +465,10 @@ func _pickups() -> void:
 func _spawns() -> void:
 	# (36, 0.2, -12) became (39, 0.2, -10) on 2026-12-20: layout pass 3's east flank
 	# tower was built over it, so you spawned inside the tower and couldn't move (Joe).
-	for p in [Vector3(-34, 0.2, -10), Vector3(-34, 0.2, 12), Vector3(39, 0.2, -10), Vector3(36, 0.2, 14),
+	# (-34, 0.2, 12) became (-30, 0.2, 14) and (39, 0.2, -10) became (36, 0.2, -6) on
+	# 2026-12-20 (map expansion pass): both still touched the flank towers' footings and
+	# bots spawning at the west one could not find a path out.
+	for p in [Vector3(-34, 0.2, -10), Vector3(-30, 0.2, 14), Vector3(36, 0.2, -6), Vector3(36, 0.2, 14),
 			Vector3(-10, 0.2, -34), Vector3(12, 0.2, -34), Vector3(-12, 0.2, 34), Vector3(10, 0.2, 34)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)

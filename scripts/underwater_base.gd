@@ -321,7 +321,7 @@ func _centre() -> void:
 	for sd: float in [-1.0, 1.0]:
 		var cz := sd * 8.8
 		box(c, Vector3(0, 3.45, cz), Vector3(19.4, 0.3, 1.8), grate)
-		box(c, Vector3(-sd * 0.9, 4.1, cz - sd * 0.95), Vector3(17.6, 1.0, 0.1), trim)   # low lip on the pit side, open at the stair
+		box(c, Vector3(0, 4.1, cz - sd * 0.95), Vector3(15.8, 1.0, 0.1), trim)   # low lip on the pit side, open at both stairs (floor stair and deck stair)
 		# stair along the side wall, clear of the side doorway (|z| < 2)
 		wedge(c, Vector3(sd * 8.9, 0, sd * 2.4), Vector3(sd * 8.9, 3.6, sd * 7.9), 1.8, grate)
 	# Walls: doorways to the four spokes, big windows high up.
