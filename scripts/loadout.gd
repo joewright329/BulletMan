@@ -10,9 +10,9 @@ extends RefCounted
 ##         "close"    tight rooms and corridors
 ##         "any"      anything goes
 ##
-## Each spot gets the whole pool of weapons that fit its tier+role (filtered
-## to ids that exist in weapons.gd). The host picks a fresh weapon from that
-## pool each time the spot respawns and syncs it to everyone (pickup.gd).
+## On the 13 game maps each spot is FIXED to one gun (MAP_GUNS, Joe 2026-12-20).
+## Otherwise a spot gets the whole pool of weapons that fit its tier+role and the
+## host picks a fresh one each time it respawns (pickup.gd).
 ## A mode or weapon pack can replace the pools with Loadout.override = {...}.
 
 const Weapons := preload("res://scripts/weapons.gd")
@@ -38,50 +38,78 @@ const POOLS := {
 const RESPAWN := {"power": 120.0, "heavy": 30.0, "standard": 30.0}
 const GRENADES := ["nade_frag", "nade_sticky", "nade_prox", "nade_remote"]
 const POWERUPS := ["overshield", "camo", "speed", "damage"]
+## 2026-12-20 fix: maps name their "any" power-up spots, but the old round-robin gave
+## e.g. SpeedBoost a second Camo and left Damage Boost out. A named spot gets its own kind.
+const NAMED_KIND := {"Overshield": "overshield", "Camo": "camo", "SpeedBoost": "speed", "DamageBoost": "damage"}
 
 ## Set by a mode or weapon pack: same shape as POOLS (any tier/role left out falls back).
 static var override := {}
 
-## Each map's own weapons (Joe, 2026-12-20: not every weapon on every map). "power":
-## the power weapons that suit the map (a power spot only ever holds these). "out":
-## everyday weapons that don't fit it (snipers in tight tunnels, machetes on open
-## sand). Weapon packs and weapon-lock modifiers (override) ignore this.
-const MAP_WEAPONS := {
-	"desert": {"power": ["sniper", "rocket", "railgun", "sheriff"], "out": ["hornet", "machete"]},
-	"underwater": {"power": ["flamer", "pan", "minigun", "bouncer"], "out": ["longhorn", "crossbow"]},
-	"space": {"power": ["railgun", "rocket", "pan", "bouncer"], "out": ["crossbow"]},
-	"rainforest": {"power": ["bouncer", "sniper", "flamer", "sheriff"], "out": ["revolver"]},
-	"antarctica": {"power": ["sniper", "railgun", "rocket", "minigun"], "out": ["hornet", "machete"]},
-	"steel_mill": {"power": ["flamer", "minigun", "rocket", "bouncer"], "out": ["longhorn"]},
-	"data_centre": {"power": ["railgun", "minigun", "pan", "sheriff"], "out": ["crossbow"]},
-	"mine": {"power": ["bouncer", "flamer", "rocket", "pan"], "out": ["longhorn", "crossbow"]},
-	"wet_market": {"power": ["flamer", "pan", "sheriff", "bouncer"], "out": ["longhorn"]},
-	"haunted_house": {"power": ["pan", "flamer", "sheriff", "rocket"], "out": ["longhorn"]},
-	"office": {"power": ["minigun", "railgun", "pan", "rocket"], "out": ["crossbow"]},
-	"beach": {"power": ["sniper", "rocket", "minigun", "sheriff"], "out": ["hornet", "machete"]},
-	"casino": {"power": ["sheriff", "pan", "minigun", "rocket"], "out": ["harpoon"]},
+## Each map's own guns, Halo style (Joe, 2026-12-20): all 20 weapons stay in the game,
+## but a map only puts out 6-8 of them and every spot ALWAYS holds the same gun, so
+## players learn where the shotgun and the sniper live. Keyed by spot name (the first
+## field of a map's weapon spot). No map has both of a near-twin pair (smg/hornet,
+## burst/longhorn, shotgun/twinbarrel, sniper/railgun). A spot not listed here (a new
+## one) gets a gun from its tier+role pool that this map already uses (fixed_gun).
+## Weapon packs and weapon-lock modifiers (override) replace all of this.
+const MAP_GUNS := {
+	"desert": {"PowerCentre": "rocket", "PowerTower": "sniper", "PowerTunnel": "sheriff", "TowerTop": "crossbow", "RoomWest": "shotgun", "RoomEast": "shotgun", "RoofWest": "longhorn", "RoofEast": "longhorn", "FieldNorth": "smg", "FieldSouth": "smg"},
+	"underwater": {"PitPower": "bouncer", "NorthLedge": "minigun", "EastPod": "twinbarrel", "WestPod": "harpoon", "NorthEastCorner": "hornet", "SouthWestCorner": "hornet", "SouthLedge": "burst", "Extra1": "revolver", "Extra2": "revolver"},
+	"space": {"BalconyPower": "railgun", "HangarPower": "pan", "EastCorridor": "shotgun", "WestCorridor": "shotgun", "EastUpper": "burst", "WestUpper": "burst", "AtriumNE": "smg", "AtriumSW": "smg", "Extra1": "machete", "Extra2": "revolver"},
+	"rainforest": {"ShrinePower": "sniper", "TunnelPower": "flamer", "NWDeck": "longhorn", "SEDeck": "longhorn", "NEDeck": "crossbow", "SWDeck": "crossbow", "WestRuin": "twinbarrel", "EastRuin": "hornet", "River": "hornet", "NorthFlank": "longhorn", "SouthFlank": "machete", "Extra1": "hornet", "Extra2": "hornet"},
+	"antarctica": {"FieldPower": "sniper", "CrevassePower": "rocket", "Field": "smg", "Radar": "longhorn", "LabUpstairs": "longhorn", "LabFloor": "shotgun", "WestHut": "smg", "EastHut": "smg", "Garage": "harpoon", "Lake": "crossbow", "Extra1": "revolver", "Extra2": "revolver"},
+	"steel_mill": {"PulpitPower": "rocket", "BayPower": "flamer", "Furnace": "smg", "NorthCatwalk": "burst", "EastCatwalk": "crossbow", "WestLane": "smg", "EastLane": "smg", "MiddleLane": "twinbarrel", "Yard": "burst", "Wagon": "harpoon", "Extra1": "revolver", "Extra2": "revolver"},
+	"data_centre": {"NOCPower": "sheriff", "CoolingPower": "minigun", "Cooling": "hornet", "MainAisle": "burst", "WestCross": "shotgun", "EastCross": "shotgun", "NorthAisle": "revolver", "SouthAisle": "revolver", "Dock": "hornet", "Extra1": "machete", "Extra2": "burst"},
+	"mine": {"TowerPower": "bouncer", "CrystalPower": "flamer", "Lookout": "burst", "GalleryN": "burst", "GallerySouth": "burst", "Dynamite": "shotgun", "Lift": "shotgun", "Sump": "smg", "Cavern": "smg", "OldWorkings": "machete", "Extra1": "revolver", "Extra2": "revolver"},
+	"wet_market": {"HallPower": "flamer", "RoofPower": "sheriff", "Hall": "hornet", "NWRoof": "burst", "SERoof": "crossbow", "SWShop": "twinbarrel", "NorthSquare": "burst", "SouthSquare": "burst", "WestAlley": "hornet", "EastAlley": "twinbarrel", "ColdStore": "harpoon", "Dock": "hornet", "Extra1": "hornet", "Extra2": "burst"},
+	"haunted_house": {"LandingPower": "pan", "CellarPower": "sheriff", "WestBedroom": "smg", "EastBedroom": "smg", "Dining": "shotgun", "Shed": "machete", "FrontYard": "revolver", "Balcony": "burst", "Conservatory": "smg", "Terrace": "burst", "Extra1": "revolver", "Extra2": "revolver"},
+	"office": {"CornerOffice": "railgun", "ServerRoom": "pan", "AtriumNorth": "longhorn", "UpWest": "hornet", "Lobby": "revolver", "BreakRoom": "twinbarrel", "MeetingNW": "longhorn", "FireStair": "hornet", "MailRoom": "hornet", "Archive": "machete", "Extra1": "revolver", "Extra2": "longhorn"},
+	"beach": {"TreasurePower": "rocket", "LighthousePower": "sniper", "PierEnd": "crossbow", "Lifeguard": "burst", "ShackRoof": "burst", "Wreck": "shotgun", "Huts": "smg", "Sandbar": "harpoon", "Extra1": "smg", "Extra2": "smg"},
+	"casino": {"VaultPower": "pan", "VIPPower": "sheriff", "Roulette": "crossbow", "ShowStage": "longhorn", "Cashier": "twinbarrel", "Bar": "smg", "WestSlots": "smg", "EastSlots": "smg", "Extra1": "revolver", "Extra2": "longhorn"},
 }
+## Grenades the same way: every map has Frag plus one second kind (Joe, 2026-12-20),
+## each grenade spot fixed to one kind (scripts/grenade_spots.gd places them).
+const MAP_NADES := {"desert": "nade_sticky", "underwater": "nade_prox", "space": "nade_sticky", "rainforest": "nade_prox", "antarctica": "nade_remote", "steel_mill": "nade_sticky", "data_centre": "nade_prox", "mine": "nade_remote", "wet_market": "nade_sticky", "haunted_house": "nade_prox", "office": "nade_remote", "beach": "nade_sticky", "casino": "nade_remote"}
 ## The map being played (set by Maps.build before the map places its pickups).
 static var map_id := ""
 
 
-## A spot's pool, trimmed to what this map uses. Power pools keep the map's power
-## weapons that fit the spot (or, if none fit, all of the map's power weapons).
-static func for_map(pool: Array) -> Array:
-	if not override.is_empty() or not MAP_WEAPONS.has(map_id) or pool.is_empty():
-		return pool
-	var rules: Dictionary = MAP_WEAPONS[map_id]
+## The guns this map puts out (every gun in its MAP_GUNS table).
+static func map_set() -> Array:
 	var out: Array = []
-	if Weapons.is_power(str(pool[0])):
-		for w in pool:
-			if w in rules["power"]:
-				out.append(w)
-		if out.is_empty():
-			out = (rules["power"] as Array).filter(func(w) -> bool: return Weapons.has(w))
-	else:
-		for w in pool:
-			if not w in rules["out"]:
-				out.append(w)
+	for w in (MAP_GUNS.get(map_id, {}) as Dictionary).values():
+		if not w in out and Weapons.has(w):
+			out.append(w)
+	return out
+
+
+## The one gun a spot always holds on this map, or "" when spots are not fixed
+## (a weapon pack or lock modifier is on, or the map has no table). A spot the table
+## doesn't name gets the first gun of its tier+role pool that the map already uses,
+## else the first of the map's guns of the same kind (power or not), so it is still fixed.
+static func fixed_gun(spot: String, tier: String, role: String) -> String:
+	if not override.is_empty() or not MAP_GUNS.has(map_id):
+		return ""
+	var table: Dictionary = MAP_GUNS[map_id]
+	if table.has(spot) and Weapons.has(str(table[spot])):
+		return str(table[spot])
+	var have := map_set()
+	for w in pool_for(tier, role):
+		if w in have:
+			return str(w)
+	for w in have:
+		if Weapons.is_power(w) == (tier == "power"):
+			return str(w)
+	return ""
+
+
+## Older callers (pickup.setup) pass a pool: a fixed spot passes one gun, so it is kept.
+## A pool on a mapped map is trimmed to the map's guns (never emptied).
+static func for_map(pool: Array) -> Array:
+	if not override.is_empty() or not MAP_GUNS.has(map_id) or pool.size() <= 1:
+		return pool
+	var have := map_set()
+	var out := pool.filter(func(w) -> bool: return w in have)
 	return out if not out.is_empty() else pool
 
 
@@ -143,7 +171,10 @@ static func place(map: Node3D, weapon_spots: Array, powerup_spots: Array) -> Nod
 		var n: int = count.get(tier, 0)
 		count[tier] = n + 1
 		var p: Variant = preload("res://scripts/pickup.gd").new()
-		if _pickup_takes_pool():
+		var fixed := fixed_gun(s[0], tier, s[2])
+		if fixed != "":   # this map's gun for this spot, every time it comes back
+			p.setup(s[0], [fixed], respawn_for("power" if Weapons.is_power(fixed) else "standard"))
+		elif _pickup_takes_pool():
 			p.setup(s[0], pool_for(tier, s[2]), respawn_for(tier))
 		else:
 			p.setup(s[0], weapon_for(tier, s[2], n), respawn_for(tier))
@@ -152,6 +183,10 @@ static func place(map: Node3D, weapon_spots: Array, powerup_spots: Array) -> Nod
 	var k := 0
 	for s in powerup_spots:
 		var kind: String = s[1]
+		if kind == "nade" and MAP_NADES.has(map_id):
+			continue   # this map's grenades sit on their own fixed spots (grenade_spots.gd)
+		if kind == "any" and NAMED_KIND.has(str(s[0])):
+			kind = NAMED_KIND[str(s[0])]   # an "any" spot named for a power-up holds that one
 		if kind == "any":
 			kind = POWERUPS[k % POWERUPS.size()]
 			k += 1
