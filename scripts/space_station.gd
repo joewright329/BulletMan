@@ -599,10 +599,11 @@ func _pickups() -> void:
 
 func _spawns() -> void:
 	for p in [Vector3(30, 0.2, -7), Vector3(30, 0.2, 7), Vector3(-30, 0.2, -7), Vector3(-30, 0.2, 7),
-			Vector3(-9, 0.2, -6), Vector3(9, 0.2, 6), Vector3(26, BAL + 0.2, 0), Vector3(-26, BAL + 0.2, 0)]:
+			Vector3(26, BAL + 0.2, 0), Vector3(-26, BAL + 0.2, 0)]:
 		spawn(p)
-	# extra spawns for 6 players (tools/spawn_finder)
-	for extra in [Vector3(38.5, 0.2, 1.0), Vector3(-35.0, 5.2, 8.5), Vector3(-11.0, 0.2, 2.5), Vector3(-24.5, 0.2, -0.5)]:
+	# extra spawns for 6 players (tools/spawn_finder). Spawn fix (2026-12-21, bot test round 5):
+	# (-9, -6), (9, 6) and (-11, 2.5) sat in the central corridor fights (60 deaths beside them in 3 matches).
+	for extra in [Vector3(38.5, 0.2, 1.0), Vector3(-35.0, 5.2, 8.5), Vector3(-24.5, 0.2, -0.5)]:
 		spawn(extra)
 	# expansion: pods and their corridors (point-symmetric)
 	for ex in [Vector3(-6.0, 0.2, -24.0), Vector3(8.5, BAL + 0.2, -20.0), Vector3(20.0, 0.2, -20.0)]:
