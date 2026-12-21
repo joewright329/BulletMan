@@ -3,18 +3,18 @@
 # Run as root. Paste into the cloud provider's "user data" box when creating the server,
 # or run it in the server's console:
 #   curl -fsSL https://raw.githubusercontent.com/joewright329/bulletman/main/tools/server/install.sh | bash
-# Options (environment): BM_NAME="BulletMan Sydney"  BM_PASSWORD=""  BM_PORT=24680  BM_GAMES=3
-#                        BM_MAX_PLAYERS=6 (people per game, up to 8)
+# Options (environment): BM_NAME="BulletMan Sydney"  BM_PASSWORD=""  BM_PORT=24680  BM_GAMES=2
+#                        BM_MAX_PLAYERS=8 (people per game, 2 to 8)
 #
 # What it sets up:
 #   /opt/bulletman              the server build (from the newest GitHub release)
 #   /opt/bulletman/games/N/     game N's server.cfg and status.json (N = 1..BM_GAMES)
-#   bulletman@N.service         runs game N on UDP port BM_PORT+N-1 (24680, 24681, 24682), and
+#   bulletman@N.service         runs game N on UDP port BM_PORT+N-1 (24680, 24681), and
 #                               restarts it within 5 s if it ever stops or crashes
 #   bulletman-update.timer      every 10 minutes: installs a newer release, restarting each game
 #                               only once nobody is playing in it; and restarts a game that has
 #                               run for over a day while it's empty
-#   swap                        1 GB, so three busy games can't run a 1 GB server out of memory
+#   swap                        1 GB, so busy games can't run a 1 GB server out of memory
 #   firewall                    opens the game ports and the Join screen's ports (game port + 10)
 #
 # Running it again is safe: settings are kept, and a server set up by the older one-game
@@ -24,8 +24,8 @@ REPO="${BM_REPO:-joewright329/bulletman}"
 NAME="${BM_NAME:-BulletMan Sydney}"
 PASSWORD="${BM_PASSWORD:-}"
 PORT="${BM_PORT:-24680}"
-GAMES="${BM_GAMES:-3}"
-MAXP="${BM_MAX_PLAYERS:-6}"
+GAMES="${BM_GAMES:-2}"
+MAXP="${BM_MAX_PLAYERS:-8}"
 DIR=/opt/bulletman
 RAW="https://raw.githubusercontent.com/$REPO/main/tools/server"
 

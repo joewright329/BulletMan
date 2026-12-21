@@ -1,6 +1,6 @@
 #!/bin/bash
 # Keeps the BulletMan server up to date (run by bulletman-update.timer every 10 minutes).
-# The server runs several games (bulletman@1, @2, @3), each with its own players.
+# The server runs several games (bulletman@1, @2), each with its own players.
 # - A newer GitHub release: download it now, then restart each game onto it once
 #   nobody is playing in that game (a busy game is left alone and done on a later run).
 # - A game that has run for over a day and is empty: restart it (a fresh start each day).
