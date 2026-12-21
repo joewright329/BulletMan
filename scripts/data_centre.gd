@@ -515,14 +515,16 @@ func _pickups() -> void:
 
 
 func _spawns() -> void:
+	# Spawn fix (2026-12-21): spawns sit along the outer walls, the NOC and the cooling yard.
+	# The main aisle and the inner rack aisles are where the fights are (bot heatmaps), so
+	# nothing spawns there any more (were -17,3 / 17,0 / 11.5,7 / 5.5,-8 / gantry 12,-11).
 	for p in [Vector3(-27, 0.2, -18.5), Vector3(-27, 0.2, 17), Vector3(28, 0.2, 18), Vector3(23, 0.2, 8),
-			Vector3(-17, 0.2, 3), Vector3(17, 0.2, 0), Vector3(0, 0.2, 18), Vector3(0, 0.2, -18)]:
+			Vector3(0, 0.2, 18), Vector3(0, 0.2, -18), Vector3(22.0, 0.2, -18.5), Vector3(-14.0, 0.2, 19.0),
+			Vector3(12.0, 0.2, -17.5), Vector3(-13.0, 0.2, -17.5), Vector3(13.0, 0.2, 17.5), Vector3(-24.0, 0.2, -6.0),
+			Vector3(27.5, NOC_Y + 0.2, -10.0)]:
 		spawn(p)
-	# extra spawns for 6 players (tools/spawn_finder)
-	for extra in [Vector3(22.0, 0.2, -18.5), Vector3(-14.0, 0.2, 19.0), Vector3(11.5, 0.2, 7.0), Vector3(5.5, 0.2, -8.0)]:
-		spawn(extra)
-	# expansion: cooling yard and the gantries
-	for ex in [Vector3(-44.0, 0.2, 12.0), Vector3(-34.0, 0.2, 18.0), Vector3(-44.0, 0.2, -8.0), Vector3(-42.0, GANT_Y + 0.2, -15.0), Vector3(12.0, GANT_Y + 0.2, -GANT_Z)]:
+	# expansion: cooling yard and the chiller deck
+	for ex in [Vector3(-44.0, 0.2, 12.0), Vector3(-34.0, 0.2, 18.0), Vector3(-44.0, 0.2, -8.0), Vector3(-42.0, GANT_Y + 0.2, -15.0)]:
 		spawn(ex)
 
 

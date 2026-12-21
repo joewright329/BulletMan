@@ -103,6 +103,7 @@ const StatsScript := preload("res://scripts/match_stats.gd")
 var player_names: Dictionary = {}  # peer id -> String
 var kills: Dictionary = {}         # peer id -> int
 var deaths: Dictionary = {}        # peer id -> int
+var recent_deaths: Array = []      # server: [time s, victim position, killer position] of kills in the last few seconds (spawn picker)
 var local_name := "Player"
 var match_running := true
 var slots: Dictionary = {}         # peer id -> colour slot 0..3, in join order
@@ -702,6 +703,7 @@ func _reset_state() -> void:
 	player_names.clear()
 	kills.clear()
 	deaths.clear()
+	recent_deaths.clear()
 	slots.clear()
 	player_packs.clear()
 	characters.clear()
@@ -926,6 +928,13 @@ func server_report_kill(killer: int, victim: int, cause: Dictionary = {}, assist
 		print("KILLLOG %.1f %d %d %s %s %.1f %.1f %.1f %.1f %.1f %.1f %.1f" % [Time.get_ticks_msec() / 1000.0, killer, victim,
 			str(cause.get("w", "?")), "head" if cause.get("head", false) else "body", vp.x, vp.y, vp.z,
 			kp.distance_to(vp) if kn and vn else -1.0, kp.x, kp.y, kp.z])
+	# Remember where fights just happened, so nobody spawns into one (main.pick_spawn_point).
+	var vnode := player_node(victim) as Node3D
+	if vnode:
+		var knode := player_node(killer) as Node3D if killer != victim else null
+		var now_s := Time.get_ticks_msec() / 1000.0
+		recent_deaths = recent_deaths.filter(func(r) -> bool: return now_s - float(r[0]) < 15.0)
+		recent_deaths.append([now_s, vnode.global_position, knode.global_position if knode else vnode.global_position])
 	if match_running:
 		deaths[victim] = int(deaths.get(victim, 0)) + 1
 		stats.server_on_kill(killer, victim, cause, assists)
