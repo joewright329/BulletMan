@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://daw0v0kj0s3d3"
-path="res://.godot/imported/glove_right_grip.glb-1f38b631258c183dfebca56eaa88adcf.scn"
+uid="uid://dhphlsiors8o"
+path="res://.godot/imported/hand_left.glb-8e355ac962ac81465e0f27e04f4de332.scn"
 
 [deps]
 
-source_file="res://assets/characters/fp/glove_right_grip.glb"
-dest_files=["res://.godot/imported/glove_right_grip.glb-1f38b631258c183dfebca56eaa88adcf.scn"]
+source_file="res://assets/characters/fp/hand_left.glb"
+dest_files=["res://.godot/imported/hand_left.glb-8e355ac962ac81465e0f27e04f4de332.scn"]
 
 [params]
 

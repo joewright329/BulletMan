@@ -16,6 +16,7 @@ const Fx := preload("res://scripts/art/hit_fx.gd")
 const Ragdoll := preload("res://scripts/art/ragdoll.gd")
 const SurfaceFx := preload("res://scripts/art/surface_fx.gd")
 const Hats := preload("res://scripts/art/hats.gd")
+const FpHands := preload("res://scripts/art/fp_hands.gd")
 const GRIME := preload("res://shaders/battle_grime.gdshader")
 const SHIMMER := preload("res://shaders/shield_shimmer.gdshader")
 const Profile := preload("res://scripts/profile.gd")
@@ -1035,26 +1036,11 @@ func _build_fp_arms() -> void:
 	_fp_ids.clear()
 	for b in ["LeftArm", "LeftForeArm", "RightArm", "RightForeArm", "LeftHand", "RightHand", "Head", "Spine02"]:
 		_fp_ids[b] = sk.find_bone(b)
-	# Gloved hands (Meshy models) stand in for the fighter's own hands, which
-	# can't close round a grip (the rigs have no finger bones).
+	# Gloved hands with finger bones (fp_hands.gd) stand in for the fighter's
+	# own hands, which can't close round a grip (the rigs have no finger bones).
 	_fp_gloves = {}
 	for side in ["r", "l"]:
-		var path: String = GLOVES[side]
-		if not ResourceLoader.exists(path):
-			continue
-		var g: Node3D = (load(path) as PackedScene).instantiate()
-		g.name = "Glove_" + side
-		for n in g.find_children("*", "MeshInstance3D", true, false):
-			var mi := n as MeshInstance3D
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			for si in mi.mesh.get_surface_count():   # leather, not chrome
-				var m := mi.mesh.surface_get_material(si) as StandardMaterial3D
-				if m:
-					m = m.duplicate()
-					m.metallic = 0.0
-					m.roughness = 0.8
-					m.metallic_texture = null
-					mi.set_surface_override_material(si, m)
+		var g := FpHands.build(side)
 		head.add_child(g)
 		_fp_gloves[side] = g
 	for b in ["LeftHand", "RightHand"]:   # the copy is scaled up; keep hands gun-sized
@@ -1097,42 +1083,43 @@ func _build_fp_arms() -> void:
 const FP_REACH := 1.12
 const FP_SHOULDERS := Vector3(-0.03, -0.56, -0.06)
 const FP_SLEEVE := 0.66   # forearm thickness in first person
-const GLOVES := {
-	"r": "res://assets/characters/fp/glove_right_grip.glb",
-	"l": "res://assets/characters/fp/glove_left_support.glb",
-}
-const GLOVE_SIZE := 0.09
-# Where each glove sits on the gun, in the gun's own space (-Z forward):
-# the right fist on the pistol grip, the left hand cupped under the barrel
-# (its z is set by the gun's length). Tuned with tools/glove_fit.gd.
-const GLOVE_R := Vector3(0.0, -0.07, -0.05)
-const GLOVE_R_ROT := Vector3(-12, -90, 0)
-const GLOVE_L_ROT := Vector3(-90, -90, 0)
-const GLOVE_CUFF := {"r": Vector3(0.7, -0.1, 0.0), "l": Vector3(0.25, -0.45, 0.0)}
 var _fp_gloves := {}
 
+# Finger-rigged hands (fp_hands.gd): where each wrist sits on the gun, in the
+# gun's space, as [rotation in degrees, position]. The left hand's z is added to
+# tip * HAND_L_REACH (tip = muzzle z), so it sits further out on longer guns.
+# Tuned with tools/hand_fit.gd.
+const HAND_R := [Vector3(0, 0, -90), Vector3(0.035, -0.075, 0.075)]
+const HAND_L := [Vector3(0, 0, 135), Vector3(-0.012, -0.015, 0.08)]
+const HAND_L_REACH := 0.65
 
-func _glove_basis(rot: Vector3) -> Basis:
-	return Basis.from_euler(rot * (PI / 180.0)).scaled(Vector3.ONE * GLOVE_SIZE)
+
+static func hand_on_gun(side: String, tip: float) -> Transform3D:
+	var h: Array = HAND_R if side == "r" else HAND_L
+	var at: Vector3 = h[1]
+	if side == "l":
+		at.z += tip * HAND_L_REACH
+	return Transform3D(Basis.from_euler((h[0] as Vector3) * (PI / 180.0)), at)
 
 
-## Puts a glove on with basis b (world) so that its cuff is at the wrist `at`;
-## returns where the cuff ended up.
-func _glove_at_wrist(side: String, b: Basis, at: Vector3) -> void:
+## Puts a hand on with basis b (world), its wrist at `at`, fingers in pose `fp`.
+func _glove_at_wrist(side: String, b: Basis, at: Vector3, fp: Dictionary) -> void:
 	var g: Node3D = _fp_gloves.get(side)
 	if g == null or not is_instance_valid(g):
 		return
-	g.global_transform = Transform3D(b, at - b * (GLOVE_CUFF[side] as Vector3))
+	g.global_transform = Transform3D(b, at)
 	g.visible = true
+	FpHands.pose(g, fp)
 
 
-## Puts a glove on the gun (gun-space transform); returns its cuff (world).
-func _glove_on_gun(side: String, gt: Transform3D) -> Vector3:
+## Puts a hand on the gun (world transform of its wrist); returns the wrist.
+func _glove_on_gun(side: String, gt: Transform3D, fp: Dictionary) -> Vector3:
 	var g: Node3D = _fp_gloves.get(side)
 	if g and is_instance_valid(g):
 		g.global_transform = gt
 		g.visible = true
-	return gt * (GLOVE_CUFF[side] as Vector3)
+		FpHands.pose(g, fp)
+	return gt.origin
 
 
 func _pose_fp_arms() -> void:
@@ -1185,21 +1172,28 @@ func _pose_fp_arms() -> void:
 		palm_dir = (-lb.z * 0.55 + lb.x * 0.65 - lb.y * 0.35).normalized()
 		fg = lgm.global_position - palm_dir * 0.05 - lb.y * 0.03
 	if _fp_gloves.size() == 2:
-		# Gloves sit on the gun; the arms reach for their cuffs.
+		# Hands sit on the gun; the arms reach for their wrists.
 		var gt := gun.global_transform.orthonormalized()
-		grip = _glove_on_gun("r", gt * Transform3D(_glove_basis(GLOVE_R_ROT), GLOVE_R))
-		var lb_rot := _glove_basis(GLOVE_L_ROT)
+		var tip := -0.45
+		if m:
+			tip = minf(m.position.z, -0.15)
+		grip = _glove_on_gun("r", gt * hand_on_gun("r", tip), FpHands.GRIP)
+		var lh_on := gt * hand_on_gun("l", tip)
 		if dual:
+			# the left hand holds the second gun as the right holds the first
 			var mir := Basis.from_scale(Vector3(-1, 1, 1))
 			var lt := lgm.global_transform.orthonormalized()
-			fg = _glove_on_gun("l", lt * Transform3D(mir * _glove_basis(GLOVE_R_ROT), mir * GLOVE_R))
+			var r := hand_on_gun("r", tip)
+			fg = _glove_on_gun("l", lt * Transform3D(mir * r.basis * mir, mir * r.origin), FpHands.GRIP)
 		elif prop_kind == "" and not (m and m.position.z > -0.3) and (mv == null or float(mv.hand_w) <= 0.0):
-			var tip := -0.45
-			if m:
-				tip = minf(m.position.z, -0.15)
-			fg = _glove_on_gun("l", gt * Transform3D(lb_rot, Vector3(0.0, -0.01, tip * 0.28)))
+			fg = _glove_on_gun("l", lh_on, FpHands.SUPPORT)
 		else:
-			_glove_at_wrist("l", gt.basis * lb_rot, fg)
+			# off the gun: reaching for (or holding) a magazine, shell, rocket...
+			var w := 0.0 if mv == null else clampf(float(mv.hand_w), 0.0, 1.0)
+			var hold := FpHands.blend(FpHands.SUPPORT, FpHands.HOLD, w) if prop_kind != "" else FpHands.blend(FpHands.SUPPORT, FpHands.OPEN, w * 0.6)
+			# palm turns from under the gun to facing it, thumb up, to take hold
+			var reach_b := gt.basis * Basis.from_euler(Vector3(0, 0, deg_to_rad(lerpf(135.0, 100.0, w))))
+			_glove_at_wrist("l", reach_b, fg, hold)
 	_two_bone(sk, ra, _fp_ids.get("RightForeArm", -1), to_sk * grip, to_sk.basis * (gbw.x * 0.6 - gbw.y))
 	_two_bone(sk, la, _fp_ids.get("LeftForeArm", -1), to_sk * fg, to_sk.basis * (-gbw.x * 0.6 - gbw.y))
 	var gb := (to_sk.basis * gbw).orthonormalized()
