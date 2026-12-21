@@ -37,6 +37,13 @@ jobs:
           mv /tmp/tpl/templates/* ~/.local/share/godot/export_templates/4.8.stable/
           godot --version
 
+      - name: Unlock the Sonniss sounds
+        # Recorded hits and ambience (tools/music/sonniss.py). Their licence forbids sharing
+        # the files, so git holds only an encrypted copy. No secret = synthesised sounds.
+        env:
+          SONNISS_KEY: ${{ secrets.SONNISS_KEY }}
+        run: python3 tools/music/sonniss.py unpack
+
       - name: Import assets
         run: godot --headless --path . --import > /tmp/import.log 2>&1 || (tail -40 /tmp/import.log; exit 1)
 
