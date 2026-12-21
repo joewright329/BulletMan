@@ -520,3 +520,27 @@ static func _synth(length: float, f: Callable) -> AudioStreamWAV:
 	w.mix_rate = rate
 	w.data = data
 	return w
+
+
+## A "◀  VALUE  ▶" button that steps through its choices: a click on the ◀ half goes
+## back, on the ▶ half goes forward (Joe 2026-12-21: every click went forward, so the
+## ◀ arrow looked like it jumbled the order). Right-click and ← also go back; → and
+## Enter / A go forward. step.call(+1 or -1).
+static func wire_arrows(b: Button, step: Callable) -> void:
+	b.set_meta("arrow_step", 1)
+	b.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			b.set_meta("arrow_step", -1 if e.position.x < b.size.x * 0.5 else 1)
+		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+			step.call(-1)
+			b.accept_event()
+		elif e.is_action_pressed("ui_right"):
+			step.call(1)
+			b.accept_event()
+		elif e.is_action_pressed("ui_left"):
+			step.call(-1)
+			b.accept_event())
+	b.pressed.connect(func() -> void:
+		var s: int = b.get_meta("arrow_step", 1)
+		b.set_meta("arrow_step", 1)  # Enter / A next time: forward
+		step.call(s))

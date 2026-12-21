@@ -40,6 +40,7 @@ const RELOADS := {
 const MODE_LINES := {"deathmatch": "free_for_all", "team_deathmatch": "team_deathmatch", "ctf": "capture_the_flag",
 	"koth": "king_of_the_hill", "team_koth": "team_king_of_the_hill", "oddball": "oddball", "team_oddball": "team_oddball",
 	"gungame": "gun_game"}
+const MODE_LINE_GAP := 45.0   # seconds before the same mode's name may be said again
 const MUSIC_DB := -9.0
 const FADE := 1.2
 const POOL := 24
@@ -66,6 +67,8 @@ var music_volume := 1.0       # 0 to 1, the Sound screen's sliders
 var effects_volume := 1.0     # gunfire, footsteps, ambience...
 var announcer_volume := 1.0
 var _ducked := false          # music dipped under the announcer
+var _mode_said := ""          # the last mode the announcer named, and when
+var _mode_said_at := -1000.0
 var sound_on := true
 var _music: Array[AudioStreamPlayer] = []  # two players for crossfades
 var _current := ""
@@ -422,8 +425,14 @@ func _on_match_started(mode: String) -> void:
 	_ann_queue.clear()
 	_gg_last.clear()
 	_beat_down.clear()
-	if MODE_LINES.has(mode):  # no line recorded yet for the newer modes
+	# The mode's name once per match: a joiner who builds the arena and then hears the
+	# match (re)start, or a dropped connection that rejoins, mustn't hear "Free for All"
+	# again and again (Joe 2026-12-21).
+	var now := Time.get_ticks_msec() / 1000.0
+	if MODE_LINES.has(mode) and (mode != _mode_said or now - _mode_said_at > MODE_LINE_GAP):
 		announce(str(MODE_LINES[mode]))
+		_mode_said = mode
+		_mode_said_at = now
 	if not _has_countdown:
 		announce("go")
 
