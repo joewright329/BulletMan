@@ -77,7 +77,8 @@ just download the game, click **Join a match** and pick the server. No Tailscale
   Measured: one busy game uses about 180 MB and a quarter to a third of one CPU core (6-8 players).
 - How it plays: the first person in the lobby is the party leader and can change settings and
   start; when everyone is ready it starts in 5 s; after each match everyone votes on the next.
-  When the last person leaves, it resets. Ports: UDP 24680-24681 (games), 24690-24691 (match list).
+  The leader also picks how many players bots fill up to (Off, 2 to 7, or every slot; server.cfg
+  `bots_fill_to`, 0 = every slot). When the last person leaves, it resets. Ports: UDP 24680-24681 (games), 24690-24691 (match list).
   `BM_PLAYLOG=1` makes a server print KILLLOG/SPAWNLOG lines for bot test analysis.
 - Test locally: `godot --headless --path . -- --server --config=server.cfg --port=25700`, then
   `godot --headless --path . -- --join=127.0.0.1:25700 --server-test` (prints SERVER TEST PASS/FAIL),

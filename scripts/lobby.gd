@@ -31,7 +31,6 @@ var _ping_t := 0.0
 var dedicated := false
 var server_name := ""
 var leader_id := 0                    # peer id of the party leader (0: none / not a server)
-var fill_to := 6                      # server: bots fill up to this many players
 var auto_start_in := -1.0             # seconds until the server starts by itself (-1: not counting)
 var password := ""                    # server only: joiners must send this (empty: no password)
 var join_order: Array = []            # server only: accepted people, oldest first (picks the next leader)
@@ -144,7 +143,7 @@ func request_start() -> void:
 ## Settings a party leader may change, with the type each must be.
 const LEADER_KEYS := {"playlist": TYPE_STRING, "map": TYPE_STRING, "mode": TYPE_STRING, "kills_to_win": TYPE_INT,
 	"captures_to_win": TYPE_INT, "points_to_win": TYPE_INT, "time_limit": TYPE_INT, "respawn_time": TYPE_FLOAT,
-	"bot_fill": TYPE_BOOL, "bot_skill": TYPE_STRING, "map_pack": TYPE_STRING, "start_pack": TYPE_STRING,
+	"bot_fill": TYPE_BOOL, "bots_fill_to": TYPE_INT, "bot_skill": TYPE_STRING, "map_pack": TYPE_STRING, "start_pack": TYPE_STRING,
 	"player_packs": TYPE_BOOL, "powerups": TYPE_BOOL, "equipment": TYPE_BOOL, "grenade_pickups": TYPE_BOOL, "start_grenades": TYPE_INT,
 	"motion_tracker": TYPE_BOOL, "weather": TYPE_BOOL, "modifiers": TYPE_ARRAY, "after_match": TYPE_STRING}
 
@@ -351,7 +350,7 @@ func _broadcast() -> void:
 func server_info() -> Dictionary:
 	if not dedicated:
 		return {}
-	return {"name": server_name, "leader": leader_id, "auto": auto_start_in, "fill": Net.test_fill_to, "max": Net.max_players}
+	return {"name": server_name, "leader": leader_id, "auto": auto_start_in, "max": Net.max_players}
 
 
 @rpc("authority", "call_local", "reliable")
@@ -362,7 +361,6 @@ func _sync(p: String, r: Dictionary, c: Dictionary, pg: Dictionary, lk: Dictiona
 		leader_id = int(srv.get("leader", 0))
 		auto_start_in = float(srv.get("auto", -1.0))
 		Net.max_players = clampi(int(srv.get("max", Net.MAX_PLAYERS)), 2, Net.SERVER_MAX_PLAYERS)
-		fill_to = int(srv.get("fill", Net.max_players))
 	phase = p
 	looks = lk
 	ready_ids = r
