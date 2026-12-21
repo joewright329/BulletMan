@@ -267,7 +267,8 @@ func _player_row(i: int) -> Control:
 	return panel
 
 
-## One "LABEL     ◀ VALUE ▶" line. Click or → for the next choice, right-click or ← for the one before.
+## One "LABEL     ◀ VALUE ▶" line. Click the ▶ half or → for the next choice, the ◀ half,
+## right-click or ← for the one before.
 func _setting_row(spec: Dictionary) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
@@ -286,17 +287,7 @@ func _setting_row(spec: Dictionary) -> HBoxContainer:
 			if key == "_my_pack" or _boss():
 				weapons_pressed.emit(key))
 	else:
-		b.pressed.connect(func() -> void: _cycle(key, 1))
-	b.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
-			_cycle(key, -1)
-			b.accept_event()
-		elif e.is_action_pressed("ui_right"):
-			_cycle(key, 1)
-			b.accept_event()
-		elif e.is_action_pressed("ui_left"):
-			_cycle(key, -1)
-			b.accept_event())
+		Look.wire_arrows(b, func(step: int) -> void: _cycle(key, step))
 	if button_hook.is_valid():
 		button_hook.call(b)
 	h.add_child(b)

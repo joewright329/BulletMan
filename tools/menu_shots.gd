@@ -32,6 +32,7 @@ func _ready() -> void:
 	f.list = [
 		_m("Sydney Server", "203.0.113.7", 24680, 5, 0, 8, "casino", "deathmatch", "match", build, true, false, 38),
 		_m("Sydney Server 2", "203.0.113.7", 24681, 2, 2, 8, "space", "ctf", "lobby", build, true, false, 41),
+		_m("Sydney Server 3", "203.0.113.7", 24682, 0, 0, 8, "mine", "deathmatch", "lobby", build, true, false, 40),   # nobody in: arena and mode blank
 		_m("Joe", "100.84.12.9", 24680, 3, 1, 6, "underwater", "team_deathmatch", "lobby", build, false, false, 12, ["Joe", "Biscuit", "Hitari"]),
 		_m("Dave", "100.70.3.2", 24680, 2, 0, 6, "steel_mill", "koth", "match", build, false, true, 64, ["Dave", "Sam"]),
 		_m("Mia", "100.70.3.9", 24680, 6, 0, 6, "rainforest", "deathmatch", "match", build, false, false, 22),

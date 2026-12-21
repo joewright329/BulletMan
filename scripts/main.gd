@@ -123,6 +123,8 @@ func _handle_cmdline() -> void:
 			add_child(load("res://tools/ramp_check.gd").new())
 		elif a == "--fix-check":  # testing: Joe's playtest fixes (tools/fix_check.gd)
 			add_child(load("res://tools/fix_check.gd").new())
+		elif a == "--menu-cycle-check":  # testing: lobby settings step back and forth in order (tools/menu_cycle_check.gd)
+			add_child(load("res://tools/menu_cycle_check.gd").new())
 		elif a == "--weapon-test":  # testing: the weapon test range (tools/weapon_test.gd)
 			add_child(load("res://tools/weapon_test.gd").new())
 			return

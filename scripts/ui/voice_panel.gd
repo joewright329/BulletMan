@@ -56,8 +56,8 @@ func _ready() -> void:
 	_gate_btn = Button.new()
 	_gate_btn.custom_minimum_size = Vector2(300, 34)
 	_gate_btn.add_theme_font_size_override("font_size", 17)
-	_gate_btn.pressed.connect(func() -> void:
-		Voice.set_gate(GATES[(GATES.find(Voice.gate) + 1) % GATES.size()])
+	Look.wire_arrows(_gate_btn, func(step: int) -> void:
+		Voice.set_gate(GATES[posmod(GATES.find(Voice.gate) + step, GATES.size())])
 		_refresh())
 	grow.add_child(_gate_btn)
 
