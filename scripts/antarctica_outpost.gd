@@ -644,6 +644,7 @@ func _audit_props() -> void:
 		Props.place(self, "antarctica", "ap_pipes", Vector3(-2.5, 0.5, z), {"fit": Vector3(5.0, 1.7, 0.4), "yaw": 0.0 if z > 0 else 180.0, "metal": false})
 	for s in [1.0, -1.0]:
 		Props.place(self, "antarctica", "ap_pipes", Vector3(s * HUT_X, 0.5, -4.4), {"fit": Vector3(4.0, 1.5, 0.35), "yaw": 180.0, "metal": false})
+		barrier(Vector3(s * HUT_X, 1.25, -4.4), Vector3(4.0, 1.5, 0.35))   # solid: bots and players walked through them
 		Props.place(self, "antarctica", "ap_antenna", Vector3(s * (HUT_X - 2.5), 4.3, -2.0), {"height": 4.5, "yaw": s * 30.0})
 	Props.place(self, "antarctica", "ap_antenna", Vector3(-4.0, LAB_H, -2.5), {"height": 6.5, "yaw": 10.0})
 	for spot in [[Vector3(-47, 0, -6), 80.0], [Vector3(46, 0, -28), -100.0], [Vector3(-30, 0, 47), 10.0], [Vector3(14, 0, 47), 170.0]]:

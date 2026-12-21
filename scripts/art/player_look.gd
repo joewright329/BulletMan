@@ -208,7 +208,7 @@ func _animate(delta: float) -> void:
 	var v := (pos - _last_pos) / maxf(delta, 0.001)
 	_last_pos = pos
 	var speed := Vector2(v.x, v.z).length()
-	var grounded: bool = p.is_on_floor() if p.has_method("is_on_floor") else true
+	var grounded: bool = p.looks_grounded() if p.has_method("looks_grounded") else true
 	_walk += delta * clampf(speed, 0.0, 9.0) * 1.6
 	var swing := sin(_walk) * clampf(speed / 6.0, 0.0, 1.0) * (1.0 if grounded else 0.2)
 	if model.has_meta("meshy"):

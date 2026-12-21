@@ -825,6 +825,20 @@ func body_height() -> float:
 	return capsule.height
 
 
+## Standing on something, for the body's walk or air pose. A player this computer moves
+## asks physics. Everyone else is drawn from network snapshots and never runs
+## move_and_slide here, so is_on_floor() stays false and they would hang in the jump pose
+## (fighters seemed to hover on the cloud server): look for floor just below the feet.
+func looks_grounded() -> bool:
+	if is_multiplayer_authority():
+		return is_on_floor()
+	if not is_inside_tree():
+		return true
+	var from := global_position + Vector3.UP * 0.3
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 0.75, 1, [get_rid()])
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
 func _process(delta: float) -> void:
 	if is_multiplayer_authority():
 		net_pos = position
@@ -2527,7 +2541,7 @@ func server_give_powerup(kind: String) -> void:
 
 
 func _server_tick(delta: float) -> void:
-	if Net.bot and alive and Net.match_running:  # playtest heatmaps: where everyone spends time
+	if (Net.bot or Net.play_logs) and alive and Net.match_running:  # playtest heatmaps: where everyone spends time
 		_pos_log_t -= delta
 		if _pos_log_t <= 0.0:
 			_pos_log_t = 1.0
@@ -3140,9 +3154,17 @@ static func _flat(color: Color, unshaded := false) -> StandardMaterial3D:
 
 
 
-## First spawn of the match: face open space (see spawn_yaw).
+## First spawn of the match: face open space (see spawn_yaw). Waits a few physics
+## frames first: the map's CSG blocks get their collision a frame or more after
+## they're added, and rays cast before that see open space everywhere, so you
+## could start the match nose to a wall (Joe, 2026-12-21). Not if you've turned.
 func _face_open_space() -> void:
-	if is_inside_tree():
+	var start := rotation.y
+	for i in 10:
+		await get_tree().physics_frame
+		if not is_inside_tree():
+			return
+	if absf(angle_difference(rotation.y, start)) < 0.001:
 		rotation.y = spawn_yaw(global_position)
 
 

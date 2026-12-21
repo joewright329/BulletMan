@@ -237,7 +237,7 @@ func _tower() -> void:
 		for e: float in [-1.0, 1.0]:
 			box(h, Vector3(e * 1.65, NEST_Y + 0.25, sd * 2.3), Vector3(1.5, 0.5, 0.2), timber)
 		wedge(h, Vector3(0, GY, sd * C), Vector3(0, NEST_Y, sd * 2.4), 1.6, plank)
-	box(h, Vector3(0, TOP - 0.45, 0), Vector3(4.8, 0.2, 4.8), timber, false)
+	box(h, Vector3(0, TOP - 0.45, 0), Vector3(4.8, 0.2, 4.8), timber)   # solid: a jump on the lookout went through it
 	# cross braces (looks only)
 	for z in [-2.0, 2.0]:
 		var b := box(h, Vector3(0, GY / 2.0, z), Vector3(5.6, 0.2, 0.2), timber, false)
