@@ -648,13 +648,16 @@ func _pickups() -> void:
 
 
 func _spawns() -> void:
-	for p in [Vector3(-25.5, 0.2, -10.5), Vector3(25.5, 0.2, 10.5), Vector3(-25, 0.2, 10), Vector3(25.5, 0.2, -10.5),
-			Vector3(-6, 0.2, -23), Vector3(6, 0.2, 23), Vector3(-13, 0.2, 6), Vector3(13, 0.2, -6)]:
+	# Spawn fix (2026-12-21, bot test round 5): (25.5, -10.5) and (13, -6) sat in the east fights,
+	# and (28, -24.5) below was spawn-camped (half the fighters there died within 10 s).
+	for p in [Vector3(-25.5, 0.2, -10.5), Vector3(-25, 0.2, 10),   # (25.5, 10.5) dropped too: 12 deaths beside it in the re-test
+			Vector3(-6, 0.2, -23), Vector3(6, 0.2, 23), Vector3(-13, 0.2, 6),
+			Vector3(-20, 0.2, -20), Vector3(-18, 0.2, 20), Vector3(-22, 0.2, 0)]:   # last three: the quieter west
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)
 	for wing in [Vector3(32.5, 0.2, -13.0), Vector3(38.5, DOCK + 0.2, 4.5)]:   # cold store
 		spawn(wing)
-	for extra in [Vector3(13.0, 0.2, -24.5), Vector3(-12.5, 0.2, 23.5), Vector3(28.0, 0.2, -24.5), Vector3(-11.0, 0.2, -8.0)]:
+	for extra in [Vector3(13.0, 0.2, -24.5), Vector3(-12.5, 0.2, 23.5)]:   # (-11, -8) dropped 2026-12-21: by the hall's west door fights
 		spawn(extra)
 
 

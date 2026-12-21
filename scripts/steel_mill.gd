@@ -434,10 +434,11 @@ func _pickups() -> void:
 
 func _spawns() -> void:
 	for p in [Vector3(-20, 0.2, -12), Vector3(20, 0.2, -12), Vector3(-20, 0.2, 2), Vector3(21, 0.2, 10),
-			Vector3(-24, 0.2, 22), Vector3(24, 0.2, 26), Vector3(0, 0.2, 31), Vector3(-2, 0.2, -2)]:
+			Vector3(-24, 0.2, 22), Vector3(24, 0.2, 26), Vector3(0, 0.2, 31)]:
 		spawn(p)
-	# extra spawns for 6 players (tools/spawn_finder)
-	for extra in [Vector3(1.0, 0.2, 14.5), Vector3(-12.5, 0.2, 14.5), Vector3(13.0, 0.2, 32.5), Vector3(-17.0, 0.2, 32.5)]:
+	# extra spawns for 6 players (tools/spawn_finder). Spawn fix (2026-12-21, bot test round 5):
+	# (-2, -2), (1, 14.5) and (-12.5, 14.5) sat in the busiest lanes (66 deaths beside them in 3 matches).
+	for extra in [Vector3(13.0, 0.2, 32.5), Vector3(-17.0, 0.2, 32.5), Vector3(-8.0, 0.2, -12.0), Vector3(8.0, 0.2, -12.0)]:   # last two: the quiet north bay
 		spawn(extra)
 
 

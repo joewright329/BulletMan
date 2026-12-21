@@ -343,6 +343,9 @@ func _old_workings(w: Node3D) -> void:
 	box(w, Vector3(11.25, h + 0.25, -21), Vector3(12.5, 0.5, 4.6), rock)
 	box(w, Vector3(21.25, h + 0.25, -21.25), Vector3(8.1, 0.5, 8.1), rock)
 	box(w, Vector3(21, h + 0.25, -11.25), Vector3(4.6, 0.5, 12.5), rock)
+	# the outer wall top beside the south leg is out of the map: block it up to the cave roof
+	var lid := barrier(Vector3(24.1, h + (TOP - h) / 2.0, -11.25), Vector3(2.4, TOP - h, 12.5))
+	lid.reparent(w, false)   # turns with the other three copies of the workings
 	# sagging timber props and old rails (looks only)
 	for x in [8.0, 12.0, 16.0]:
 		for z in [-22.6, -19.4]:
