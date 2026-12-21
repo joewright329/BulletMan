@@ -1,0 +1,181 @@
+extends RefCounted
+## First-person gloved hands with real finger bones.
+##
+## The hand models are the WebXR "generic-hand" meshes (MIT licence, Amazon,
+## from the @webxr-input-profiles/assets npm package; see
+## assets/characters/fp/HANDS-MIT.txt). Their 25 joints have no parents, so
+## pose() works each finger out joint by joint from the rest pose, curling the
+## knuckles towards the palm, and sets every joint directly.
+##
+##   var hand := FpHands.build("r")          # Node3D; origin = wrist
+##   FpHands.pose(hand, FpHands.GRIP)        # or blend(a, b, t)
+##
+## Hand space after build(): origin at the wrist, fingers along -Z, the back of
+## the hand facing +Y, the thumb towards -X on the right hand (+X on the left).
+
+const PATHS := {
+	"r": "res://assets/characters/fp/hand_right.glb",
+	"l": "res://assets/characters/fp/hand_left.glb",
+}
+const FINGERS := ["thumb", "index", "middle", "ring", "pinky"]
+
+## Finger poses. Each finger: [knuckle curl, middle joint curl, tip curl,
+## spread], in degrees; the thumb's entries are [base swing in towards the
+## palm, middle bend, tip bend, swing towards the fingers in the palm's plane].
+const OPEN := {
+	"thumb": [0, 5, 5, 0], "index": [5, 5, 5, 0], "middle": [5, 5, 5, 0],
+	"ring": [5, 5, 5, 0], "pinky": [5, 5, 5, 0],
+}
+## Right hand round a pistol grip, trigger finger along the guard.
+const GRIP := {
+	"thumb": [38, 25, 20, 0], "index": [38, 22, 12, -2], "middle": [78, 92, 45, 0],
+	"ring": [80, 95, 48, 2], "pinky": [82, 92, 48, 5],
+}
+## Left hand cupped under a handguard: fingers half round, thumb along the side.
+const SUPPORT := {
+	"thumb": [10, 10, 5, 65], "index": [50, 55, 28, 0], "middle": [50, 55, 30, 0],
+	"ring": [54, 58, 30, 2], "pinky": [58, 60, 30, 5],
+}
+## Left hand holding a magazine, shell or rocket.
+const HOLD := {
+	"thumb": [45, 25, 20, 0], "index": [60, 65, 35, 0], "middle": [65, 70, 40, 0],
+	"ring": [68, 72, 40, 2], "pinky": [70, 72, 40, 4],
+}
+
+
+static func build(side: String) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Hand_" + side
+	var src: Node3D = (load(PATHS[side]) as PackedScene).instantiate()
+	root.add_child(src)
+	var sk: Skeleton3D = src.find_children("*", "Skeleton3D", true, false)[0]
+	_chain(sk)
+	# Turn the model so fingers run along -Z and the back of the hand faces +Y.
+	# In the source, fingers run along -Y and the palm faces +X (right hand) or
+	# -X (left hand).
+	var wrist := sk.get_bone_rest(sk.find_bone("wrist")).origin
+	var sb := _src_basis(side)
+	src.transform = Transform3D(sb, -(sb * wrist))
+	root.set_meta("skeleton", sk)
+	root.set_meta("side", side)
+	for n in src.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.extra_cull_margin = 1.0
+		mi.material_override = glove_material()
+	# No pose() here: a skeleton posed before it is in the tree never updates
+	# (its update is queued while outside the tree, then lost).
+	return root
+
+
+## Source axes: fingers -Y, palm +X (right) / -X (left), thumb -Z.
+## Wanted: fingers -Z, back of hand +Y, so palm -Y.
+static func _src_basis(side: String) -> Basis:
+	# columns are where the source X, Y, Z axes go
+	if side == "r":
+		return Basis(Vector3(0, -1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0))
+	return Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0))
+
+
+static var _glove_mat: StandardMaterial3D
+
+
+## Dark leather with a fine grain, close to the old Meshy gloves.
+static func glove_material() -> StandardMaterial3D:
+	if _glove_mat:
+		return _glove_mat
+	var n := FastNoiseLite.new()
+	n.frequency = 0.08
+	n.fractal_octaves = 3
+	var tex := NoiseTexture2D.new()
+	tex.width = 256
+	tex.height = 256
+	tex.seamless = true
+	tex.as_normal_map = true
+	tex.bump_strength = 3.0
+	tex.noise = n
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.085, 0.08, 0.075)
+	m.roughness = 0.62
+	m.metallic = 0.0
+	m.normal_enabled = true
+	m.normal_texture = tex
+	m.normal_scale = 0.35
+	m.uv1_scale = Vector3(6, 6, 6)
+	m.rim_enabled = true
+	m.rim = 0.25
+	m.rim_tint = 0.4
+	_glove_mat = m
+	return m
+
+
+# Bone chains, joint names without the "-finger" part.
+static func _joints(f: String) -> Array:
+	if f == "thumb":
+		return ["thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal", "thumb-tip"]
+	var p := f + "-finger-"
+	return [p + "metacarpal", p + "phalanx-proximal", p + "phalanx-intermediate", p + "phalanx-distal", p + "tip"]
+
+
+## The source joints all hang off the root (no parents), so a bone's pose is
+## its place in the hand. pose() works the fingers out joint by joint (each
+## curl carries the rest of the finger with it) and sets them directly.
+static func _chain(sk: Skeleton3D) -> void:
+	var glob := {}
+	for i in sk.get_bone_count():
+		glob[i] = sk.get_bone_rest(i)   # no parents: rest = place in the hand
+	sk.set_meta("glob_rest", glob)
+
+
+static func blend(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
+	var out := {}
+	for f in FINGERS:
+		var r := []
+		for k in 4:
+			r.append(lerpf(float(a[f][k]), float(b[f][k]), t))
+		out[f] = r
+	return out
+
+
+## Bends the fingers into `p` (see OPEN/GRIP/...).
+static func pose(hand: Node3D, p: Dictionary) -> void:
+	var sk: Skeleton3D = hand.get_meta("skeleton")
+	var glob: Dictionary = sk.get_meta("glob_rest")
+	var side: String = hand.get_meta("side")
+	# Source space: fingers -Y, thumb -Z, palm +X (right) / -X (left).
+	var palm := Vector3(1, 0, 0) if side == "r" else Vector3(-1, 0, 0)
+	for f in FINGERS:
+		var ids := []
+		for j in _joints(f):
+			ids.append(sk.find_bone(j))
+		var a: Array = p[f]
+		# turns[k]: [axis, degrees] at joint k (rest space), applied before the
+		# turns of the joints nearer the wrist.
+		var turns := {}
+		if f == "thumb":
+			turns[0] = [[palm, a[3]], [Vector3(0, -1, 0) if side == "r" else Vector3(0, 1, 0), a[0]]]
+			turns[1] = [[_curl_axis(glob, ids[1], ids[2], palm), a[1]]]
+			turns[2] = [[_curl_axis(glob, ids[2], ids[3], palm), a[2]]]
+		else:
+			turns[1] = [[palm, a[3]], [_curl_axis(glob, ids[1], ids[2], palm), a[0]]]
+			turns[2] = [[_curl_axis(glob, ids[2], ids[3], palm), a[1]]]
+			turns[3] = [[_curl_axis(glob, ids[3], ids[4], palm), a[2]]]
+		var acc := Transform3D()
+		for k in ids.size():
+			var g: Transform3D = glob[ids[k]]
+			for t in turns.get(k, []):
+				var ax: Vector3 = t[0]
+				if absf(float(t[1])) > 0.01 and ax.length() > 0.5:
+					var r := Basis(ax.normalized(), deg_to_rad(float(t[1])))
+					var pivot := g.origin
+					acc = acc * Transform3D(r, pivot - r * pivot)
+			# (set_bone_pose() doesn't mark the skeleton for an update in 4.8)
+			var xf := acc * g
+			sk.set_bone_pose_position(ids[k], xf.origin)
+			sk.set_bone_pose_rotation(ids[k], xf.basis.get_rotation_quaternion())
+
+
+## The axis that curls the bone from joint i towards `child` in towards the palm.
+static func _curl_axis(glob: Dictionary, i: int, child: int, palm_src: Vector3) -> Vector3:
+	var along := ((glob[child] as Transform3D).origin - (glob[i] as Transform3D).origin).normalized()
+	return along.cross(palm_src).normalized()

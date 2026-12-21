@@ -117,6 +117,8 @@ func _film(wid: String) -> void:
 	_mark("draw_" + wid)
 	await _wait(1.3)
 	if OS.has_environment("FP_ONLY_RELOAD"):
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/fp/idle_%s.png" % wid)
 		me.ammo[wid]["mag"] = 3
 		_mark("reload_" + wid)
 		drv.once["reload"] = true
