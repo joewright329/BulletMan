@@ -40,6 +40,7 @@ const LightFix := preload("res://scripts/art/light_fix.gd")
 const StoryProps := preload("res://scripts/art/story_props.gd")
 const SetPieces := preload("res://scripts/art/set_pieces.gd")
 const StaticBatch := preload("res://scripts/art/static_batch.gd")
+const SetDressing := preload("res://scripts/art/set_dressing.gd")
 
 
 static func chosen() -> String:
@@ -66,6 +67,7 @@ static func build(id: String) -> Node3D:
 	LightFix.attach(m, id if MAPS.has(id) else DEFAULT)    # fill lamps in dark pockets, softer lamp halos in fog
 	StoryProps.attach(m, id if MAPS.has(id) else DEFAULT)  # tracks, wrecks and left-behind things that tell a story
 	SetPieces.attach(m, id if MAPS.has(id) else DEFAULT)   # moving things beyond the walls: supply ship, submarine, gulls
+	SetDressing.attach(m, id if MAPS.has(id) else DEFAULT) # second Meshy prop layer on the weakest maps
 	StepFx.attach(m, id if MAPS.has(id) else DEFAULT)      # dust puffs underfoot, water splashes
 	EquipmentSpots.attach(m, id if MAPS.has(id) else DEFAULT)  # Halo 3 style equipment pickups
 	GrenadeSpots.attach(m, id if MAPS.has(id) else DEFAULT)    # Frag + one second kind, fixed spots

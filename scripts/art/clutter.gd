@@ -23,6 +23,7 @@ var props: Array = []
 var decals: Array = []
 var keep_clear := 1.6      # metres from spawns and pickups
 var wall_decals: Array = []   # name, count, min size, max size, opts: on walls at head height
+var extra_groups: Array = []  # more node groups to keep clear of (set_dressing.gd: equipment, launchers)
 
 signal done   # emitted once everything is down; decal_spots then holds where each decal went
 var decal_spots := {}   # decal name -> Array[Vector3] floor points
@@ -37,7 +38,7 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_rng.seed = seed_
-	for g in ["spawn_points", "pickups", "powerups", "ctf"]:
+	for g in ["spawn_points", "pickups", "powerups", "ctf"] + extra_groups:
 		for n in get_tree().get_nodes_in_group(g):
 			if n is Node3D:
 				_avoid.append((n as Node3D).global_position)
