@@ -33,6 +33,9 @@ const EquipmentSpots := preload("res://scripts/equipment_spots.gd")
 const Landmarks := preload("res://scripts/art/landmarks.gd")
 const InteriorKit := preload("res://scripts/art/interior_kit.gd")
 const CoverSpots := preload("res://scripts/cover_spots.gd")
+const SoundLife := preload("res://scripts/art/sound_life.gd")
+const SurfaceWear := preload("res://scripts/art/surface_wear.gd")
+const LightAccents := preload("res://scripts/art/light_accents.gd")
 
 
 static func chosen() -> String:
@@ -53,6 +56,9 @@ static func build(id: String) -> Node3D:
 	Weather.attach(m, id if MAPS.has(id) else DEFAULT)     # dust storms, blizzards, rain, power dips
 	MapLife.attach(m, id if MAPS.has(id) else DEFAULT)     # birds, dust, steam, flicker, swaying grass
 	RoomEcho.attach(m)                                     # gunfire rings to fit the room
+	SoundLife.attach(m, id if MAPS.has(id) else DEFAULT)   # random distant sounds, water and machine loops
+	SurfaceWear.attach(m, id if MAPS.has(id) else DEFAULT) # worn box edges, rough rock, per-box shades
+	LightAccents.attach(m, id if MAPS.has(id) else DEFAULT) # second light colours on one-colour maps
 	StepFx.attach(m, id if MAPS.has(id) else DEFAULT)      # dust puffs underfoot, water splashes
 	EquipmentSpots.attach(m, id if MAPS.has(id) else DEFAULT)  # Halo 3 style equipment pickups
 	GrenadeSpots.attach(m, id if MAPS.has(id) else DEFAULT)    # Frag + one second kind, fixed spots

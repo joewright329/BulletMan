@@ -85,6 +85,7 @@ var wallpaper: Material
 var wallpaper2: Material
 var roof_m: Material
 var fence: Material
+var _fences: Array = []   # fence boxes: drawn as wrought-iron bars (_iron_fences)
 var dirt: Material
 var stone: Material
 var dark_wood: Material
@@ -127,6 +128,7 @@ func _ready() -> void:
 	_cellar()
 	_upstairs()
 	_roof()
+	_iron_fences()
 	if REAL:
 		_set_pieces()
 		_clutter()
@@ -194,10 +196,10 @@ func _garden() -> void:
 	_ground([-GX - 1, GZ0 - 1, GX + 1, GZ1 + 1], [[-HX - 0.2, -HZ - 0.2, HX + 0.2, HZ + 0.2], [NORTH_X - 1.2, NORTH_TOP, NORTH_X + 1.2, -HZ - 0.2], [HX + 0.2, EAST_Z - 1.1, EAST_TOP, EAST_Z + 1.1]], 0.0, 1.0, dirt)
 	# iron fence all round (with stone posts), front gate gap stays closed off
 	# (chest high, so you look out into the woods; an invisible wall stops you)
-	box(self, Vector3(0, 0.8, GZ1), Vector3(GX * 2, 1.6, 0.3), fence)
-	box(self, Vector3(0, 0.8, GZ0), Vector3(GX * 2, 1.6, 0.3), fence)
-	box(self, Vector3(GX, 0.8, (GZ0 + GZ1) / 2.0), Vector3(0.3, 1.6, GZ1 - GZ0), fence)
-	box(self, Vector3(-GX, 0.8, (GZ0 + GZ1) / 2.0), Vector3(0.3, 1.6, GZ1 - GZ0), fence)
+	_fences.append(box(self, Vector3(0, 0.8, GZ1), Vector3(GX * 2, 1.6, 0.3), fence))
+	_fences.append(box(self, Vector3(0, 0.8, GZ0), Vector3(GX * 2, 1.6, 0.3), fence))
+	_fences.append(box(self, Vector3(GX, 0.8, (GZ0 + GZ1) / 2.0), Vector3(0.3, 1.6, GZ1 - GZ0), fence))
+	_fences.append(box(self, Vector3(-GX, 0.8, (GZ0 + GZ1) / 2.0), Vector3(0.3, 1.6, GZ1 - GZ0), fence))
 	for x in range(-24, 25, 8):
 		for z in [GZ0, GZ1]:
 			box(self, Vector3(x, 1.0, z), Vector3(0.6, 2.0, 0.6), stone)
@@ -287,9 +289,9 @@ func _conservatory() -> void:
 			box(self, a + dir * at + Vector3(0, (sill + head) / 2.0, 0), Vector3(0.12, head - sill, 0.12), trim)
 	# roof terrace (walkable) with a low railing, open where the stair arrives
 	box(self, Vector3(cx, UP - 0.15, cz), Vector3(lx + 0.3, 0.3, lz + 0.3), floor_m)
-	box(self, Vector3(CX0, UP + 0.5, cz), Vector3(0.12, 1.0, lz), fence)
-	box(self, Vector3(cx, UP + 0.5, CZ1), Vector3(lx, 1.0, 0.12), fence)
-	box(self, Vector3(CX0 + (lx - 3.4) / 2.0, UP + 0.5, CZ0), Vector3(lx - 3.4, 1.0, 0.12), fence)
+	_fences.append(box(self, Vector3(CX0, UP + 0.5, cz), Vector3(0.12, 1.0, lz), fence))
+	_fences.append(box(self, Vector3(cx, UP + 0.5, CZ1), Vector3(lx, 1.0, 0.12), fence))
+	_fences.append(box(self, Vector3(CX0 + (lx - 3.4) / 2.0, UP + 0.5, CZ0), Vector3(lx - 3.4, 1.0, 0.12), fence))
 	# outside stair along the north side up to a little landing by the house
 	wedge(self, Vector3(CX0 + 0.5, 0, CZ0 - 1.2), Vector3(x1 - 1.0, UP, CZ0 - 1.2), 2.2, dark_wood)
 	box(self, Vector3(x1 - 0.5, UP - 0.15, CZ0 - 1.15), Vector3(1.0, 0.3, 2.3), dark_wood)
@@ -760,3 +762,72 @@ func _clutter() -> void:
 	fx.sound("creak", Vector3(0, UP, 0), -4.0, 14.0)
 	fx.sound("wind", Vector3(0, 3, 20), -6.0, 30.0)
 	fx.dust_gusts(Vector3(0, 0.6, 2), Vector3(GX - 2, 0.6, 20), Color(0.7, 0.75, 0.8, 0.12), Vector3(1.0, 0.0, 0.4))   # ground mist
+
+
+## Immersion round (2026-12-21): the fences were see-through perforated sheets.
+## Now each fence box keeps its collision but is drawn as wrought iron: two rails,
+## upright bars every 13 cm with spear tips, and a heavier post every 2.4 m.
+func _iron_fences() -> void:
+	if DisplayServer.get_name() == "headless" or "--old-fence" in OS.get_cmdline_user_args():
+		return
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.07, 0.07, 0.075)
+	iron.metallic = 0.6
+	iron.roughness = 0.55
+	var bars: Array[Transform3D] = []
+	var tips: Array[Transform3D] = []
+	var posts: Array[Transform3D] = []
+	var rails: Array[Transform3D] = []
+	for b in _fences:
+		var box := b as CSGBox3D
+		if box == null:
+			continue
+		box.visible = false   # collision stays
+		var along_x: bool = box.size.x >= box.size.z
+		var length: float = box.size.x if along_x else box.size.z
+		var h: float = box.size.y
+		var c: Vector3 = box.global_position
+		var bot := c.y - h / 2.0
+		var dir := Vector3.RIGHT if along_x else Vector3.BACK
+		var basis_rail := Basis.IDENTITY if along_x else Basis(Vector3.UP, PI / 2.0)
+		for ry in [0.12, h - 0.1]:
+			rails.append(Transform3D(basis_rail.scaled(Vector3(length, 1.0, 1.0)), Vector3(c.x, bot + ry, c.z)))
+		var n := int(length / 0.13)
+		for i in n + 1:
+			var p := c + dir * (-length / 2.0 + length * float(i) / float(maxi(n, 1)))
+			bars.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1.0, h - 0.04, 1.0)), Vector3(p.x, bot + (h - 0.04) / 2.0, p.z)))
+			tips.append(Transform3D(Basis.IDENTITY, Vector3(p.x, bot + h + 0.04, p.z)))
+		var np := int(length / 2.4)
+		for i in np + 1:
+			var p := c + dir * (-length / 2.0 + length * float(i) / float(maxi(np, 1)))
+			posts.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1.0, h + 0.15, 1.0)), Vector3(p.x, bot + (h + 0.15) / 2.0, p.z)))
+	var bar := CylinderMesh.new()
+	bar.top_radius = 0.012
+	bar.bottom_radius = 0.012
+	bar.height = 1.0
+	bar.radial_segments = 6
+	bar.rings = 1
+	var tip := CylinderMesh.new()
+	tip.top_radius = 0.0
+	tip.bottom_radius = 0.028
+	tip.height = 0.1
+	tip.radial_segments = 4
+	tip.rings = 1
+	var post := BoxMesh.new()
+	post.size = Vector3(0.07, 1.0, 0.07)
+	var rail := BoxMesh.new()
+	rail.size = Vector3(1.0, 0.035, 0.03)
+	for pair in [[bar, bars], [tip, tips], [post, posts], [rail, rails]]:
+		var list: Array = pair[1]
+		if list.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = pair[0]
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i, list[i])
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = iron
+		add_child(mi)

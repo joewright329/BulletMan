@@ -65,6 +65,7 @@ static func place(parent: Node3D, kit: String, name: String, pos: Vector3, opts 
 	elif opts.has("height"):
 		s = Vector3.ONE * (float(opts.height) / b.size.y)
 	var holder := Node3D.new()
+	holder.set_meta("prop", name)   # sound_life.gd puts machine sounds on props by name
 	holder.position = pos
 	holder.rotation_degrees.y = float(opts.get("yaw", 0.0))
 	parent.add_child(holder)
