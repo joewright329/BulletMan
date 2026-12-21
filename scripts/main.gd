@@ -200,6 +200,10 @@ func _handle_cmdline() -> void:
 			if a.begins_with("--perf-probe=views"):   # =views or =views:DIR (pictures)
 				pp.views = a.get_slice(":", 1) if ":" in a else "."
 			add_child(pp)
+		elif a.begins_with("--move-check"):  # testing: does the view wash out while the camera moves (tools/move_check.gd)
+			var mc: Node = load("res://tools/move_check.gd").new()
+			mc.out = a.get_slice("=", 1) if "=" in a else ""
+			add_child(mc)
 		elif a.begins_with("--action-cam="):  # testing: screenshots of the action in a bot match (tools/action_cam.gd)
 			var ac: Node = load("res://tools/action_cam.gd").new()
 			ac.out = a.get_slice("=", 1)

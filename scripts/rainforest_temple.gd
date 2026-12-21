@@ -5,7 +5,7 @@ extends "res://scripts/art/map_kit.gd"
 ## bullets (thick bushes and ferns), a tunnel through the temple base, and
 ## high treehouse perches joined to the shrine by bridges.
 ## Twist (movement never changes): a monsoon downpour rolls in every ~75 s.
-## For 20 s heavy rain and mist cut sight to a few metres, the light drops and
+## For 20 s heavy rain and mist cut sight down (to ~40 m, was a few metres), the light drops and
 ## lightning flashes, so the treehouse snipers lose their view and the fight
 ## closes in around the temple.
 
@@ -120,7 +120,10 @@ func _environment() -> void:
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
 	# map upgrade round 2 (loading art): green mist with sun shafts through the canopy
-	Atmos.air(env, {"density": 0.035, "albedo": Color(0.88, 0.9, 0.72), "anisotropy": 0.75, "length": 64.0, "sky": 0.5})
+	# 2026-12-21 (Joe: the level "greys out" as you move): the mist was 0.035 thick with a
+	# strong forward glow (0.75), so turning toward the sun or walking up to a tree washed the
+	# whole view beige-grey. Thinner and less sun-facing; the canopy shafts stay.
+	Atmos.air(env, {"density": 0.016, "albedo": Color(0.8, 0.86, 0.7), "anisotropy": 0.5, "length": 64.0, "sky": 0.5})
 	Atmos.grade(env, 0.78, 1.08)
 	we.environment = env
 	Atmos.gi(env)   # round 4 standard: bounce light
@@ -424,7 +427,7 @@ func _on_phase(state: String, frac: float, delta: float) -> void:
 		"downpour": wet = 1.0
 		"easing": wet = 1.0 - frac
 	rain.emitting = wet > 0.3
-	env.fog_density = lerpf(0.012, 0.11, wet * wet)
+	env.fog_density = lerpf(0.012, 0.04, wet * wet)   # was 0.11: a grey wall a few metres away
 	env.fog_light_color = Color(0.36, 0.48, 0.36).lerp(Color(0.34, 0.4, 0.42), wet)
 	env.ambient_light_energy = lerpf(0.3, 0.2, wet)
 	var sun_e := lerpf(1.15, 0.15, wet)

@@ -149,7 +149,7 @@ func _shaft(map: Node3D, at: Vector3, col: Color, energy: float) -> void:
 	s.spot_angle_attenuation = 0.6
 	s.spot_attenuation = 0.4
 	s.shadow_enabled = false
-	s.light_volumetric_fog_energy = 1.6
+	s.light_volumetric_fog_energy = 2.6   # 1.6 before the Jungle mist was thinned (2026-12-21)
 	map.add_child(s)
 	s.global_position = at + Vector3(2.5, 16.0, 1.0)
 	s.look_at(at, Vector3.FORWARD)

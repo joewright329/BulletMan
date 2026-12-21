@@ -265,6 +265,16 @@ static func apply_viewport(vp: Viewport) -> void:
 	else:
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 		vp.use_taa = false
+	# Below full size Godot sharpens textures by log2(scale) mip levels (-0.3 at 80%, -0.7 at
+	# 60%). That only pays off with a temporal upscaler that averages frames; without one
+	# (Low, Medium) detailed walls and floors shimmer and crawl as you move (Joe on Medium:
+	# Foundry, Deep Shaft, Lantern Market, 2026-12-21). Cancelling it: 15% less flicker on
+	# Foundry (tools/move_check.gd, MOVE_SHIMMER). FSR 1's own sharpening pass also makes the
+	# crawl worse: 0.8 instead of Godot's 0.2 (0 = sharpest) takes it to 35% less in all.
+	# FSR 2 on Medium measured no better than this and costs more, so Medium stays on FSR 1.
+	var temporal := vp.use_taa or vp.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2
+	vp.texture_mipmap_bias = 0.0 if temporal else -log(minf(render_scale, 1.0)) / log(2.0)
+	vp.fsr_sharpness = 0.2 if temporal else 0.8
 	vp.positional_shadow_atlas_size = p["lamp_atlas"]
 	RenderingServer.directional_shadow_atlas_set_size(p["sun_atlas"], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(p["soft"])
