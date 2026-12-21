@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c757dc5h4uors"
+uid="uid://dkjrahwwanvd8"
 path.s3tc="res://.godot/imported/machete_0.webp-3a9e9ef1ebac4717a98057e0ff820731.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "bedef29cc221f9285a5f4bc7fec320c9"
+"md5": "e2b1de159426e56a2c25c4a659dab55f"
 }
 
 [deps]

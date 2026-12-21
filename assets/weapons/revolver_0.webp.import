@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dt8gwwh7x7ets"
+uid="uid://bp25ywsj1my5f"
 path.s3tc="res://.godot/imported/revolver_0.webp-e82bddc19efb10f68b1db682ae152935.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "9f343f12692675ab377ff3044f57465a"
+"md5": "2f8a7142263355aefa1e8a9c2b4d2111"
 }
 
 [deps]

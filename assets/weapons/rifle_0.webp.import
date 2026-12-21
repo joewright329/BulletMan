@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dwwcojgup0rbm"
+uid="uid://boi52d05eqjbp"
 path.s3tc="res://.godot/imported/rifle_0.webp-90f10cdf3d93527c37fdb782ca239947.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "714c87fa2cdd5091bf569767cfeee2a3"
+"md5": "c9dd455c40f3d6a668f8a831f9534835"
 }
 
 [deps]
