@@ -17,6 +17,7 @@ const COVER := {
 	"haunted_house": ["haunted_house", "gc_manor", 0.8, 1.3, 34.0, -0.5, 0.6, Color(0.8, 0.78, 0.72)],
 }
 const MAX := 2400
+const CELL := 12.0   # metres: one MultiMesh per patch this size
 
 var map_id := ""
 var count := 0
@@ -103,24 +104,45 @@ func _ready() -> void:
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.2), s))
 			xfs.append(Transform3D(basis, p + Vector3(0, lift * (s / base_scale) - 0.02, 0)))
 		x += step
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = xfs.size()
-	for i in xfs.size():
-		mm.set_instance_transform(i, xfs[i])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = "GroundCover"
-	mmi.multimesh = mm
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.visibility_range_end = 70.0
+	# Speed: one MultiMesh per 12 m patch instead of one for the whole map. Patches out of
+	# view aren't drawn, and far patches use the model's lighter detail levels (a single
+	# MultiMesh picks one detail level for all of it, from its nearest point: full detail
+	# everywhere). Same clumps in the same places.
+	var mat_override: Material = null
 	if c[0] != "@blades" and Color(c[7]) != Color(1, 1, 1):
 		var mat := mesh.surface_get_material(0)
 		if mat is BaseMaterial3D:
 			var m2 := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 			m2.albedo_color = m2.albedo_color * Color(c[7])
-			mmi.material_override = m2
-	get_parent().add_child(mmi)
+			mat_override = m2
+	var cells := {}
+	for xf in xfs:
+		var key := Vector2i(floori(xf.origin.x / CELL), floori(xf.origin.z / CELL))
+		if not cells.has(key):
+			cells[key] = []
+		cells[key].append(xf)
+	var holder := Node3D.new()
+	holder.name = "GroundCoverPatches"
+	for key in cells:
+		var list: Array = cells[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i, list[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "GroundCover_%d_%d" % [key.x, key.y]
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.material_override = mat_override
+		# The 70 m cut-off this always had, now per patch (on one map-wide MultiMesh it
+		# never kicked in), fading out over 10 m instead of popping.
+		mmi.visibility_range_end = 70.0
+		mmi.visibility_range_end_margin = 10.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		holder.add_child(mmi)
+	get_parent().add_child(holder)
 	count = xfs.size()
 	if OS.get_cmdline_user_args().has("--trim"):
 		print("COVER %s clumps=%d" % [map_id, count])

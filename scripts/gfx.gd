@@ -6,7 +6,8 @@ extends RefCounted
 ##   Low     no reflections, bounce light, contact shadows, volumetric fog or bloom; only
 ##           the sun throws shadows; no MSAA; renders at 60% and upscales; half the effects
 ##   Medium  contact shadows (cheap), volumetric fog (coarser), reflection probe, bloom,
-##           up to 4 shadow lamps; MSAA 2x; renders at 80%; three quarters of the effects
+##           up to 4 shadow lamps; MSAA 2x; renders at 80% (60% on Retina screens, see
+##           default_scale); three quarters of the effects
 ##   High    everything: screen-space reflections, bounce light, all shadow lamps,
 ##           temporal AA + MSAA 2x, full resolution, all effects (the look the maps were made for)
 ## Medium and High add a film-style finish (sharpening, grain, vignette; motion blur if picked).
@@ -60,6 +61,63 @@ static func load_and_apply(tree: SceneTree) -> void:
 	_load()
 	apply_viewport(tree.root)
 	_ensure_counter(tree)
+	if not tree.node_added.is_connected(_on_node_added):
+		tree.node_added.connect(_on_node_added)
+
+
+# --- speed: casters that can't cast ----------------------------------------------
+
+## Particles (dust, smoke, sparks, blood, steam) are see-through or glow, so they never
+## draw into a shadow; but while they count as shadow casters, every frame they move
+## makes each shadow lamp near them draw all of its shadows again. Switching casting
+## off on them changes nothing on screen and stops those redraws.
+static func _on_node_added(n: Node) -> void:
+	if n is CPUParticles3D or n is GPUParticles3D:
+		_drop_shadow_if_see_through.call_deferred(n)   # once its material is set up
+
+
+static func _drop_shadow_if_see_through(g: GeometryInstance3D) -> void:
+	if is_instance_valid(g) and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF \
+			and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and not casts_shadow(g):
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Whether anything of this would show up in a shadow map. Blended (see-through or
+## glowing add) materials only draw in the see-through pass, never into shadows.
+static func casts_shadow(g: GeometryInstance3D) -> bool:
+	var mats: Array = []
+	if g.material_override:
+		mats.append(g.material_override)
+	else:
+		var mesh: Mesh = null
+		if g is MeshInstance3D:
+			mesh = (g as MeshInstance3D).mesh
+		elif g is CPUParticles3D:
+			mesh = (g as CPUParticles3D).mesh
+		elif g is GPUParticles3D and (g as GPUParticles3D).draw_passes > 0:
+			for i in (g as GPUParticles3D).draw_passes:
+				var dp: Mesh = (g as GPUParticles3D).get_draw_pass_mesh(i)
+				if dp:
+					for j in dp.get_surface_count():
+						mats.append(dp.surface_get_material(j))
+		if mesh:
+			for i in mesh.get_surface_count():
+				var m: Material = (g as MeshInstance3D).get_active_material(i) if g is MeshInstance3D else mesh.surface_get_material(i)
+				mats.append(m)
+	if mats.is_empty():
+		return true
+	for m in mats:
+		if not _blended(m):
+			return true
+	return false
+
+
+static func _blended(m: Material) -> bool:
+	if not m is BaseMaterial3D:
+		return false   # default material or a shader: assume it casts
+	var b := m as BaseMaterial3D
+	return b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA or b.blend_mode != BaseMaterial3D.BLEND_MODE_MIX \
+		or b.no_depth_test or b.depth_draw_mode == BaseMaterial3D.DEPTH_DRAW_DISABLED
 
 
 static func _load() -> void:
@@ -67,24 +125,24 @@ static func _load() -> void:
 		return
 	_loaded = true
 	level = default_level()
-	render_scale = PRESETS[level]["scale"]
+	render_scale = default_scale(level)
 	var cfg := ConfigFile.new()
 	if cfg.load(FILE) == OK:
 		var l := str(cfg.get_value("graphics", "level", level))
 		if l in LEVELS:
 			level = l
-		render_scale = clampf(float(cfg.get_value("graphics", "render_scale", PRESETS[level]["scale"])), 0.5, 1.0)
+		render_scale = clampf(float(cfg.get_value("graphics", "render_scale", default_scale(level))), 0.5, 1.0)
 		show_fps = bool(cfg.get_value("graphics", "show_fps", false))
 		film_grain = bool(cfg.get_value("graphics", "film_grain", true))
 		motion_blur = bool(cfg.get_value("graphics", "motion_blur", false))
 	var args := OS.get_cmdline_user_args()
 	if "--low-light" in args:
 		level = "low"
-		render_scale = PRESETS[level]["scale"]
+		render_scale = default_scale(level)
 	for a in args:
 		if a.begins_with("--gfx=") and a.substr(6) in LEVELS:
 			level = a.substr(6)
-			render_scale = PRESETS[level]["scale"]
+			render_scale = default_scale(level)
 		elif a == "--fps":
 			show_fps = true
 		elif a == "--motion-blur":
@@ -96,6 +154,26 @@ static func default_level() -> String:
 	if OS.get_name() == "macOS" and not Engine.get_architecture_name().begins_with("arm"):
 		return "low"   # Intel Macs: built-in graphics
 	return "medium"
+
+
+## A level's starting render resolution for this screen. Retina screens (Macs) have
+## twice the pixels each way, so the same share of them is four times the work for every
+## screen effect: on Low and Medium they start lower, which still leaves more 3D pixels
+## per inch than those levels give on an ordinary screen. High stays at full resolution.
+## The slider can still go to 100%.
+static func default_scale(l: String) -> float:
+	var s: float = PRESETS[l]["scale"]
+	if l == "high" or DisplayServer.get_name() == "headless":
+		return s
+	var dpi_scale := DisplayServer.screen_get_scale()
+	if dpi_scale >= 1.5:
+		s = maxf(0.5, snappedf(s * 1.5 / dpi_scale, 0.05))   # Retina 2x: Medium 80% -> 60%, Low 60% -> 50%
+	return s
+
+
+## The 3D picture's size in pixels now (render resolution applied).
+static func render_size() -> Vector2i:
+	return Vector2i(Vector2(DisplayServer.window_get_size()) * render_scale)
 
 
 static func save() -> void:
@@ -113,7 +191,7 @@ static func set_level(tree: SceneTree, l: String) -> void:
 	if not l in LEVELS:
 		return
 	level = l
-	render_scale = PRESETS[l]["scale"]
+	render_scale = default_scale(l)
 	save()
 	refresh(tree)
 
@@ -358,8 +436,9 @@ class FrameCounter extends CanvasLayer:
 				_worst = maxf(_worst, float(w[1]))
 			var col := Color(0.5, 1.0, 0.55) if _fps >= 55.0 else (Color(1.0, 0.85, 0.35) if _fps >= 30.0 else Color(1.0, 0.4, 0.35))
 			_label.add_theme_color_override("font_color", col)
-			_label.text = "%d FPS   ·   SLOWEST %d MS   ·   %s %d%%" % [roundi(_fps), roundi(_worst),
-				str(_gfx.NAMES.get(_gfx.level, "")), roundi(float(_gfx.render_scale) * 100.0)]
+			var px: Vector2i = _gfx.render_size()
+			_label.text = "%d FPS   ·   SLOWEST %d MS   ·   %s %d%% (%dx%d)" % [roundi(_fps), roundi(_worst),
+				str(_gfx.NAMES.get(_gfx.level, "")), roundi(float(_gfx.render_scale) * 100.0), px.x, px.y]
 
 	func _unhandled_key_input(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F3:
