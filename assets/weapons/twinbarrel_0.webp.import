@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://3sodpvsuiike"
+uid="uid://bjgqvb7jxnayl"
 path.s3tc="res://.godot/imported/twinbarrel_0.webp-ea92b9f1802f9356c6c9ca63483d4723.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "9265c126c9847b898351bac2293ccf22"
+"md5": "69f3cf019d1300fbf1e67a41d12de1cc"
 }
 
 [deps]

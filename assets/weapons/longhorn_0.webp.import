@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c7x525et56m8x"
+uid="uid://b5v6qx66582q7"
 path.s3tc="res://.godot/imported/longhorn_0.webp-3f687a25e96ace6aff50544a621e7e6b.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "fb24bb08bf28a8d8ec65eef0b88467ad"
+"md5": "458a51d690810efddd297cf6c8a12144"
 }
 
 [deps]

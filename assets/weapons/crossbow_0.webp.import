@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2friffw7oylw"
+uid="uid://bvjaeds8uig3s"
 path.s3tc="res://.godot/imported/crossbow_0.webp-aee3dc65aa8c55dd125c8a970eb4b73b.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "f2192e51ddf0f4d40ad31cded90f1efc"
+"md5": "a9952cc477df3e51f0b76717f0edfd1f"
 }
 
 [deps]

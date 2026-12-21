@@ -8,6 +8,7 @@ extends SceneTree
 ## override with --r=rx,ry,rz,x,y,z --l=... to try values.
 const FpHands := preload("res://scripts/art/fp_hands.gd")
 const Look := preload("res://scripts/art/player_look.gd")
+const GunGrip := preload("res://scripts/art/gun_grip.gd")
 
 
 func _initialize() -> void:
@@ -23,6 +24,7 @@ func _initialize() -> void:
 		elif a == "--poses": poses = true
 		elif a == "--all": all_guns = true
 		elif a == "--eye": eye = true
+		elif a.begins_with("--look="): FpHands.glove_look = a.substr(7)   # tactical | armoured
 	var vp := SubViewport.new(); vp.size = Vector2i(1200, 1200); vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
 	var env := WorldEnvironment.new(); env.environment = Environment.new()
@@ -102,12 +104,13 @@ func _all(vp: SubViewport, cam: Camera3D) -> void:
 			var m := gun.get_node_or_null("Muzzle") as Node3D
 			var tip := -0.45 if m == null else minf(m.position.z, -0.15)
 			var one_hand := m != null and m.position.z > -0.3
+			var hs := {"r": FpHands.build("r"), "l": FpHands.build("l")}
+			var fit := GunGrip.fit(gun, ids[n], hs.r, hs.l, tip, Look.hand_on_gun("r", tip), Look.hand_on_gun("l", tip))
 			for side in (["r"] if one_hand else ["r", "l"]):
-				var h := FpHands.build(side)
+				var h: Node3D = hs[side]
 				gun.add_child(h)
-				h.scale = Vector3.ONE / 0.8
-				FpHands.pose(h, FpHands.GRIP if side == "r" else FpHands.SUPPORT)
-				var xf: Transform3D = Look.hand_on_gun(side, tip)
+				FpHands.pose(h, fit[side + "_pose"])
+				var xf: Transform3D = fit[side]
 				h.transform = Transform3D(xf.basis.scaled(Vector3.ONE / 0.8), xf.origin)
 		var lab := Label3D.new(); lab.text = ids[n]; lab.font_size = 64; lab.pixel_size = 0.002
 		lab.position = Vector3(cx, cy + 0.35, 0.5); vp.add_child(lab)
@@ -124,8 +127,10 @@ func _eye(vp: SubViewport, cam: Camera3D, gid: String) -> void:
 	gun.position = Vector3(0.22, -0.2, -0.42)
 	var m := gun.get_node_or_null("Muzzle") as Node3D
 	var tip := -0.45 if m == null else minf(m.position.z, -0.15)
+	var hs := {"r": FpHands.build("r"), "l": FpHands.build("l")}
+	var fit := GunGrip.fit(gun, gid, hs.r, hs.l, tip, Look.hand_on_gun("r", tip), Look.hand_on_gun("l", tip))
 	for side in (["r"] if m != null and m.position.z > -0.3 else ["r", "l"]):
-		var h := FpHands.build(side)
+		var h: Node3D = hs[side]
 		gun.add_child(h)
-		FpHands.pose(h, FpHands.GRIP if side == "r" else FpHands.SUPPORT)
-		h.transform = Look.hand_on_gun(side, tip)
+		FpHands.pose(h, fit[side + "_pose"])
+		h.transform = fit[side]

@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cqrxae226w4gq"
+uid="uid://00xkj6abv7qo"
 path.s3tc="res://.godot/imported/sticky_0.webp-67492d93c7dc6e2b9ee76fdf01bef350.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "dd7f44d2aa26b6d57da32e4b84ce276a"
+"md5": "0b60fbb98a1f46e6c456040a18b03a01"
 }
 
 [deps]

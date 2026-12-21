@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2pl7oa5245i6"
+uid="uid://bpunyc05cqhd8"
 path.s3tc="res://.godot/imported/minigun_0.webp-3543614e9885bf1813e456212895cf07.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "299bd69e5e8b4213a20dfc84e0659b4a"
+"md5": "9ee637489155f2b6709a4451fb211748"
 }
 
 [deps]
