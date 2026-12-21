@@ -806,13 +806,18 @@ func _iron_fences() -> void:
 	bar.bottom_radius = 0.012
 	bar.height = 1.0
 	bar.radial_segments = 6
-	bar.rings = 1
+	# Speed: ~1,750 bars all cast shadows. A middle ring changes nothing on a straight bar,
+	# and the end caps sit on the ground or under the spear tips and never show: without
+	# them each bar is 12 triangles instead of 36.
+	bar.rings = 0
+	bar.cap_top = false
+	bar.cap_bottom = false
 	var tip := CylinderMesh.new()
 	tip.top_radius = 0.0
 	tip.bottom_radius = 0.028
 	tip.height = 0.1
 	tip.radial_segments = 4
-	tip.rings = 1
+	tip.rings = 0
 	var post := BoxMesh.new()
 	post.size = Vector3(0.07, 1.0, 0.07)
 	var rail := BoxMesh.new()

@@ -39,6 +39,7 @@ const LightAccents := preload("res://scripts/art/light_accents.gd")
 const LightFix := preload("res://scripts/art/light_fix.gd")
 const StoryProps := preload("res://scripts/art/story_props.gd")
 const SetPieces := preload("res://scripts/art/set_pieces.gd")
+const StaticBatch := preload("res://scripts/art/static_batch.gd")
 
 
 static func chosen() -> String:
@@ -71,4 +72,5 @@ static func build(id: String) -> Node3D:
 	Breakables.attach(m, id if MAPS.has(id) else DEFAULT)  # explosive barrels and breakable glass
 	CoverSpots.attach(m, id if MAPS.has(id) else DEFAULT)  # extra cover across the long sightlines (big open maps)
 	ZfightFix.attach(m)                                    # boxes sharing a face: no flicker
+	StaticBatch.attach(m)                                  # still blocks drawn together (speed)
 	return m

@@ -47,6 +47,7 @@ varying vec3 world_nrm;
 varying vec3 obj_pos;
 varying vec3 obj_nrm;
 varying float box_seed;
+varying vec3 bh;   // box_half, or the merged box's own (below)
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
@@ -60,9 +61,19 @@ float fbm(vec2 p) { return vnoise(p) * 0.6 + vnoise(p * 2.13) * 0.3 + vnoise(p *
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	obj_pos = VERTEX;
-	obj_nrm = NORMAL;
-	box_seed = fract(sin(dot(MODEL_MATRIX[3].xyz, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	if (CUSTOM1.w > 0.5) {
+		// Merged with other still boxes into one mesh (scripts/art/static_batch.gd): each
+		// corner carries its own box's position, normal, half size and place in the world.
+		obj_pos = CUSTOM0.xyz;
+		obj_nrm = CUSTOM2.xyz;
+		bh = CUSTOM1.xyz;
+		box_seed = fract(sin(dot(CUSTOM3.xyz, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	} else {
+		obj_pos = VERTEX;
+		obj_nrm = NORMAL;
+		bh = box_half;
+		box_seed = fract(sin(dot(MODEL_MATRIX[3].xyz, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	}
 }
 
 void fragment() {
@@ -148,9 +159,9 @@ void fragment() {
 	col *= 1.0 - grime * wall * (low * 0.45 + streak * 0.18);
 	// Worn edges and dirt at the foot (CSG boxes that surface_wear.gd measured).
 	float edge_k = 0.0;
-	if (box_half.x > 0.0 && wear > 0.0) {
+	if (bh.x > 0.0 && wear > 0.0) {
 		vec3 an = abs(obj_nrm);
-		vec3 d3 = box_half - abs(obj_pos);
+		vec3 d3 = bh - abs(obj_pos);
 		float d;
 		if (an.x >= an.y && an.x >= an.z) { d = min(d3.y, d3.z); }
 		else if (an.y >= an.z) { d = min(d3.x, d3.z); }
@@ -163,7 +174,7 @@ void fragment() {
 		col *= 1.0 - lip * 0.12;
 		// Dirt collects at the bottom of a box's side faces.
 		if (an.y < 0.5) {
-			float foot = 1.0 - smoothstep(0.0, 0.35 + 0.25 * vnoise(wuv * 2.3), obj_pos.y + box_half.y);
+			float foot = 1.0 - smoothstep(0.0, 0.35 + 0.25 * vnoise(wuv * 2.3), obj_pos.y + bh.y);
 			col *= 1.0 - foot * 0.35 * wear;
 		}
 	}

@@ -626,13 +626,21 @@ func _leaves(kind: String) -> void:
 
 ## Grass, scrub and weeds from ground_cover.gd sway in the wind.
 func _wind(strength: float) -> void:
-	for n in get_parent().find_children("*", "MultiMeshInstance3D", false, false):
+	var mmis := get_parent().find_children("*", "MultiMeshInstance3D", false, false)
+	var cover := get_parent().get_node_or_null("GroundCoverPatches")
+	if cover:   # ground cover in patches (ground_cover.gd)
+		mmis.append_array(cover.find_children("*", "MultiMeshInstance3D", false, false))
+	var made := {}   # one wind material per source material, shared by every patch
+	for n in mmis:
 		var mmi := n as MultiMeshInstance3D
 		if not (str(mmi.name).contains("GroundCover") or str(mmi.name).contains("MultiMeshInstance3D")) or mmi.multimesh == null:
 			continue
 		var src: Material = mmi.material_override
 		if src == null and mmi.multimesh and mmi.multimesh.mesh:
 			src = mmi.multimesh.mesh.surface_get_material(0)
+		if made.has(src):
+			mmi.material_override = made[src]
+			continue
 		if not (src is BaseMaterial3D):
 			continue
 		var b := src as BaseMaterial3D
@@ -651,4 +659,5 @@ func _wind(strength: float) -> void:
 		var h := maxf(aabb.size.y, 0.2)
 		# the tip of a plant sways about 10 cm whatever its height (sway grows with height squared)
 		sm.set_shader_parameter("strength", 0.1 * strength / maxf(h * h, 0.09))
+		made[src] = sm
 		mmi.material_override = sm

@@ -10,7 +10,7 @@ signal closed   # the Back button (the owner decides what that means)
 
 const WHAT := {
 	"low": "FASTEST.  NO REFLECTIONS, BOUNCE LIGHT OR LIGHT SHAFTS.  ONLY THE SUN CASTS SHADOWS.\nRENDERS SMALLER AND SHARPENS UP.  HALF THE SMOKE, SPARKS AND SHELLS.",
-	"medium": "BALANCED.  SOFT CONTACT SHADOWS, FOG WITH LIGHT SHAFTS, BLOOM, FOUR SHADOW LAMPS.\nRENDERS AT 80% AND SHARPENS UP.  MOST OF THE EFFECTS.  FILM FINISH.",
+	"medium": "BALANCED.  SOFT CONTACT SHADOWS, FOG WITH LIGHT SHAFTS, BLOOM, FOUR SHADOW LAMPS.\nRENDERS SMALLER (80%, 60% ON RETINA) AND SHARPENS UP.  MOST EFFECTS.  FILM FINISH.",
 	"high": "BEST LOOK.  MIRROR-LIKE REFLECTIONS, BOUNCE LIGHT, EVERY SHADOW LAMP,\nTEMPORAL SMOOTHING, FULL RESOLUTION, ALL EFFECTS, FILM FINISH.  NEEDS A STRONG COMPUTER.",
 }
 
@@ -57,7 +57,7 @@ func _ready() -> void:
 	scale_row.add_theme_constant_override("separation", 14)
 	add_child(scale_row)
 	_scale_label = Look.caption("", 15, 2, Look.BONE)
-	_scale_label.custom_minimum_size = Vector2(300, 0)
+	_scale_label.custom_minimum_size = Vector2(430, 0)
 	scale_row.add_child(_scale_label)
 	_scale = HSlider.new()
 	_scale.min_value = 0.5
@@ -121,7 +121,8 @@ func _refresh() -> void:
 		(_level_buttons[l] as Button).set_pressed_no_signal(l == Gfx.level)
 	_what.text = WHAT.get(Gfx.level, "")
 	_scale.set_value_no_signal(Gfx.render_scale)
-	_scale_label.text = "RENDER RESOLUTION  %d%%" % roundi(Gfx.render_scale * 100.0)
+	var px := Gfx.render_size()
+	_scale_label.text = "RENDER RESOLUTION  %d%%   ·   %d x %d" % [roundi(Gfx.render_scale * 100.0), px.x, px.y]
 	_fps.set_pressed_no_signal(Gfx.show_fps)
 	var low := Gfx.level == "low"   # Low has no film finish at all
 	_grain.set_pressed_no_signal(Gfx.film_grain and not low)
