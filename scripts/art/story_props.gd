@@ -16,9 +16,12 @@ extends Node3D
 ##   Hollow Manor     drag marks from the front door to a freshly dug grave, candles
 ##   Head Office      an evacuation: knocked-over chairs, papers down the corridor
 ##   High Roller      a heist gone wrong: gold bars and chips across the floor
-## Looks only: nothing collides. Every prop checks it is on open floor and at least
-## 2.5 m from spawns, weapons, power-ups, flags and launchers, or it is left out.
-## Skipped headless; --no-story for before shots.
+## Every prop checks it is on open floor and at least 2.5 m from spawns, weapons,
+## power-ups, flags and launchers, or it is left out. Big props (a jeep on its side,
+## an ore cart, a parts cart) are solid, so nobody walks or jumps through them (Joe,
+## 2026-12-21); flat or small ones (papers, chips, ingots, chairs) stay looks-only.
+## Runs on the server too, so bots and the server see the same solid props.
+## --no-story for before shots.
 
 const Props := preload("res://scripts/art/props.gd")
 const LifeFx := preload("res://scripts/art/life_fx.gd")
@@ -38,7 +41,7 @@ var _t := 0.0
 
 
 static func attach(map: Node3D, id: String) -> void:
-	if DisplayServer.get_name() == "headless" or "--no-story" in OS.get_cmdline_user_args():
+	if "--no-story" in OS.get_cmdline_user_args():
 		return
 	var n: Node3D = load("res://scripts/art/story_props.gd").new()
 	n.name = "StoryProps"
@@ -124,10 +127,49 @@ func _prop(kit: String, name: String, x: float, z: float, opts := {}, rot := Vec
 		skipped += 1
 		return null
 	h.rotation_degrees += rot
+	if not bool(opts.get("outside", false)):
+		_solid_if_big(h)
 	placed += 1
 	if focus.is_empty():
 		focus.append(p + Vector3(0, 0.6, 0))
 	return h
+
+
+const SOLID_MIN_SIDE := 0.7    # metres: both sides of the footprint at least this
+const SOLID_MIN_HEIGHT := 0.5  # and at least this tall, or it stays looks-only
+
+
+## Gives a big prop a collision box round its meshes (in its own turned frame), on
+## the world layer like the map's blocks.
+func _solid_if_big(h: Node3D) -> void:
+	var inv := h.global_transform.affine_inverse()
+	var bb := AABB()
+	var first := true
+	for n in h.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var b: AABB = (inv * mi.global_transform) * mi.get_aabb()
+		bb = b if first else bb.merge(b)
+		first = false
+	if first:
+		return
+	var size := bb.size   # the holder is never scaled (Props.place scales the model inside)
+	var flat := [size.x, size.z]
+	flat.sort()
+	if flat[0] < SOLID_MIN_SIDE or size.y < SOLID_MIN_HEIGHT:
+		return
+	var body := StaticBody3D.new()
+	body.name = "Solid"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = bb.size
+	shape.shape = box
+	shape.position = bb.get_center()
+	body.add_child(shape)
+	h.add_child(body)
 
 
 ## One decal pressed onto the floor; tint sets its colour and strength.

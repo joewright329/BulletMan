@@ -3154,9 +3154,17 @@ static func _flat(color: Color, unshaded := false) -> StandardMaterial3D:
 
 
 
-## First spawn of the match: face open space (see spawn_yaw).
+## First spawn of the match: face open space (see spawn_yaw). Waits a few physics
+## frames first: the map's CSG blocks get their collision a frame or more after
+## they're added, and rays cast before that see open space everywhere, so you
+## could start the match nose to a wall (Joe, 2026-12-21). Not if you've turned.
 func _face_open_space() -> void:
-	if is_inside_tree():
+	var start := rotation.y
+	for i in 10:
+		await get_tree().physics_frame
+		if not is_inside_tree():
+			return
+	if absf(angle_difference(rotation.y, start)) < 0.001:
 		rotation.y = spawn_yaw(global_position)
 
 

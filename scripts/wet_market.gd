@@ -389,7 +389,7 @@ func _stall(p: Vector3, along_x: bool, tarp: Material) -> void:
 	if REAL:   # a Meshy fish counter over the same solid block, under the same tarp
 		counter.visible = false
 		Props.place(self, "wet_market", "stall", p, {"fit": Vector3(3.0, 1.1, 1.4), "yaw": 0.0 if along_x else 90.0})
-		box(self, p + Vector3(0, 2.6, 0), size + Vector3(0.6, -0.8, 0.6), tarp, false)
+		box(self, p + Vector3(0, 2.6, 0), size + Vector3(0.6, -0.8, 0.6), tarp)
 		for c in [Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(-1, 0, -1), Vector3(1, 0, -1)]:
 			box(self, p + Vector3(c.x * size.x / 2.0, 1.3, c.z * size.z / 2.0), Vector3(0.08, 2.6, 0.08), steel, false)
 		return
@@ -402,8 +402,9 @@ func _stall(p: Vector3, along_x: bool, tarp: Material) -> void:
 		_fish(at, randf_range(0.6, 0.85), FISH_COLS[randi() % FISH_COLS.size()], (0.0 if along_x else PI / 2.0) + PI / 2.0 + randf_range(-0.3, 0.3))
 	var card := p + (Vector3(0, 1.25, size.z / 2.0 - 0.05) if along_x else Vector3(size.x / 2.0 - 0.05, 1.25, 0))
 	box(self, card, Vector3(0.22, 0.14, 0.02) if along_x else Vector3(0.02, 0.14, 0.22), glow(Color(1.0, 0.95, 0.7), 0.1), false)
-	# tarp roof on poles (looks only, it's above head height)
-	box(self, p + Vector3(0, 2.6, 0), size + Vector3(0.6, -0.8, 0.6), tarp, false)
+	# tarp roof on poles: solid, so a jump off the counter bumps your head (Joe jumped
+	# through them, 2026-12-21); too high to climb onto from the floor or the counter
+	box(self, p + Vector3(0, 2.6, 0), size + Vector3(0.6, -0.8, 0.6), tarp)
 	for c in [Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, -1)]:
 		box(self, p + Vector3(c.x * size.x / 2.0, 1.3, c.z * size.z / 2.0), Vector3(0.08, 2.6, 0.08), steel, false)
 
