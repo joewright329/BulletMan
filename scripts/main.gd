@@ -204,6 +204,10 @@ func _handle_cmdline() -> void:
 			var ac: Node = load("res://tools/action_cam.gd").new()
 			ac.out = a.get_slice("=", 1)
 			add_child(ac)
+		elif a.begins_with("--puppet-cam="):  # testing: how a joiner sees other players (tools/puppet_cam.gd)
+			var pc: Node = load("res://tools/puppet_cam.gd").new()
+			pc.out = a.get_slice("=", 1)
+			add_child(pc)
 		elif a.begins_with("--shots="):  # dev helper: save screenshots to this folder
 			_take_shots(a.substr(8))
 		elif a.begins_with("--join-shot="):  # dev helper: picture of the Join screen's match list
