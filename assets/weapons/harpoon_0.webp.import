@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bbtooemwhsoaq"
+uid="uid://3nsqb4kxlc1b"
 path.s3tc="res://.godot/imported/harpoon_0.webp-58264b233d809279940c1c1bd7548ca6.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "c5378acbb5b67c27e8918b1253ab0557"
+"md5": "6a60fcc889223c863c18a30970203503"
 }
 
 [deps]
