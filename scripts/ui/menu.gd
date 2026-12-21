@@ -292,11 +292,11 @@ func _build_title() -> Control:
 		col.add_child(b)
 		buttons.append(b)
 		return b
-	item.call("HOST A MATCH", "Start a match on this computer. Friends see it in their Join list.", func() -> void:
+	item.call("JOIN A MATCH", "Play on the BulletMan server, or join a friend's match. Shows the arena, mode, players and ping.",
+		func() -> void: show_screen("join"))
+	item.call("PLAY ON THIS COMPUTER", "Host your own match here: practise against bots, or play with friends on the same Wi-Fi.", func() -> void:
 		_hosting = true
 		show_screen("chars"))
-	item.call("JOIN A MATCH", "Open matches from friends and servers, with the arena, mode, players and ping.",
-		func() -> void: show_screen("join"))
 	item.call("CHARACTERS", "Meet the fighters, spin them round and pick your favourite.", func() -> void:
 		_hosting = false
 		show_screen("chars"))
@@ -541,7 +541,7 @@ func _show_match_details(m: Dictionary) -> void:
 		_det_name.text = "FINDING MATCHES"
 		_det_map.text = ""
 		_det_text.text = "Matches hosted by friends, on the same Wi-Fi or over Tailscale, and on BulletMan servers show up here by themselves."
-		_det_who.text = "Hosting yourself? Pick HOST A MATCH on the title screen and your friends will see it here."
+		_det_who.text = "Hosting yourself? Pick PLAY ON THIS COMPUTER on the title screen and your friends will see it here."
 		return
 	var path := Look.LOADING_ART % str(m.get("map", ""))
 	_det_pic.texture = load(path) if ResourceLoader.exists(path) else load(Look.TITLE_ART)

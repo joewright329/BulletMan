@@ -311,7 +311,7 @@ func _cant_connect_text() -> String:
 	if ServerConfig.is_known_server(addr_edit.text.strip_edges()):
 		return "Couldn't reach the BulletMan server. Check your internet, then try again in a minute (it may be restarting)."
 	return ("Couldn't reach %s. Check that: you're both online, the address is right, " % addr_edit.text.strip_edges()
-		+ "and the host has clicked Host a match.")
+		+ "and the host has clicked Play on this computer.")
 
 
 ## Host: a joiner passed the version check. Mid-match, they drop straight in.
