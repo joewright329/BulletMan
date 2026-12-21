@@ -36,6 +36,9 @@ const CoverSpots := preload("res://scripts/cover_spots.gd")
 const SoundLife := preload("res://scripts/art/sound_life.gd")
 const SurfaceWear := preload("res://scripts/art/surface_wear.gd")
 const LightAccents := preload("res://scripts/art/light_accents.gd")
+const LightFix := preload("res://scripts/art/light_fix.gd")
+const StoryProps := preload("res://scripts/art/story_props.gd")
+const SetPieces := preload("res://scripts/art/set_pieces.gd")
 const StaticBatch := preload("res://scripts/art/static_batch.gd")
 
 
@@ -60,6 +63,9 @@ static func build(id: String) -> Node3D:
 	SoundLife.attach(m, id if MAPS.has(id) else DEFAULT)   # random distant sounds, water and machine loops
 	SurfaceWear.attach(m, id if MAPS.has(id) else DEFAULT) # worn box edges, rough rock, per-box shades
 	LightAccents.attach(m, id if MAPS.has(id) else DEFAULT) # second light colours on one-colour maps
+	LightFix.attach(m, id if MAPS.has(id) else DEFAULT)    # fill lamps in dark pockets, softer lamp halos in fog
+	StoryProps.attach(m, id if MAPS.has(id) else DEFAULT)  # tracks, wrecks and left-behind things that tell a story
+	SetPieces.attach(m, id if MAPS.has(id) else DEFAULT)   # moving things beyond the walls: supply ship, submarine, gulls
 	StepFx.attach(m, id if MAPS.has(id) else DEFAULT)      # dust puffs underfoot, water splashes
 	EquipmentSpots.attach(m, id if MAPS.has(id) else DEFAULT)  # Halo 3 style equipment pickups
 	GrenadeSpots.attach(m, id if MAPS.has(id) else DEFAULT)    # Frag + one second kind, fixed spots
