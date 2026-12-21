@@ -17,6 +17,7 @@ const Ragdoll := preload("res://scripts/art/ragdoll.gd")
 const SurfaceFx := preload("res://scripts/art/surface_fx.gd")
 const Hats := preload("res://scripts/art/hats.gd")
 const FpHands := preload("res://scripts/art/fp_hands.gd")
+const GunGrip := preload("res://scripts/art/gun_grip.gd")
 const GRIME := preload("res://shaders/battle_grime.gdshader")
 const SHIMMER := preload("res://shaders/shield_shimmer.gdshader")
 const Profile := preload("res://scripts/profile.gd")
@@ -1177,20 +1178,22 @@ func _pose_fp_arms() -> void:
 		var tip := -0.45
 		if m:
 			tip = minf(m.position.z, -0.15)
-		grip = _glove_on_gun("r", gt * hand_on_gun("r", tip), FpHands.GRIP)
-		var lh_on := gt * hand_on_gun("l", tip)
+		# fitted to this gun's own grip and barrel (gun_grip.gd), once per gun
+		var fit := GunGrip.fit(gun, _gun_id, _fp_gloves.r, _fp_gloves.l, tip, hand_on_gun("r", tip), hand_on_gun("l", tip))
+		grip = _glove_on_gun("r", gt * (fit.r as Transform3D), fit.r_pose)
+		var lh_on := gt * (fit.l as Transform3D)
 		if dual:
 			# the left hand holds the second gun as the right holds the first
 			var mir := Basis.from_scale(Vector3(-1, 1, 1))
 			var lt := lgm.global_transform.orthonormalized()
-			var r := hand_on_gun("r", tip)
-			fg = _glove_on_gun("l", lt * Transform3D(mir * r.basis * mir, mir * r.origin), FpHands.GRIP)
+			var r: Transform3D = fit.r
+			fg = _glove_on_gun("l", lt * Transform3D(mir * r.basis * mir, mir * r.origin), fit.r_pose)
 		elif prop_kind == "" and not (m and m.position.z > -0.3) and (mv == null or float(mv.hand_w) <= 0.0):
-			fg = _glove_on_gun("l", lh_on, FpHands.SUPPORT)
+			fg = _glove_on_gun("l", lh_on, fit.l_pose)
 		else:
 			# off the gun: reaching for (or holding) a magazine, shell, rocket...
 			var w := 0.0 if mv == null else clampf(float(mv.hand_w), 0.0, 1.0)
-			var hold := FpHands.blend(FpHands.SUPPORT, FpHands.HOLD, w) if prop_kind != "" else FpHands.blend(FpHands.SUPPORT, FpHands.OPEN, w * 0.6)
+			var hold := FpHands.blend(fit.l_pose, FpHands.HOLD, w) if prop_kind != "" else FpHands.blend(fit.l_pose, FpHands.OPEN, w * 0.6)
 			# palm turns from under the gun to facing it, thumb up, to take hold
 			var reach_b := gt.basis * Basis.from_euler(Vector3(0, 0, deg_to_rad(lerpf(135.0, 100.0, w))))
 			_glove_at_wrist("l", reach_b, fg, hold)

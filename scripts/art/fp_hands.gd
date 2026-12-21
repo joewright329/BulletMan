@@ -58,11 +58,35 @@ static func build(side: String) -> Node3D:
 	src.transform = Transform3D(sb, -(sb * wrist))
 	root.set_meta("skeleton", sk)
 	root.set_meta("side", side)
+	# skeleton space -> hand space, for fitting fingers before it's in the tree
+	var up := Transform3D()
+	var walk: Node = sk
+	while walk != root:
+		if walk is Node3D:
+			up = (walk as Node3D).transform * up
+		walk = walk.get_parent()
+	root.set_meta("hand_from_sk", up)
 	for n in src.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.extra_cull_margin = 1.0
 		mi.material_override = glove_material()
+	# A closed cuff over the wrist, so the hand model's open end never shows
+	# where the sleeve doesn't quite meet it.
+	var cuff := MeshInstance3D.new()
+	cuff.name = "Cuff"
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.032
+	cm.bottom_radius = 0.036
+	cm.height = 0.05
+	cm.radial_segments = 16
+	cuff.mesh = cm
+	cuff.material_override = cuff_material()
+	cuff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cuff.rotation = Vector3(PI / 2, 0, 0)   # along the forearm (+Z)
+	cuff.position = Vector3(0, 0.0, 0.022)
+	cuff.scale = Vector3(1.0, 1.0, 0.75)    # a little flat, like a wrist
+	root.add_child(cuff)
 	# No pose() here: a skeleton posed before it is in the tree never updates
 	# (its update is queued while outside the tree, then lost).
 	return root
@@ -77,35 +101,48 @@ static func _src_basis(side: String) -> Basis:
 	return Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0))
 
 
-static var _glove_mat: StandardMaterial3D
+## Which Meshy-painted glove the hands wear: "tactical" (stitched leather,
+## knuckle pads) or "armoured" (hard plates). Both are textures made by Meshy's
+## retexture on our own hand model, so they fit its UVs exactly.
+static var glove_look := "armoured"
+static var _glove_mat := {}
 
 
-## Dark leather with a fine grain, close to the old Meshy gloves.
-static func glove_material() -> StandardMaterial3D:
-	if _glove_mat:
-		return _glove_mat
-	var n := FastNoiseLite.new()
-	n.frequency = 0.08
-	n.fractal_octaves = 3
-	var tex := NoiseTexture2D.new()
-	tex.width = 256
-	tex.height = 256
-	tex.seamless = true
-	tex.as_normal_map = true
-	tex.bump_strength = 3.0
-	tex.noise = n
+static func glove_material(look := "") -> StandardMaterial3D:
+	if look == "":
+		look = glove_look
+	if _glove_mat.has(look):
+		return _glove_mat[look]
+	var dir := "res://assets/characters/fp/glove_%s_" % look
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.085, 0.08, 0.075)
-	m.roughness = 0.62
-	m.metallic = 0.0
-	m.normal_enabled = true
-	m.normal_texture = tex
-	m.normal_scale = 0.35
-	m.uv1_scale = Vector3(6, 6, 6)
+	if ResourceLoader.exists(dir + "color.jpg"):
+		m.albedo_texture = load(dir + "color.jpg")
+		m.roughness_texture = load(dir + "orm.jpg")   # glTF packing: G roughness, B metal
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		m.roughness = 1.0
+		m.metallic_texture = m.roughness_texture
+		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+		m.metallic = 1.0
+		m.normal_enabled = true
+		m.normal_texture = load(dir + "normal.jpg")
+	else:
+		m.albedo_color = Color(0.085, 0.08, 0.075)
+		m.roughness = 0.62
 	m.rim_enabled = true
-	m.rim = 0.25
+	m.rim = 0.2
 	m.rim_tint = 0.4
-	_glove_mat = m
+	_glove_mat[look] = m
+	return m
+
+
+## The cuff has no UVs of its own worth painting: plain dark leather.
+static func cuff_material() -> StandardMaterial3D:
+	if _glove_mat.has("cuff"):
+		return _glove_mat["cuff"]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.07, 0.07, 0.07)
+	m.roughness = 0.6
+	_glove_mat["cuff"] = m
 	return m
 
 
@@ -140,11 +177,36 @@ static func blend(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 ## Bends the fingers into `p` (see OPEN/GRIP/...).
 static func pose(hand: Node3D, p: Dictionary) -> void:
 	var sk: Skeleton3D = hand.get_meta("skeleton")
+	var xfs := _solve(hand, p)
+	for i in xfs:
+		# (set_bone_pose() doesn't mark the skeleton for an update in 4.8)
+		var xf: Transform3D = xfs[i]
+		sk.set_bone_pose_position(i, xf.origin)
+		sk.set_bone_pose_rotation(i, xf.basis.get_rotation_quaternion())
+
+
+## Where each joint of finger f ends up in hand space with pose p (wrist end first).
+static func finger_points(hand: Node3D, p: Dictionary, f: String) -> PackedVector3Array:
+	var sk: Skeleton3D = hand.get_meta("skeleton")
+	var up: Transform3D = hand.get_meta("hand_from_sk")
+	var xfs := _solve(hand, p, f)
+	var out := PackedVector3Array()
+	for j in _joints(f):
+		out.append(up * (xfs[sk.find_bone(j)] as Transform3D).origin)
+	return out
+
+
+## Bone poses (skeleton space) for pose p; only finger `only` if given.
+static func _solve(hand: Node3D, p: Dictionary, only := "") -> Dictionary:
+	var sk: Skeleton3D = hand.get_meta("skeleton")
 	var glob: Dictionary = sk.get_meta("glob_rest")
 	var side: String = hand.get_meta("side")
 	# Source space: fingers -Y, thumb -Z, palm +X (right) / -X (left).
 	var palm := Vector3(1, 0, 0) if side == "r" else Vector3(-1, 0, 0)
+	var out := {}
 	for f in FINGERS:
+		if only != "" and f != only:
+			continue
 		var ids := []
 		for j in _joints(f):
 			ids.append(sk.find_bone(j))
@@ -169,10 +231,8 @@ static func pose(hand: Node3D, p: Dictionary) -> void:
 					var r := Basis(ax.normalized(), deg_to_rad(float(t[1])))
 					var pivot := g.origin
 					acc = acc * Transform3D(r, pivot - r * pivot)
-			# (set_bone_pose() doesn't mark the skeleton for an update in 4.8)
-			var xf := acc * g
-			sk.set_bone_pose_position(ids[k], xf.origin)
-			sk.set_bone_pose_rotation(ids[k], xf.basis.get_rotation_quaternion())
+			out[ids[k]] = acc * g
+	return out
 
 
 ## The axis that curls the bone from joint i towards `child` in towards the palm.
