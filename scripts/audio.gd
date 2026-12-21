@@ -23,6 +23,19 @@ const AMB_DIR := "res://assets/audio/ambience/"
 ## synthesised sounds play, as before.
 const SONNISS_DIR := "res://assets/audio/sonniss/"
 const AMB_DB := -16.0
+## Music is off unless the player turns it on (Joe, 2026-12-21), so the map itself has to carry
+## the sound: with no music the ambience bus (bed, distant events, machine and water loops)
+## comes up this much. With music on it sits back down under the track as before.
+const AMB_LIFT_NO_MUSIC := 5.0
+## The synthesised beds (tools/music/ambience.py) came out between -11.7 and -17.9 LUFS, so
+## Sunny Lagoon was 6 dB quieter than the Jungle. Each is trimmed to about -16 LUFS here.
+## (The recorded Sonniss beds are all levelled to -17 LUFS by tools/music/sonniss.py.)
+const AMB_SYNTH_LUFS := {
+	"antarctica": -16.2, "beach": -17.9, "casino": -15.5, "data_centre": -12.2, "desert": -16.1,
+	"haunted_house": -16.3, "mine": -16.8, "office": -13.3, "rainforest": -11.7, "space": -12.8,
+	"steel_mill": -13.2, "underwater": -15.3, "wet_market": -12.0,
+}
+const AMB_TARGET_LUFS := -16.5
 ## What each map's floor sounds like (footsteps).
 const SURFACES := {
 	"desert": "sand", "beach": "sand", "antarctica": "snow", "underwater": "metal", "space": "metal",
@@ -62,7 +75,7 @@ const SETTINGS_FILE := "user://sound.cfg"
 signal settings_changed
 signal music_toggled(on: bool)   # by key in a match: the HUD says so
 
-var music_on := true
+var music_on := false        # off until the player turns it on (Sound screen, F8 or N)
 var music_volume := 1.0       # 0 to 1, the Sound screen's sliders
 var effects_volume := 1.0     # gunfire, footsteps, ambience...
 var announcer_volume := 1.0
@@ -702,6 +715,7 @@ func set_music_on(on: bool) -> void:
 		_fade_out_all()
 	else:
 		_current = ""  # pick the track up again
+	_apply_volumes()   # the ambience comes up when the music goes, and back down with it
 	_save_settings()
 	settings_changed.emit()
 
@@ -730,7 +744,7 @@ func _apply_volumes() -> void:
 			AudioServer.set_bus_volume_db(i, db)
 	set_db.call("Music", MUSIC_DB + _db(music_volume) - (5.0 if _ducked else 0.0))
 	set_db.call("SFX", _db(effects_volume))
-	set_db.call("Ambience", AMB_DB + _db(effects_volume))
+	set_db.call("Ambience", AMB_DB + _db(effects_volume) + (0.0 if music_on else AMB_LIFT_NO_MUSIC))
 	set_db.call("Announcer", 2.0 + _db(announcer_volume))
 	set_db.call("Cues", CUES_DB + _db(effects_volume))
 
@@ -739,7 +753,10 @@ func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_FILE) != OK:
 		return
-	music_on = bool(cfg.get_value("sound", "music_on", true))
+	# Music went default-off on 2026-12-21: a settings file from before then (no "music_v2"
+	# key) gets the new default once; after that the player's own choice is kept.
+	if cfg.has_section_key("sound", "music_v2"):
+		music_on = bool(cfg.get_value("sound", "music_on", false))
 	music_volume = clampf(float(cfg.get_value("sound", "music", 1.0)), 0.0, 1.0)
 	effects_volume = clampf(float(cfg.get_value("sound", "effects", 1.0)), 0.0, 1.0)
 	announcer_volume = clampf(float(cfg.get_value("sound", "announcer", 1.0)), 0.0, 1.0)
@@ -748,6 +765,7 @@ func _load_settings() -> void:
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("sound", "music_on", music_on)
+	cfg.set_value("sound", "music_v2", true)
 	cfg.set_value("sound", "music", music_volume)
 	cfg.set_value("sound", "effects", effects_volume)
 	cfg.set_value("sound", "announcer", announcer_volume)
@@ -798,8 +816,10 @@ func _update_ambience(track: String) -> void:
 	_amb_track = amb
 	_amb.stop()
 	var path := SONNISS_DIR + "amb_" + amb + ".ogg"   # the recorded bed when this build has it
+	_amb.volume_db = 0.0
 	if not ResourceLoader.exists(path):
 		path = AMB_DIR + amb + ".ogg"
+		_amb.volume_db = AMB_TARGET_LUFS - float(AMB_SYNTH_LUFS.get(amb, AMB_TARGET_LUFS))
 	if amb.is_empty() or not ResourceLoader.exists(path):
 		return
 	var stream := load(path)
