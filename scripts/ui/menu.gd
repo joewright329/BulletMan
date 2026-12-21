@@ -544,10 +544,12 @@ func _show_match_details(m: Dictionary) -> void:
 		_det_who.text = "Hosting yourself? Pick HOST A MATCH on the title screen and your friends will see it here."
 		return
 	var path := Look.LOADING_ART % str(m.get("map", ""))
-	_det_pic.texture = load(path) if ResourceLoader.exists(path) else load(Look.TITLE_ART)
+	var empty := _nobody_in(m)
+	_det_pic.texture = load(path) if ResourceLoader.exists(path) and not empty else load(Look.TITLE_ART)
 	_det_name.text = _match_title(m)
-	_det_map.text = "%s  ·  %s" % [str(m["map_name"]).to_upper(), str(m["mode_name"]).to_upper()]
-	_det_text.text = Flavour.blurb(str(m.get("map", "")))
+	_det_map.text = _arena_and_mode(m)
+	_det_text.text = "Nobody's here yet. Join first and you pick the arena and the mode." if empty \
+		else Flavour.blurb(str(m.get("map", "")))
 	var names: Array = m.get("names", [])
 	var who := "%d OF %d PLAYERS" % [m["players"], m["max"]]
 	if int(m["bots"]) > 0:
@@ -563,6 +565,19 @@ func _show_match_details(m: Dictionary) -> void:
 	if finder:
 		bits.append(str(finder.address_of(m)))
 	_det_who.text = who + "\n" + "  ·  ".join(bits)
+
+
+## No players in it yet: the first one in picks the arena and mode, so a Join row
+## shows none (Joe 2026-12-21: a server's leftover pick looked like a real choice).
+func _nobody_in(m: Dictionary) -> bool:
+	return int(m.get("players", 0)) <= 0
+
+
+## "FOUNDRY  ·  FREE FOR ALL", or blank for a match nobody is in.
+func _arena_and_mode(m: Dictionary) -> String:
+	if _nobody_in(m):
+		return ""
+	return "%s  ·  %s" % [str(m["map_name"]).to_upper(), str(m["mode_name"]).to_upper()]
 
 
 func _match_title(m: Dictionary) -> String:
@@ -650,7 +665,8 @@ func _match_row(m: Dictionary) -> Button:
 	# Arena picture.
 	var pic := TextureRect.new()
 	var path := Look.LOADING_ART % str(m.get("map", ""))
-	pic.texture = load(path) if ResourceLoader.exists(path) else null
+	pic.texture = load(path) if ResourceLoader.exists(path) and not _nobody_in(m) else \
+		(load(Look.TITLE_ART) if ResourceLoader.exists(Look.TITLE_ART) else null)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.position = Vector2(6, 5)
@@ -676,7 +692,7 @@ func _match_row(m: Dictionary) -> Button:
 	line.add_child(_tag("SERVER" if m.get("dedicated", false) else "FRIEND", dim.call(Look.GOLD if m.get("dedicated", false) else Color("8fb8d8"))))
 	if m.get("password", false):
 		line.add_child(_tag("LOCKED", dim.call(Look.EMBER)))
-	var sub := "%s  ·  %s" % [str(m["map_name"]).to_upper(), str(m["mode_name"]).to_upper()]
+	var sub := _arena_and_mode(m)
 	var info := Look.caption(sub, 13, 2, dim.call(Look.DUST))
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	mid.add_child(info)
