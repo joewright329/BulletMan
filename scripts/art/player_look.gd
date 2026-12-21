@@ -673,6 +673,7 @@ func _spawn_corpse(headshot: bool) -> void:
 	var root: Node = p.get_tree().current_scene
 	var body := Chars.build(_char_id, _color)
 	root.add_child(body)
+	body.add_to_group("corpses")   # killcam replays hide the live ones while they play
 	var keep: ShaderMaterial = _grime.duplicate() if _grime else null
 	if keep:
 		keep.next_pass = null   # no shield on the dead
