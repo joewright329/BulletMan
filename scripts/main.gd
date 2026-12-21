@@ -440,7 +440,7 @@ func _run_vote() -> void:
 	var n := _match_no
 	var players_n: int = lobby.accepted.size()
 	if bool(Net.settings.get("bot_fill", false)):
-		players_n = maxi(players_n, mini(Net.test_fill_to, Net.MAX_PLAYERS))
+		players_n = maxi(players_n, mini(Net.test_fill_to, Net.max_players))
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var opts: Array = Playlists.options(str(Net.settings.get("playlist", "custom")), map_id, Net.mode(),

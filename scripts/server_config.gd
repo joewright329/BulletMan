@@ -7,6 +7,7 @@ extends RefCounted
 ## servers.json looks like:
 ##   {"servers": [{"name": "BulletMan Sydney", "address": "203.0.113.7:24680"}],
 ##    "download": "https://joewright329.github.io/bulletman/"}
+## One address covers a cloud server's 3 games (ports 24680-24682): the Join list asks all three.
 ## The newest build comes from GitHub's latest release (update_check.gd): older copies
 ## show "new version out" on the title screen.
 

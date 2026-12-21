@@ -97,6 +97,7 @@ const COLORS := [
 	Color(0.95, 0.45, 0.15), Color(0.2, 0.75, 0.95),
 	Color(0.55, 0.9, 0.25), Color(0.9, 0.3, 0.75),
 	Color(0.95, 0.85, 0.2), Color(0.6, 0.45, 0.95),
+	Color(0.95, 0.95, 0.95), Color(0.15, 0.85, 0.6),   # 7th and 8th: cloud server games only
 ]
 
 var peer_id := 1
@@ -2698,7 +2699,7 @@ func _respawn(pos: Vector3) -> void:
 	visible = true
 	_last_step_pos = pos
 	Net.player_spawned.emit(peer_id)
-	if Net.bot and multiplayer.is_server():  # playtest logs: spawn kills and spawn camps
+	if (Net.bot or Net.play_logs) and multiplayer.is_server():  # playtest logs: spawn kills and spawn camps
 		print("SPAWNLOG %.1f %d %.1f %.1f %.1f" % [Time.get_ticks_msec() / 1000.0, peer_id, pos.x, pos.y, pos.z])
 	if is_local_human():
 		_end_killcam()
