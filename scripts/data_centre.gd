@@ -19,6 +19,7 @@ const Props := preload("res://scripts/art/props.gd")
 const Clutter := preload("res://scripts/art/clutter.gd")
 const LifeFx := preload("res://scripts/art/life_fx.gd")
 const SoundZones := preload("res://scripts/art/sound_zones.gd")
+const HeroMachines := preload("res://scripts/art/hero_machines.gd")
 const REAL := true   # batch 3: photo surfaces and Meshy props
 
 const HX := 30.0     # building half length
@@ -82,6 +83,7 @@ var _light_base := {}
 var alarms: Array[OmniLight3D] = []
 var shutters: Array = []   # [CSGBox3D, open_y, closed_y]
 var env: Environment
+var hm: Node3D   # hero machines (cooling towers, generator); null with --no-heroes
 
 
 func _ready() -> void:
@@ -97,6 +99,7 @@ func _ready() -> void:
 		rack = RM.surface("data_centre", "rack", 1.2, {"grime": 0.2})
 		dark = RM.surface("data_centre", "dark", 2.0, {"grime": 0.4})
 		pipe = RM.surface("data_centre", "pipe", 2.0, {"grime": 0.5})
+	hm = HeroMachines.attach(self) if REAL else null
 	_environment()
 	_shell()
 	_racks()
@@ -373,9 +376,13 @@ func _cooling_yard() -> void:
 		lip.position = Vector3(-38.0, 6.6, z)
 		lip.material = dark
 		add_child(lip)
+		if hm != null:   # hero machine: a real cooling tower with its fan turning
+			hm.tower(t, lip, dark, 0.0)
 		box(self, Vector3(-38.0, 0.6, z + 3.4), Vector3(2.0, 1.2, 0.8), dark)   # pump skid (low cover)
 	# generator container, crates to climb it
-	box(self, Vector3(-42.5, 1.3, 0.5), Vector3(2.6, 2.6, 6.5), dark)
+	var gb := box(self, Vector3(-42.5, 1.3, 0.5), Vector3(2.6, 2.6, 6.5), dark)
+	if hm != null:   # hero machine: the backup generator, running
+		hm.generator(gb, dress)
 	for c in [Vector3(-40.6, 0.6, 3.0), Vector3(-40.6, 0.6, 1.8)]:
 		var cr := box(self, c, Vector3(1.2, 1.2, 1.2), pipe)
 		if REAL:
