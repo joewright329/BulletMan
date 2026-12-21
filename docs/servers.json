@@ -1,4 +1,6 @@
 {
-  "servers": [],
+  "servers": [
+    {"name": "BulletMan Sydney", "address": "149.28.181.112:24680"}
+  ],
   "download": "https://joewright329.github.io/bulletman/"
 }
