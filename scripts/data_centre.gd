@@ -355,6 +355,7 @@ func _cooling_yard() -> void:
 	for s in [-1.0, 1.0]:
 		box(self, Vector3(cx, 1.7, s * HZ), Vector3(lx, 3.4, 0.5), wall_m)
 		barrier(Vector3(cx, 20.0, s * (HZ + 0.4)), Vector3(lx + 2, 40.0, 0.5))
+		barrier(Vector3(cx, 3.4 + 20.0, s * HZ), Vector3(lx + 2, 40.0, 0.9))   # nobody stands on the wall top
 	barrier(Vector3(YX - 0.4, 20.0, 0), Vector3(0.5, 40.0, HZ * 2 + 2))
 	barrier(Vector3(-HX - 0.4, HH + 20.0, 0), Vector3(0.5, 40.0, HZ * 2 + 2))   # can't get on the hall roof
 	# cooling towers
