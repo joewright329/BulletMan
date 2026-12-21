@@ -705,11 +705,14 @@ func _pickups() -> void:
 
 
 func _spawns() -> void:
+	# Spawn fix (2026-12-21): nothing spawns on the atrium edges or by the dock door any more,
+	# where most fights are (bot heatmaps: were 3,UP,8.5 / -3,UP,-8 / 14,UP,8.3 / 11.5,UP,-6.5 /
+	# 1,0,-14). Three quiet corners instead.
 	for p in [Vector3(-14, 0.2, 12), Vector3(14, 0.2, 12), Vector3(-15.0, 0.2, -6), Vector3(17.5, 0.2, -8),
-			Vector3(-14, UP + 0.2, -8.3), Vector3(14, UP + 0.2, 8.3), Vector3(-3, UP + 0.2, -8), Vector3(3, UP + 0.2, 8.5)]:
+			Vector3(-14, UP + 0.2, -8.3), Vector3(-17.5, UP + 0.2, 12.5), Vector3(17.5, UP + 0.2, -12.5), Vector3(-17.5, 0.2, -12.5)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)
-	for extra in [Vector3(1.0, 0.3, -14.0), Vector3(1.0, 0.3, 13.0), Vector3(11.5, 4.7, -6.5), Vector3(14.5, 0.3, -2.0)]:
+	for extra in [Vector3(1.0, 0.3, 13.0), Vector3(14.5, 0.3, -2.0)]:
 		spawn(extra)
 	# east wing
 	for wing in [Vector3(30.5, 0.3, 5.5), Vector3(23.0, UP + 0.3, 5.5)]:
