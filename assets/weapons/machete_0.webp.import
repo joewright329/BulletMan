@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dhmkvf4yefmoh"
+uid="uid://c757dc5h4uors"
 path.s3tc="res://.godot/imported/machete_0.webp-3a9e9ef1ebac4717a98057e0ff820731.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "a4c31d98c9e5ddcf564a79f4dfb3dc18"
+"md5": "bedef29cc221f9285a5f4bc7fec320c9"
 }
 
 [deps]
@@ -22,7 +22,7 @@ dest_files=["res://.godot/imported/machete_0.webp-3a9e9ef1ebac4717a98057e0ff8207
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

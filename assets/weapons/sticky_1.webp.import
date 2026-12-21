@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cs7ukkc5evabv"
+uid="uid://b266rgehv7s8o"
 path.s3tc="res://.godot/imported/sticky_1.webp-8bf8c138b2b03391647e76cb4657a5d4.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "0c3e048ec6c30612f19b1424e2f0965f"
+"md5": "848c05ed202bad1f995a40848f14df31"
 }
 
 [deps]
@@ -22,7 +22,7 @@ dest_files=["res://.godot/imported/sticky_1.webp-8bf8c138b2b03391647e76cb4657a5d
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

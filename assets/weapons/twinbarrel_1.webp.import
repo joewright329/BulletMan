@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c5fworvg4874y"
+uid="uid://05slea4gs40s"
 path.s3tc="res://.godot/imported/twinbarrel_1.webp-b9e70e7486549a231fa75515f68e17fa.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "3371860203c9cf2c7aab1fb35c508979"
+"md5": "f8797e81f5c4e747bccf66c0456c595a"
 }
 
 [deps]
@@ -22,7 +22,7 @@ dest_files=["res://.godot/imported/twinbarrel_1.webp-b9e70e7486549a231fa75515f68
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

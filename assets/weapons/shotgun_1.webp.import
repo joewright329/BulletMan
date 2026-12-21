@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b0kys2f3uqefd"
+uid="uid://dibimnfbbwnk1"
 path.s3tc="res://.godot/imported/shotgun_1.webp-24cb6836cb7f6480dc67d321cf19ebd8.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "ceaa7bb1384bfe5737b088850f4622e7"
+"md5": "80c3a05a014d3b66df4a960ce20fe5a9"
 }
 
 [deps]
@@ -22,7 +22,7 @@ dest_files=["res://.godot/imported/shotgun_1.webp-24cb6836cb7f6480dc67d321cf19eb
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

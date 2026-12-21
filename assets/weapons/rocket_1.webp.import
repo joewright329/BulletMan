@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2ong33gwtp7e"
+uid="uid://do5xdvowqr2wo"
 path.s3tc="res://.godot/imported/rocket_1.webp-b84f281a7b98eecb3984288fa0e1398a.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "8d198d802824e5be7e375090fa032c68"
+"md5": "6b97c29096e368197d5eedaa22f856ef"
 }
 
 [deps]
@@ -22,7 +22,7 @@ dest_files=["res://.godot/imported/rocket_1.webp-b84f281a7b98eecb3984288fa0e1398
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bs3st0g73yq8n"
+uid="uid://pw1x0b17atp"
 path.s3tc="res://.godot/imported/sheriff_0.webp-6a4e61cf3b5feb9bba6ecf38cc19f7a1.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "e85dd406b704d47a504fc52c750d6be9"
+"md5": "8c94b9bc7b6f85eaf623d2d9e1eb3517"
 }
 
 [deps]
@@ -22,7 +22,7 @@ dest_files=["res://.godot/imported/sheriff_0.webp-6a4e61cf3b5feb9bba6ecf38cc19f7
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

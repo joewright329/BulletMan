@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dv1eh38lgc4x5"
+uid="uid://bm1pswf3pi00x"
 path.s3tc="res://.godot/imported/sniper_2.webp-db0e512b6de6230777b92f744b655fbf.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "a88cba4439cfa0b2e9ffd8e7fcac264e"
+"md5": "34683d7c30b661d71d6e83379f8ff967"
 }
 
 [deps]
@@ -22,7 +22,7 @@ dest_files=["res://.godot/imported/sniper_2.webp-db0e512b6de6230777b92f744b655fb
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

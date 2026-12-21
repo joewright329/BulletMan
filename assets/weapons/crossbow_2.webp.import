@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c0kj70r50hgjq"
+uid="uid://d68u66h1475j"
 path.s3tc="res://.godot/imported/crossbow_2.webp-e14bfdd00398c3aa89d27fab30f36ccf.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "0bdecf96922e8729925debf009213e8f"
+"md5": "a8cca6a1edd564ca88c1d78465f3ca44"
 }
 
 [deps]
@@ -22,7 +22,7 @@ dest_files=["res://.godot/imported/crossbow_2.webp-e14bfdd00398c3aa89d27fab30f36
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

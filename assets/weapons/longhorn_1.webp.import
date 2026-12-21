@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bvf1e1sdrijjv"
+uid="uid://dfwp4ld2idart"
 path.s3tc="res://.godot/imported/longhorn_1.webp-71007ab1661ca77ed3d77bfa7950638e.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "6f5baaba1308ef0203b37ad3f799a0b2"
+"md5": "b2d804cb85bc41fb60091be0a89702e0"
 }
 
 [deps]
@@ -22,7 +22,7 @@ dest_files=["res://.godot/imported/longhorn_1.webp-71007ab1661ca77ed3d77bfa79506
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

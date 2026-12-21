@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dd5slwb8hbwn0"
+uid="uid://ddl27iw8u1bwj"
 path.s3tc="res://.godot/imported/hornet_2.webp-d69abc32187fad25ae8a53c82782335b.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "92c86706aa91a42c83fb8423dc387262"
+"md5": "797d2a31c14eb1ef3318c266417721c1"
 }
 
 [deps]
@@ -22,7 +22,7 @@ dest_files=["res://.godot/imported/hornet_2.webp-d69abc32187fad25ae8a53c82782335
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
