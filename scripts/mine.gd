@@ -156,10 +156,13 @@ func _lantern(parent: Node3D, pos: Vector3, energy := 1.4, range_ := 9.0) -> voi
 func _shell() -> void:
 	box(self, Vector3(0, -0.5, 0), Vector3(E * 2 + 2, 1, E * 2 + 2), rock_dark)
 	box(self, Vector3(0, TOP + 0.5, 0), Vector3(E * 2 + 2, 1, E * 2 + 2), rock_dark)
-	# tunnel inner walls = cavern walls (4 m tall, door in the middle of each side)
+	# tunnel inner walls = cavern walls (4 m tall, door in the middle of each side).
+	# Layout fix (2026-12-21, bot test round 4: the most bunched map, 44% of the time in
+	# the busiest tenth of the floor, round the middle doors): a second, narrower door
+	# on each side, near the corner that has no ramp, so the pit has eight ways out.
 	for s in [-1.0, 1.0]:
-		wall(self, Vector3(-C, 0, s * C), Vector3(C, 0, s * C), 4.0, 0.6, rock, 4.0, 3.5)
-		wall(self, Vector3(s * C, 0, -C), Vector3(s * C, 0, C), 4.0, 0.6, rock, 4.0, 3.5)
+		_wall_doors(Vector3(-C, 0, s * C), Vector3(C, 0, s * C), [C, C + s * SIDE_DOOR])
+		_wall_doors(Vector3(s * C, 0, -C), Vector3(s * C, 0, C), [C, C - s * SIDE_DOOR])
 	# tunnel outer walls, full height (they're also the gallery's back wall)
 	for s in [-1.0, 1.0]:
 		wall(self, Vector3(-R, 0, s * R), Vector3(R, 0, s * R), TOP, 0.8, rock, 4.0, 3.5)
@@ -196,6 +199,27 @@ func _shell() -> void:
 		box(self, Vector3(s * -2.5, GY + 0.2, s * C), Vector3(3.0, 0.4, 0.5), rock)
 		box(self, Vector3(s * C, GY + 0.2, -7.5), Vector3(0.5, 0.4, 11.0), rock)
 		box(self, Vector3(s * C, GY + 0.2, 7.5), Vector3(0.5, 0.4, 11.0), rock)
+
+
+const SIDE_DOOR := 7.0   # the extra cavern doors sit this far from the middle of the wall
+
+
+## A 4 m cavern wall with doors at the given distances along it: the first is the big
+## middle door (4 m), the rest are side doors (2.6 m wide, 3 m tall).
+func _wall_doors(a: Vector3, b: Vector3, at: Array) -> void:
+	var dir := (b - a).normalized()
+	var length := a.distance_to(b)
+	var sorted := at.duplicate()
+	sorted.sort()
+	var start := 0.0
+	for i in sorted.size():
+		var d: float = sorted[i]
+		var stop := length if i == sorted.size() - 1 else (d + float(sorted[i + 1])) / 2.0
+		var big := is_equal_approx(d, length / 2.0)
+		var seg_a := a + dir * start
+		var seg_b := a + dir * stop
+		wall(self, seg_a, seg_b, 4.0, 0.6, rock, 4.0 if big else 2.6, 3.5 if big else 3.0, (d - start) / (stop - start))
+		start = stop
 
 
 func _tower() -> void:
@@ -488,14 +512,14 @@ func _pickups() -> void:
 		["Dynamite", "heavy", "close", Vector3(0, 0, R + 5)],
 		["Lift", "heavy", "close", Vector3(R + 4, 0, 0)],
 		["Sump", "standard", "close", Vector3(-R - 5, 0, 2)],
-		["Cavern", "standard", "any", Vector3(-9, 0, 0)],
+		["Cavern", "standard", "any", Vector3(21.0, 0, 21.0)],   # was in the pit (-9, 0, 0); now the south-east pump room (2026-12-21)
 		["OldWorkings", "heavy", "close", Vector3(21.0, 0, -21.0)],   # pump room
 	], [
 		["Overshield", "any", Vector3(15, GY, 12)],
 		["Camo", "camo", Vector3(-R - 6, 0, -3)],
 		["SpeedBoost", "any", Vector3(15, 0, 0)],
-		["DamageBoost", "any", Vector3(-15, GY, -12)],
-		["Grenades", "nade", Vector3(9, 0, 0)],
+		["DamageBoost", "any", Vector3(-21.0, 0, -21.0)],   # was on the gallery by the pit (-15, GY, -12); now the north-west pump room (2026-12-21)
+		["Grenades", "nade", Vector3(-21.0, 0, 21.0)],   # was in the pit (9, 0, 0); now the south-west pump room (2026-12-21)
 	])
 
 
@@ -508,7 +532,7 @@ func _spawns() -> void:
 		spawn(wing)
 	# Map pass (round 3 heatmaps: 44% of deaths within 4 m of a spawn): these four left
 	# the middle pit for the gallery corners and the side workings (layout pass 3).
-	for extra in [Vector3(15.0, GY + 0.2, -14.5), Vector3(-15.0, GY + 0.2, 14.5), Vector3(20.5, 0.2, 20.5), Vector3(-20.5, 0.2, -20.5)]:
+	for extra in [Vector3(15.0, GY + 0.2, -14.5), Vector3(-15.0, GY + 0.2, 14.5), Vector3(11.0, 0.2, 21.0), Vector3(-11.0, 0.2, -21.0)]:   # were (20.5, 20.5) and (-20.5, -20.5): pump rooms now hold a gun and the damage boost
 		spawn(extra)
 
 

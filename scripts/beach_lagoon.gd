@@ -211,6 +211,9 @@ func _land() -> void:
 			var k := rng.randf_range(2.0, 4.0)
 			var b := box(self, Vector3(s * (45.5 + rng.randf_range(0, 1.5)), k * 0.4, z), Vector3(k * 1.2, k, k), rock)
 			b.rotation.y = rng.randf() * TAU
+			# Glitch fix (2026-12-21): the boulders poke up to 2 m inside the invisible wall and
+			# could be climbed to 3.5 m over 2-4 spawns. An invisible block on top of each.
+			barrier(Vector3(b.position.x, (k * 0.9 + 40.0) / 2.0, b.position.z), Vector3(k * 1.2 + 0.2, 40.0 - k * 0.9, k + 0.2)).rotation.y = b.rotation.y
 			if REAL:
 				dress(b, "beach", "rocks", {"metal": false, "grow": 1.15, "tint": Color(1.7, 1.55, 1.4)})
 			z += k * 0.8
