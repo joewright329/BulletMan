@@ -23,6 +23,9 @@ git ls-files -z --cached --others --exclude-standard | grep -zv '^builds/' | xar
 (cd "$TMP/src" && zip -qr "$TMP/BulletMan.zip" BulletMan)
 
 # Recorded Sonniss sounds, if SONNISS_KEY is set (tools/music/sonniss.py; else the synth ones).
+if [ -z "${SONNISS_KEY:-}" ] && [ -f /mnt/project-files/audio/sonniss/SONNISS_KEY.txt ]; then   # cloud sessions
+  export SONNISS_KEY="$(cat /mnt/project-files/audio/sonniss/SONNISS_KEY.txt)"
+fi
 python3 tools/music/sonniss.py unpack || echo "Sonniss sounds not unlocked: building with the synthesised ones"
 
 # Game builds. 3D textures use GPU compression (smaller download, less graphics memory).

@@ -4,7 +4,8 @@ What it makes (into assets/audio/sonniss/, which git ignores):
   amb_<map>.ogg          a recorded ambience bed per map, a seamless 60 s loop, levelled
                          to the synthesised beds (Audio plays it instead of the synth one)
   impact_<surface>_<n>.wav  2-4 takes per bullet-hit surface: a recorded hit (metal, wood,
-                         stone, glass, flesh, snow) under our own bullet crack, all levelled
+                         stone, flesh, snow; glass keeps
+                         our own: the bundle has no glass hit) under our own bullet crack, all levelled
                          to the same loudness, so no surface is quieter than another
 The licence lets us put these sounds in the game but NOT hand the files out, and the repo is
 public. So only an encrypted copy, tools/music/sonniss.pack, is in git; the build unlocks it
@@ -55,7 +56,6 @@ IMPACTS = {
               ("GOREMisc_Concrete_MetalPipe", 1)],
     "stone": [("OBJLug_CaseDown_Concrete", 2), ("GOREMisc_Concrete_MetalPipe", 1), ("ice, block of ice crushed", 1)],
     "wood": [("GAMEBoard_Event Board Reset Organic Multiple Pieces Wood", 2), ("WOODImpt_Hit Blood Spill Splat Wood", 2)],
-    "glass": [("GLASMvmt_Whoosh Glass Crystal Fragments Sharp Shards", 3)],
     "flesh": [("GORESplt_Gore Designed Transient Heavy Impact Smash", 2), ("FGHTImpt_Combat Punch Impact Light Hit", 2)],
     "snow": [("ice, surface cracking, fissure", 2), ("ice, block of ice crushed", 2)],
 }
@@ -71,7 +71,8 @@ def find(src, part):
             if part.lower() in f.lower() and f.lower().endswith(".wav"):
                 hits.append(os.path.join(d, f))
     if not hits:
-        raise SystemExit("not found in %s: %s" % (src, part))
+        print("  missing (skipped):", part)
+        return None
     return sorted(hits)[0]
 
 
@@ -105,7 +106,10 @@ def lufs(x):
 
 def ambience(src, m):
     part, skip, af = AMBIENCE[m]
-    x = decode(find(src, part), 2, skip, AMB_LEN + AMB_FOLD + 1, af)
+    path = find(src, part)
+    if path is None:
+        return
+    x = decode(path, 2, skip, AMB_LEN + AMB_FOLD + 1, af)
     total = int((AMB_LEN + AMB_FOLD) * SR)
     if len(x) < total:  # short loop file: repeat it
         x = np.tile(x, (int(np.ceil(total / len(x))), 1))
@@ -115,10 +119,10 @@ def ambience(src, m):
     ramp = np.linspace(0, 1, f)[:, None]
     loop = x[:n].copy()
     loop[:f] = x[:f] * ramp + x[n:n + f] * (1 - ramp)
-    loop *= 10 ** ((AMB_LUFS - lufs(loop)) / 20)
-    peak = np.abs(loop).max()
-    if peak > 0.9:
-        loop *= 0.9 / peak
+    for _ in range(3):   # level, softly rounding off any loud bang (a car horn, a shout) above 0.7
+        loop *= 10 ** ((AMB_LUFS - lufs(loop)) / 20)
+        hot = np.abs(loop) > 0.7
+        loop[hot] = np.sign(loop[hot]) * (0.7 + 0.25 * np.tanh((np.abs(loop[hot]) - 0.7) / 0.25))
     write(os.path.join(OUT, "amb_%s.ogg" % m), loop, 2, "ogg")
 
 
@@ -152,7 +156,10 @@ def rms50(x):
 def impacts(src, surface):
     takes = []
     for part, count in IMPACTS[surface]:
-        x = decode(find(src, part), 1)[:, 0]
+        path = find(src, part)
+        if path is None:
+            continue
+        x = decode(path, 1)[:, 0]
         for s in onsets(x, count):
             t = x[s:s + int(IMP_LEN * SR)].copy()
             fade = int(0.12 * SR)
@@ -198,8 +205,12 @@ def unpack():
     if not os.environ.get("SONNISS_KEY"):
         print("SONNISS_KEY not set: keeping the synthesised sounds")
         return
-    data = subprocess.run(["openssl", "enc", "-d", "-aes-256-cbc", "-pbkdf2", "-iter", "200000", "-pass", "env:SONNISS_KEY",
-                           "-in", PACK], capture_output=True, check=True).stdout
+    r = subprocess.run(["openssl", "enc", "-d", "-aes-256-cbc", "-pbkdf2", "-iter", "200000", "-pass", "env:SONNISS_KEY",
+                        "-in", PACK], capture_output=True)
+    if r.returncode != 0:
+        print("SONNISS_KEY does not unlock sonniss.pack (wrong key?): keeping the synthesised sounds")
+        return
+    data = r.stdout
     os.makedirs(OUT, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
         for m in tar.getmembers():
