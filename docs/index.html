@@ -43,6 +43,8 @@ a { color: var(--gold); }
   box-shadow: 0 6px 24px rgba(0,0,0,0.6);
 }
 .dl small { font-size: 13px; letter-spacing: 0.08em; opacity: 0.75; }
+.first-time { text-align: center; color: var(--bone); font-size: 15px; margin: 14px 20px 0; position: relative; }
+.first-time a { color: var(--gold); }
 .dl.other { background: var(--soot); color: var(--bone); border-color: var(--iron); }
 .dl:hover { filter: brightness(1.08); }
 .dl:focus-visible { outline: 3px solid var(--ember); outline-offset: 3px; }
@@ -76,6 +78,7 @@ footer { color: var(--iron); text-align: center; font-size: 13px; padding: 24px;
     <a class="dl other" id="dl-win" href="https://github.com/joewright329/bulletman/releases/latest/download/BulletMan-Windows.zip">
       Download for Windows<small>Windows 10 and 11</small></a>
   </div>
+  <p class="first-time">First time? Your Mac or PC will warn you before it opens the game. <a href="#card-mac">See the steps below</a>.</p>
 </header>
 
 <main>
@@ -85,11 +88,13 @@ footer { color: var(--iron); text-align: center; font-size: 13px; padding: 24px;
       <h3>On a Mac</h3>
       <ol>
         <li>Open the download. You get <b>BulletMan</b>. Drag it into <b>Applications</b> if you like.</li>
-        <li>Double-click BulletMan. The first time, your Mac says it can't check who made it. Click <b>Done</b>.</li>
-        <li>Open <b>System Settings › Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>, then <b>Open Anyway</b> again.</li>
+        <li>Double-click BulletMan. The first time, your Mac says it can't check who made it. Click <b>Done</b>. (Nothing opens yet: that's normal.)</li>
+        <li>Open <b>System Settings</b> (Apple menu ›&nbsp;System Settings), then <b>Privacy &amp; Security</b>.</li>
+        <li>Scroll down to <b>Security</b>. Next to <i>“BulletMan” was blocked</i>, click <b>Open Anyway</b>.</li>
+        <li>Enter your Mac password (or use Touch ID), then click <b>Open Anyway</b> again.</li>
         <li>When it asks about incoming network connections or the microphone, click <b>Allow</b>.</li>
       </ol>
-      <p class="note">You only do steps 2 and 3 once.</p>
+      <p class="note">You only do steps 2 to 5 the first time you open each new download. After that, just double-click BulletMan.</p>
     </div>
     <div class="card" id="card-win">
       <h3>On Windows</h3>
@@ -105,7 +110,7 @@ footer { color: var(--iron); text-align: center; font-size: 13px; padding: 24px;
       <h3>Then play</h3>
       <ol>
         <li>Type your name and click <b>Join a match</b>.</li>
-        <li>Pick the <b>BulletMan server</b> in the list of open matches, then pick your fighter.</li>
+        <li>Pick <b>BulletMan Sydney 1</b> or <b>2</b> in the list of open matches (two games, up to 8 players each), then pick your fighter.</li>
         <li>In the lobby, click <b>Ready up</b>. The match starts when everyone's ready.</li>
       </ol>
       <p class="note">No Tailscale and no addresses to type. The first player in the lobby is the party leader and can change the arena and rules.</p>
