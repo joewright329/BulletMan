@@ -742,14 +742,18 @@ func _pickups() -> void:
 
 
 func _spawns() -> void:
-	for p in [Vector3(-20, 0.2, 18), Vector3(20, 0.2, 18), Vector3(-22.5, 0.2, -15), Vector3(6, 0.2, -13),
-			Vector3(-8, 0.2, 16), Vector3(8, 0.2, 2), Vector3(-22, VIP + 0.2, -2), Vector3(-8, 0.2, -4)]:
+	# Spawn fix (2026-12-21): nothing spawns out on the main floor any more, where most
+	# fights are (bot heatmaps: were 8,0,2 / -8,0,-4 / 6,0,-13 / -18.5,0,-9.5). The VIP
+	# balcony, the east gallery, the cashier corridor and the west wall instead.
+	for p in [Vector3(-20, 0.2, 18), Vector3(20, 0.2, 18), Vector3(-22.5, 0.2, -15), Vector3(-8, 0.2, 16),
+			Vector3(-22, VIP + 0.2, -2), Vector3(-22, VIP + 0.2, 9), Vector3(20, VIP + 0.2, -14), Vector3(28.5, 0.2, 0.0),
+			Vector3(-23, 0.2, 6)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)
-	for extra in [Vector3(23.5, 0.2, 7.0), Vector3(10.0, 0.2, 19.0), Vector3(-14.0, 0.2, -18.5), Vector3(-18.5, 0.2, -9.5)]:
+	for extra in [Vector3(23.5, 0.2, 7.0), Vector3(10.0, 0.2, 19.0)]:   # (-14, -18.5) dropped 2026-12-21: on the show stage route
 		spawn(extra)
 	# expansion: back of house and the east gallery
-	for ex in [Vector3(-22.5, 0.2, -22.5), Vector3(0.0, 0.2, -24.5), Vector3(14.0, 0.2, -26.8), Vector3(28.0, 0.2, 18.0), Vector3(28.5, 0.2, -18.0), Vector3(22.0, VIP + 0.2, 6.0)]:
+	for ex in [Vector3(-22.5, 0.2, -22.5), Vector3(0.0, 0.2, -24.5), Vector3(14.0, 0.2, -26.8), Vector3(28.0, 0.2, 18.0), Vector3(28.5, 0.2, -18.0)]:   # (22, VIP, 6) dropped 2026-12-21: the east jump pad lands there
 		spawn(ex)
 
 

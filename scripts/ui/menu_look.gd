@@ -10,7 +10,7 @@ const GOLD_DARK := Color("7a4a12")
 const BONE := Color("d8c8ac")
 const DUST := Color("b9a98f")
 const EMBER := Color("e0703a")
-const PLAYER_COLOURS := [Color("a4161a"), Color("2f5d8a"), Color("3f7d3a"), Color("b5651d"), Color("6b3fa0"), Color("2a8a8a")]
+const PLAYER_COLOURS := [Color("a4161a"), Color("2f5d8a"), Color("3f7d3a"), Color("b5651d"), Color("6b3fa0"), Color("2a8a8a"), Color("c9c2b0"), Color("1f8f6a")]
 
 const CINZEL := preload("res://fonts/Cinzel.ttf")
 const OSWALD := preload("res://fonts/Oswald.ttf")

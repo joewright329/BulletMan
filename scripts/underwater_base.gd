@@ -687,11 +687,15 @@ func _pickups() -> void:
 		["ObsDeck", "heavy", "long", Vector3(0, DECK_Y, -8.0)],                       # expansion: observation deck
 		["LabNE", "standard", "any", Vector3(CORNER + 8.5, 3.5, -CORNER + 1.0)],      # expansion: corner lab mezzanines
 		["LabSW", "standard", "any", Vector3(-CORNER - 8.5, 3.5, CORNER - 1.0)],
+		["LabSE", "standard", "any", Vector3(CORNER + 8.5, 3.5, CORNER - 1.0)],       # layout fix 2026-12-21: every corner lab has a gun
 	], [
 		["Overshield", "overshield", Vector3(0, 3.5, POD_DIST + 4.0)],
 		["Camo", "camo", Vector3(0, 3.5, -POD_DIST - 4.0)],  # the north ledge keeps a power-up
 		["SpeedBoost", "speed", Vector3(-CORNER, 0, -CORNER)],
-		["DamageBoost", "damage", Vector3(-3, PIT_FLOOR, 3.6)],
+		# Layout fix (2026-12-21, bot test round 4: the hub and pit held the fights, the
+		# corner labs sat empty): the damage boost left the pit for the north-west lab's
+		# mezzanine, the one corner with nothing up top.
+		["DamageBoost", "damage", Vector3(-CORNER + 1.0, 3.5, -CORNER - 8.5)],
 	])
 
 

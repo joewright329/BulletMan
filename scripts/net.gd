@@ -39,7 +39,8 @@ signal hit_landed(kind: String)                  # your shot landed: shield, shi
 signal host_ended(host_name: String)             # joiner: the host closed the game on purpose
 
 const PORT := 24680
-const MAX_PLAYERS := 6  # the free Tailscale plan allows 6 people
+const MAX_PLAYERS := 6  # hosting from your own computer: the free Tailscale plan allows 6 people
+const SERVER_MAX_PLAYERS := 8  # the cloud server (no Tailscale) can take up to this many (server.cfg max_players)
 const KILLS_TO_WIN := 10  # default only: use kills_to_win()
 const RESTART_DELAY := 15.0  # long enough to read the post-match stats
 ## Kill feed wording when nobody else gets the kill, by cause "w" (map hazards use these).
@@ -103,13 +104,16 @@ const StatsScript := preload("res://scripts/match_stats.gd")
 var player_names: Dictionary = {}  # peer id -> String
 var kills: Dictionary = {}         # peer id -> int
 var deaths: Dictionary = {}        # peer id -> int
+var recent_deaths: Array = []      # server: [time s, victim position, killer position] of kills in the last few seconds (spawn picker)
 var local_name := "Player"
 var match_running := true
-var slots: Dictionary = {}         # peer id -> colour slot 0..3, in join order
+var slots: Dictionary = {}         # peer id -> colour slot 0..7, in join order
 var bot := false                   # set by --bot: a playtest bot drives the local player
 var test_loadout := ""             # --loadout=random (or a weapon id): testing, spawn with that
 var test_port := PORT              # --port=N: testing, host on another port (parallel bot runs)
 var test_fill_to := MAX_PLAYERS    # --fill-to=N: testing, bots fill to N players instead of 6
+var max_players := MAX_PLAYERS     # players this match takes: MAX_PLAYERS, or the cloud server's max_players (told to joiners)
+var play_logs := OS.has_environment("BM_PLAYLOG")  # testing: KILLLOG/SPAWNLOG lines on a dedicated server too
 var dedicated := false             # this copy is a dedicated server (scripts/server.gd): it hosts but doesn't play
 var _pending_names: Dictionary = {}  # server: peer id -> name, until the lobby lets them in
 var join_password := ""            # joiner: the password to send to a server that asks for one
@@ -176,7 +180,9 @@ func host(port: int = PORT) -> Error:
 	var peer := ENetMultiplayerPeer.new()
 	# A dedicated server isn't a player, so every slot is for people. (Room for one
 	# extra connection, so a full server can say "it's full" instead of timing out.)
-	var err := peer.create_server(port, MAX_PLAYERS + 1 if dedicated else MAX_PLAYERS - 1)
+	if not dedicated:
+		max_players = MAX_PLAYERS
+	var err := peer.create_server(port, max_players + 1 if dedicated else max_players - 1)
 	if err != OK:
 		return err
 	multiplayer.multiplayer_peer = peer
@@ -189,6 +195,7 @@ func host(port: int = PORT) -> Error:
 
 
 func join(address: String, port: int = PORT) -> Error:
+	max_players = MAX_PLAYERS  # until a cloud server says it takes more
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(address, port)
 	if err != OK:
@@ -469,7 +476,7 @@ func human_ids() -> Array:
 	return player_names.keys().filter(func(i) -> bool: return int(i) > 0)
 
 
-## Host: add bots until there are MAX_PLAYERS (when settings.bot_fill is on).
+## Host: add bots until there are max_players (when settings.bot_fill is on).
 ## Returns the new bot ids; main.gd spawns them.
 func server_fill_bots() -> Array:
 	var added: Array = []
@@ -477,7 +484,7 @@ func server_fill_bots() -> Array:
 		return added
 	var used_names := player_names.values()
 	var next_id := -1
-	while player_names.size() < mini(test_fill_to, MAX_PLAYERS):
+	while player_names.size() < mini(test_fill_to, max_players):
 		while player_names.has(next_id):
 			next_id -= 1
 		var bot_name: String = BOT_NAMES[0]
@@ -702,6 +709,7 @@ func _reset_state() -> void:
 	player_names.clear()
 	kills.clear()
 	deaths.clear()
+	recent_deaths.clear()
 	slots.clear()
 	player_packs.clear()
 	characters.clear()
@@ -795,7 +803,7 @@ func server_admit(id: int) -> void:
 
 func _admit(id: int, clean: String) -> void:
 	_drop_stale_twin(id, clean)
-	if not player_names.has(id) and player_names.size() >= MAX_PLAYERS:
+	if not player_names.has(id) and player_names.size() >= max_players:
 		_server_drop_bot_node(server_remove_bot())  # a person takes a bot's place
 	_register(id, clean)
 
@@ -882,7 +890,7 @@ func _register(id: int, n: String) -> void:
 	deaths[id] = int(deaths.get(id, 0))
 	if not slots.has(id):
 		var used := slots.values()
-		for i in MAX_PLAYERS:
+		for i in SERVER_MAX_PLAYERS:
 			if not i in used:
 				slots[id] = i
 				break
@@ -917,7 +925,7 @@ func server_report_kill(killer: int, victim: int, cause: Dictionary = {}, assist
 		text = "%s killed %s" % [name_of(killer), name_of(victim)]
 		if match_running:
 			kills[killer] = int(kills.get(killer, 0)) + 1
-	if bot and match_running:  # playtest bots: one line per kill, for balance runs
+	if (bot or play_logs) and match_running:  # playtest bots: one line per kill, for balance runs
 		var vn := player_node(victim) as Node3D
 		var kn := player_node(killer) as Node3D
 		var vp: Vector3 = vn.global_position if vn else Vector3.ZERO
@@ -926,6 +934,13 @@ func server_report_kill(killer: int, victim: int, cause: Dictionary = {}, assist
 		print("KILLLOG %.1f %d %d %s %s %.1f %.1f %.1f %.1f %.1f %.1f %.1f" % [Time.get_ticks_msec() / 1000.0, killer, victim,
 			str(cause.get("w", "?")), "head" if cause.get("head", false) else "body", vp.x, vp.y, vp.z,
 			kp.distance_to(vp) if kn and vn else -1.0, kp.x, kp.y, kp.z])
+	# Remember where fights just happened, so nobody spawns into one (main.pick_spawn_point).
+	var vnode := player_node(victim) as Node3D
+	if vnode:
+		var knode := player_node(killer) as Node3D if killer != victim else null
+		var now_s := Time.get_ticks_msec() / 1000.0
+		recent_deaths = recent_deaths.filter(func(r) -> bool: return now_s - float(r[0]) < 15.0)
+		recent_deaths.append([now_s, vnode.global_position, knode.global_position if knode else vnode.global_position])
 	if match_running:
 		deaths[victim] = int(deaths.get(victim, 0)) + 1
 		stats.server_on_kill(killer, victim, cause, assists)
@@ -959,7 +974,7 @@ func _server_end_match(winner: String) -> void:
 
 ## Timed matches: everyone counts down; the host decides when it ends.
 func _start_clock() -> void:
-	if bot and multiplayer.is_server():
+	if (bot or play_logs) and multiplayer.is_server():
 		print("MATCHSTART %.1f" % (Time.get_ticks_msec() / 1000.0))
 	time_left = float(settings.get("time_limit", 0)) * 60.0
 	if multiplayer.is_server():

@@ -28,6 +28,8 @@ const BOT_ROUTES := {
 	"tunnel (east end)": [Vector3(10, 0, 0), Vector3(0, 0, 0)],
 	"west roof": [Vector3(-30, 0, 7), Vector3(-30, 4.4, 18), Vector3(-26, 4.4, 18), Vector3(-24, 4.4, 14)],
 	"east roof": [Vector3(32, 0, -22), Vector3(22, 4.4, -22), Vector3(22, 4.4, -19), Vector3(24, 4.4, -18)],
+	"west watch post": [Vector3(-28, 0, 37), Vector3(-28, 2.2, 29)],
+	"east watch post": [Vector3(28, 0, -37), Vector3(28, 2.2, -29)],
 	"west bridge": [Vector3(0, 0, 18), Vector3(0, 3, 5), Vector3(-5, 3, 5), Vector3(-21, 4.6, 11.5), Vector3(-24, 4.4, 14)],
 	"east bridge": [Vector3(0, 0, -18), Vector3(0, 3, -5), Vector3(5, 3, -5), Vector3(19.5, 4.6, -15.8), Vector3(24, 4.4, -18)],
 }
@@ -236,6 +238,17 @@ func _layout() -> void:
 		_ramp(Vector3(c.x, -0.05, c.z + sd * 10.0), Vector3(c.x, 2.6, c.z + sd * 2.5), 2.4, stone)
 		_box(c + Vector3(sd * 2.7, 3.2, 0), Vector3(0.6, 1.2, 3.0), dark)
 		_box(c + Vector3(sd * -2.7, 3.2, -sd * 1.2), Vector3(0.6, 1.2, 1.6), dark)
+
+	# Layout fix (2026-12-21, bot test round 4: 43% of the floor unused, the +z half
+	# and the far -z edge almost empty): a broken watch post near each of those two
+	# edges, 2.2 m up, a ramp from the outer side and a burst rifle or SMG on top.
+	# It looks along the edge lane at the nearest tower and the ruined room.
+	for sd: float in [-1.0, 1.0]:
+		var c := Vector3(-28, 0, 29) * sd
+		_box(c + Vector3(0, 1.1, 0), Vector3(6, 2.2, 4), stone)
+		_ramp(Vector3(c.x, -0.05, c.z + sd * 8.0), Vector3(c.x, 2.2, c.z + sd * 2.0), 2.4, stone)
+		_box(c + Vector3(sd * 2.7, 2.8, 0), Vector3(0.6, 1.2, 4.0), dark)          # wall facing the middle
+		_box(c + Vector3(-sd * 1.5, 2.8, -sd * 1.7), Vector3(2.5, 1.2, 0.6), dark)  # broken wall on the inner side
 
 	# Dunes: low, gentle mounds you can walk over.
 	_dune(Vector3(-20, 0, 32))
@@ -564,7 +577,9 @@ func _pickups() -> void:
 			["RoofWest", precise, Vector3(-24, 4.4, 14), 30.0, "standard", "long"],
 			["RoofEast", precise, Vector3(24, 4.4, -18), 30.0, "standard", "long"],
 			["FieldNorth", fast, Vector3(-20, 0, -24), 30.0, "standard", "close"],
-			["FieldSouth", fast, Vector3(20, 0, 24), 30.0, "standard", "close"]]:
+			["FieldSouth", fast, Vector3(20, 0, 24), 30.0, "standard", "close"],
+			["PostWest", fast, Vector3(-28, 2.2, 29), 30.0, "standard", "any"],   # layout fix 2026-12-21: on the watch posts
+			["PostEast", fast, Vector3(28, 2.2, -29), 30.0, "standard", "any"]]:
 		var p := preload("res://scripts/pickup.gd").new()
 		var pool: Array = spec[1]
 		var fixed: String = Loadout.fixed_gun(spec[0], spec[4], spec[5])
@@ -580,7 +595,7 @@ func _pickups() -> void:
 	for spec in [["Overshield", "overshield", Vector3(30, 7, 31.5), 120.0],
 			["Camo", "camo", Vector3(0, 0, -25), 120.0],
 			["SpeedBoost", "speed", Vector3(0, 0, 25), 90.0],
-			["DamageBoost", "damage", Vector3(-9, 0, -11), 90.0],
+			["DamageBoost", "damage", Vector3(-14, 0, 30), 90.0],   # 2026-12-21: was (-9, 0, -11), pulls fights to the empty +z side
 			["StickyWest", "nade_sticky", Vector3(-20, 0, 0), 30.0],
 			["StickyEast", "nade_sticky", Vector3(20, 0, 0), 30.0],
 			["FragNorthWest", "nade_frag", Vector3(-34, 0, -20), 30.0],

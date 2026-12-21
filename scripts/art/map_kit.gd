@@ -276,7 +276,9 @@ func ring_points(hx: float, hz: float, out_min: float, out_max: float, count: in
 
 ## A low, broken line of blocks (rocks, banks, ruined wall) round a rectangle,
 ## waist to head height with dips, so the edge reads as natural ground.
-func edge_line(hx: float, hz: float, mat: Material, hmin := 1.0, hmax := 2.6, seed_ := 3, depth := 2.0, cx := 0.0, cz := 0.0) -> void:
+## lid: an invisible block on top of each one, so nobody can climb onto the edge rocks
+## and stand over the invisible wall (glitch hunter, bot test round 4).
+func edge_line(hx: float, hz: float, mat: Material, hmin := 1.0, hmax := 2.6, seed_ := 3, depth := 2.0, cx := 0.0, cz := 0.0, lid := false) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
 	for side in 4:
@@ -299,6 +301,8 @@ func edge_line(hx: float, hz: float, mat: Material, hmin := 1.0, hmax := 2.6, se
 				size = Vector3(d, hgt, seg)
 			var b := box(self, c, size, mat)
 			b.rotation.y = rng.randf_range(-0.08, 0.08)
+			if lid:
+				barrier(Vector3(c.x, (hgt + 40.0) / 2.0, c.z), Vector3(size.x + 0.2, 40.0 - hgt, size.z + 0.2)).rotation.y = b.rotation.y   # up to the wall's top: no lid to stand on
 			along += seg * rng.randf_range(0.8, 1.0)
 
 

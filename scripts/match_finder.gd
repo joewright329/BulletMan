@@ -22,6 +22,7 @@ const MAGIC_ASK := "BULLETMAN?1"
 const MAGIC_TELL := "BULLETMAN!1"
 const BEACON_OFFSET := 10          # beacon port = game port + 10 (24690)
 const EXTRA_PORTS := 3             # also ask 24691..24693 (a second copy hosting on 24681..24683)
+const SERVER_GAMES := 3            # a cloud server address can run this many games, on the next game ports (24680, 24681, 24682)
 const PROBE_EVERY := 1.5
 const TAILSCALE_EVERY := 12.0
 const FORGET_AFTER := 5.0
@@ -100,7 +101,7 @@ func match_info() -> Dictionary:
 		"players": humans,
 		"names": _human_names(8),
 		"bots": bots,
-		"max": Net.MAX_PLAYERS,
+		"max": Net.max_players,
 		"map": map_id,
 		"mode": Net.mode(),
 		"phase": str(lobby.phase) if lobby else "lobby",
@@ -215,8 +216,9 @@ func _probe() -> void:
 	var servers := _servers.duplicate()
 	_ts_mutex.unlock()
 	for sv in servers:
-		_ask.set_dest_address(sv["ip"], sv["beacon"])
-		_ask.put_packet(ask)
+		for g in SERVER_GAMES:
+			_ask.set_dest_address(sv["ip"], int(sv["beacon"]) + g)
+			_ask.put_packet(ask)
 	for i in EXTRA_PORTS + 1:
 		var port := Net.PORT + BEACON_OFFSET + i
 		for a in targets:

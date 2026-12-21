@@ -440,7 +440,7 @@ func _run_vote() -> void:
 	var n := _match_no
 	var players_n: int = lobby.accepted.size()
 	if bool(Net.settings.get("bot_fill", false)):
-		players_n = maxi(players_n, mini(Net.test_fill_to, Net.MAX_PLAYERS))
+		players_n = maxi(players_n, mini(Net.test_fill_to, Net.max_players))
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var opts: Array = Playlists.options(str(Net.settings.get("playlist", "custom")), map_id, Net.mode(),
@@ -640,7 +640,7 @@ func _spawn_blocked(space: PhysicsDirectSpaceState3D, at: Vector3) -> bool:
 
 
 const SMALL_FFA_SPAWN_DIST := 20.0  # metres from the nearest enemy, free-for-all with 2 or 3 players
-var _recent_spawns: Array = []  # [time, position] of spawns handed out in the last 2 s
+var _recent_spawns: Array = []  # [time, position] of spawns handed out in the last 10 s
 
 
 func pick_spawn_point(id: int = 0) -> Vector3:
@@ -669,11 +669,13 @@ func pick_spawn_point(id: int = 0) -> Vector3:
 		if pl.peer_id != id:
 			few += 1
 	var near_fight := team < 0 and few <= 2
+	var now := Time.get_ticks_msec() / 1000.0
 	for pt in points:
 		var at: Vector3 = pt.global_position
 		var nearest := 60.0
 		var seen := false
 		var mate := false
+		var crowd := 0
 		for pl in get_tree().get_nodes_in_group("players"):
 			if not pl.alive or pl.peer_id == id:
 				continue
@@ -682,30 +684,47 @@ func pick_spawn_point(id: int = 0) -> Vector3:
 				mate = mate or dist < 18.0
 				continue
 			nearest = minf(nearest, dist)
-			if space and not seen and dist < 45.0:
+			if dist < 20.0:
+				crowd += 1
+			if space and not seen and dist < 60.0:
 				var q := PhysicsRayQueryParameters3D.create(pl.global_position + Vector3.UP * 1.6, at + Vector3.UP * 1.4, 1)
 				seen = space.intersect_ray(q).is_empty()
-		var score := nearest - (25.0 if seen else 0.0) + (8.0 if mate else 0.0)
+		# Danger: an enemy close by even behind a wall (they will be round the corner in a
+		# second), a crowd, and fresh kills nearby (a fight is going on there right now).
+		var danger := (25.0 if seen else 0.0) + (20.0 if nearest < 10.0 else 0.0) + 4.0 * maxf(0.0, crowd - 1)
+		for r in Net.recent_deaths:
+			var age := now - float(r[0])
+			if age > 12.0:
+				continue
+			var fade := 1.0 - age / 12.0
+			for p in [r[1], r[2]]:
+				var dd := at.distance_to(p)
+				if dd < 14.0:
+					danger += (14.0 - dd) * 1.5 * fade
+		var score := nearest - danger + (8.0 if mate else 0.0)
 		if near_fight:
-			score = 40.0 - absf(nearest - SMALL_FFA_SPAWN_DIST) - (25.0 if seen else 0.0)
+			score = 40.0 - absf(nearest - SMALL_FFA_SPAWN_DIST) - danger
 		# Never inside a wall or prop (a map edit can bury a spawn point).
 		if space and _spawn_blocked(space, at):
 			score -= 500.0
 		# Never on top of someone (teammates too), or where someone spawned a moment ago.
-		var now := Time.get_ticks_msec() / 1000.0
 		for pl in get_tree().get_nodes_in_group("players"):
 			if pl.peer_id != id and pl.alive and at.distance_to(pl.global_position) < 2.5:
 				score -= 200.0
 		for r in _recent_spawns:
-			if now - float(r[0]) < 2.0 and at.distance_to(r[1]) < 2.5:
+			var since := now - float(r[0])
+			if since < 2.0 and at.distance_to(r[1]) < 2.5:
 				score -= 200.0
+			elif since < 10.0 and at.distance_to(r[1]) < 8.0:
+				score -= 12.0   # someone just spawned here: don't keep feeding one corner
 		scored.append([score, at])
 	scored.sort_custom(func(a, b) -> bool: return a[0] > b[0])
-	var pick: Vector3 = scored[randi() % mini(2, scored.size())][1]
-	if scored.size() > 1 and scored[1][0] < scored[0][0] - 100.0:
-		pick = scored[0][1]  # the second best is blocked: take the best
+	# A little variety: the second best only when it is nearly as safe as the best.
+	var pick: Vector3 = scored[0][1]
+	if scored.size() > 1 and scored[1][0] > scored[0][0] - 6.0 and randi() % 2 == 1:
+		pick = scored[1][1]
 	var t := Time.get_ticks_msec() / 1000.0
-	_recent_spawns = _recent_spawns.filter(func(r) -> bool: return t - float(r[0]) < 2.0)
+	_recent_spawns = _recent_spawns.filter(func(r) -> bool: return t - float(r[0]) < 10.0)
 	_recent_spawns.append([t, pick])
 	# A small random nudge: standing exactly on a seam of the map's floor can
 	# wedge the physics so you can't move.

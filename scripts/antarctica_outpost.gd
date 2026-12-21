@@ -47,6 +47,8 @@ const BOT_ROUTES := {
 	"north bridge": [Vector3(10, 0, -12), Vector3(10, 0, -28), Vector3(4, 0, -32)],
 	"radar": [Vector3(24, 0, -26), Vector3(24, 0, -38), Vector3(24, 5, -34)],
 	"lake": [Vector3(-20, 0, 26), Vector3(20, 0, 26)],
+	"west roof": [Vector3(-12, 0, 11), Vector3(-12, 3.5, 0), Vector3(-5, UP, 0)],
+	"west tower": [Vector3(-28, 0, -23), Vector3(-28, 5, -33)],
 }
 
 var look_views := [
@@ -94,6 +96,8 @@ func _ready() -> void:
 	_north()
 	_lake()
 	_south_rig()
+	_west_roof_ramp()
+	_west_tower()
 	_heaters()
 	_snowfall()
 	if REAL:
@@ -174,10 +178,11 @@ func _ground() -> void:
 	# Edge: low snow banks and pressure ridges with an invisible wall behind,
 	# then the ice sheet runs off to far mountains.
 	box(self, Vector3(0, -1.52, 0), Vector3(320, 3, 320), snow, false)
-	edge_line(41.0, 41.0, snow, 1.0, 2.2, 51, 3.0)
+	edge_line(41.0, 41.0, snow, 1.0, 2.2, 51, 3.0, 0.0, 0.0, true)   # lid: glitch fix 2026-12-21 (edge rocks were climbable)
 	barrier_ring(41.0, 41.0)
 	for s in [1.0, -1.0]:
 		box(self, Vector3(s * 39, 1.2, s * 12), Vector3(4, 2.4, 14), snow)  # drifts
+		barrier(Vector3(s * 39, (2.4 + 40.0) / 2.0, s * 12), Vector3(4.2, 40.0 - 2.4, 14.2))   # nobody stands on them (glitch fix 2026-12-21)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 52
 	for p in ring_points(41.0, 41.0, 4.0, 22.0, 18, 53):  # ice blocks out on the sheet
@@ -257,7 +262,13 @@ func _lab() -> void:
 	box(h, Vector3(0, 0.05, 0), Vector3(LAB_X * 2, 0.1, LAB_Z * 2), floor_m)
 	wall(h, Vector3(-LAB_X, 0, -LAB_Z), Vector3(LAB_X, 0, -LAB_Z), LAB_H, 0.4, hut, 2.4, 3.0, 0.25)
 	wall(h, Vector3(-LAB_X, 0, LAB_Z), Vector3(LAB_X, 0, LAB_Z), LAB_H, 0.4, hut, 2.4, 3.0, 0.75)
-	wall(h, Vector3(-LAB_X, 0, -LAB_Z), Vector3(-LAB_X, 0, LAB_Z), LAB_H, 0.4, hut, 2.6, 3.0, 0.5)
+	# West wall: the ground door to the corridor, and (layout fix 2026-12-21) a second
+	# doorway above it, from the corridor roof onto the upper floor (bots spent 4% of
+	# their time upstairs: one ramp in was the only way up).
+	for zs in [-1.0, 1.0]:
+		box(h, Vector3(-LAB_X, LAB_H / 2.0, zs * (LAB_Z + 1.3) / 2.0), Vector3(0.4, LAB_H, LAB_Z - 1.3), hut)
+	box(h, Vector3(-LAB_X, (3.0 + UP) / 2.0, 0), Vector3(0.4, UP - 3.0, 2.6), hut)
+	box(h, Vector3(-LAB_X, (UP + 2.6 + LAB_H) / 2.0, 0), Vector3(0.4, LAB_H - UP - 2.6, 2.6), hut)
 	wall(h, Vector3(LAB_X, 0, -LAB_Z), Vector3(LAB_X, 0, LAB_Z), LAB_H, 0.4, hut, 2.6, 3.0, 0.5)
 	box(h, Vector3(0, LAB_H + 0.2, 0), Vector3(LAB_X * 2 + 0.8, 0.4, LAB_Z * 2 + 0.8), hut_dark)
 	# Bot test 2026-12-20 (glitch hunter): a jump from the corridor roof reached the lab
@@ -390,7 +401,7 @@ func _lake() -> void:
 	if REAL:
 		dress(lc, "antarctica", "sled", {"metal": false})
 	# snow mounds around the station
-	for p in [Vector3(-12, 0, 10), Vector3(12, 0, -10), Vector3(-30, 0, -9), Vector3(31, 0, 9), Vector3(-30, 0, -30), Vector3(10, 0, -40)]:
+	for p in [Vector3(-17, 0, 12), Vector3(12, 0, -10), Vector3(-30, 0, -9), Vector3(31, 0, 9), Vector3(-36, 0, -26), Vector3(10, 0, -40)]:   # 2 moved for the west ramp and tower (2026-12-21)
 		var sm := box(self, p + Vector3(0, 0.6, 0), Vector3(3.2, 1.2, 2.2), snow)
 		if REAL and int(p.x) % 2 == 0:
 			dress(sm, "antarctica", "rocks", {"metal": false})
@@ -420,6 +431,45 @@ func _south_rig() -> void:
 		dress(c2, "antarctica", "drums")
 		Props.place(h, "antarctica", "mast", Vector3(4.2, RIG_H, -2.8), {"height": 6.0})
 	lamp(h, Vector3(0, RIG_H + 3.0, 0), Color(1.0, 0.85, 0.6), 1.0, 10.0)
+
+
+## Layout fix (2026-12-21, bot test round 4: the east side held the fights, the west and
+## the lab's upper floor sat empty). A ramp from the snow south of the west corridor up
+## onto its roof, which now leads in through a doorway to the lab's upper floor.
+func _west_roof_ramp() -> void:
+	var h := holder("WestRoofRamp", Vector3.ZERO)
+	wedge(h, Vector3(-12, 0, 9.8), Vector3(-12, 3.5, 1.85), 2.4, floor_m)
+	# a low rail along the roof's north edge, so the roof reads as a walkway
+	box(h, Vector3(-12, 3.5 + 0.45, -1.75), Vector3(10, 0.9, 0.1), hut_dark)
+
+
+## Layout fix (2026-12-21): a fuel-depot lookout on the west, the twin of the east radar
+## tower, with a long gun on top. Gives the empty north-west a reason to go there and a
+## high spot that looks over the crevasse and the garage.
+const WEST_TOWER := Vector3(-28, 0, -33)
+
+
+func _west_tower() -> void:
+	var r := holder("WestTower", WEST_TOWER)
+	for px in [-2.6, 2.6]:
+		for pz in [-2.6, 2.6]:
+			box(r, Vector3(px, 2.5, pz), Vector3(0.4, 5, 0.4), hut_dark)
+	box(r, Vector3(0, 4.85, 0), Vector3(6.4, 0.3, 6.4), floor_m)
+	wedge(r, Vector3(0, 0, 9.0), Vector3(0, 5.0, 3.2), 2.2, floor_m)
+	box(r, Vector3(2.2, 5.5, 3.1), Vector3(1.8, 1.0, 0.15), hut_dark)   # low wall at the ramp top
+	box(r, Vector3(-3.1, 5.5, 0), Vector3(0.15, 1.0, 4.0), hut_dark)    # cover on the west side
+	var tank := CSGCylinder3D.new()   # a fuel tank under the deck (cover on the ground)
+	tank.radius = 1.0
+	tank.height = 3.6
+	tank.rotation_degrees.x = 90
+	tank.position = Vector3(0, 1.0, -0.5)
+	tank.material = PT.material(PT.metal([Color("c8c8b8"), Color("d4d4c4")], Color("7a7a6a"), 77), 1.0)
+	tank.use_collision = true
+	r.add_child(tank)
+	if REAL:
+		dress(tank, "antarctica", "tank", {"grow": 1.1, "tint": Color(0.8, 0.8, 0.76), "metal": false})
+	box(r, Vector3(0, 7.2, 0), Vector3(0.25, 0.25, 0.25), glow(Color(1.0, 0.6, 0.1), 3.0), false)
+	lamp(r, Vector3(0, 7.0, 0), Color(1.0, 0.8, 0.55), 1.0, 9.0)
 
 
 ## Burning barrels: safe from the cold within HEAT_R metres.
@@ -535,7 +585,8 @@ func bot_danger_zones() -> Array:
 func _pickups() -> void:
 	Loadout.place(self, [
 		["Extra1", "standard", "any", Vector3(-15.0, 0.0, 29.0)],   # moved south (2026-12-20)  # 6-player spot
-		["Extra2", "standard", "any", Vector3(40.0, 0.0, -23.0)],  # 6-player spot
+		["Extra2", "standard", "any", Vector3(34.0, 0.0, 16.0)],  # 6-player spot; moved from the busy north-east (40, -23) to the quiet south-east, 2026-12-21
+		["WestTower", "standard", "long", WEST_TOWER + Vector3(-1.5, 5.0, -1.0)],   # layout fix 2026-12-21
 		# Map pass (round 3 heatmaps): the power weapon left the far radar corner for the
 		# open ground between the trench and the huts, where it gets fought over.
 		["FieldPower", "power", "long", RIG + Vector3(0, RIG_H, 0)],   # layout pass 3: on top of the south rig
@@ -559,7 +610,7 @@ func _pickups() -> void:
 
 func _spawns() -> void:
 	for p in [Vector3(-HUT_X, 0.2, 3.5), Vector3(HUT_X, 0.2, -2), Vector3(-34, 0.2, 30), Vector3(34, 0.2, 30),
-			Vector3(-34, 0.2, -34), Vector3(36, 0.2, -36), Vector3(0, 0.2, 38), Vector3(-6, 0.2, -31)]:
+			Vector3(-36, 0.2, -36), Vector3(36, 0.2, -36), Vector3(0, 0.2, 38), Vector3(-6, 0.2, -31)]:
 		spawn(p)
 	# extra spawns for 6 players (tools/spawn_finder)
 	# free upgrade (2026-12-20): two of these moved from the busy north to the quiet south ice

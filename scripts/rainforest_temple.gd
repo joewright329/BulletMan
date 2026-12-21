@@ -144,7 +144,7 @@ func _ground() -> void:
 	# climb out over (an invisible wall stops you), then thick forest beyond.
 	seed(4141)
 	box(self, Vector3(0, -0.52, 0), Vector3(260, 1, 260), mud, false)
-	edge_line(39.5, 39.5, moss, 0.9, 2.4, 41)
+	edge_line(39.5, 39.5, moss, 0.9, 2.4, 41, 2.0, 0.0, 0.0, true)   # lid: glitch fix 2026-12-21 (edge rocks were climbable)
 	barrier_ring(39.5, 39.5)
 	for p in ring_points(39.5, 39.5, 3.0, 30.0, 70, 42):
 		var t := CSGCylinder3D.new()

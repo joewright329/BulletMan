@@ -68,12 +68,17 @@ just download the game, click **Join a match** and pick the server. No Tailscale
   `tools/publish_release.sh` does the same from a computer with gh write access).
   Older copies then show **New version out** on the title screen.
 - Install on Ubuntu (as root): `curl -fsSL https://raw.githubusercontent.com/joewright329/bulletman/main/tools/server/install.sh | bash`
-  (or paste it as the server's "user data" when creating it). Settings live in
-  `/opt/bulletman/server.cfg` (name, port, password, playlist, bots). systemd restarts it if it
-  stops; `bulletman-update` installs a new release when nobody is playing.
+  (or paste it as the server's "user data" when creating it). It runs 2 separate games of up
+  to 8 players (`BM_GAMES=2`, `BM_MAX_PLAYERS=8`), `bulletman@1` and `@2` on UDP 24680 and 24681; one
+  address in `servers.json` is enough, because the Join list asks the first three ports. Each game's settings live in
+  `/opt/bulletman/games/N/server.cfg` (name, port, password, `max_players` 2-8, playlist, bots);
+  after a change: `systemctl restart bulletman@N`. systemd restarts a game if it stops;
+  `bulletman-update` installs a new release and moves each game onto it once that game is empty.
+  Measured: one busy game uses about 180 MB and a quarter to a third of one CPU core (6-8 players).
 - How it plays: the first person in the lobby is the party leader and can change settings and
   start; when everyone is ready it starts in 5 s; after each match everyone votes on the next.
-  When the last person leaves, it resets. Ports: UDP 24680 (game), 24690 (match list).
+  When the last person leaves, it resets. Ports: UDP 24680-24681 (games), 24690-24691 (match list).
+  `BM_PLAYLOG=1` makes a server print KILLLOG/SPAWNLOG lines for bot test analysis.
 - Test locally: `godot --headless --path . -- --server --config=server.cfg --port=25700`, then
   `godot --headless --path . -- --join=127.0.0.1:25700 --server-test` (prints SERVER TEST PASS/FAIL),
   or `--password=x` to join a server with a password. `BM_SERVERS=127.0.0.1:25700` makes the
