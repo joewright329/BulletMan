@@ -16,6 +16,7 @@ const Props := preload("res://scripts/art/props.gd")
 const Clutter := preload("res://scripts/art/clutter.gd")
 const LifeFx := preload("res://scripts/art/life_fx.gd")
 const SoundZones := preload("res://scripts/art/sound_zones.gd")
+const HeroMachines := preload("res://scripts/art/hero_machines.gd")
 const REAL := true   # batch 2: photo surfaces and Meshy props
 
 const HX := 25.0     # hall half length (x)
@@ -75,6 +76,7 @@ var alarms: Array[OmniLight3D] = []
 var hall_glow: Array[OmniLight3D] = []
 var level := MOLTEN_LOW
 var env: Environment
+var hm: Node3D   # hero machines (furnace, press, coil conveyor); null with --no-heroes
 
 
 func _ready() -> void:
@@ -95,6 +97,7 @@ func _ready() -> void:
 		rust = RM.surface("steel_mill", "rust", 3.0, {"grime": 0.7, "tint": Color(0.62, 0.52, 0.48)})
 	molten = glow(Color(1.0, 0.45, 0.08), 0.4)
 	molten.albedo_color = Color(0.1, 0.07, 0.06)
+	hm = HeroMachines.attach(self) if REAL else null
 	_environment()
 	_ground()
 	_hall()
@@ -275,13 +278,15 @@ func _catwalks() -> void:
 
 func _furnace() -> void:
 	var h := holder("Furnace", Vector3(-HX + 6, 0, -6))
-	box(h, Vector3(0, 4.5, 0), Vector3(5, 9, 5), rust)
-	box(h, Vector3(0, 10.5, 0), Vector3(2.4, 3, 2.4), dark)
+	var fb := box(h, Vector3(0, 4.5, 0), Vector3(5, 9, 5), rust)
+	var fs := box(h, Vector3(0, 10.5, 0), Vector3(2.4, 3, 2.4), dark)
 	# Bot test 2026-12-20 (glitch hunter): a jump and mantle from the west catwalk
 	# reached the furnace top, a 9 m perch. Fill it with an invisible block.
 	barrier(h.position + Vector3(0, 10.0, 0), Vector3(5.2, 2.0, 5.2))
-	box(h, Vector3(2.55, 2.4, 0), Vector3(0.2, 2.0, 2.6), glow(Color(1.0, 0.5, 0.1), 3.0), false)
+	var door := box(h, Vector3(2.55, 2.4, 0), Vector3(0.2, 2.0, 2.6), glow(Color(1.0, 0.5, 0.1), 3.0), false)
 	lamp(h, Vector3(4, 2.4, 0), Color(1.0, 0.5, 0.15), 2.0, 12.0, true)
+	if hm != null:   # hero machine: an electric arc furnace over the block
+		hm.furnace(fb, fs, door)
 	# ladles hanging over the top end of each channel, and their pour streams
 	for x in [-CH_X, CH_X]:
 		var l := holder("Ladle", Vector3(x, 0, -HZ + 4.0))
@@ -353,7 +358,9 @@ func _yard() -> void:
 	ch.material = brick
 	ch.use_collision = true
 	h.add_child(ch)
-	box(h, Vector3(22, 1.6, 19), Vector3(4, 3.2, 3.5), dark)
+	var shed := box(h, Vector3(22, 1.6, 19), Vector3(4, 3.2, 3.5), dark)
+	if hm != null:   # hero machine: a working forging press where the shed was
+		hm.press(shed, steel)
 	var y1 := box(h, Vector3(3, 0.5, 19), Vector3(2.4, 1.0, 1.2), dark)
 	var y2 := box(h, Vector3(-3, 0.6, 30), Vector3(1.2, 1.2, 2.4), rust)
 	if REAL:
@@ -440,6 +447,8 @@ func _set_pieces() -> void:
 	# crane hooks hanging off the rails, a crane cab parked high on the north rail
 	for p in [Vector3(-14, HH - 6.0, -HZ + 1.0), Vector3(16, HH - 5.0, HZ - 1.0)]:
 		Props.place(self, "steel_mill", "hook", p, {"height": 3.0})
+	if hm != null:   # hero machines: coils riding an overhead rail along the south side, clear of catwalk heads
+		hm.conveyor(HH - 1.7, HZ - 3.2, -HX, HX, 6, 7.6, steel)
 	Props.place(self, "steel_mill", "pulpit", Vector3(14, CW + 3.0, -HZ + 0.9), {"height": 2.8})
 	# out in the yard and past the fence
 	Props.place(self, "steel_mill", "coils", Vector3(-HX - 6, 0, 8), {"height": 2.0, "yaw": 20.0})
