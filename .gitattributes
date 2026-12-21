@@ -19,3 +19,5 @@ assets/textures/**/*.jpg binary
 # Effect flipbooks (rendered fire and smoke) are stored directly in git too
 assets/fx/** !filter !diff !merge binary
 tools/music/sonniss.pack binary
+# App icon stored directly in git (LFS is not reachable from every machine)
+/icon.png !filter !diff !merge binary
