@@ -100,7 +100,219 @@ static func make_theme() -> Theme:
 	fill.set_content_margin_all(0)
 	t.set_stylebox("fill", "ProgressBar", fill)
 	t.set_stylebox("panel", "TooltipPanel", _box(SOOT, IRON))
+	# Title menu items (Halo 3 / Reach style): plain words on the art; the picked one
+	# gets a gold bar that fades out to the right, with an ember notch on its left.
+	t.set_type_variation("MenuItem", "Button")
+	var plain := StyleBoxEmpty.new()
+	plain.content_margin_left = 26
+	plain.content_margin_right = 12
+	t.set_stylebox("normal", "MenuItem", plain)
+	t.set_stylebox("disabled", "MenuItem", plain)
+	var lit := _fade_bar(GOLD, 0.95)
+	t.set_stylebox("hover", "MenuItem", lit)
+	t.set_stylebox("focus", "MenuItem", lit)
+	t.set_stylebox("pressed", "MenuItem", _fade_bar(Color("c98f2c"), 1.0))
+	t.set_font("font", "MenuItem", spaced(sans(600), 3))
+	t.set_font_size("font_size", "MenuItem", 25)
+	t.set_color("font_color", "MenuItem", BONE)
+	t.set_color("font_outline_color", "MenuItem", Color(0, 0, 0, 0.7))
+	t.set_constant("outline_size", "MenuItem", 4)
+	# Join list rows: a dark glass strip; the picked one gets a gold frame and a warm wash.
+	t.set_type_variation("Row", "Button")
+	t.set_stylebox("normal", "Row", _box(Color(0.06, 0.045, 0.035, 0.86), Color("2e2620"), 1))
+	t.set_stylebox("disabled", "Row", _box(Color(0.05, 0.04, 0.035, 0.6), Color("221c18"), 1))
+	var row_lit := _box(Color(0.24, 0.15, 0.06, 0.92), GOLD, 2, glow)
+	row_lit.shadow_size = 8
+	t.set_stylebox("hover", "Row", row_lit)
+	t.set_stylebox("focus", "Row", row_lit)
+	t.set_stylebox("pressed", "Row", row_lit)
+	# Glass panels on top of art (Join details, loading tip, title name plate).
+	t.set_type_variation("Glass", "PanelContainer")
+	var glass := _box(Color(0.05, 0.035, 0.028, 0.82), Color(0.91, 0.69, 0.29, 0.35), 1)
+	glass.set_content_margin_all(16)
+	t.set_stylebox("panel", "Glass", glass)
 	return t
+
+
+## A gold bar for the picked menu item: solid on the left, fading out to the right.
+static func _fade_bar(colour: Color, alpha: float) -> StyleBoxTexture:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.012, 0.02, 0.55, 1.0])
+	g.colors = PackedColorArray([EMBER, EMBER, Color(colour, alpha), Color(colour, alpha * 0.75), Color(colour, 0.0)])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.width = 256
+	gt.height = 4
+	var sb := StyleBoxTexture.new()
+	sb.texture = gt
+	sb.content_margin_left = 26
+	sb.content_margin_right = 12
+	return sb
+
+
+## A font with extra space between letters.
+static func spaced(f: Font, gap: int) -> FontVariation:
+	var v := FontVariation.new()
+	v.base_font = f
+	v.spacing_glyph = gap
+	return v
+
+
+## The bottom strip of button hints, Halo style: [key] what it does, [key] what it does.
+## entries: [["ENTER", "SELECT"], ["ESC", "BACK"]]. right: text for the far right (build).
+static func hint_bar(entries: Array, right := "") -> Control:
+	var bar := Control.new()
+	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.offset_top = -46
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var g := Gradient.new()
+	g.set_color(0, Color(0.02, 0.015, 0.01, 0.0))
+	g.set_color(1, Color(0.02, 0.015, 0.01, 0.78))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	gt.width = 4
+	gt.height = 64
+	var shade := TextureRect.new()
+	shade.texture = gt
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.offset_top = -24
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(shade)
+	var line := ColorRect.new()
+	line.color = Color(GOLD, 0.22)
+	line.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	line.offset_left = 40
+	line.offset_right = -40
+	line.offset_bottom = 1
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(line)
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 40
+	row.offset_right = -40
+	row.add_theme_constant_override("separation", 22)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(row)
+	for e in entries:
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 7)
+		pair.alignment = BoxContainer.ALIGNMENT_CENTER
+		pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(pair)
+		var key := PanelContainer.new()
+		var kb := _box(Color(0.85, 0.78, 0.67, 0.92), Color(1, 1, 1, 0.0), 0)
+		kb.set_corner_radius_all(3)
+		kb.content_margin_left = 6
+		kb.content_margin_right = 6
+		kb.content_margin_top = 0
+		kb.content_margin_bottom = 0
+		key.add_theme_stylebox_override("panel", kb)
+		key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pair.add_child(key)
+		var kl := caption(str(e[0]), 13, 1, COAL, sans(700))
+		key.add_child(kl)
+		var what := caption(str(e[1]), 14, 3, DUST)
+		what.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pair.add_child(what)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(gap)
+	if right != "":
+		var r := caption(right, 13, 4, Color(DUST, 0.7))
+		r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(r)
+	return bar
+
+
+## Slowly pushes a full-screen picture in and out (the "living photo" of Halo's
+## menus and loading screens). Call after it is in the tree.
+static func drift(r: Control, seconds := 26.0, zoom := 1.07) -> void:
+	var set_pivot := func() -> void: r.pivot_offset = r.size * Vector2(0.55, 0.45)
+	r.resized.connect(set_pivot)
+	set_pivot.call()
+	var tw := r.create_tween().set_loops()
+	tw.tween_property(r, "scale", Vector2.ONE * zoom, seconds * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(r, "scale", Vector2.ONE, seconds * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## Embers drifting up from the bottom of the screen.
+static func embers(amount := 46) -> Control:
+	var holder := Control.new()
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var p := CPUParticles2D.new()
+	p.amount = amount
+	p.lifetime = 7.0
+	p.preprocess = 7.0
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.direction = Vector2(0.15, -1)
+	p.spread = 18.0
+	p.gravity = Vector2(0, -6)
+	p.initial_velocity_min = 22.0
+	p.initial_velocity_max = 60.0
+	p.scale_amount_min = 1.2
+	p.scale_amount_max = 3.2
+	p.angular_velocity_min = -40.0
+	p.angular_velocity_max = 40.0
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.15, 0.7, 1.0])
+	ramp.colors = PackedColorArray([Color(1, 0.6, 0.2, 0.0), Color(1, 0.62, 0.22, 0.85), Color(0.95, 0.38, 0.1, 0.5), Color(0.6, 0.2, 0.05, 0.0)])
+	p.color_ramp = ramp
+	holder.add_child(p)
+	var fit := func() -> void:
+		p.position = Vector2(holder.size.x * 0.5, holder.size.y + 10)
+		p.emission_rect_extents = Vector2(holder.size.x * 0.55, 8)
+	holder.resized.connect(fit)
+	fit.call()
+	# Hidden (in a match): stop the particles so they cost nothing.
+	holder.visibility_changed.connect(func() -> void:
+		var on := holder.is_visible_in_tree()
+		p.emitting = on
+		p.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED)
+	return holder
+
+
+## A dark wash from one side of the screen (side: 0 left, 1 bottom), so text over art reads.
+static func side_shade(side: int, strength := 0.85, reach := 0.6) -> TextureRect:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, reach, 1.0])
+	g.colors = PackedColorArray([Color(0.02, 0.015, 0.01, strength), Color(0.02, 0.015, 0.01, 0.0), Color(0.02, 0.015, 0.01, 0.0)])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0, 0) if side == 0 else Vector2(0, 1)
+	gt.fill_to = Vector2(1, 0) if side == 0 else Vector2(0, 0)
+	gt.width = 128
+	gt.height = 128
+	var r := TextureRect.new()
+	r.texture = gt
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
+## A turning ring of gold ticks (loading and searching). Spins by itself.
+static func spinner(radius := 11.0) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(radius, radius) * 2.0 + Vector2(4, 4)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void:
+		var t := Time.get_ticks_msec() / 1000.0
+		var centre := c.size * 0.5
+		for i in 10:
+			var a := TAU * i / 10.0
+			var lit := fposmod(t * 1.4 - i / 10.0, 1.0)
+			var col := Color(GOLD, 0.2 + 0.8 * (1.0 - lit))
+			var dir := Vector2(cos(a), sin(a))
+			c.draw_line(centre + dir * radius * 0.55, centre + dir * radius, col, 2.5, true))
+	c.ready.connect(func() -> void:
+		c.create_tween().set_loops().tween_callback(c.queue_redraw).set_delay(0.04))
+	return c
 
 
 ## Big gold title text with a carved bevel and ember glow.
