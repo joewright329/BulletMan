@@ -116,6 +116,16 @@ func _film(wid: String) -> void:
 	me._switch_to(0)
 	_mark("draw_" + wid)
 	await _wait(1.3)
+	if OS.has_environment("FP_STILLS"):   # close-up stills: held, then mid-inspect
+		var dir := OS.get_environment("FP_STILLS")
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/idle_%s.png" % [dir, wid])
+		drv.once["inspect"] = true
+		await _wait(float(OS.get_environment("FP_INSPECT_AT")) if OS.has_environment("FP_INSPECT_AT") else 1.1)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/inspect_%s.png" % [dir, wid])
+		await _wait(1.6)
+		return
 	if OS.has_environment("FP_ONLY_RELOAD"):
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("/tmp/fp/idle_%s.png" % wid)

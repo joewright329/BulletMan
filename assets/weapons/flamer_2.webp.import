@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d23figvltlf38"
+uid="uid://doemfe6oewd0d"
 path.s3tc="res://.godot/imported/flamer_2.webp-ad82f2ff10a28e38ff05d5483a29fce8.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "4ad5531d2951e42c1fbfd738cd78b0d0"
+"md5": "5de5258d257ff489dca5130d234fcbef"
 }
 
 [deps]
@@ -22,7 +22,7 @@ dest_files=["res://.godot/imported/flamer_2.webp-ad82f2ff10a28e38ff05d5483a29fce
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

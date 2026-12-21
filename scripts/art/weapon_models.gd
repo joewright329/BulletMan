@@ -239,7 +239,7 @@ static func _swap_in_model(g: Node3D, path: String, size_frac := MODEL_LENGTH) -
 
 ## Close-up check (effects pass): a first-person gun is seen at a steep angle along
 ## its length, where plain mipmapped textures smear. Anisotropic filtering keeps the
-## 1024 px Meshy textures sharp there. No new art needed.
+## 4K Meshy colour maps (tools/gun_textures.mjs) sharp there.
 static var _tuned_meshes := {}
 
 

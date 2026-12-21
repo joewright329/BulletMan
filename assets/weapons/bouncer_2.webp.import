@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d2x5p24txqqtc"
+uid="uid://byl8fi5ix6nph"
 path.s3tc="res://.godot/imported/bouncer_2.webp-74e7bf783cf7285f1b1a1cf8eb90ab7d.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "886d719d03e5b5130783df5ed02b3f55"
+"md5": "d92982b536bc869a24c6a4005947e008"
 }
 
 [deps]
@@ -22,7 +22,7 @@ dest_files=["res://.godot/imported/bouncer_2.webp-74e7bf783cf7285f1b1a1cf8eb90ab
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

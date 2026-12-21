@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://by0y4i4kvagqd"
+uid="uid://bwq4a4m448saa"
 path.s3tc="res://.godot/imported/railgun_0.webp-cac89f45ae508084e467c0323a2da357.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "3d14bb8710a71686e8d971ea2eded119"
+"md5": "4f5a36b3df9fba4f7ad5a8cb87c526e0"
 }
 
 [deps]
@@ -22,7 +22,7 @@ dest_files=["res://.godot/imported/railgun_0.webp-cac89f45ae508084e467c0323a2da3
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

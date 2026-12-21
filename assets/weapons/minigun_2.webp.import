@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cfvl45p3qhmhm"
+uid="uid://dw462ohyedqff"
 path.s3tc="res://.godot/imported/minigun_2.webp-e96586e5912d0657cd9de6d6eb7d1994.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "9811d4c34bf5480e1a20ae961d336ebd"
+"md5": "f956e50fc68be2471a405f5112e22be7"
 }
 
 [deps]
@@ -22,7 +22,7 @@ dest_files=["res://.godot/imported/minigun_2.webp-e96586e5912d0657cd9de6d6eb7d19
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

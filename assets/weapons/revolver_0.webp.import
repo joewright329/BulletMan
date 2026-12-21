@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dgi43r5uf065w"
+uid="uid://dt8gwwh7x7ets"
 path.s3tc="res://.godot/imported/revolver_0.webp-e82bddc19efb10f68b1db682ae152935.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "0fe909053c61481b43dc0cffbc10b139"
+"md5": "9f343f12692675ab377ff3044f57465a"
 }
 
 [deps]
@@ -22,7 +22,7 @@ dest_files=["res://.godot/imported/revolver_0.webp-e82bddc19efb10f68b1db682ae152
 compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
