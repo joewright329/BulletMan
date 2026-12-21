@@ -40,7 +40,8 @@ func _run() -> void:
 	_check(not Net.player_names.has(1), "the server isn't a player")
 	var leader := await _wait(func() -> bool: return lobby.leader_id == me.call(), 3.0)
 	_check(leader and lobby.can_control(), "first one in is the party leader")
-	lobby.request_settings({"map": "casino", "mode": "team_deathmatch", "time_limit": 3, "bogus_key": 1, "bot_fill": "yes"})
+	lobby.request_settings({"map": "casino", "mode": "team_deathmatch", "time_limit": 3, "bogus_key": 1, "bot_fill": "yes",
+		"bots_fill_to": 3})
 	var changed := await _wait(func() -> bool: return Net.settings.get("map") == "casino" and Net.mode() == "team_deathmatch", 5.0)
 	_check(changed, "leader changed the arena and mode (map=%s mode=%s)" % [Net.settings.get("map"), Net.mode()])
 	_check(not Net.settings.has("bogus_key") and Net.settings.get("bot_fill") is bool, "server ignored unknown keys and wrong types")
@@ -51,7 +52,7 @@ func _run() -> void:
 	_check(started, "the match started by itself")
 	var spawned := await _wait(func() -> bool: return Net.player_node(me.call()) != null, 20.0)
 	_check(spawned, "spawned in the match on %s" % main.map_id)
-	_check(Net.ai_ids().size() >= 1, "bots filled the empty slots (%d)" % Net.ai_ids().size())
+	_check(Net.ai_ids().size() == 2, "bots filled up to the leader's 3 players (%d bots)" % Net.ai_ids().size())
 	_finish()
 
 

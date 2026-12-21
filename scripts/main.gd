@@ -144,7 +144,7 @@ func _handle_cmdline() -> void:
 		elif a.begins_with("--character="):  # testing: play as this fighter
 			test_character = a.get_slice("=", 1)
 		elif a.begins_with("--fill-to="):  # testing: bots fill to this many players
-			Net.test_fill_to = int(a.substr(10))
+			Net.settings["bots_fill_to"] = int(a.substr(10))
 		elif a.begins_with("--map="):
 			Net.settings["map"] = a.substr(6)
 		elif a.begins_with("--lobby-wait="):
@@ -313,7 +313,7 @@ func _cant_connect_text() -> String:
 	if ServerConfig.is_known_server(addr_edit.text.strip_edges()):
 		return "Couldn't reach the BulletMan server. Check your internet, then try again in a minute (it may be restarting)."
 	return ("Couldn't reach %s. Check that: you're both online, the address is right, " % addr_edit.text.strip_edges()
-		+ "and the host has clicked Host a match.")
+		+ "and the host has clicked Play on this computer.")
 
 
 ## Host: a joiner passed the version check. Mid-match, they drop straight in.
@@ -447,8 +447,7 @@ func _on_match_over(_winner: String) -> void:
 func _run_vote() -> void:
 	var n := _match_no
 	var players_n: int = lobby.accepted.size()
-	if bool(Net.settings.get("bot_fill", false)):
-		players_n = maxi(players_n, mini(Net.test_fill_to, Net.max_players))
+	players_n = maxi(players_n, Net.bots_fill_to())
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var opts: Array = Playlists.options(str(Net.settings.get("playlist", "custom")), map_id, Net.mode(),

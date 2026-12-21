@@ -94,6 +94,7 @@ const DEFAULT_SETTINGS := {
 	"bot_skill": "normal",    # easy / normal / hard: how well bots play (bot.gd SKILLS)
 	"motion_tracker": true,   # the radar: enemies who move fast or fire show as red dots
 	"weather": true,          # timed weather and events on the maps (looks and sound only)
+	"bots_fill_to": 0,        # with bot_fill: bots fill up to this many players, 0 = every slot
 }
 ## Deaths the map deals out (no point lost; the last person to hurt you gets the kill).
 const HAZARD_DEATHS := ["fall", "drown", "molten", "cart", "cold", "laser"]
@@ -111,7 +112,6 @@ var slots: Dictionary = {}         # peer id -> colour slot 0..7, in join order
 var bot := false                   # set by --bot: a playtest bot drives the local player
 var test_loadout := ""             # --loadout=random (or a weapon id): testing, spawn with that
 var test_port := PORT              # --port=N: testing, host on another port (parallel bot runs)
-var test_fill_to := MAX_PLAYERS    # --fill-to=N: testing, bots fill to N players instead of 6
 var max_players := MAX_PLAYERS     # players this match takes: MAX_PLAYERS, or the cloud server's max_players (told to joiners)
 var play_logs := OS.has_environment("BM_PLAYLOG")  # testing: KILLLOG/SPAWNLOG lines on a dedicated server too
 var dedicated := false             # this copy is a dedicated server (scripts/server.gd): it hosts but doesn't play
@@ -476,7 +476,16 @@ func human_ids() -> Array:
 	return player_names.keys().filter(func(i) -> bool: return int(i) > 0)
 
 
-## Host: add bots until there are max_players (when settings.bot_fill is on).
+## How many players bots fill the match up to: 0 when bots are off, else settings.bots_fill_to
+## (0 = every slot), never more than max_players.
+func bots_fill_to() -> int:
+	if not bool(settings.get("bot_fill", false)):
+		return 0
+	var n := int(settings.get("bots_fill_to", 0))
+	return max_players if n <= 0 else clampi(n, 1, max_players)
+
+
+## Host: add bots until there are bots_fill_to() players (when settings.bot_fill is on).
 ## Returns the new bot ids; main.gd spawns them.
 func server_fill_bots() -> Array:
 	var added: Array = []
@@ -484,7 +493,7 @@ func server_fill_bots() -> Array:
 		return added
 	var used_names := player_names.values()
 	var next_id := -1
-	while player_names.size() < mini(test_fill_to, max_players):
+	while player_names.size() < bots_fill_to():
 		while player_names.has(next_id):
 			next_id -= 1
 		var bot_name: String = BOT_NAMES[0]

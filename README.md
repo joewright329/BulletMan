@@ -34,7 +34,7 @@ Everything is grey-box: the meshes are placeholders, there's no sound yet, and t
 1. Download Godot from https://godotengine.org/download/macos (the standard version, not .NET). Open the download and drag **Godot** into **Applications**.
 2. Unzip `BulletMan.zip`. You get a folder called `BulletMan`.
 3. Open Godot. In the Project Manager, click **Import**, go into the `BulletMan` folder, pick `project.godot`, then click **Import & Edit**.
-4. Press **Cmd+B** (or the play button at the top right) to play. Click **Host a match** to run around on your own.
+4. Press **Cmd+B** (or the play button at the top right) to play. Click **Play on this computer** to run around on your own.
 
 When you host for the first time, macOS asks whether Godot may accept incoming network connections. Click **Allow**, or your friends won't be able to join.
 
@@ -46,12 +46,12 @@ A mouse is best. On a trackpad, a two-finger click is right-click (zoom). Press 
 2. Open Godot, click **Import**, and pick this folder's `project.godot`.
 3. Press **F5** to play.
 
-To test multiplayer on one PC, open **Debug > Customize Run Instances**, enable multiple instances, and set it to 2. Press F5. In one window click **Host a match**. In the other, leave the address blank and click **Join a match**.
+To test multiplayer on one PC, open **Debug > Customize Run Instances**, enable multiple instances, and set it to 2. Press F5. In one window click **Play on this computer**. In the other, leave the address blank and click **Join a match**.
 
 ## Playing with friends
 
 Everyone installs [Tailscale](https://tailscale.com) (free; on a Mac it's in the App Store) and joins the same tailnet.
-The host clicks **Host a match**. The others type the host's Tailscale IP (100.x.y.z, shown in the Tailscale app) and click **Join**.
+The host clicks **Play on this computer**. The others type the host's Tailscale IP (100.x.y.z, shown in the Tailscale app) and click **Join**.
 No router setup is needed. The game uses UDP port 24680.
 
 ## The cloud server
@@ -77,7 +77,8 @@ just download the game, click **Join a match** and pick the server. No Tailscale
   Measured: one busy game uses about 180 MB and a quarter to a third of one CPU core (6-8 players).
 - How it plays: the first person in the lobby is the party leader and can change settings and
   start; when everyone is ready it starts in 5 s; after each match everyone votes on the next.
-  When the last person leaves, it resets. Ports: UDP 24680-24681 (games), 24690-24691 (match list).
+  The leader also picks how many players bots fill up to (Off, 2 to 7, or every slot; server.cfg
+  `bots_fill_to`, 0 = every slot). When the last person leaves, it resets. Ports: UDP 24680-24681 (games), 24690-24691 (match list).
   `BM_PLAYLOG=1` makes a server print KILLLOG/SPAWNLOG lines for bot test analysis.
 - Test locally: `godot --headless --path . -- --server --config=server.cfg --port=25700`, then
   `godot --headless --path . -- --join=127.0.0.1:25700 --server-test` (prints SERVER TEST PASS/FAIL),

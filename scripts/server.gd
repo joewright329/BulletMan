@@ -28,7 +28,7 @@ const STATUS_EVERY := 5.0
 ## server.cfg, section [server] and [match]. Anything left out uses these.
 const DEFAULTS := {
 	"server": {"name": "BulletMan Server", "port": 24680, "password": "", "status_file": "", "max_players": 6},
-	"match": {"playlist": "quick", "after_match": "vote", "bot_fill": true, "fill_to": 4, "bot_skill": "normal",
+	"match": {"playlist": "quick", "after_match": "vote", "bot_fill": true, "bots_fill_to": 0, "bot_skill": "normal",
 		"mode": "deathmatch", "map": ""},
 }
 
@@ -116,7 +116,7 @@ func _apply_match_defaults() -> void:
 	var map := str(m["map"])
 	var maps: Array = Maps.MAPS.keys()
 	s["map"] = map if maps.has(map) else maps.pick_random()
-	Net.test_fill_to = clampi(int(m["fill_to"]), 2, Net.max_players)
+	s["bots_fill_to"] = clampi(int(m["bots_fill_to"]), 0, Net.max_players)  # 0 = every slot (old fill_to is ignored)
 	Net.settings["map"] = s["map"]
 	Net.apply_settings(s)
 

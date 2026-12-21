@@ -75,8 +75,8 @@ playlist="quick"
 ; after each match: vote (everyone votes on the next one), lobby, or again
 after_match="vote"
 bot_fill=true
-; bots fill up to this many players
-fill_to=4
+; bots fill up to this many players, 0 = every slot (the party leader can change it in the lobby)
+bots_fill_to=0
 bot_skill="normal"
 CFG
 	fi

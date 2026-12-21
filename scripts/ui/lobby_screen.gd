@@ -331,7 +331,8 @@ func _setting_specs() -> Array:
 	var specs := [
 		{"key": "playlist", "label": "PLAYLIST", "choices": playlists, "default": "custom"},
 		# Bots near the top, so a solo player finds them (Joe 2026-12-20).
-		{"key": "bot_fill", "label": "BOTS FILL EMPTY SLOTS", "choices": [[true, "On"], [false, "Off"]], "default": true},
+		# Off, or how many players bots fill up to (Joe 2026-12-21: any number, up to every slot).
+		{"key": "bots", "label": "BOTS FILL EMPTY SLOTS", "choices": _bot_choices()},
 		{"key": "bot_skill", "label": "BOT SKILL", "choices": [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"]]},
 		{"key": "map", "label": "ARENA", "choices": maps},
 		{"key": "mode", "label": "MODE", "choices": modes},
@@ -357,6 +358,16 @@ func _setting_specs() -> Array:
 	return specs
 
 
+## Off, then "Up to 2 players" ... "All 8 slots" (6 when you host, the server's count on a server).
+## 0 means bots fill every slot, so the top choice keeps working if the player count changes.
+func _bot_choices() -> Array:
+	var out: Array = [[-1, "Off"]]
+	for n in range(2, Net.max_players):
+		out.append([n, "Up to %d players" % n])
+	out.append([0, "All %d slots" % Net.max_players])
+	return out
+
+
 func _spec(key: String) -> Dictionary:
 	for s in _setting_specs():
 		if s["key"] == key:
@@ -372,6 +383,11 @@ func _value(key: String) -> Variant:
 		return key.substr(4) in Net.settings.get("modifiers", [])
 	if key == "_my_pack":
 		return Net.my_pack
+	if key == "bots":
+		if not bool(Net.settings.get("bot_fill", false)):
+			return -1
+		var n := int(Net.settings.get("bots_fill_to", 0))
+		return 0 if n <= 0 or n >= Net.max_players else maxi(n, 2)
 	return Net.settings.get(key, null)
 
 
@@ -417,6 +433,8 @@ func set_choice(key: String, v: Variant) -> void:
 	var change := {}
 	if key == "grenades":
 		change = {"grenade_pickups": v, "start_grenades": 2 if v else 0}
+	elif key == "bots":
+		change = {"bot_fill": int(v) >= 0, "bots_fill_to": maxi(int(v), 0)}
 	elif key.begins_with("mod:"):
 		var mods: Array = Array(Net.settings.get("modifiers", [])).duplicate()
 		var m := key.substr(4)
@@ -476,7 +494,7 @@ func refresh() -> void:
 	else:
 		_header_sub.text = ("YOU ARE HOSTING" if host else "HOSTED BY " + host_name) + "  ·  " + _label_for("map").to_upper()
 	_show_map_pic()
-	var bots: bool = bool(Net.settings.get("bot_fill", false))
+	var fill := Net.bots_fill_to()
 	for i in _rows.size():
 		var r: Dictionary = _rows[i]
 		r["panel"].visible = i < maxi(Net.max_players, ids.size())
@@ -521,7 +539,7 @@ func refresh() -> void:
 			r["panel"].modulate = Color(1, 1, 1, 0.45)
 			r["voice"].peer_id = 0
 			r["swatch"].color = Look.IRON
-			var bot_here: bool = bots and (not server or i < l.fill_to)  # a server fills up to its own count
+			var bot_here: bool = i < fill
 			r["name"].text = "BOT" if bot_here else "OPEN SLOT"
 			r["fighter"].text = "FILLS THIS SLOT" if bot_here else "WAITING…"
 			r["ping"].text = ""
@@ -567,7 +585,7 @@ func refresh() -> void:
 				if not ready else "WAITING FOR %s" % (", ".join(waiting).to_upper() if not waiting.is_empty() else "THE MATCH")
 	elif host:
 		if ids.size() <= 1:
-			_status.text = "FRIENDS SEE YOUR MATCH ON THEIR JOIN SCREEN. OR START NOW TO PLAY" + (" AGAINST BOTS" if bots else " ON YOUR OWN")
+			_status.text = "FRIENDS SEE YOUR MATCH ON THEIR JOIN SCREEN. OR START NOW TO PLAY" + (" AGAINST BOTS" if fill > 0 else " ON YOUR OWN")
 		elif waiting.is_empty():
 			_status.text = "EVERYONE'S READY. START WHEN YOU LIKE."
 		else:
