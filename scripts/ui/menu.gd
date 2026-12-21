@@ -18,6 +18,7 @@ const Version := preload("res://scripts/version.gd")
 const ServerConfig := preload("res://scripts/server_config.gd")
 const Packs := preload("res://scripts/packs.gd")
 const Profile := preload("res://scripts/profile.gd")
+const Flavour := preload("res://scripts/ui/menu_flavour.gd")
 const Hats := preload("res://scripts/art/hats.gd")
 const ProfileScreen := preload("res://scripts/ui/profile_screen.gd")
 const GUNS_PATH := "res://scripts/art/weapon_models.gd"
@@ -56,6 +57,19 @@ var lobby_screen: Control
 var _loading_art: Control
 var _loading_pic: TextureRect   # the map's painted picture, when there is one
 var _loading_bg: TextureRect
+var _loading_blurb: Label
+var _loading_rule: Label
+var _loading_tip: Label
+var _loading_pct: Label
+var _tip_i := 0
+var _find_count: Label
+var _det_pic: TextureRect
+var _det_name: Label
+var _det_map: Label
+var _det_text: Label
+var _det_who: Label
+var _ping_rows: Dictionary = {}   # "ip:port" -> [ping bars, ms label]
+var _ping_t := 0.0
 var _pack_ids: Array = []
 var _pack_picked := 0
 var _pack_key := "_my_pack"   # which lobby setting the weapons screen is choosing
@@ -146,6 +160,7 @@ func show_screen(which: String) -> void:
 ## Back to the title screen, with an optional message (e.g. "The host ended the match.").
 func show_title(message := "") -> void:
 	status.text = message
+	_clear_loading_map()   # the next loading screen (connecting) shouldn't show the last arena
 	show_screen("title")
 
 
@@ -192,21 +207,32 @@ func select_character(id: String) -> void:
 		_pick(i, false)
 
 
-## Shows this map's name and art on the loading screen.
+## Shows this map's name, story line, rules and art on the loading screen.
 func set_loading_map(id: String) -> void:
 	var i := _map_ids.find(id)
 	if i < 0:
 		return
 	_loading_title.text = String(_map_names[i]).to_upper()
-	_loading_title.add_theme_font_size_override("font_size", 64 if _loading_title.text.length() <= 8 else 40)
-	_loading_arena.text = "ARENA %02d" % (i + 1)
+	_loading_title.add_theme_font_size_override("font_size", 72 if _loading_title.text.length() <= 12 else 56)
+	_loading_arena.text = "ARENA %02d  OF  %02d" % [i + 1, _map_ids.size()]
+	_loading_blurb.text = Flavour.blurb(id)
+	var net := get_node_or_null("/root/Net")
+	if net:
+		var goal := str(net.match_goal_text())
+		var label := str(net.MODES[net.mode()]["label"])
+		if not goal.begins_with(label):
+			goal = label + "  ·  " + goal   # "First to 10 kills" alone doesn't say Free for All
+		_loading_rule.text = goal.to_upper()
+	else:
+		_loading_rule.text = "FREE FOR ALL  ·  FIRST TO %d" % _kills_to_win()
 	_loading_art.set_meta("theme", id)
 	_loading_art.queue_redraw()
 	var path := Look.LOADING_ART % id
 	var tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
-	_loading_pic.texture = tex
-	_loading_pic.visible = tex != null
 	_loading_bg.texture = tex
+	_loading_art.visible = tex == null
+	_tip_i += 1
+	_loading_tip.text = Flavour.tip(_tip_i)
 
 
 ## The character id the local player picked ("sheriff", ...).
@@ -218,54 +244,122 @@ func picked_character() -> String:
 
 func _build_title() -> Control:
 	var s := _screen()
+	# Halo 3 / Reach layout: the art fills the screen and slowly drifts, the menu is a
+	# list of words down the left, a line under it says what the picked item does,
+	# and your name plate sits top right.
 	var art := Look.cover_image(Look.TITLE_ART)
 	if art:
 		s.add_child(art)
-		s.add_child(Look.art_shade())
-	var col := _vbox(s, 10, Vector2(0, 24))
-	col.add_child(Look.star_rule())
-	var logo := Look.heading("BULLETMAN", 112)
+		art.ready.connect(func() -> void: Look.drift(art, 30.0, 1.06))
+	s.add_child(Look.embers())
+	s.add_child(Look.side_shade(0, 0.92, 0.62))
+	s.add_child(Look.side_shade(1, 0.55, 0.35))
+	var col := VBoxContainer.new()
+	col.position = Vector2(64, 44)
+	col.size = Vector2(470, 600)
+	col.add_theme_constant_override("separation", 2)
+	s.add_child(col)
+	var logo := Look.heading("BULLETMAN", 84)
+	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	col.add_child(logo)
-	col.add_child(Look.caption("FOUR ENTER  ·  ONE WALKS OUT", 18, 14))
-	name_edit = LineEdit.new()
-	name_edit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	name_edit.placeholder_text = "YOUR NAME"
-	name_edit.max_length = 16
-	name_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_edit.custom_minimum_size = Vector2(400, 48)
-	col.add_child(name_edit)
-	_menu_button(col, "HOST A MATCH", func() -> void:
+	var rule := ColorRect.new()
+	rule.color = Color(Look.GOLD, 0.45)
+	rule.custom_minimum_size = Vector2(360, 2)
+	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	col.add_child(rule)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 22)
+	col.add_child(gap)
+	var help := Look.caption("", 15, 1, Look.DUST)
+	var item := func(text: String, what: String, action: Callable) -> Button:
+		var b := Button.new()
+		b.text = text
+		b.theme_type_variation = "MenuItem"
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(420, 44)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.pressed.connect(action)
+		b.focus_entered.connect(func() -> void: help.text = what)
+		_wire_sounds(b)
+		col.add_child(b)
+		buttons.append(b)
+		return b
+	item.call("HOST A MATCH", "Start a match on this computer. Friends see it in their Join list.", func() -> void:
 		_hosting = true
 		show_screen("chars"))
-	_menu_button(col, "JOIN A MATCH", func() -> void: show_screen("join"))
-	# Two half-width buttons a row, so every row fits.
-	var pair := _pair(col)
-	_menu_button(pair, "CHARACTERS", func() -> void:
+	item.call("JOIN A MATCH", "Open matches from friends and servers, with the arena, mode, players and ping.",
+		func() -> void: show_screen("join"))
+	item.call("CHARACTERS", "Meet the fighters, spin them round and pick your favourite.", func() -> void:
 		_hosting = false
-		show_screen("chars")).custom_minimum_size.x = 196
-	_menu_button(pair, "PROFILE & HATS", func() -> void: show_screen("profile")).custom_minimum_size.x = 196
-	# Settings share one row so the column still fits a 720p window.
-	var settings := HBoxContainer.new()
-	settings.alignment = BoxContainer.ALIGNMENT_CENTER
-	settings.add_theme_constant_override("separation", 8)
-	col.add_child(settings)
-	for e in [["CONTROLS", "controls"], ["GRAPHICS", "graphics"], ["SOUND & MUSIC", "sound"]]:
-		var screen: String = e[1]
-		var b := _menu_button(settings, e[0], func() -> void: show_screen(screen))
-		b.custom_minimum_size = Vector2(128, 48)
-	_menu_button(col, "QUIT", func() -> void: get_tree().current_scene.quit_game())
-	status = Look.caption("", 16, 1, Look.EMBER)
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD
-	status.custom_minimum_size = Vector2(700, 0)
-	col.add_child(status)
+		show_screen("chars"))
+	item.call("PROFILE & HATS", "Your rank, career stats, medals and the hats you've unlocked.",
+		func() -> void: show_screen("profile"))
+	item.call("CONTROLS", "Keys, mouse and controller buttons, sensitivity and aim assist.",
+		func() -> void: show_screen("controls"))
+	item.call("GRAPHICS", "Quality presets and effects, to look better or run faster.",
+		func() -> void: show_screen("graphics"))
+	item.call("SOUND & MUSIC", "Music, effects and voice chat volume.", func() -> void: show_screen("sound"))
+	item.call("QUIT", "Back to the desktop. The arena will miss you.",
+		func() -> void: get_tree().current_scene.quit_game())
 	# An old copy: the download page has a newer one (scripts/update_check.gd).
-	_update_btn = _menu_button(col, "NEW VERSION OUT  ·  DOWNLOAD IT", func() -> void:
-		var uc := get_node_or_null("/root/UpdateCheck")
-		OS.shell_open(str(uc.download) if uc else ServerConfig.DOWNLOAD_PAGE))
+	_update_btn = item.call("NEW VERSION OUT  ·  DOWNLOAD IT", "A newer BulletMan is on the download page. Friends need the same version to play together.",
+		func() -> void:
+			var uc := get_node_or_null("/root/UpdateCheck")
+			OS.shell_open(str(uc.download) if uc else ServerConfig.DOWNLOAD_PAGE))
 	_update_btn.add_theme_color_override("font_color", Look.GOLD)
 	_update_btn.visible = false
-	_footer(s, "ENTER / A SELECT  ·  ESC / B BACK", "BUILD " + Version.BUILD.to_upper())
+	var gap2 := Control.new()
+	gap2.custom_minimum_size = Vector2(0, 10)
+	col.add_child(gap2)
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD
+	help.custom_minimum_size = Vector2(420, 40)
+	help.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	col.add_child(help)
+	status = Look.caption("", 16, 1, Look.EMBER)
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD
+	status.custom_minimum_size = Vector2(440, 0)
+	status.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	col.add_child(status)
+	s.add_child(_name_plate(s))
+	s.add_child(Look.hint_bar([["ENTER / A", "SELECT"], ["ESC / B", "BACK"], ["↑ ↓", "MOVE"]], "BUILD " + Version.BUILD.to_upper()))
 	return s
+
+
+## Top right of the title: your name (type to change it), rank and progress to the next.
+func _name_plate(screen: Control) -> Control:
+	var plate := PanelContainer.new()
+	plate.theme_type_variation = "Glass"
+	plate.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	plate.offset_left = -360
+	plate.offset_right = -40
+	plate.offset_top = 40
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	plate.add_child(v)
+	var who := Look.caption("PLAYER", 13, 5, Look.GOLD)
+	who.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	v.add_child(who)
+	name_edit = LineEdit.new()
+	name_edit.placeholder_text = "TYPE YOUR NAME"
+	name_edit.max_length = 16
+	name_edit.custom_minimum_size = Vector2(288, 44)
+	v.add_child(name_edit)
+	var rank := Look.caption("RANK %d  ·  %s" % [Profile.rank(), Profile.rank_name().to_upper()], 15, 3, Look.BONE)
+	rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	v.add_child(rank)
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(288, 6)
+	bar.value = Profile.rank_progress() * 100.0
+	v.add_child(bar)
+	# Rank can change after a match: refresh it whenever the title shows again.
+	screen.visibility_changed.connect(func() -> void:
+		if screen.visible:
+			rank.text = "RANK %d  ·  %s" % [Profile.rank(), Profile.rank_name().to_upper()]
+			bar.value = Profile.rank_progress() * 100.0)
+	return plate
 
 
 ## Title: show "new version out" when the download page has a newer build.
@@ -315,44 +409,182 @@ func _pair(col: Control) -> HBoxContainer:
 
 func _build_join() -> Control:
 	var s := _screen()
-	_header(s, "JOIN A MATCH", "PICK A FRIEND'S MATCH, OR TYPE THEIR ADDRESS")
-	var col := _vbox(s, 10, Vector2(0, 146))
-	col.add_child(Look.caption("OPEN MATCHES", 16, 6, Look.GOLD))
-	_find_note = Look.caption("LOOKING FOR MATCHES…", 15, 2)
-	_find_note.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_find_note.custom_minimum_size = Vector2(760, 0)
-	col.add_child(_find_note)
+	# Halo-style match browser: a list of open matches on the left (arena picture,
+	# name, arena and mode, players, ping), the picked one's details on the right,
+	# and a box to type an address at the bottom.
+	var bg := Look.cover_image(Look.TITLE_ART)
+	if bg:
+		bg.modulate = Color(0.3, 0.26, 0.23)
+		s.add_child(bg)
+	_header(s, "JOIN A MATCH", "PICK A MATCH, OR TYPE A FRIEND'S ADDRESS")
+	var frame := Control.new()   # 1152 wide, centred, so wide screens keep it together
+	frame.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	frame.offset_left = -576
+	frame.offset_right = 576
+	frame.offset_top = 0
+	frame.offset_bottom = 720
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	s.add_child(frame)
+	# Search status: spinner + how many found.
+	var top := HBoxContainer.new()
+	top.position = Vector2(0, 132)
+	top.size = Vector2(740, 26)
+	top.add_theme_constant_override("separation", 8)
+	frame.add_child(top)
+	top.add_child(Look.spinner(8.0))
+	_find_count = Look.caption("SEARCHING", 14, 5, Look.GOLD)
+	_find_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(_find_count)
+	# Column heads, lined up with the row contents (_match_row).
+	var heads := Control.new()
+	heads.position = Vector2(0, 160)
+	heads.size = Vector2(740, 18)
+	frame.add_child(heads)
+	for h in [["MATCH", 124, HORIZONTAL_ALIGNMENT_LEFT, 300], ["PLAYERS", 520, HORIZONTAL_ALIGNMENT_CENTER, 110],
+			["PING", 636, HORIZONTAL_ALIGNMENT_CENTER, 86]]:
+		var l := Look.caption(h[0], 12, 4, Look.IRON.lightened(0.35))
+		l.horizontal_alignment = h[2]
+		l.position = Vector2(h[1], 0)
+		l.size = Vector2(h[3], 18)
+		heads.add_child(l)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(760, 250)
+	scroll.position = Vector2(0, 180)
+	scroll.size = Vector2(752, 344)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	col.add_child(scroll)
+	frame.add_child(scroll)
 	_match_list = VBoxContainer.new()
-	_match_list.add_theme_constant_override("separation", 8)
-	_match_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_match_list.add_theme_constant_override("separation", 6)
+	_match_list.custom_minimum_size = Vector2(740, 0)
 	scroll.add_child(_match_list)
-	col.add_child(Look.caption("NOT LISTED? TYPE THE HOST'S ADDRESS", 14, 2))
+	_find_note = Look.caption("LOOKING FOR MATCHES…", 15, 1, Look.DUST, Look.sans(400))
+	_find_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_find_note.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_find_note.position = Vector2(4, 188)
+	_find_note.size = Vector2(700, 80)
+	frame.add_child(_find_note)
+	frame.add_child(_build_match_details())
+	# Type an address, or go back.
 	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	col.add_child(row)
+	row.position = Vector2(0, 544)
+	row.size = Vector2(1152, 52)
+	row.add_theme_constant_override("separation", 10)
+	frame.add_child(row)
+	var ask := Look.caption("NOT LISTED?", 14, 4, Look.DUST)
+	ask.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(ask)
 	addr_edit = LineEdit.new()
-	addr_edit.placeholder_text = "100.x.x.x"
-	addr_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	addr_edit.custom_minimum_size = Vector2(380, 52)
+	addr_edit.placeholder_text = "TYPE AN ADDRESS (100.x.x.x)"
+	addr_edit.custom_minimum_size = Vector2(330, 52)
 	row.add_child(addr_edit)
 	var go := _menu_button(row, "JOIN ADDRESS ▶", func() -> void:
 		_hosting = false
 		_join_after_pick = true
 		show_screen("chars"))
-	go.custom_minimum_size = Vector2(240, 52)
-	_menu_button(col, "BACK", func() -> void: show_screen("title"))
-	_footer(s, "ENTER / A SELECT  ·  ESC / B BACK", "")
+	go.custom_minimum_size = Vector2(220, 52)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(spacer)
+	_menu_button(row, "BACK", func() -> void: show_screen("title")).custom_minimum_size = Vector2(160, 52)
+	_footer(s, [["ENTER / A", "JOIN"], ["↑ ↓", "PICK A MATCH"], ["ESC / B", "BACK"]])
 	return s
 
 
-## A match picked from the list: fill in its address, then pick a fighter and join.
-## (A password match: m["password"] is true; the cloud server work asks for it here.)
+## The right-hand panel: the picked match's arena picture, story, mode, who's in it,
+## ping and address, and a JOIN button. Empty list: what to do instead.
+func _build_match_details() -> Control:
+	var card := PanelContainer.new()
+	card.theme_type_variation = "Glass"
+	card.position = Vector2(764, 132)
+	card.size = Vector2(388, 392)
+	card.clip_contents = true
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	card.add_child(v)
+	_det_pic = TextureRect.new()
+	_det_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_det_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_det_pic.custom_minimum_size = Vector2(356, 160)
+	_det_pic.texture = load(Look.TITLE_ART) if ResourceLoader.exists(Look.TITLE_ART) else null
+	v.add_child(_det_pic)
+	_det_name = Look.caption("", 24, 1, Look.GOLD, Look.serif())
+	_det_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_det_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_det_name.custom_minimum_size = Vector2(356, 0)
+	v.add_child(_det_name)
+	_det_map = Look.caption("", 14, 4, Look.BONE)
+	_det_map.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	v.add_child(_det_map)
+	_det_text = Look.caption("", 15, 0, Look.DUST, Look.sans(400))
+	_det_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_det_text.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_det_text.custom_minimum_size = Vector2(356, 0)
+	v.add_child(_det_text)
+	_det_who = Look.caption("", 14, 1, Look.BONE, Look.sans(500))
+	_det_who.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_det_who.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_det_who.custom_minimum_size = Vector2(356, 0)
+	v.add_child(_det_who)
+	_show_match_details({})
+	return card
+
+
+## Fills the details panel for one match ({} = nothing picked yet).
+func _show_match_details(m: Dictionary) -> void:
+	if _det_name == null:
+		return
+	if m.is_empty():
+		_det_pic.texture = load(Look.TITLE_ART) if ResourceLoader.exists(Look.TITLE_ART) else null
+		_det_name.text = "FINDING MATCHES"
+		_det_map.text = ""
+		_det_text.text = "Matches hosted by friends, on the same Wi-Fi or over Tailscale, and on BulletMan servers show up here by themselves."
+		_det_who.text = "Hosting yourself? Pick HOST A MATCH on the title screen and your friends will see it here."
+		return
+	var path := Look.LOADING_ART % str(m.get("map", ""))
+	_det_pic.texture = load(path) if ResourceLoader.exists(path) else load(Look.TITLE_ART)
+	_det_name.text = _match_title(m)
+	_det_map.text = "%s  ·  %s" % [str(m["map_name"]).to_upper(), str(m["mode_name"]).to_upper()]
+	_det_text.text = Flavour.blurb(str(m.get("map", "")))
+	var names: Array = m.get("names", [])
+	var who := "%d OF %d PLAYERS" % [m["players"], m["max"]]
+	if int(m["bots"]) > 0:
+		who += "  +  %d BOT%s" % [m["bots"], "" if int(m["bots"]) == 1 else "S"]
+	if not names.is_empty():
+		who += "\n" + ",  ".join(names)
+	who += "\n" + ("IN THE LOBBY" if m["phase"] == "lobby" else "MATCH UNDER WAY: YOU JOIN MID-GAME")
+	if m.get("password", false):
+		who += "  ·  NEEDS A PASSWORD"
+	var bits: Array[String] = []
+	if int(m.get("ping", -1)) >= 0:
+		bits.append("PING %d MS" % int(m["ping"]))
+	if finder:
+		bits.append(str(finder.address_of(m)))
+	_det_who.text = who + "\n" + "  ·  ".join(bits)
+
+
+func _match_title(m: Dictionary) -> String:
+	return str(m["name"]).to_upper() if m.get("dedicated", false) else "%s'S MATCH" % str(m["name"]).to_upper()
+
+
+## A small coloured tag on a row ("SERVER", "FRIEND", "LOCKED").
+func _tag(text: String, colour: Color) -> Control:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(colour, 0.18)
+	sb.border_color = Color(colour, 0.8)
+	sb.set_border_width_all(1)
+	sb.content_margin_left = 5
+	sb.content_margin_right = 5
+	p.add_theme_stylebox_override("panel", sb)
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := Look.caption(text, 11, 2, colour, Look.sans(700))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(l)
+	return p
+
+
+## Pick a match from the list: fill in its address, then pick a fighter and join.
+## (A password match: m["password"] is true; the server asks for it after we connect.)
 func _pick_match(m: Dictionary, addr: String) -> void:
 	addr_edit.text = addr
 	_hosting = false
@@ -373,6 +605,7 @@ func _refresh_matches() -> void:
 		buttons.erase(c)
 		_match_list.remove_child(c)
 		c.queue_free()
+	_ping_rows.clear()
 	var list: Array = finder.sorted_matches()
 	var refocus: Button = null
 	for m in list:
@@ -380,16 +613,21 @@ func _refresh_matches() -> void:
 		_match_list.add_child(b)
 		if str(b.get_meta("match_token")) == had_focus:
 			refocus = b
+	_find_note.visible = list.is_empty()
 	if list.is_empty():
-		_find_note.text = "NO OPEN MATCHES YET. WHEN A FRIEND HOSTS, THEIR MATCH SHOWS UP HERE BY ITSELF."
+		_find_count.text = "SEARCHING"
+		_find_note.text = "No open matches yet. When a friend hosts, or a server is up, it shows up here by itself."
 		if not finder.tailscale_found:
-			_find_note.text += " YOU CAN ALSO TYPE THEIR ADDRESS ONCE BELOW: AFTER THAT THEY'RE REMEMBERED."
+			_find_note.text += "\n\nPlaying over the internet? Type your friend's address once below: after that they're remembered."
+		_show_match_details({})
 	else:
-		_find_note.text = "%d MATCH%s FOUND · CLICK ONE TO JUMP IN" % [list.size(), "" if list.size() == 1 else "ES"]
+		var open := list.filter(func(m: Dictionary) -> bool: return m["same_build"] and int(m["players"]) < int(m["max"])).size()
+		_find_count.text = "SEARCHING  ·  %d MATCH%s  ·  %d OPEN" % [list.size(), "" if list.size() == 1 else "ES", open]
 	if refocus:
 		refocus.call_deferred("grab_focus")
 	elif was_empty and not list.is_empty() and is_showing("join") and focused != addr_edit:
 		_match_list.get_child(0).call_deferred("grab_focus")   # the first match found: ready to pick
+		_show_match_details(list[0])
 	elif had_focus != "" and is_showing("join"):
 		var first := _first_button(_screens["join"])
 		if first:
@@ -398,71 +636,141 @@ func _refresh_matches() -> void:
 
 func _match_row(m: Dictionary) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(740, 60)
+	b.theme_type_variation = "Row"
+	b.custom_minimum_size = Vector2(740, 64)
 	b.set_meta("match_token", "%s:%d" % [m["ip"], m["port"]])
 	var full: bool = int(m["players"]) >= int(m["max"])
 	var ok: bool = m["same_build"] and not full
 	b.disabled = not ok
-	var h := HBoxContainer.new()
-	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	h.offset_left = 18
-	h.offset_right = -18
-	h.add_theme_constant_override("separation", 12)
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(h)
-	var left := VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.alignment = BoxContainer.ALIGNMENT_CENTER
-	left.add_theme_constant_override("separation", 0)
-	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(left)
-	var title_text: String = str(m["name"]).to_upper() if m.get("dedicated", false) else "%s'S MATCH" % str(m["name"]).to_upper()
-	if m.get("password", false):
-		title_text += "  ·  PASSWORD"
-	var title := Look.caption(title_text, 22, 2, Look.BONE if ok else Look.IRON, Look.serif())
+	var dim := func(c: Color) -> Color: return c if ok else Look.IRON.lightened(0.15)
+	# Arena picture.
+	var pic := TextureRect.new()
+	var path := Look.LOADING_ART % str(m.get("map", ""))
+	pic.texture = load(path) if ResourceLoader.exists(path) else null
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.position = Vector2(6, 5)
+	pic.size = Vector2(104, 54)
+	pic.modulate = Color.WHITE if ok else Color(0.4, 0.4, 0.4)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(pic)
+	# Name and tags, then arena and mode.
+	var mid := VBoxContainer.new()
+	mid.position = Vector2(124, 6)
+	mid.size = Vector2(390, 52)
+	mid.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid.add_theme_constant_override("separation", 1)
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(mid)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 8)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.add_child(line)
+	var title := Look.caption(_match_title(m), 19, 1, dim.call(Look.BONE), Look.serif())
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	left.add_child(title)
+	line.add_child(title)
+	line.add_child(_tag("SERVER" if m.get("dedicated", false) else "FRIEND", dim.call(Look.GOLD if m.get("dedicated", false) else Color("8fb8d8"))))
+	if m.get("password", false):
+		line.add_child(_tag("LOCKED", dim.call(Look.EMBER)))
 	var sub := "%s  ·  %s" % [str(m["map_name"]).to_upper(), str(m["mode_name"]).to_upper()]
-	if int(m["bots"]) > 0:
-		sub += "  ·  %d BOT%s" % [m["bots"], "" if int(m["bots"]) == 1 else "S"]
-	var info := Look.caption(sub, 14, 2, Look.DUST if ok else Look.IRON)
+	var info := Look.caption(sub, 13, 2, dim.call(Look.DUST))
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	left.add_child(info)
-	var right := VBoxContainer.new()
-	right.alignment = BoxContainer.ALIGNMENT_CENTER
-	right.add_theme_constant_override("separation", 0)
-	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(right)
-	var count := Look.caption("%d / %d" % [m["players"], m["max"]], 24, 2, Look.GOLD if ok else Look.IRON, Look.serif())
-	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	right.add_child(count)
-	var state := "IN THE LOBBY" if m["phase"] == "lobby" else "MATCH ON · JUMP IN"
+	mid.add_child(info)
+	# Players: count, a pip per slot, and the state underneath.
+	var pl := VBoxContainer.new()
+	pl.position = Vector2(520, 6)
+	pl.size = Vector2(110, 52)
+	pl.alignment = BoxContainer.ALIGNMENT_CENTER
+	pl.add_theme_constant_override("separation", 2)
+	pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(pl)
+	var count := Look.caption("%d / %d" % [m["players"], m["max"]], 20, 2, dim.call(Look.GOLD), Look.serif())
+	pl.add_child(count)
+	var pips := Control.new()
+	pips.custom_minimum_size = Vector2(110, 5)
+	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var humans := int(m["players"])
+	var bots := int(m["bots"])
+	var slots := maxi(int(m["max"]), 1)
+	pips.draw.connect(func() -> void:
+		var w := 110.0 / slots
+		for i in slots:
+			var c := Color(Look.IRON, 0.8)
+			if i < humans:
+				c = dim.call(Look.GOLD)
+			elif i < humans + bots:
+				c = dim.call(Color(Look.DUST, 0.55))
+			pips.draw_rect(Rect2(i * w + 1, 0, w - 2, 4), c))
+	pl.add_child(pips)
+	var state := "IN LOBBY" if m["phase"] == "lobby" else "MATCH ON"
+	var state_col: Color = Look.DUST if m["phase"] == "lobby" else Look.GOLD
 	if full:
 		state = "FULL"
+		state_col = Look.EMBER
 	elif not m["same_build"]:
-		state = "DIFFERENT VERSION"
-	var st := Look.caption(state, 13, 2, Look.EMBER if not ok else (Look.DUST if m["phase"] == "lobby" else Look.GOLD))
-	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	right.add_child(st)
-	var labels := [title, info, count, st]
-	var colours: Array = []
-	for l in labels:
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		colours.append(l.get_theme_color("font_color"))
-	# A picked row turns gold, so its writing goes dark to stay readable.
-	b.focus_entered.connect(func() -> void:
-		for l in labels:
-			l.add_theme_color_override("font_color", Look.COAL))
-	b.focus_exited.connect(func() -> void:
-		for i in labels.size():
-			labels[i].add_theme_color_override("font_color", colours[i]))
+		state = "OLD VERSION"
+		state_col = Look.EMBER
+	pl.add_child(Look.caption(state, 11, 3, state_col))
+	# Ping: four bars and the number.
+	var pg := VBoxContainer.new()
+	pg.position = Vector2(636, 6)
+	pg.size = Vector2(86, 52)
+	pg.alignment = BoxContainer.ALIGNMENT_CENTER
+	pg.add_theme_constant_override("separation", 2)
+	pg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(pg)
+	var bars := Control.new()
+	bars.custom_minimum_size = Vector2(86, 16)
+	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bars.set_meta("ping", int(m.get("ping", -1)))
+	bars.draw.connect(func() -> void:
+		var ms := int(bars.get_meta("ping", -1))
+		var lit := 0 if ms < 0 else (4 if ms < 50 else (3 if ms < 100 else (2 if ms < 180 else 1)))
+		var col: Color = [Look.EMBER, Look.EMBER, Color("d8b84a"), Color("9cc85a"), Color("6fcf6a")][lit]
+		for i in 4:
+			var h := 4.0 + i * 4.0
+			bars.draw_rect(Rect2(31 + i * 6, 16 - h, 4, h), dim.call(col) if i < lit else Color(Look.IRON, 0.9)))
+	pg.add_child(bars)
+	var ms_label := Look.caption(_ping_text(int(m.get("ping", -1))), 11, 2, dim.call(Look.DUST))
+	pg.add_child(ms_label)
+	_ping_rows[b.get_meta("match_token")] = [bars, ms_label]
+	for c in [title, info, count, ms_label]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not m["same_build"]:
 		b.tooltip_text = "This match is on a different copy of BulletMan. You both need the same, latest download."
 	var addr: String = finder.address_of(m)
 	b.pressed.connect(func() -> void: _pick_match(m, addr))
+	b.focus_entered.connect(func() -> void: _show_match_details(m))
 	_wire_sounds(b)
 	buttons.append(b)
 	return b
+
+
+static func _ping_text(ms: int) -> String:
+	return "— MS" if ms < 0 else "%d MS" % ms
+
+
+## Join screen: ping changes every ask, so update the bars in place (no redraw of the list).
+func _update_pings() -> void:
+	if finder == null or _ping_rows.is_empty():
+		return
+	for m in finder.sorted_matches():
+		var key := "%s:%d" % [m["ip"], m["port"]]
+		if _ping_rows.has(key):
+			var bars: Control = _ping_rows[key][0]
+			var ms := int(m.get("ping", -1))
+			if int(bars.get_meta("ping", -1)) != ms:
+				bars.set_meta("ping", ms)
+				bars.queue_redraw()
+				(_ping_rows[key][1] as Label).text = _ping_text(ms)
+
+
+func _process(delta: float) -> void:
+	_ping_t -= delta
+	if _ping_t <= 0.0:
+		_ping_t = 0.5
+		if is_showing("join"):
+			_update_pings()
 
 
 var _join_after_pick := false
@@ -557,7 +865,7 @@ func _build_chars() -> Control:
 	_wire_sounds(_lock_btn)
 	_lock_btn.visible = false
 	s.add_child(_lock_btn)
-	_footer(s, "ARROWS / D-PAD TO PICK  ·  DRAG OR RIGHT STICK TO SPIN  ·  ENTER / A TO LOCK IN  ·  ESC / B BACK", "")
+	_footer(s, [["ARROWS / D-PAD", "PICK"], ["DRAG / RIGHT STICK", "SPIN"], ["ENTER / A", "LOCK IN"], ["ESC / B", "BACK"]])
 	_pick(_picked, false)
 	return s
 
@@ -627,7 +935,7 @@ func _build_weapons() -> Control:
 	pv.add_child(_gun_list)
 	var lock := _menu_button(pv, "LOCK IN ▶", _lock_weapons)
 	lock.size_flags_horizontal = Control.SIZE_FILL
-	_footer(s, "ARROWS / D-PAD TO PICK  ·  DRAG OR RIGHT STICK TO SPIN  ·  ENTER / A TO LOCK IN  ·  ESC / B BACK", "")
+	_footer(s, [["ARROWS / D-PAD", "PICK"], ["DRAG / RIGHT STICK", "SPIN"], ["ENTER / A", "LOCK IN"], ["ESC / B", "BACK"]])
 	_pick_pack(0, false)
 	return s
 
@@ -686,58 +994,130 @@ func _build_sound() -> Control:
 
 func _build_loading() -> Control:
 	var s := _screen()
-	# The arena's picture, dimmed behind everything (set per map in set_loading_map).
+	# Halo 3 / Reach loading: the arena's picture fills the screen and slowly pushes
+	# in; its name, a line about it and the match rules sit bottom left, a tip that
+	# changes every few seconds bottom right, and a slim bar runs along the bottom.
+	_loading_art = Look.arena_card()   # drawn stand-in for an arena with no picture
+	_loading_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	s.add_child(_loading_art)
 	_loading_bg = TextureRect.new()
 	_loading_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_loading_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_loading_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_loading_bg.modulate = Color(0.32, 0.27, 0.24)
+	_loading_bg.modulate = Color(0.86, 0.84, 0.82)
 	_loading_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	s.add_child(_loading_bg)
-	var shot := PanelContainer.new()
-	shot.theme_type_variation = "Card"
-	shot.position = Vector2(64, 64)
-	shot.size = Vector2(760, 428)
-	s.add_child(shot)
-	_loading_art = Look.arena_card()
-	shot.add_child(_loading_art)
-	_loading_pic = TextureRect.new()
-	_loading_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_loading_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_loading_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shot.add_child(_loading_pic)
-	var side := VBoxContainer.new()
-	side.position = Vector2(868, 64)
-	side.size = Vector2(350, 400)
-	side.add_theme_constant_override("separation", 10)
-	s.add_child(side)
-	_loading_arena = Look.caption("ARENA 01", 16, 8)
+	_loading_bg.ready.connect(func() -> void: Look.drift(_loading_bg, 24.0, 1.08))
+	_loading_pic = _loading_bg   # older callers: the picture and the background are one now
+	s.add_child(Look.side_shade(1, 0.94, 0.55))
+	s.add_child(Look.side_shade(0, 0.55, 0.45))
+	var info := VBoxContainer.new()
+	info.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	info.offset_left = 64
+	info.offset_top = -300
+	info.offset_right = 64 + 680
+	info.offset_bottom = -112
+	info.alignment = BoxContainer.ALIGNMENT_END
+	info.add_theme_constant_override("separation", 4)
+	s.add_child(info)
+	_loading_arena = Look.caption("", 15, 8, Look.GOLD)
 	_loading_arena.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	side.add_child(_loading_arena)
-	_loading_title = Look.heading("DESERT", 64)
-	_loading_title.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_loading_title.custom_minimum_size = Vector2(350, 0)
+	info.add_child(_loading_arena)
+	_loading_title = Look.heading("", 72)
 	_loading_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	side.add_child(_loading_title)
-	var rule := Look.caption("FREE FOR ALL  ·  FIRST TO %d" % _kills_to_win(), 18, 3, Look.BONE)
-	rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	side.add_child(rule)
-	var tip := Look.caption("TIP  Hold Shift to sprint, but watch your stamina.", 20, 1, Look.BONE)
-	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	tip.position = Vector2(64, 520)
-	tip.size = Vector2(760, 40)
-	s.add_child(tip)
-	_loading_note = Look.caption("PREPARE TO FIGHT", 16, 8)
+	info.add_child(_loading_title)
+	_loading_blurb = Look.caption("", 19, 0, Look.BONE, Look.sans(400))
+	_loading_blurb.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_loading_blurb.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_loading_blurb.custom_minimum_size = Vector2(620, 0)
+	info.add_child(_loading_blurb)
+	_loading_rule = Look.caption("", 16, 4, Look.GOLD)
+	_loading_rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	info.add_child(_loading_rule)
+	# The tip, in a glass box bottom right.
+	var tip_box := PanelContainer.new()
+	tip_box.theme_type_variation = "Glass"
+	tip_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	tip_box.offset_left = -440
+	tip_box.offset_right = -64
+	tip_box.offset_top = -196
+	tip_box.offset_bottom = -104
+	s.add_child(tip_box)
+	var tv := VBoxContainer.new()
+	tv.add_theme_constant_override("separation", 4)
+	tip_box.add_child(tv)
+	var tip_head := Look.caption("TIP", 13, 6, Look.GOLD)
+	tip_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	tv.add_child(tip_head)
+	_loading_tip = Look.caption("", 17, 0, Look.BONE, Look.sans(400))
+	_loading_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_loading_tip.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_loading_tip.custom_minimum_size = Vector2(340, 0)
+	tv.add_child(_loading_tip)
+	_tip_i = randi() % Flavour.TIPS.size()
+	_loading_tip.text = Flavour.tip(_tip_i)
+	# Status line, spinner and bar along the bottom.
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	row.offset_left = 64
+	row.offset_right = -64
+	row.offset_top = -82
+	row.offset_bottom = -54
+	row.add_theme_constant_override("separation", 10)
+	s.add_child(row)
+	row.add_child(Look.spinner(10.0))
+	_loading_note = Look.caption("PREPARE TO FIGHT", 15, 6, Look.DUST)
 	_loading_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_loading_note.position = Vector2(64, 600)
-	_loading_note.size = Vector2(1152, 24)
-	s.add_child(_loading_note)
+	_loading_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_loading_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_loading_note)
+	_loading_pct = Look.caption("0%", 15, 3, Look.GOLD)
+	_loading_pct.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_loading_pct)
 	_loading_bar = ProgressBar.new()
 	_loading_bar.show_percentage = false
-	_loading_bar.position = Vector2(64, 634)
-	_loading_bar.size = Vector2(1152, 20)
+	_loading_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_loading_bar.offset_left = 64
+	_loading_bar.offset_right = -64
+	_loading_bar.offset_top = -46
+	_loading_bar.offset_bottom = -40
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.1, 0.08, 0.06, 0.8)
+	track.border_color = Color(Look.GOLD, 0.25)
+	track.set_border_width_all(1)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Look.GOLD
+	fill.shadow_color = Color(1.0, 0.55, 0.12, 0.5)
+	fill.shadow_size = 6
+	_loading_bar.add_theme_stylebox_override("background", track)
+	_loading_bar.add_theme_stylebox_override("fill", fill)
+	_loading_bar.value_changed.connect(func(v: float) -> void: _loading_pct.text = "%d%%" % roundi(v))
 	s.add_child(_loading_bar)
+	# A new tip every few seconds while loading (a dedicated reconnect can take a while).
+	var t := Timer.new()
+	t.wait_time = 7.0
+	t.autostart = true
+	t.timeout.connect(func() -> void:
+		if not s.is_visible_in_tree():
+			return
+		_tip_i += 1
+		var tw := _loading_tip.create_tween()
+		tw.tween_property(_loading_tip, "modulate:a", 0.0, 0.25)
+		tw.tween_callback(func() -> void: _loading_tip.text = Flavour.tip(_tip_i))
+		tw.tween_property(_loading_tip, "modulate:a", 1.0, 0.35))
+	s.add_child(t)
+	_clear_loading_map()
 	return s
+
+
+## No arena yet (connecting): the title picture, no name.
+func _clear_loading_map() -> void:
+	_loading_title.text = ""
+	_loading_arena.text = ""
+	_loading_blurb.text = ""
+	_loading_rule.text = ""
+	_loading_bg.texture = load(Look.TITLE_ART) if ResourceLoader.exists(Look.TITLE_ART) else null
+	_loading_art.visible = false
 
 
 # --- actions ---------------------------------------------------------------
@@ -1002,20 +1382,9 @@ func _header(s: Control, title: String, sub: String) -> void:
 	col.add_child(Look.caption(sub, 16, 8))
 
 
-func _footer(s: Control, left: String, right: String) -> void:
-	var l := Look.caption(left, 14, 4)
-	l.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	l.offset_left = 40
-	l.offset_top = -40
-	s.add_child(l)
-	if right != "":
-		var r := Look.caption(right, 14, 4)
-		r.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-		r.offset_left = -300
-		r.offset_right = -40
-		r.offset_top = -40
-		r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		s.add_child(r)
+## The Halo-style hint strip along the bottom: [["ENTER / A", "SELECT"], ...].
+func _footer(s: Control, entries: Array, right := "") -> void:
+	s.add_child(Look.hint_bar(entries, right))
 
 
 func _menu_button(parent: Control, text: String, action: Callable) -> Button:

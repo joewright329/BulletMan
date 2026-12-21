@@ -32,7 +32,8 @@ const Maps := preload("res://scripts/maps.gd")
 const SERVER_CONFIG := "res://scripts/server_config.gd"   # the cloud server thread's DEFAULT_SERVERS
 
 ## Open matches: token -> {name, ip, port, players, bots, max, map, map_name,
-## mode, mode_name, phase, build, same_build, seen}.
+## mode, mode_name, phase, build, same_build, names, ping, seen}.
+## ping: milliseconds from our ask to their answer (frame-rounded, smoothed), -1 unknown.
 var matches: Dictionary = {}
 var searching := false
 var tailscale_found := false       # the tailscale command answered (shown as a hint)
@@ -42,6 +43,7 @@ var _beacon_port := 0
 var _token := ""
 var _ask: PacketPeerUDP
 var _probe_t := 0.0
+var _probe_at := -1.0              # when the last round of asks went out (seconds)
 var _ts_t := 0.0
 var _ts_thread: Thread
 var _ts_peers: Array = []          # Tailscale peer addresses (online ones), from the thread
@@ -96,6 +98,7 @@ func match_info() -> Dictionary:
 		"name": Net.local_name,
 		"port": _beacon_port - BEACON_OFFSET,
 		"players": humans,
+		"names": _human_names(8),
 		"bots": bots,
 		"max": Net.MAX_PLAYERS,
 		"map": map_id,
@@ -104,6 +107,15 @@ func match_info() -> Dictionary:
 		"build": Version.BUILD,
 		"friends": _friend_list(16),
 	}
+
+
+## Up to n player names (not bots), for the Join list's details panel.
+static func _human_names(n: int) -> Array:
+	var out: Array = []
+	for id in Net.player_names.keys():
+		if not Net.is_ai(id) and out.size() < n:
+			out.append(str(Net.player_names[id]).substr(0, 16))
+	return out
 
 
 func _serve() -> void:
@@ -197,6 +209,7 @@ func add_server(address: String) -> void:
 
 func _probe() -> void:
 	var ask := MAGIC_ASK.to_utf8_buffer()
+	_probe_at = Time.get_ticks_msec() / 1000.0
 	var targets := candidates()
 	_ts_mutex.lock()
 	var servers := _servers.duplicate()
@@ -266,14 +279,37 @@ func _take(d: Dictionary, ip: String, now: float) -> bool:
 		"same_build": str(d.get("build", "")) == Version.BUILD,
 		"password": bool(d.get("password", false)),
 		"dedicated": bool(d.get("dedicated", false)),
+		"names": _names_from(d.get("names", [])),
+		"ping": _ping(float(old.get("ping", -1)), now),
 		"seen": now,
 	}
+	# Ping wobbles every ask: the Join screen updates it in place, so it doesn't
+	# count as a change that redraws the list.
 	var shown := old.duplicate()
 	shown.erase("seen")
+	shown.erase("ping")
 	var fresh := info.duplicate()
 	fresh.erase("seen")
+	fresh.erase("ping")
 	matches[tok] = info
 	return shown != fresh
+
+
+static func _names_from(v: Variant) -> Array:
+	var out: Array = []
+	if v is Array:
+		for n in v:
+			if out.size() < 8:
+				out.append(str(n).substr(0, 16))
+	return out
+
+
+## Round trip of the last ask, in ms, smoothed with the last reading (-1 = unknown).
+func _ping(last: float, now: float) -> int:
+	if _probe_at < 0.0 or now - _probe_at > PROBE_EVERY:
+		return int(last)
+	var ms := (now - _probe_at) * 1000.0
+	return int(round(ms if last < 0.0 else lerpf(last, ms, 0.35)))
 
 
 ## Matches to show, best first: same version, room to join, in the lobby, then by name.

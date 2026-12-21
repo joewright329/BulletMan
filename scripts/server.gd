@@ -183,6 +183,7 @@ func info() -> Dictionary:
 		"build": Version.BUILD,
 		"port": Net.test_port,
 		"players": humans().size(),
+		"names": humans().map(func(id: int) -> String: return str(Net.player_names.get(id, "")).substr(0, 16)).slice(0, 8),
 		"bots": Net.ai_ids().size(),
 		"max": Net.MAX_PLAYERS,
 		"phase": str(lobby.phase) if lobby else "lobby",
