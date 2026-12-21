@@ -22,8 +22,12 @@ static func run(p: Node3D, world: Node3D) -> void:
 	var tree := p.get_tree()
 	var sfx := AudioServer.get_bus_index("SFX")
 	var was_muted := sfx >= 0 and AudioServer.is_bus_mute(sfx)
+	var cues := AudioServer.get_bus_index("Cues")   # grenade/shield/hit cues have their own bus
+	var cues_muted := cues >= 0 and AudioServer.is_bus_mute(cues)
 	if sfx >= 0:
 		AudioServer.set_bus_mute(sfx, true)
+	if cues >= 0:
+		AudioServer.set_bus_mute(cues, true)
 	var kit := Node3D.new()
 	kit.name = "Warmup"
 	world.add_child(kit)
@@ -44,6 +48,8 @@ static func run(p: Node3D, world: Node3D) -> void:
 		kit.queue_free()
 	if sfx >= 0 and not was_muted:
 		AudioServer.set_bus_mute(sfx, false)
+	if cues >= 0 and not cues_muted:
+		AudioServer.set_bus_mute(cues, false)
 
 
 ## One of each effect 2.5 m in front of the camera, so their shaders get built now.

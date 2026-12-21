@@ -22,6 +22,9 @@ mkdir -p "$TMP/src/BulletMan"
 git ls-files -z --cached --others --exclude-standard | grep -zv '^builds/' | xargs -0 -I{} cp --parents {} "$TMP/src/BulletMan/"
 (cd "$TMP/src" && zip -qr "$TMP/BulletMan.zip" BulletMan)
 
+# Recorded Sonniss sounds, if SONNISS_KEY is set (tools/music/sonniss.py; else the synth ones).
+python3 tools/music/sonniss.py unpack || echo "Sonniss sounds not unlocked: building with the synthesised ones"
+
 # Game builds. 3D textures use GPU compression (smaller download, less graphics memory).
 python3 tools/vram_textures.py
 godot --headless --path . --import >/dev/null 2>&1 || true
