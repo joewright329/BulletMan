@@ -138,7 +138,7 @@ The **Graphics** screen (title menu, or Esc then Graphics in a match) has Low, M
 
 Medium and High add a film-style finish (`scripts/art/film_fx.gd`, `shaders/film_finish.gdshader`): sharpening, a soft vignette, subtle moving film grain (on by default) and camera motion blur (off by default; it skips anything within 1.2 m, so the gun stays sharp). Both toggles are on the Graphics screen; Low has none of it.
 
-Each map's lighting is built at High (`scripts/art/light_pass.gd`), then `Gfx.apply_map` turns it down. Command line: `--gfx=low|medium|high`, `--fps` (counter on), `--motion-blur`; the old `--low-light` means Low. Check the levels live: `godot --path . -- --host --bot --map=wet_market --gfx-bench=/tmp/shots` prints frames per second for each (`tools/gfx_bench.gd`).
+Each map's lighting is built at High (`scripts/art/light_pass.gd`), then `Gfx.apply_map` turns it down. Command line: `--gfx=low|medium|high`, `--fps` (counter on), `--motion-blur`; the old `--low-light` means Low. Check the levels live: `godot --path . -- --host --bot --map=wet_market --gfx-bench=/tmp/shots` prints frames per second for each (`tools/gfx_bench.gd`). Speed check: `--perf-probe` prints draw calls, triangles and frame times for a match plus a census of the map (biggest parts, shadow casters, scripts that run every frame); `--perf-probe=deep` adds what each part and each screen effect costs from one fixed view (`tools/perf_probe.gd`; cloud numbers are software rendering, so compare maps and changes, never quote them as Mac fps).
 
 3D textures use GPU compression (`tools/vram_textures.py`, run by `tools/build_release.sh`): a much smaller download and far less graphics memory.
 

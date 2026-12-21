@@ -194,6 +194,12 @@ func _handle_cmdline() -> void:
 			var gb: Node = load("res://tools/gfx_bench.gd").new()
 			gb.folder = a.get_slice("=", 1) if "=" in a else ""
 			add_child(gb)
+		elif a.begins_with("--perf-probe"):  # testing: frame cost and map census (tools/perf_probe.gd); =deep: per part
+			var pp: Node = load("res://tools/perf_probe.gd").new()
+			pp.deep = a.ends_with("=deep")
+			if a.begins_with("--perf-probe=views"):   # =views or =views:DIR (pictures)
+				pp.views = a.get_slice(":", 1) if ":" in a else "."
+			add_child(pp)
 		elif a.begins_with("--action-cam="):  # testing: screenshots of the action in a bot match (tools/action_cam.gd)
 			var ac: Node = load("res://tools/action_cam.gd").new()
 			ac.out = a.get_slice("=", 1)
