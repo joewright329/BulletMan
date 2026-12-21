@@ -403,6 +403,7 @@ func _cooling_yard() -> void:
 		var ch := box(self, p + Vector3(0, 1.0, 0), Vector3(2.6, 2.0, 1.8), pipe)
 		if REAL:
 			dress(ch, "data_centre", "chiller")
+		barrier(p + Vector3(0, 3.5, 0), Vector3(2.6, 3.0, 1.8))   # no standing on top: it's a step up onto the cooling tower (glitch hunter)
 	box(self, Vector3(-41.0, GANT_Y + 0.5, -13.3), Vector3(7.0, 1.0, 0.08), dark, false)   # deck rail (looks only)
 	# sodium yard lights
 	for p in [Vector3(-45.5, 4.5, -4.0), Vector3(-45.5, 4.5, 14.0), Vector3(-31.0, 5.5, -14.0), Vector3(-31.0, 5.5, 10.0)]:

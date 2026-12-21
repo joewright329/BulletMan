@@ -207,6 +207,29 @@ func _ready() -> void:
 ## Clutter can slide a wall prop into a doorway when its wall ray hit a door jamb at an
 ## angle. A wall or corner prop must have wall right behind its middle and both ends,
 ## or it is taken out (a doorway or a gap in a railing is never blocked).
+const PERCH_FLOOR := 2.0   # props standing this high up (catwalks, decks) ...
+const PERCH_MIN_H := 1.0   # ... and at least this tall get a no-standing lid
+
+
+## As Clutter's, plus: a tall prop up on a catwalk or deck is a step to a perch near
+## the roof (the glitch hunter stood on Foundry catwalk props at 7.2 m), so the body
+## carries on 2.5 m above its top: nobody can stand there. Low on the floor, props stay
+## climbable like any crate.
+func _make_solid(h: Node3D, half: Vector3) -> void:
+	super(h, half)
+	if h.global_position.y < PERCH_FLOOR or half.y * 2.0 < PERCH_MIN_H:
+		return
+	var body := h.get_node_or_null("Solid") as StaticBody3D
+	if body == null:
+		return
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(half.x * 2.0, 2.5, half.z * 2.0)
+	cs.shape = bx
+	cs.position.y = half.y * 2.0 + 1.25
+	body.add_child(cs)
+
+
 func _floor_at(x: float, z: float, lvl: float) -> Variant:
 	var f: Variant = super._floor_at(x, z, lvl)
 	if f == null or not indoor:
