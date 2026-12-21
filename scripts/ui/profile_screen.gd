@@ -146,11 +146,7 @@ func _ready() -> void:
 	_medals.add_theme_constant_override("v_separation", 6)
 	scroll.add_child(_medals)
 
-	var foot := Look.caption("ARROWS / D-PAD TO BROWSE  ·  ENTER / A TO WEAR  ·  DRAG OR RIGHT STICK TO SPIN  ·  ESC / B BACK", 14, 4)
-	foot.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	foot.offset_left = 40
-	foot.offset_top = -36
-	add_child(foot)
+	add_child(Look.hint_bar([["ARROWS / D-PAD", "BROWSE"], ["ENTER / A", "WEAR"], ["DRAG / RIGHT STICK", "SPIN"], ["ESC / B", "BACK"]]))
 
 
 ## menu.gd: this screen was shown (on) or hidden. builder() makes your picked fighter.

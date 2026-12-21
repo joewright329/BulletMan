@@ -96,6 +96,14 @@ func _ready() -> void:
 	_click = _sound(Look.click_sound(), -4.0)
 	_tick = _sound(Look.tick_sound(), -14.0)
 	add_child(Look.backdrop())
+	# Behind every screen: the title picture, dark and slowly drifting, with embers
+	# rising (Halo keeps its menus alive the same way). Title and loading cover it.
+	var under := Look.cover_image(Look.TITLE_ART)
+	if under:
+		under.modulate = Color(0.24, 0.2, 0.18)
+		add_child(under)
+		under.ready.connect(func() -> void: Look.drift(under, 40.0, 1.05))
+	add_child(Look.embers(28))
 	_screens["title"] = _build_title()
 	_screens["join"] = _build_join()
 	_screens["chars"] = _build_chars()
@@ -412,10 +420,6 @@ func _build_join() -> Control:
 	# Halo-style match browser: a list of open matches on the left (arena picture,
 	# name, arena and mode, players, ping), the picked one's details on the right,
 	# and a box to type an address at the bottom.
-	var bg := Look.cover_image(Look.TITLE_ART)
-	if bg:
-		bg.modulate = Color(0.3, 0.26, 0.23)
-		s.add_child(bg)
 	_header(s, "JOIN A MATCH", "PICK A MATCH, OR TYPE A FRIEND'S ADDRESS")
 	var frame := Control.new()   # 1152 wide, centred, so wide screens keep it together
 	frame.set_anchors_preset(Control.PRESET_CENTER_TOP)

@@ -269,6 +269,11 @@ static func embers(amount := 46) -> Control:
 		p.emission_rect_extents = Vector2(holder.size.x * 0.55, 8)
 	holder.resized.connect(fit)
 	fit.call()
+	# Hidden (in a match): stop the particles so they cost nothing.
+	holder.visibility_changed.connect(func() -> void:
+		var on := holder.is_visible_in_tree()
+		p.emitting = on
+		p.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED)
 	return holder
 
 

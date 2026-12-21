@@ -840,7 +840,7 @@ func _join_shot(folder: String) -> void:
 	await get_tree().create_timer(5.0).timeout
 	for m in finder.sorted_matches():
 		print("LISTED: %s at %s, %d/%d, %s, %s, %s, same build %s" % [m["name"], finder.address_of(m), m["players"],
-			m["max"], m["map_name"], m["mode_name"], m["phase"], m["same_build"]])
+			m["max"], m["map_name"], m["mode_name"], m["phase"], m["same_build"]], ", ping %d ms, players %s" % [int(m.get("ping", -1)), str(m.get("names", []))])
 	get_viewport().get_texture().get_image().save_png("%s/join-list.png" % folder)
 	if menu._match_list.get_child_count() > 0:
 		menu._match_list.get_child(0).pressed.emit()
