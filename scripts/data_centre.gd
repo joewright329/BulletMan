@@ -75,6 +75,8 @@ var dark: Material
 var pipe: Material
 var stripe: Material
 var leds: Array[StandardMaterial3D] = []
+const STATUS_TEX := preload("res://assets/textures/data_centre/status_screen.png")
+var _status_screens: Array[StandardMaterial3D] = []
 var lights: Array[Light3D] = []
 var _light_base := {}
 var alarms: Array[OmniLight3D] = []
@@ -297,7 +299,15 @@ func _noc() -> void:
 			Props.place(h, "data_centre", "chair", c + Vector3(1.1, 0, 0.3), {"height": 1.1, "yaw": 80.0 + i * 25.0})
 		dress(d2, "data_centre", "desk")
 	var scr := glow(Color(0.25, 0.7, 1.0), 1.6)
-	leds.append(scr)
+	# Immersion round: status read-outs that scroll (the wall was a plain blue glow).
+	scr.albedo_texture = STATUS_TEX
+	scr.emission = Color(0.9, 0.95, 1.0)
+	scr.emission_texture = STATUS_TEX
+	scr.uv1_triplanar = true
+	scr.uv1_scale = Vector3(1.0, 0.6, 1.0 / 3.0)
+	scr.emission_energy_multiplier = 0.55
+	scr.albedo_color = Color(0.02, 0.03, 0.05)   # the read-out is all light, no room light on it
+	_status_screens.append(scr)
 	box(h, Vector3(HX - 0.3, NOC_Y + 2.0, -13.0), Vector3(0.1, 2.0, 9.0), scr, false)
 	_light(h, Vector3(25, NOC_Y + 3.0, -13), Color(0.8, 0.9, 1.0), 1.0, 9.0)
 	# loading dock below: crates, a pallet jack and the roll-up door
@@ -473,6 +483,8 @@ func _on_phase(state: String, frac: float, _delta: float) -> void:
 	var blink := 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.01)
 	for m in leds:
 		m.emission_energy_multiplier = lerpf(2.0, 0.6 + blink, red)
+	for m in _status_screens:   # read-outs creep upwards
+		m.uv1_offset.y = fmod(Time.get_ticks_msec() * 0.00003, 1.0)
 
 
 # ---------------------------------------------------------------- pickups and spawns

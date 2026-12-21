@@ -36,7 +36,12 @@ def hum(freqs, amp=0.1, wobble=0.002):
 
 
 def scatter(r, fn, count, out, gain=1.0, pan=True):
-    """Place `count` copies of fn(r) at random times into stereo `out`."""
+    """Place `count` copies of fn(r) at random times into stereo `out`.
+    With AMB_BASE=1 nothing is baked in: since 2026-12-21 the one-off sounds play at random
+    times and places in the game (scripts/art/sound_life.gd), so the 40 s bed never repeats
+    the same thunderclap or gull at the same moment."""
+    if os.environ.get("AMB_BASE") == "1":
+        return
     for _ in range(count):
         x = fn(r) * gain * r.uniform(0.5, 1.0)
         i = int(r.uniform(0, LEN) * SR)

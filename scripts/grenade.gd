@@ -32,6 +32,7 @@ var _fixed := false            # stuck or settled: stays put (or rides a player)
 var _ride: Node3D = null
 var _offset := Vector3.ZERO
 var _light: OmniLight3D
+var _clink_at := -1.0          # every peer: last bounce sound time (seconds since throw)
 
 
 func _init() -> void:
@@ -69,6 +70,7 @@ func _ready() -> void:
 	if me:
 		add_collision_exception_with(me)
 	body_entered.connect(_on_body)
+	body_entered.connect(_clink)
 
 
 func _physics_process(delta: float) -> void:
@@ -93,6 +95,22 @@ func _physics_process(delta: float) -> void:
 			_fizzle.rpc()
 		else:
 			server_detonate()
+
+
+## Every peer: a clink when it lands or bounces, so you hear one near you.
+func _clink(body: Node) -> void:
+	if _done or (_fixed and kind != "sticky") or body.has_method("server_take_damage"):
+		return
+	var speed := linear_velocity.length()
+	if speed < 1.2 or _t - _clink_at < 0.12:
+		return
+	_clink_at = _t
+	var db := clampf(-16.0 + speed * 1.2, -16.0, -3.0)
+	var key := "grenade_clink_%d" % (randi() % 3)
+	if kind in ["prox", "remote", "sticky"]:
+		key = "impact_metal"   # mines and stickies land with a dull knock
+		db -= 4.0
+	Audio.play_at(key, global_position, db)
 
 
 ## Host: what it touched.

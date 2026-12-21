@@ -31,8 +31,22 @@ uniform float detail : hint_range(0.0, 1.0) = 0.4;
 uniform float detail_scale = 5.3;
 uniform float detail_near = 7.0;
 
+// Immersion round (2026-12-21): worn, chipped box edges and dirt at the foot of
+// walls. scripts/art/surface_wear.gd sets box_half (half the CSG box size) on each
+// box; zero (the default) turns it off. wear sets how strong, per material.
+instance uniform vec3 box_half = vec3(0.0);
+uniform float wear : hint_range(0.0, 1.0) = 0.5;
+// Rough rock (Deep Shaft, Jungle): warps the texture and adds uneven bumps so a
+// flat wall reads as broken stone, not a photo on a plane.
+uniform float rocky : hint_range(0.0, 1.0) = 0.0;
+// Each box a slightly different shade (bricks from different batches, repairs).
+uniform float box_vary : hint_range(0.0, 1.0) = 0.0;
+
 varying vec3 world_pos;
 varying vec3 world_nrm;
+varying vec3 obj_pos;
+varying vec3 obj_nrm;
+varying float box_seed;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
@@ -46,6 +60,9 @@ float fbm(vec2 p) { return vnoise(p) * 0.6 + vnoise(p * 2.13) * 0.3 + vnoise(p *
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	obj_pos = VERTEX;
+	obj_nrm = NORMAL;
+	box_seed = fract(sin(dot(MODEL_MATRIX[3].xyz, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
 
 void fragment() {
@@ -61,6 +78,17 @@ void fragment() {
 		uv = vec2(world_pos.x, -world_pos.y); ta = vec3(1.0, 0.0, 0.0); tb = vec3(0.0, -1.0, 0.0);
 	}
 	vec2 wuv = uv;
+	vec2 rock_bump = vec2(0.0);
+	if (rocky > 0.0) {
+		// Warp the lookup so straight texture lines wander, then bumps at two sizes.
+		vec2 warp = vec2(fbm(wuv * 0.35 + vec2(3.1, 1.7)), fbm(wuv * 0.35 + vec2(7.3, 5.9))) - 0.5;
+		uv += warp * 2.2 * rocky;
+		float e = 0.08;
+		float h0 = fbm(wuv * 0.9) + 0.45 * fbm(wuv * 3.1);
+		float hx = fbm((wuv + vec2(e, 0.0)) * 0.9) + 0.45 * fbm((wuv + vec2(e, 0.0)) * 3.1);
+		float hy = fbm((wuv + vec2(0.0, e)) * 0.9) + 0.45 * fbm((wuv + vec2(0.0, e)) * 3.1);
+		rock_bump = vec2(hx - h0, hy - h0) / e * 0.9 * rocky;
+	}
 	uv /= metres_per_tile;
 	vec3 col = texture(albedo_tex, uv).rgb;
 	vec3 nm = texture(normal_tex, uv).xyz * 2.0 - 1.0;
@@ -106,6 +134,10 @@ void fragment() {
 		}
 	}
 	col *= (under ? vec3(1.0) : tint.rgb) * COLOR.rgb;
+	if (box_vary > 0.0) {
+		vec3 shade = vec3(0.86 + 0.28 * box_seed, 0.88 + 0.22 * fract(box_seed * 7.13), 0.9 + 0.18 * fract(box_seed * 3.71));
+		col *= mix(vec3(1.0), shade, box_vary);
+	}
 	// Slow brightness/colour drift so big areas aren't flat.
 	float m = fbm(wuv * 0.09);
 	col *= mix(1.0, 0.78 + 0.4 * m, macro);
@@ -114,15 +146,39 @@ void fragment() {
 	float low = 1.0 - smoothstep(0.0, 1.4, world_pos.y);
 	float streak = smoothstep(0.55, 0.9, vnoise(vec2(wuv.x * 1.7, world_pos.y * 0.15)));
 	col *= 1.0 - grime * wall * (low * 0.45 + streak * 0.18);
+	// Worn edges and dirt at the foot (CSG boxes that surface_wear.gd measured).
+	float edge_k = 0.0;
+	if (box_half.x > 0.0 && wear > 0.0) {
+		vec3 an = abs(obj_nrm);
+		vec3 d3 = box_half - abs(obj_pos);
+		float d;
+		if (an.x >= an.y && an.x >= an.z) { d = min(d3.y, d3.z); }
+		else if (an.y >= an.z) { d = min(d3.x, d3.z); }
+		else { d = min(d3.x, d3.y); }
+		float chip = vnoise(wuv * 6.0) * 0.6 + vnoise(wuv * 17.0) * 0.4;
+		edge_k = (1.0 - smoothstep(0.0, 0.04 + 0.14 * chip, d)) * wear;
+		// Lighter, rougher worn stone/paint on the edge, with a dark lip inside it.
+		float lip = (1.0 - smoothstep(0.02, 0.16, d)) * (1.0 - edge_k) * wear;
+		col = mix(col, col * 1.35 + vec3(0.03), edge_k * 0.8);
+		col *= 1.0 - lip * 0.12;
+		// Dirt collects at the bottom of a box's side faces.
+		if (an.y < 0.5) {
+			float foot = 1.0 - smoothstep(0.0, 0.35 + 0.25 * vnoise(wuv * 2.3), obj_pos.y + box_half.y);
+			col *= 1.0 - foot * 0.35 * wear;
+		}
+	}
 	// Sand settles on upward faces (tops of walls, ledges).
 	float up = smoothstep(0.75, 0.95, world_nrm.y);
 	float settle = up * cover * smoothstep(0.3, 0.6, fbm(wuv * 0.8));
 	vec3 sandc = texture(cover_tex, wuv / cover_tile).rgb;
 	col = mix(col, sandc, settle);
 	nm = mix(nm, vec3(0.0, 0.0, 1.0), settle);
+	nm.xy += rock_bump;
 	vec3 wn = normalize(world_nrm + (ta * nm.x - tb * nm.y) * bump);
+	// Chipped edges catch the light unevenly.
+	wn = normalize(wn + (ta * (vnoise(wuv * 23.0) - 0.5) - tb * (vnoise(wuv * 19.0 + 4.0) - 0.5)) * edge_k * 0.9);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	ALBEDO = col;
 	float lum = dot(col, vec3(0.3, 0.5, 0.2));
-	ROUGHNESS = clamp(roughness_value + (0.5 - lum) * 0.15, 0.4, 1.0);
+	ROUGHNESS = clamp(roughness_value + (0.5 - lum) * 0.15 + edge_k * 0.1, 0.4, 1.0);
 }

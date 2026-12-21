@@ -119,6 +119,9 @@ func _ready() -> void:
 	var tracker := preload("res://scripts/hud_tracker.gd").new()
 	tracker.player = player
 	root.add_child(tracker)
+	var nade_warn := preload("res://scripts/hud_grenade_warn.gd").new()   # red marker on grenades near you
+	nade_warn.player = player
+	root.add_child(nade_warn)
 	root.add_child(preload("res://scripts/hud_timers.gd").new())
 	root.add_child(preload("res://scripts/hud_medals.gd").new())
 	root.add_child(preload("res://scripts/hud_postmatch.gd").new())

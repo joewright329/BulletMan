@@ -85,6 +85,9 @@ var neon: Array[StandardMaterial3D] = []
 var neon_k := 0.4 if REAL else 1.0   # round 2: dimmer, dusty neon like the loading art
 var amb_base := 0.35
 var screens: Array[StandardMaterial3D] = []
+const REEL_TEX := preload("res://assets/textures/casino/reel_strip.png")
+var _reel_stop := [0.0, 0.0, 0.0]   # where each reel comes to rest (texture offset)
+var _reel_pos := [0.0, 0.1, 0.2]
 var reels: Array[StandardMaterial3D] = []
 var main_lights: Array[Light3D] = []
 var _main_base := {}
@@ -446,7 +449,13 @@ func _show_stage() -> void:
 	# giant slot machine on the north wall with three reels
 	box(self, Vector3(0, 5.0, -CZ + 0.4), Vector3(9.0, 5.0, 0.4), gold, false)
 	for k in 3:
-		var m := glow(Color(1.0, 1.0, 1.0), 1.5)
+		var m := glow(Color(1.0, 1.0, 1.0), 0.45)
+		# Immersion round: the reels show symbols and spin now and then (they were blank white).
+		m.albedo_texture = REEL_TEX
+		m.emission_texture = REEL_TEX
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3(1.0 / 2.2, 0.15, 1.0)
+		m.uv1_offset = Vector3(0.5, 0.1 * k, 0.0)
 		reels.append(m)
 		box(self, Vector3(-2.8 + k * 2.8, 5.0, -CZ + 0.65), Vector3(2.2, 3.0, 0.05), m, false)
 	box(self, Vector3(0, 8.0, -CZ + 0.5), Vector3(7.0, 0.7, 0.1), _neon(Color(1.0, 0.2, 0.6), 3.5), false)
@@ -621,6 +630,23 @@ func _confetti() -> void:
 func _process(delta: float) -> void:
 	if wheel:
 		wheel.rotation.y += delta * 0.6
+	_spin_reels(delta)
+
+
+## The giant slot spins every 9 seconds: reels start together and stop one after
+## another on a symbol (the jackpot makes them spin flat out).
+func _spin_reels(delta: float) -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	var cycle := fmod(t, 9.0)
+	for k in reels.size():
+		var m: StandardMaterial3D = reels[k]
+		var spinning := cycle < 2.0 + 0.7 * k
+		if spinning:
+			_reel_pos[k] = fmod(float(_reel_pos[k]) + delta * 2.2, 1.0)
+			_reel_stop[k] = ceilf(float(_reel_pos[k]) * 5.0) / 5.0 + 0.1   # next symbol, centred
+		else:
+			_reel_pos[k] = move_toward(float(_reel_pos[k]), float(_reel_stop[k]), delta * 0.8)
+		m.uv1_offset.y = float(_reel_pos[k])
 
 
 func _on_phase(state: String, frac: float, delta: float) -> void:
