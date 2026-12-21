@@ -26,6 +26,10 @@ extends RefCounted
 ## Optional: "burst" shots per click, "spin_up" seconds before firing,
 ## "move_mult" speed while holding it, "charge" seconds, "blocks_back" (pan).
 
+## Bot test round 4 (2026-12-20, Joe approved "apply all five"): Six-Shooter 2.0 -> 1.7
+## shots a second (most kills per spot of any gun), Minigun 5 -> 7 damage (with spin-up
+## it killed no faster than the rifle), Machete 80 -> 100 damage and 6 -> 8 m lunge (a
+## swing hit softer than a punch). Frag 110 -> 125 (grenade.gd), melee wait 0.6 -> 0.75 s.
 ## 2026-12-20: spare ammo up 50% on every ordinary gun (Joe: "you run out of ammo
 ## pretty quickly"); power weapons unchanged.
 const DATA := {
@@ -65,7 +69,7 @@ const DATA := {
 		"dual": true,
 	},
 	"revolver": {
-		"name": "Six-Shooter", "auto": false, "rate": 2.0, "damage": 36.0, "pellets": 1,
+		"name": "Six-Shooter", "auto": false, "rate": 1.7, "damage": 36.0, "pellets": 1,
 		"spread": 0.002, "mag": 6, "reserve": 45, "reload": 2.2, "range": 120.0,
 		"head_mult": 2.0, "head_always": false, "zoom": 0.6, "color": Color(0.45, 0.3, 0.2),
 		"dual": true,
@@ -92,8 +96,8 @@ const DATA := {
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.2, 0.45, 0.5),
 	},
 	"machete": {
-		"name": "Machete", "type": "melee", "auto": false, "rate": 1.6, "damage": 80.0, "pellets": 1,
-		"spread": 0.0, "mag": 0, "reserve": 0, "reload": 0.0, "range": 3.2, "lunge": 6.0, "back_mult": 3.0,
+		"name": "Machete", "type": "melee", "auto": false, "rate": 1.6, "damage": 100.0, "pellets": 1,
+		"spread": 0.0, "mag": 0, "reserve": 0, "reload": 0.0, "range": 3.2, "lunge": 8.0, "back_mult": 3.0,
 		"head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.6, 0.6, 0.55),
 	},
 	# ---- power weapons
@@ -116,7 +120,7 @@ const DATA := {
 		"power": true,
 	},
 	"minigun": {
-		"name": "Lawnmower Minigun", "auto": true, "rate": 20.0, "damage": 5.0, "pellets": 1,
+		"name": "Lawnmower Minigun", "auto": true, "rate": 20.0, "damage": 7.0, "pellets": 1,
 		"spread": 0.03, "mag": 200, "reserve": 0, "reload": 1.0, "range": 100.0, "spin_up": 0.6,
 		"move_mult": 0.55, "head_mult": 1.0, "head_always": false, "zoom": 1.0, "color": Color(0.3, 0.3, 0.3),
 		"power": true,
