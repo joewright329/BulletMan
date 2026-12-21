@@ -11,6 +11,7 @@ extends Node
 ##     to the lobby, as server.cfg says.
 ##   - When the last person leaves, the match ends, the bots go, and the settings go
 ##     back to server.cfg's.
+##   - server.cfg max_players (2-8, default 6) is how many people one game takes.
 ##   - Every few seconds it writes status.json (players, map, version) next to the game,
 ##     which the updater (tools/server/bulletman-update) reads to update only when empty.
 ## Scores and rejoining after a drop work as for any host (Net._away, PR 78).
@@ -26,7 +27,7 @@ const STATUS_EVERY := 5.0
 
 ## server.cfg, section [server] and [match]. Anything left out uses these.
 const DEFAULTS := {
-	"server": {"name": "BulletMan Server", "port": 24680, "password": "", "status_file": ""},
+	"server": {"name": "BulletMan Server", "port": 24680, "password": "", "status_file": "", "max_players": 6},
 	"match": {"playlist": "quick", "after_match": "vote", "bot_fill": true, "fill_to": 4, "bot_skill": "normal",
 		"mode": "deathmatch", "map": ""},
 }
@@ -58,12 +59,15 @@ func _ready() -> void:
 	Net.local_name = str(s["name"]).substr(0, 32)
 	main.lobby.server_name = Net.local_name
 	main.lobby.password = str(s["password"])
+	# People per game: 6 by default, up to 8 (no Tailscale limit here). Joiners are told in the lobby.
+	Net.max_players = clampi(int(s["max_players"]), 2, Net.SERVER_MAX_PLAYERS)
 	_apply_match_defaults()
 	Net.match_started.connect(func(_m: String) -> void: _matches += 1)
 	_open.call_deferred()
 
 
 func _open() -> void:
+	main.name_edit.max_length = 32  # a player name stops at 16 letters; "BulletMan Sydney 2" is longer
 	main.name_edit.text = Net.local_name
 	main._on_host()
 	if not multiplayer.is_server() or multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
@@ -112,7 +116,7 @@ func _apply_match_defaults() -> void:
 	var map := str(m["map"])
 	var maps: Array = Maps.MAPS.keys()
 	s["map"] = map if maps.has(map) else maps.pick_random()
-	Net.test_fill_to = clampi(int(m["fill_to"]), 2, Net.MAX_PLAYERS)
+	Net.test_fill_to = clampi(int(m["fill_to"]), 2, Net.max_players)
 	Net.settings["map"] = s["map"]
 	Net.apply_settings(s)
 
@@ -184,7 +188,7 @@ func info() -> Dictionary:
 		"port": Net.test_port,
 		"players": humans().size(),
 		"bots": Net.ai_ids().size(),
-		"max": Net.MAX_PLAYERS,
+		"max": Net.max_players,
 		"phase": str(lobby.phase) if lobby else "lobby",
 		"map": str(Net.settings.get("map", "")),
 		"mode": Net.mode(),

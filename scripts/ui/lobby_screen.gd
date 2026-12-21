@@ -22,6 +22,7 @@ const DEFAULT_MODES := {"deathmatch": "Free for All"}
 
 var button_hook: Callable  # menu.gd: click and tick sounds for each button
 
+var _share: Control                # the address card (hidden on a 7-8 player server: no room, and the Join list finds it)
 var _rows: Array = []            # player rows: {panel, swatch, voice, name, fighter, ping, state}
 var _voice_note: Label
 var _voice_overlay: Control
@@ -88,7 +89,7 @@ func _build() -> void:
 	_count = Look.caption("PLAYERS", 17, 6, Look.GOLD, Look.serif())
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	left.add_child(_count)
-	for i in Net.MAX_PLAYERS:
+	for i in Net.SERVER_MAX_PLAYERS:  # rows past this match's max_players stay hidden
 		left.add_child(_player_row(i))
 	# Voice chat: how your mic is set, and how to mute someone.
 	_voice_note = Look.caption("", 12, 2, Look.DUST)
@@ -99,6 +100,7 @@ func _build() -> void:
 	var share := PanelContainer.new()
 	share.theme_type_variation = "Card"
 	left.add_child(share)
+	_share = share
 	var sv := VBoxContainer.new()
 	sv.add_theme_constant_override("separation", 4)
 	share.add_child(sv)
@@ -473,7 +475,7 @@ func refresh() -> void:
 	var host := _host()
 	var me := multiplayer.get_unique_id()
 	var ids: Array = l.member_ids()
-	_count.text = "PLAYERS  %d / %d" % [ids.size(), Net.MAX_PLAYERS]
+	_count.text = "PLAYERS  %d / %d" % [ids.size(), Net.max_players]
 	var host_name := Net.name_of(1).to_upper()
 	var boss := _boss()
 	var server: bool = l.dedicated
@@ -484,6 +486,10 @@ func refresh() -> void:
 		_header_sub.text = ("YOU ARE HOSTING" if host else "HOSTED BY " + host_name) + "  ·  " + _label_for("map").to_upper()
 	_show_map_pic()
 	var bots: bool = bool(Net.settings.get("bot_fill", false))
+	for i in _rows.size():
+		var r: Dictionary = _rows[i]
+		r["panel"].visible = i < maxi(Net.max_players, ids.size())
+	_share.visible = Net.max_players <= Net.MAX_PLAYERS
 	for i in _rows.size():
 		var r: Dictionary = _rows[i]
 		if i < ids.size():

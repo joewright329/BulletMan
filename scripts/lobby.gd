@@ -282,8 +282,8 @@ func _hello(build: String, character: String, pw: String = "") -> void:
 		_reject.rpc_id(id, "PASSWORD:" + ("That password isn't right." if pw != "" else "This server needs a password."))
 		_kick_later(id)
 		return
-	if dedicated and Net.human_ids().size() >= Net.MAX_PLAYERS:
-		_reject.rpc_id(id, "The server is full (%d players). Try again after this match." % Net.MAX_PLAYERS)
+	if dedicated and Net.human_ids().size() >= Net.max_players:
+		_reject.rpc_id(id, "The server is full (%d players). Try again after this match." % Net.max_players)
 		_kick_later(id)
 		return
 	accepted[id] = true
@@ -351,7 +351,7 @@ func _broadcast() -> void:
 func server_info() -> Dictionary:
 	if not dedicated:
 		return {}
-	return {"name": server_name, "leader": leader_id, "auto": auto_start_in, "fill": Net.test_fill_to}
+	return {"name": server_name, "leader": leader_id, "auto": auto_start_in, "fill": Net.test_fill_to, "max": Net.max_players}
 
 
 @rpc("authority", "call_local", "reliable")
@@ -361,7 +361,8 @@ func _sync(p: String, r: Dictionary, c: Dictionary, pg: Dictionary, lk: Dictiona
 		server_name = str(srv.get("name", ""))
 		leader_id = int(srv.get("leader", 0))
 		auto_start_in = float(srv.get("auto", -1.0))
-		fill_to = int(srv.get("fill", Net.MAX_PLAYERS))
+		Net.max_players = clampi(int(srv.get("max", Net.MAX_PLAYERS)), 2, Net.SERVER_MAX_PLAYERS)
+		fill_to = int(srv.get("fill", Net.max_players))
 	phase = p
 	looks = lk
 	ready_ids = r

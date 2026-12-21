@@ -1,35 +1,30 @@
 #!/bin/bash
 # Keeps the BulletMan server up to date (run by bulletman-update.timer every 10 minutes).
-# - A newer GitHub release: download it, and swap it in when nobody is playing.
-# - Running for over a day and empty: restart it (a fresh start each day).
+# The server runs several games (bulletman@1, @2), each with its own players.
+# - A newer GitHub release: download it now, then restart each game onto it once
+#   nobody is playing in that game (a busy game is left alone and done on a later run).
+# - A game that has run for over a day and is empty: restart it (a fresh start each day).
 # --force: install the newest release now (used by install.sh).
+# --no-restart: just put the files in place (install.sh starts the games itself).
 set -euo pipefail
 REPO="${BM_REPO:-joewright329/bulletman}"
 DIR=/opt/bulletman
 ASSET=BulletMan-Server-Linux.zip
 FORCE=0
-[ "${1:-}" = "--force" ] && FORCE=1
+RESTART=1
+for a in "$@"; do
+	[ "$a" = "--force" ] && FORCE=1
+	[ "$a" = "--no-restart" ] && RESTART=0
+done
 
 # The newest release's tag, from the redirect of /releases/latest (no API limits).
 TAG="$(curl -fsSI "https://github.com/$REPO/releases/latest" | tr -d '\r' | awk -F/ 'tolower($0) ~ /^location:/ {print $NF}' || true)"
-if [ -z "$TAG" ] || [ "$TAG" = "releases" ] || [ "$TAG" = "latest" ]; then
-	echo "No release found for $REPO"
-	exit 0
-fi
 HAVE="$(cat "$DIR/RELEASE" 2>/dev/null || true)"
 
-players() {  # people in the game now, from the server's status.json (0 if it's old or missing)
-	local f="$DIR/status.json"
-	[ -f "$f" ] || { echo 0; return; }
-	[ $(( $(date +%s) - $(stat -c %Y "$f") )) -lt 60 ] || { echo 0; return; }
-	grep -o '"players":[0-9]*' "$f" | cut -d: -f2 || echo 0
-}
-
-if [ "$TAG" != "$HAVE" ] || [ "$FORCE" = 1 ]; then
-	if [ "$FORCE" = 0 ] && [ "$(players)" != "0" ]; then
-		echo "Release $TAG is out, but people are playing: trying again later"
-		exit 0
-	fi
+if [ -z "$TAG" ] || [ "$TAG" = "releases" ] || [ "$TAG" = "latest" ]; then
+	echo "No release found for $REPO"
+elif [ "$TAG" != "$HAVE" ] || [ "$FORCE" = 1 ]; then
+	# Swap the files in now: a running game keeps the copy it opened, so this is safe mid-match.
 	echo "Installing release $TAG (had: ${HAVE:-none})"
 	TMP="$(mktemp -d)"
 	trap 'rm -rf "$TMP"' EXIT
@@ -42,17 +37,39 @@ if [ "$TAG" != "$HAVE" ] || [ "$FORCE" = 1 ]; then
 	mv "$DIR/BulletMan.pck.new" "$DIR/BulletMan.pck"
 	echo "$TAG" > "$DIR/RELEASE"
 	chown -R bulletman:bulletman "$DIR" 2>/dev/null || true
-	if systemctl is-enabled --quiet bulletman 2>/dev/null; then
-		systemctl restart bulletman
-	fi
-	exit 0
 fi
+[ "$RESTART" = 1 ] || exit 0
 
-# Daily fresh start while empty.
-if systemctl is-active --quiet bulletman && [ "$(players)" = "0" ]; then
-	UP=$(( $(date +%s) - $(date -d "$(systemctl show bulletman -p ActiveEnterTimestamp --value)" +%s) ))
-	if [ "$UP" -gt 86400 ]; then
-		echo "Up for a day and empty: restarting"
-		systemctl restart bulletman
+WANT=""  # the build a game should be running ("build-fd53996" -> "fd53996")
+case "$TAG" in build-*) WANT="${TAG#build-}" ;; esac
+
+# One game's status.json (written every 5 s by the game): a field, or "" if it's old or missing.
+field() {  # field <game> <name>
+	local f="$DIR/games/$1/status.json"
+	[ -f "$f" ] || return 0
+	[ $(( $(date +%s) - $(stat -c %Y "$f") )) -lt 60 ] || return 0
+	grep -o "\"$2\":[^,}]*" "$f" | head -1 | cut -d: -f2- | tr -d '"' || true
+}
+
+for G in "$DIR"/games/*/; do
+	N="$(basename "$G")"
+	U="bulletman@$N"
+	systemctl is-enabled --quiet "$U" 2>/dev/null || continue
+	PLAYERS="$(field "$N" players)"
+	if [ -n "$PLAYERS" ] && [ "$PLAYERS" != "0" ]; then
+		continue  # people are playing in this game: leave it alone
 	fi
-fi
+	BUILD="$(field "$N" build)"
+	if [ -n "$WANT" ] && [ -n "$BUILD" ] && [ "$BUILD" != "$WANT" ]; then
+		echo "Game $N: restarting onto $TAG (was build $BUILD)"
+		systemctl restart "$U"
+		continue
+	fi
+	if systemctl is-active --quiet "$U"; then
+		UP=$(( $(date +%s) - $(date -d "$(systemctl show "$U" -p ActiveEnterTimestamp --value)" +%s) ))
+		if [ "$UP" -gt 86400 ]; then
+			echo "Game $N: up for a day and empty, restarting"
+			systemctl restart "$U"
+		fi
+	fi
+done
