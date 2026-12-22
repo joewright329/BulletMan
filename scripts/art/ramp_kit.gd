@@ -29,7 +29,7 @@ const STYLE := {
 	"wet_market": {"kind": "steel", "wood": ["wet_market", "wood", 1.2, Color(1.15, 1.1, 1.05)], "metal": ["trim", "tr_galv", 0.7, Color(0.8, 0.82, 0.85)], "accent": Color(0.95, 0.6, 0.12)},
 	"underwater": {"kind": "steel", "metal": ["trim", "tr_ruststeel", 0.8, Color(1.6, 1.52, 1.4)], "accent": Color(1.5, 0.85, 0.2)},
 	"steel_mill": {"kind": "steel", "metal": ["trim", "tr_ruststeel", 0.8, Color(1.2, 1.15, 1.1)], "accent": Color(1.5, 0.95, 0.2)},
-	"antarctica": {"kind": "steel", "metal": ["trim", "tr_galv", 0.8, Color(0.78, 0.8, 0.84)], "accent": Color(1.0, 0.55, 0.12)},
+	"antarctica": {"kind": "steel", "metal": ["trim", "tr_galv", 0.8, Color(0.78, 0.8, 0.84)], "accent": Color(1.45, 0.72, 0.14)},
 	"space": {"kind": "panel", "metal": ["trim", "tr_galv", 0.9, Color(1.1, 1.12, 1.16)], "accent": Color(1.0, 0.42, 0.1)},
 	"data_centre": {"kind": "panel", "metal": ["trim", "tr_galv", 0.9, Color(0.7, 0.72, 0.76)], "accent": Color(0.95, 0.62, 0.12)},
 	"office": {"kind": "panel", "metal": ["trim", "tr_galv", 0.8, Color(0.8, 0.8, 0.8)], "wood": ["trim", "tr_paintwood", 0.8, Color(1, 1, 1)], "stone": ["office", "concrete", 2.0, Color(0.9, 0.9, 0.9)]},

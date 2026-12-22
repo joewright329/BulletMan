@@ -24,7 +24,7 @@ const TUNE := {
 	"underwater": {"exposure": 1.3, "fog": 0.55, "probe": [Vector3(0, 4.5, 0), Vector3(80, 15, 80), true], "fill": 0.7},
 	"space": {"exposure": 0.8, "contrast": 1.02, "white": 8.0, "sun": 0.7, "aces": 6.0, "probe": [Vector3(0, 6, 0), Vector3(84, 14, 54), true], "fill": 0.35},
 	"rainforest": {"probe": [Vector3(0, 8, 0), Vector3(80, 18, 80), false], "fill": 0.35},
-	"antarctica": {"exposure": 0.54, "contrast": 1.2, "saturation": 1.03, "ambient": 0.78, "ambient_tint": Color(0.9, 0.96, 1.06), "fog": 0.75, "sun": 0.9, "probe": [Vector3(0, 8, 0), Vector3(90, 18, 90), false], "fill": 0.25},
+	"antarctica": {"exposure": 0.58, "contrast": 1.2, "saturation": 1.03, "ambient": 0.78, "ambient_tint": Color(0.9, 0.96, 1.06), "fog": 0.75, "sun": 0.9, "probe": [Vector3(0, 8, 0), Vector3(90, 18, 90), false], "fill": 0.25},
 	"steel_mill": {"probe": [Vector3(0, 6, 0), Vector3(80, 14, 80), true], "fill": 0.5},
 	"data_centre": {"exposure": 0.9, "neutral": 0.6, "probe": [Vector3(0, 5, 0), Vector3(70, 12, 70), true], "fill": 0.4},
 	"mine": {"exposure": 1.45, "fog": 0.5, "ambient": 1.6, "neutral": 0.7, "cool_fill": [[Vector3(0, 8.5, 0), 2.6, 18.0], [Vector3(-19, 3.5, 19), 1.2, 10.0], [Vector3(19, 3.5, -19), 1.2, 10.0], [Vector3(0, 2.5, -15), 1.0, 9.0], [Vector3(0, 2.5, 15), 1.0, 9.0]], "probe": [Vector3(0, 5, 0), Vector3(80, 16, 80), true], "fill": 0.6},

@@ -129,7 +129,7 @@ def panels_grey():
     base = np.ones((N, N, 3)) * col("6d7a86")
     base *= (0.94 + 0.12 * pan)[..., None]
     base = mix(base, col("8b97a1"), ss(0.45, 0.9, fbm(N, N, 60, 22)) * 0.6)
-    base = mix(base, col("3c454e"), ss(0.58, 0.92, noise(N, N, 150, 5, 42)) * 0.45)
+    base = mix(base, col("4a545e"), ss(0.58, 0.95, noise(N, N, 150, 5, 42)) * 0.28)
     base = mix(base, col("454e57"), (1 - ss(0.01, 0.12, jy)) * 0.35)
     scr = fbm(N, N, 5, 52, 3, 6.0)
     base = mix(base, col("98a3ac"), ss(0.80, 0.95, scr) * 0.22)
@@ -137,7 +137,7 @@ def panels_grey():
     base = mix(base, col("b9c0c6"), fix * 0.5)
     fr = fbm(N, N, 26, 62, 5)
     base *= (0.94 + 0.12 * fbm(N, N, 3, 59, 3))[..., None]
-    base = mix(base, col("d6dee8"), ss(0.5, 1.0, fr) * 0.36 * (0.55 + 0.9 * (noise(N, N, 2, None, 68) - 0.2)))
+    base = mix(base, col("d6dee8"), ss(0.5, 1.0, fr) * 0.26 * (0.55 + 0.9 * (noise(N, N, 2, None, 68) - 0.2)))
     save(base, "hutdark.jpg")
     save(normal(h, 2.4), "hutdark_n.png")
     return base
@@ -163,7 +163,7 @@ def deck():
     base = mix(base, col("5c4636"), ss(0.62, 1.0, fbm(N, N, 18, 43)) * 0.4)
     base *= (1 - 0.65 * (1 - ss(0.004, 0.013, jv)))[..., None]
     fr = fbm(N, N, 34, 63, 5)
-    base = mix(base, col("dbe3ec"), ss(0.5, 1.0, fr) * 0.5 * (0.5 + noise(N, N, 2, None, 69)))
+    base = mix(base, col("dbe3ec"), ss(0.5, 1.0, fr) * 0.35 * (0.5 + noise(N, N, 2, None, 69)))
     save(base, "deck.jpg")
     save(normal(h, 2.4), "deck_n.png")
     return base
@@ -290,7 +290,7 @@ def windows():
         day = mix(np.ones((h, w, 3)) * col("6f9cc8"), np.ones((h, w, 3)) * col("cfe2f4"), np.clip(1.2 - v * 1.1, 0, 1))
         day = mix(day, col("eaf3fb"), frost * 0.8)
         day[mull] *= 0.12
-        im[h:, k * w:(k + 1) * w] = day
+        im[h:, k * w:(k + 1) * w] = day ** 1.6 * 0.42
     save(im, "windows.png")
 
 
@@ -299,8 +299,8 @@ def sky():
     Drawn in strips, so it needs little memory."""
     W, H = 4096, 1024
     HV = 0.86
-    az = np.radians(40.0)      # clockwise from -Z; the map turns its sun light to match
-    el = np.radians(17.0)
+    az = np.radians(62.0)      # clockwise from -Z; the map turns its sun light to match
+    el = np.radians(20.0)
     M = 1024
     big = gaussian_filter(fbm(M, M, 60, 401, 4, 0.45), 2.5, mode="wrap").astype(np.float32)
     fine = fbm(M, M, 20, 411, 5, 0.3).astype(np.float32)
@@ -338,10 +338,10 @@ def sky():
         # the sun, its glow, a faint 22 degree ring and soft sun dogs
         c = c + np.exp(-ang / 10.0)[..., None] * col("ffc988") * 0.40 + np.exp(-ang / 2.4)[..., None] * col("fff0cf") * 0.6
         ring = np.exp(-((ang - 22) / 1.3) ** 2) + 0.5 * np.exp(-np.clip(ang - 22, 0, 99) / 4.0) * (ang > 22)
-        c = c + ring[..., None] * col("ffe9d0") * 0.055
+        c = c + ring[..., None] * col("ffe9d0") * 0.04
         side = np.abs(np.degrees((A - az + np.pi) % (2 * np.pi) - np.pi))
-        dog = np.exp(-(np.degrees(E - el) / 2.6) ** 2) * (np.exp(-((side - 23.2) / 1.6) ** 2) + 0.4 * np.exp(-np.clip(side - 23.2, 0, 99) / 4.0) * (side > 23.2))
-        c = c + dog[..., None] * col("ffd3a0") * 0.26
+        dog = np.exp(-(np.degrees(E - el) / 2.2) ** 2) * (np.exp(-((side - 23.2) / 1.6) ** 2) + 0.4 * np.exp(-np.clip(side - 23.2, 0, 99) / 4.0) * (side > 23.2))
+        c = c + dog[..., None] * col("ffd3a0") * 0.10
         c = mix(c, col("fffaf0"), 1 - ss(0.5, 0.85, ang))
         ground = mix(one * col("a8bad6"), one * col("e0d2c6"), ss(0.5, 1.0, toward))
         c = np.where((E < 0)[..., None], ground, c)

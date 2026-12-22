@@ -147,6 +147,7 @@ func _ground_mat(all_ice: bool, lake: bool) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = GroundShader
 	m.set_shader_parameter("albedo_tex", load(TEX + ("ice.jpg" if all_ice else "snow.jpg")))
+	m.set_shader_parameter("snow_tex", load(TEX + "snow.jpg"))
 	m.set_shader_parameter("snow_n", load(TEX + "snow_n.png"))
 	m.set_shader_parameter("ice_tex", load(TEX + "ice.jpg"))
 	m.set_shader_parameter("wind_tex", load(TEX + "snow_wind.png"))
@@ -174,6 +175,12 @@ func _ground() -> void:
 			b.material_override = lake if b.global_position.z > 0.0 and b.use_collision else _snow_mat
 		elif mat is StandardMaterial3D and b is CSGBox3D and (b as CSGBox3D).size.is_equal_approx(Vector3(54, 0.04, 20)):
 			b.visible = false   # the old flat lake sheet
+	var far := map.get_node_or_null("Mountains") as MeshInstance3D
+	if far != null:
+		var m := _ground_mat(false, false)
+		m.set_shader_parameter("peaks", true)
+		m.set_shader_parameter("ice_tex", load("res://assets/textures/mine/rockdark.jpg"))
+		far.material_override = m
 
 
 # --------------------------------------------------------------------------- drifts
@@ -184,7 +191,7 @@ const DRIFT := [[-0.80, 0.0, -0.06], [-0.42, 0.05, 0.0], [-0.16, 0.16, 0.0], [0.
 	[-0.03, 0.84, 0.0], [0.05, 0.96, 0.0], [0.24, 1.0, 0.05], [0.60, 1.0, 0.09], [1.2, 1.0, 0.08], [2.2, 1.0, 0.04]]
 const BLANKET := [[0.05, 0.0, -0.10], [-0.07, 0.0, -0.10], [-0.13, 0.0, -0.01], [-0.10, 0.0, 0.08], [0.05, 0.0, 0.15], [0.35, 0.0, 0.17], [1.2, 0.0, 0.16], [3.0, 0.0, 0.17]]
 
-func _mound(buf: Buf, xf: Transform3D, hx: float, hz: float, h: float, rings: Array, rough := 1.0, corner := 0.5) -> void:
+func _mound(buf: Buf, xf: Transform3D, hx: float, hz: float, h: float, rings: Array, rough := 1.0, corner := 0.5, rise := 0.0) -> void:
 	var rc := minf(corner, minf(hx, hz) * 0.8)
 	var core: Array = []   # [corner centre, outward] once round
 	var step := 0.42
@@ -221,6 +228,8 @@ func _mound(buf: Buf, xf: Transform3D, hx: float, hz: float, h: float, rings: Ar
 				wob = absf(wob) * 1.6
 			w += out3 * wob * rough * (1.0 if d < 1.0 else 0.3)
 			w.y += _n(w * 0.7 + Vector3(0, 40, 0)) * (0.16 if h > 0.5 else 0.05) * rough * (r[1] if h > 0.5 else 1.0 if r[0] > 0.0 else 0.4)
+			if rise > 0.0:   # banks past the edge of play: an uneven crest
+				w.y += maxf(_n(Vector3(w.x, 77.0, w.z) * 0.42) + 0.15, 0.0) * rise * r[1]
 			row.append(w)
 		rows.append(row)
 	# close the top along the middle line
@@ -253,7 +262,7 @@ func _drifts() -> void:
 		if not sides.has(key):
 			sides[key] = Buf.new()
 		var xf := Transform3D(b.global_transform.basis, g - Vector3.UP * b.size.y / 2.0)
-		_mound(sides[key], xf, b.size.x / 2.0, b.size.z / 2.0, b.size.y, DRIFT, 1.0, 0.55)
+		_mound(sides[key], xf, b.size.x / 2.0, b.size.z / 2.0, b.size.y, DRIFT, 1.0, 0.55, 0.0 if key == "in" else 1.3)
 	for k in sides:
 		_put(sides[k], _snow_mat, "Drifts_" + k, 0.0, true)
 
@@ -497,7 +506,9 @@ func _liners() -> void:
 			for h in [1.2, 4.7]:
 				if y0 < h - 0.3 and y1 > h + 0.3:
 					strip.quad(face + o * 0.006 + Vector3.UP * (h - 0.03), x * ln, Vector3.UP * 0.06)
-	_put(buf, RM.surface("antarctica", "liner", 2.4, {"grime": 0.35, "macro": 0.2, "tint": Color(0.92, 0.90, 0.86)}), "InsideWalls")
+	var boards := RM.surface("antarctica", "liner", 2.4, {"grime": 0.35, "macro": 0.2, "tint": Color(0.95, 0.92, 0.86)})
+	boards.set_shader_parameter("detail", 0.0)   # its turned second copy crossed the boards like a weave
+	_put(buf, boards, "InsideWalls")
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = Color(0.12, 0.10, 0.09)
 	dark.roughness = 0.6
@@ -680,7 +691,7 @@ func _grid_idx(buf: Buf, base: int, nx: int, nz: int) -> void:
 func _pendants() -> void:
 	var body := Buf.new()
 	var lit := Buf.new()
-	for q in [[Vector3(3, 3.25, 0), 7.0], [Vector3(-3, 6.35, 0), 7.0], [Vector3(22, 3.42, 0), 4.0], [Vector3(-22, 3.42, 0), 4.0],
+	for q in [[Vector3(3, 6.1, 0), 7.0], [Vector3(-3, 6.35, 0), 7.0], [Vector3(22, 3.42, 0), 4.0], [Vector3(-22, 3.42, 0), 4.0],
 			[Vector3(-6, 4.45, -33), 5.0], [Vector3(12, 3.0, 0), 3.2], [Vector3(-12, 3.0, 0), 3.2]]:
 		var p: Vector3 = q[0]
 		var top: float = q[1]

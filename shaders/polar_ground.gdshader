@@ -6,11 +6,13 @@ shader_type spatial;
 // without a seam. scripts/art/detail/antarctica.gd uses it.
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;  // snow or ice: also tells hits and footsteps what this is
+uniform sampler2D snow_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D snow_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D ice_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wind_tex : filter_linear_mipmap_anisotropic, repeat_enable;   // RG slope, B height
 uniform sampler2D lake_tex : filter_linear_mipmap_anisotropic, repeat_disable;  // R cracks, G snow on it, B clear and deep
 uniform bool all_ice = false;      // crevasse floor, bridges, ice ramps
+uniform bool peaks = false;        // the far mountains: ice_tex holds rock
 uniform bool has_lake = false;     // the big ground block only
 uniform vec4 lake_rect = vec4(-28.0, 17.0, 56.0, 22.0);   // x, z, width, depth
 
@@ -46,9 +48,9 @@ void fragment() {
 	vec2 wuv = mat2(vec2(0.86, 0.51), vec2(-0.51, 0.86)) * uv;     // ridges lie across the wind
 	vec3 w1 = texture(wind_tex, wuv / 11.0).rgb;
 	vec3 w2 = texture(wind_tex, wuv.yx / 37.0 + 0.31).rgb;
-	vec3 s1 = texture(albedo_tex, uv / 5.0).rgb;
-	vec3 s2 = texture(albedo_tex, wuv / 13.0).rgb;
-	vec3 snow = all_ice ? vec3(0.82, 0.87, 0.93) : mix(s1, s2, 0.5);
+	vec3 s1 = texture(snow_tex, uv / 5.0).rgb;
+	vec3 s2 = texture(snow_tex, wuv / 13.0).rgb;
+	vec3 snow = mix(s1, s2, 0.5);
 	float hollow = w1.b * 0.6 + w2.b * 0.4;
 	snow *= mix(vec3(0.72, 0.80, 0.92), vec3(1.0, 0.99, 0.97), smoothstep(0.18, 0.62, hollow));
 	vec2 slope = (w1.rg - 0.5) * mix(0.62, 0.40, far) + (w2.rg - 0.5) * 0.30;
@@ -67,7 +69,15 @@ void fragment() {
 	float spec = 0.22;
 
 	float ice = 0.0;
-	if (!side_on) {
+	if (peaks) {
+		// wind-packed snow everywhere it can lie, bare rock on the steep faces and in ribs
+		vec3 m1 = texture(wind_tex, wp.xz / 90.0).rgb;
+		vec3 m2 = texture(wind_tex, vec2(wp.x + wp.z, wp.y * 1.6) / 61.0).rgb;
+		vec3 rock = (texture(ice_tex, (wp.xz + wp.y) / 23.0).rgb + 0.035) * vec3(1.15, 1.30, 1.60);
+		float lies = smoothstep(0.50, 0.66, n.y + (m1.b - 0.45) * 0.30 + (m2.b - 0.45) * 0.42);
+		col = mix(rock, vec3(0.80, 0.86, 0.94), lies);
+		bent = normalize(n - vec3(m1.r - 0.5, 0.0, m1.g - 0.5) * 0.45);
+	} else if (!side_on) {
 		float crack = 0.0;
 		float deep = 0.0;
 		float lie = 1.0;
@@ -88,12 +98,12 @@ void fragment() {
 		if (ice > 0.0) {
 			float frost;
 			vec3 ic = ice_at(wp.xz, v, crack, deep, clear, frost);
-			float k = smoothstep(0.30, 0.62, lie + (w1.b - 0.45) * 0.45);
+			float k = smoothstep(0.22, 0.72, lie + (w1.b - 0.45) * 0.45 + (s1.r - 0.84) * 1.6 + (frost - 0.3) * 0.12);
 			// a thin rim of wet blue where the snow stops
 			col = mix(ic, snow, k);
 			bent = normalize(mix(normalize(n - vec3(slope.x, 0.0, slope.y) * 0.05 + vec3(0.0, 0.0, crack * 0.05)), bent, k));
-			rough = mix(mix(0.17, 0.5, max(frost, crack * 0.6)), rough, k);
-			spec = mix(0.5, spec, k);
+			rough = mix(mix(all_ice ? 0.32 : 0.17, 0.5, max(frost, crack * 0.6)), rough, k);
+			spec = mix(all_ice ? 0.3 : 0.45, spec, k);
 		}
 	} else if (wp.y < 0.0) {
 		// crevasse wall: snow at the lip, then layers of old ice, darker and bluer going down

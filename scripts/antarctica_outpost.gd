@@ -33,8 +33,8 @@ const COLD_DPS := 0.0   # looks only (2026-12-20: Joe found the cold damage a su
 const HEAT_R := 3.5
 ## Light on a clear evening (graphics swarm wave 2). The whiteout's own values are in _on_phase.
 const SUN := 2.6
-const AMBIENT := 0.5
-const AMBIENT_COL := Color(0.52, 0.68, 1.0)
+const AMBIENT := 0.78
+const AMBIENT_COL := Color(0.64, 0.77, 1.0)
 const HAZE := Color(0.62, 0.72, 0.88)
 const CLEAR_FOG := 0.0022
 
@@ -91,10 +91,10 @@ func _ready() -> void:
 	if REAL:
 		snow = RM.surface("antarctica", "snow", 5.0, {"two_scale": 0.7, "grime": 0.0, "macro": 0.25})
 		ice = RM.surface("antarctica", "ice", 4.0, {"grime": 0.0, "roughness": 0.35})
-		hut = RM.surface("antarctica", "hut", 2.4, {"grime": 0.45, "macro": 0.3, "cover": 0.8, "cover_name": "snow"})
-		hut_dark = RM.surface("antarctica", "hutdark", 2.4, {"grime": 0.45, "macro": 0.3, "cover": 0.8, "cover_name": "snow"})
+		hut = RM.surface("antarctica", "hut", 2.4, {"under": "liner", "grime": 0.45, "macro": 0.3, "cover": 0.8, "cover_name": "snow"})
+		hut_dark = RM.surface("antarctica", "hutdark", 2.4, {"under": "liner", "grime": 0.45, "macro": 0.3, "cover": 0.8, "cover_name": "snow"})
 		floor_m = RM.surface("antarctica", "floor", 1.6, {"grime": 0.5, "tint": Color(0.78, 0.76, 0.74)})
-	deck_m = RM.surface("antarctica", "deck", 2.4, {"grime": 0.4, "macro": 0.3, "cover": 0.75, "cover_name": "snow"}) if REAL else floor_m
+	deck_m = RM.surface("antarctica", "deck", 2.4, {"grime": 0.25, "macro": 0.15, "metal": 0.1, "cover": 0.8, "cover_name": "snow"}) if REAL else floor_m
 	_environment()
 	_ground()
 	_lab()
@@ -161,8 +161,8 @@ func _environment() -> void:
 	])   # echo and music by area
 	add_child(we)
 	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-17, 140, 0)  # low polar sun, long shadows; the sky picture has its sun here
-	sun.light_color = Color(1.0, 0.80, 0.58)
+	sun.rotation_degrees = Vector3(-20, 118, 0)  # low polar sun, long shadows; the sky picture has its sun here
+	sun.light_color = Color(1.0, 0.85, 0.66)
 	sun.light_energy = SUN
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 100.0
@@ -260,7 +260,7 @@ func _mountain_ring() -> void:
 	mi.name = "Mountains"
 	mi.mesh = st.commit()
 	mi.material_override = RM.surface("mine", "rockdark", 16.0, {"grime": 0.0, "macro": 0.6, "cover": 0.92,
-		"cover_set": "antarctica", "cover_name": "snow", "tint": Color(0.75, 0.8, 0.9)})
+		"cover_set": "antarctica", "cover_name": "snow", "tint": Color(0.75, 0.8, 0.9)})   # detail/antarctica.gd gives them deeper snow
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
@@ -295,8 +295,8 @@ func _lab() -> void:
 	box(h, Vector3(-5.6, 1.2, -3.6), Vector3(2, 2.4, 1.4), PT.material(PT.metal([Color("d8dcde"), Color("e0e4e6")], Color("8a8e90"), 76), 1.0))
 	box(h, Vector3(-3.5, UP + 0.45, 3.8), Vector3(3, 0.9, 1), hut_dark)
 	box(h, Vector3(-3.5, UP + 1.1, 4.1), Vector3(1.2, 0.7, 0.1), glow(Color(0.3, 0.9, 1.0), 1.5), false)
-	lamp(h, Vector3(3, 3.0, 0), Color(1.0, 0.9, 0.75), 1.4, 10.0, true)
-	lamp(h, Vector3(-3, UP + 2.8, 0), Color(1.0, 0.9, 0.75), 1.0, 8.0)
+	lamp(h, Vector3(3, 3.0, 0), Color(1.0, 0.80, 0.55), 2.4, 10.0, true)
+	lamp(h, Vector3(-3, UP + 2.8, 0), Color(1.0, 0.80, 0.55), 2.0, 8.0)
 	# stripes over the doors
 	for z in [-LAB_Z - 0.25, LAB_Z + 0.25]:
 		box(h, Vector3(0, 3.3, z), Vector3(LAB_X * 2, 0.25, 0.1), trim, false)
@@ -313,7 +313,7 @@ func _corridor(s: float) -> void:
 		box(self, Vector3(mid, 1.6, z), Vector3(length, 3.2, 0.3), hut_dark)
 	box(self, Vector3(mid, 3.35, 0), Vector3(length, 0.3, 3.7), hut)
 	box(self, Vector3(mid, 0.05, 0), Vector3(length, 0.1, 3.1), floor_m)
-	lamp(self, Vector3(mid, 2.8, 0), Color(1.0, 0.85, 0.6), 1.0, 7.0)
+	lamp(self, Vector3(mid, 2.8, 0), Color(1.0, 0.80, 0.55), 1.8, 7.0)
 	var cc := box(self, Vector3(mid + s * 2.0, 0.5, 0.9), Vector3(1.2, 1.0, 0.9), hut_dark)  # crate in the corridor
 	if REAL:
 		dress(cc, "antarctica", "crates", {"metal": false})
@@ -335,7 +335,7 @@ func _hut(s: float) -> void:
 	if REAL:
 		dress(hc1, "antarctica", "generator")
 		dress(hc2, "antarctica", "drums")
-	lamp(h, Vector3(0, 3.3, 0), Color(1.0, 0.85, 0.6), 1.2, 8.0)
+	lamp(h, Vector3(0, 3.3, 0), Color(1.0, 0.80, 0.55), 2.2, 8.0)
 	# fuel tank outside
 	var t := CSGCylinder3D.new()
 	t.radius = 1.0
@@ -374,7 +374,7 @@ func _north() -> void:
 		var sb: AABB = Props.bounds("antarctica", "snowcat")
 		var turn := sb.size.z > sb.size.x
 		Props.place(g, "antarctica", "snowcat", Vector3(-1, 0, -0.5), {"fit": Vector3(2.9, 2.75, 5.5) if turn else Vector3(5.5, 2.75, 2.9), "yaw": 90.0 if turn else 0.0})
-	lamp(g, Vector3(0, 4.4, 0), Color(1.0, 0.85, 0.6), 1.0, 9.0)
+	lamp(g, Vector3(0, 4.4, 0), Color(1.0, 0.80, 0.55), 2.0, 9.0)
 	shelters.append(AABB(Vector3(-13, -1, -37), Vector3(14, 6, 8)))
 	# radar tower: platform on legs, a ramp up, the dome on top
 	var r := holder("Radar", Vector3(24, 0, -34))
