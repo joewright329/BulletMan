@@ -35,14 +35,14 @@ void fragment() {
 		metal = 0.35 * (1.0 - cry);
 		e *= power.x;
 	} else if (kind == 1) {
-		float bot = smoothstep(0.30, 0.42, hi) * smoothstep(-0.08, -0.02, p.y);
+		float bot = smoothstep(0.10, 0.18, hi) * smoothstep(-0.08, -0.02, p.y);
 		float id = floor(p.x / 0.0255) + 61.0 * floor(p.y / 0.17) + floor(wp.z) * 7.0;
 		float q = h1(id);
-		vec3 g = q < 0.3 ? vec3(1.0, 0.42, 0.05) : (q < 0.5 ? vec3(0.12, 0.75, 0.25) : (q < 0.65 ? vec3(0.95, 0.10, 0.18) : (q < 0.8 ? vec3(0.15, 0.45, 1.0) : vec3(1.0, 0.85, 0.6))));
+		vec3 g = q < 0.3 ? vec3(1.0, 0.30, 0.02) : (q < 0.5 ? vec3(0.03, 0.55, 0.12) : (q < 0.65 ? vec3(0.85, 0.02, 0.06) : (q < 0.8 ? vec3(0.04, 0.22, 0.95) : vec3(1.0, 0.85, 0.6))));
 		float shelf = fract((p.y + 0.02) / 0.17);
-		c = mix(c * vec3(1.9, 1.15, 0.8), g * 0.5, bot);
-		e = g * bot * (0.35 + 0.65 * h1(id + 3.0)) * 0.9;
-		e += vec3(0.95, 0.30, 0.65) * 0.10 * smoothstep(0.0, 0.05, p.y) * (1.0 - smoothstep(-0.02, 0.05, p.z)) * (1.0 - bot);
+		c = mix(c * vec3(1.9, 1.15, 0.8), g * g * 0.25, bot);
+		e = g * bot * (0.35 + 0.65 * h1(id + 3.0)) * 0.6;
+		e += vec3(0.95, 0.40, 0.55) * 0.025 * smoothstep(0.0, 0.05, p.y) * (1.0 - smoothstep(-0.02, 0.05, p.z)) * (1.0 - bot);
 		rough = mix(0.4, 0.2, bot);
 		e *= power.y;
 	} else if (kind == 2) {
@@ -53,7 +53,7 @@ void fragment() {
 		float low = 1.0 - step(0.12, p.y);
 		float band = smoothstep(0.42 - px, 0.42 + px, r) * (1.0 - smoothstep(0.66 - px, 0.66 + px, r)) * low;
 		c = vec3(0.20, 0.050, 0.018) * (0.6 + 1.6 * hi);                       // polished mahogany bowl
-		c = mix(c, vec3(0.62, 0.40, 0.14), smoothstep(0.32, 0.45, hi));
+		c = mix(c, vec3(0.62, 0.40, 0.14), smoothstep(0.16, 0.28, hi));
 		c = mix(c, pk, band);
 		e = pk * band * 0.35;
 		float fr = min(fract(a), 1.0 - fract(a)) / 36.0 * TAU * r;
@@ -68,7 +68,7 @@ void fragment() {
 		e *= power.x;
 	} else {
 		float top = smoothstep(0.6, 0.85, on.y) * step(0.3, p.y);
-		float felt = top * (1.0 - smoothstep(0.71 - px, 0.71 + px, r)) * (1.0 - smoothstep(0.28, 0.42, hi));
+		float felt = top * (1.0 - smoothstep(0.71 - px, 0.71 + px, r)) * (1.0 - smoothstep(0.14, 0.24, hi));
 		float a = atan(p.z, p.x);
 		float line = max(ln(r - 0.63, 0.008, px), ln(r - 0.30, 0.007, px));
 		float seat = abs(fract(a / TAU * 5.0) - 0.5) * TAU / 5.0 * 0.48;        // five betting rings

@@ -19,6 +19,7 @@ const VIP := 4.5
 const DIR := "res://assets/textures/casino/"
 const PINK := Color(1.0, 0.07, 0.38)
 const CYAN := Color(0.06, 0.72, 1.0)
+const TOP := 1 << 9        # render layer the hall lamps leave alone
 const WARM := Color(1.0, 0.62, 0.28)
 const NEON := [Color(1.0, 0.07, 0.38), Color(0.06, 0.72, 1.0), Color(1.0, 0.62, 0.05), Color(0.25, 1.0, 0.12), Color(0.5, 0.10, 1.0)]
 
@@ -128,6 +129,7 @@ func _ready() -> void:
 		return
 	_space = map.get_world_3d().direct_space_state
 	_lit("gilt", "brass", 1.5, 0.34, 0.3)
+	_lit("gilt_top", "brass", 1.5, 0.4, 0.3)
 	_lit("coffer", "coffer", 0.0, 0.7, 0.0)
 	_lit("dado", "lacquer_red", 1.0, 0.3, 0.0)
 	_lit("velvet", "velvet", 0.0, 0.9, 0.0)
@@ -157,9 +159,15 @@ func _ready() -> void:
 		mi.mesh = (_geo[nm] as Geo).mesh()
 		mi.material_override = _mats[nm]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if nm in ["gilt_top", "coffer"]:
+			mi.layers = TOP
 		if nm == "flare":
 			mi.extra_cull_margin = 2.0
 		map.add_child(mi)
+	# The hall's lamps hang a hand's breadth under the beams and inside the chandeliers, and
+	# burnt white patches there: those are lit by their own coving instead.
+	for l: Light3D in map.get("main_lights"):
+		l.light_cull_mask &= ~TOP
 	_geo.clear()
 	_space = null
 	set_process(true)
@@ -210,14 +218,14 @@ func _backed(p: Vector3, n: Vector3) -> bool:
 # ---------------------------------------------------------------- ceiling
 
 func _ceiling() -> void:
-	var gilt := _g("gilt")
+	var gilt := _g("gilt_top")
 	var cof := _g("coffer")
 	var beam := 0.35          # half width
 	var y0 := CH - 0.45       # underside of the beams
 	var y1 := CH - 0.22       # inner ledge
-	var soft := _l(WARM, 0.14)
-	var lit := _l(WARM, 1.0)
-	var dim := Color(0.55, 0.52, 0.5)      # the lamps hang close under it
+	var soft := _l(WARM, 0.32)
+	var lit := _l(WARM, 1.5)
+	var dim := Color(0.8, 0.76, 0.72)
 	var nx := 10
 	var nz := 8
 	for j in nz + 1:          # long beams, wall to wall
@@ -236,14 +244,14 @@ func _ceiling() -> void:
 		for j in nz:
 			var c := Vector3(-CX + (i + 0.5) * 5.0, 0, -CZ + (j + 0.5) * 5.0)
 			var edge := i == 0 or j == 0 or i == nx - 1 or j == nz - 1
-			var cove := _l(WARM, 3.2) if not edge else _l(Color(1.0, 0.25, 0.45), 3.0)
+			var cove := _l(WARM, 4.2) if not edge else _l(Color(1.0, 0.25, 0.45), 4.0)
 			cove.a = 2.0
 			var h := 2.5 - beam
 			var h2 := h - 0.3
 			for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
 				var s := Vector3.UP.cross(d)
 				gilt.quad(c + d * h + Vector3.UP * (y0 + y1) * 0.5, s * h, Vector3.UP * (y1 - y0) * 0.5, -d, soft, dim)
-				gilt.quad(c + d * (h - 0.15) + Vector3.UP * y1, s * h, d * 0.15, Vector3.DOWN, _l(WARM, 0.35), dim)
+				gilt.quad(c + d * (h - 0.15) + Vector3.UP * y1, s * h, d * 0.15, Vector3.DOWN, _l(WARM, 0.7), dim)
 				gilt.quad(c + d * h2 + Vector3.UP * (y1 + CH - 0.03) * 0.5, s * h2, Vector3.UP * (CH - 0.03 - y1) * 0.5, -d, lit, dim)
 			var tint := Color(0.6, 0.6, 0.6) if (i + j) % 2 == 0 else Color(0.26, 0.5, 1.15)     # crimson and midnight blue fields
 			cof.quad(c + Vector3.UP * (CH - 0.03), Vector3(h2, 0, 0), Vector3(0, 0, h2), Vector3.DOWN, cove, tint)
@@ -293,7 +301,8 @@ func _walls() -> void:
 				if absf(a.x) > 0.5:
 					for cx: float in [-12.0, -4.0, 4.0, 12.0]:
 						ok = ok and absf(p.x - cx) > 0.75
-				if ok and not bz:
+				var bar := p.x < 0.0 and absf(a.x) < 0.5 and absf(p.z) < 9.4 and y < 3.0      # behind the bar's shelves
+				if ok and not bz and not bar:
 					_sconce(p, a, n)
 			x += 2.0 if absf(a.x) > 0.5 else 3.2
 
@@ -385,7 +394,7 @@ func _slot_glass() -> void:
 		# its colours on the carpet in front (the same hue sum as the shader)
 		var hue := floorf(_h1(s * 3.1) * 6.0) / 6.0 + 0.02
 		var col := Color.from_hsv(fposmod(hue, 1.0), 0.9, 1.0).lerp(WARM, 0.2)
-		fl.quad(x * Vector3(0, 0.018 + 0.002 * (i % 3), -0.45 - 0.75), x.basis.x * 1.05, n * 0.85, Vector3.UP, _l(col, 2.8, 3.0))
+		fl.quad(x * Vector3(0, 0.018 + 0.002 * (i % 3), -0.45 - 0.75), x.basis.x * 1.05, n * 0.85, Vector3.UP, _l(col, 1.5, 3.0))
 
 
 static func _h1(n: float) -> float:
@@ -484,16 +493,6 @@ func _bulb_runs() -> void:
 		var seg := TAU / 48.0 * 6.0
 		if minf(absf(d.x), absf(d.z)) * 6.0 > 1.55:
 			_g("bulbs").quad(d * 6.03 + Vector3.UP * 0.66, Vector3.UP.cross(d) * seg * 0.505, Vector3.UP * 0.07, d, _l(WARM, 1.0, 1.0), Color.WHITE, Rect2(k * seg, 0, seg, 1), Vector2(0.14, 0))
-	# lacquer down the open sides of the balcony stairs, under the treads
-	var g := _g("dado")
-	for s: float in [-1.0, 1.0]:
-		for sx: float in [-1.0, 1.0]:
-			var xx := -16.6 + sx * 1.115
-			var n := Vector3(sx, 0, 0)
-			var b := g.v.size()
-			for p: Vector2 in [Vector2(11.5, 0.14), Vector2(1.0, 0.14), Vector2(1.0, 4.2)]:
-				g.vert(Vector3(xx, p.y, s * p.x), n, Vector2.ZERO, Vector2.ZERO, Color.WHITE, Color(0, 0, 0, 0))
-			g.tri(b, b + 1, b + 2, n)
 	# brass handrails along the lacquer balcony fronts
 	for r: Array in [[Vector3(-18, 0, -11.5), Vector3(0, 0, 17)], [Vector3(-18, 0, 11.5), Vector3(0, 0, 17)], [Vector3(18.5, 0, -2), Vector3(0, 0, 20)], [Vector3(18.5, 0, 11), Vector3(0, 0, 2)],
 			[Vector3(21.75, 0, 12), Vector3(6.5, 0, 0)], [Vector3(16.75, 0, -12), Vector3(3.5, 0, 0)], [Vector3(15, 0, -16), Vector3(0, 0, 8)]]:
@@ -562,13 +561,15 @@ func _staff_side() -> void:
 		_panels("tile", w[0], w[1], w[2], w[3], 0.14, 1.5)
 	# and plain cream paint over the backs of the hall's silk walls
 	_lit("cream", "staff_plaster", 3.0, 0.75, 0.0)
-	for y: Array in [[1.52, 3.1, [2.3]], [3.1, 4.2, []], [4.2, 7.2, [5.5, 6.6]], [7.2, CH - 0.01, []]]:
+	for y: Array in [[1.52, 3.1, [2.3]], [3.1, 3.95, []], [3.95, 4.45, []], [4.45, 7.2, [5.5, 6.6]], [7.2, CH - 0.01, []]]:
 		_panels("cream", Vector3(3.5, 0, -CZ - 0.25), Vector3.RIGHT, Vector3.FORWARD, 28.4, y[0], y[1], Color(0, 0, 0, 0), y[2])
 		_panels("cream", Vector3(CX + 0.25, 0, 0), Vector3.BACK, Vector3.RIGHT, CZ, y[0], y[1], Color(0, 0, 0, 0), y[2])
 	# cupboard doors and handles on the kitchen counters and lockers
 	_doors(Vector3(-19.0, 0.5, -24.5), Vector3(6.0, 1.0, 1.4), [Vector3.BACK, Vector3.FORWARD], 0.75)
 	_doors(Vector3(-13.0, 0.5, -24.5), Vector3(1.4, 1.0, 4.0), [Vector3.RIGHT, Vector3.LEFT], 0.8)
 	_doors(Vector3(-21.0, 0.5, -27.2), Vector3(7.5, 1.0, 1.0), [Vector3.BACK], 0.75)
+	for x: float in [14.5, 19.5]:      # counting tables
+		_doors(Vector3(x, 0.45, -24.0), Vector3(3.0, 0.9, 1.6), [Vector3.BACK, Vector3.FORWARD, Vector3.RIGHT, Vector3.LEFT], 0.75)
 	_doors(Vector3(27.5, 0.55, 15.5), Vector3(1.0, 1.1, 4.0), [Vector3.RIGHT, Vector3.LEFT], 0.8)
 	_doors(Vector3(-12.5, 1.0, -27.3), Vector3(2.5, 2.0, 0.9), [Vector3.BACK], 1.25)
 	for z: float in [12.0, -13.0, -18.5]:
@@ -659,6 +660,7 @@ func _props() -> void:
 				_mats[nm] = m
 			mi.set_surface_override_material(0, _mats[nm])
 			if nm == "chandelier":
+				mi.layers = TOP
 				for a: float in [-178.0, -152.5, -113.0, -68.0, -32.0, -3.0, 27.5, 67.0, 112.0, 147.0]:
 					var p := mi.global_transform * Vector3(cos(deg_to_rad(a)) * 0.683, -0.05, sin(deg_to_rad(a)) * 0.683)
 					_flare(p, 0.32 if h.position.x == 0.0 else 0.22, _l(WARM, 0.45))

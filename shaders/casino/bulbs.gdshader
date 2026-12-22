@@ -27,7 +27,7 @@ void fragment() {
 	float rim = smoothstep(0.42, 0.47, abs(UV.y - 0.5));
 	vec3 hot = mix(tint, vec3(max(tint.r, max(tint.g, tint.b))), 0.55);
 	vec3 near_c = mix(tint, hot, heart) * (bulb * (0.35 + 1.5 * heart) + halo) * on;
-	vec3 far_c = mix(tint, hot, 0.4) * 0.36;
+	vec3 far_c = mix(tint, hot, 0.12) * 0.42;
 	EMISSION = mix(near_c, far_c, far) * power.y;
 	ALBEDO = mix(vec3(0.10, 0.05, 0.025), vec3(0.65, 0.40, 0.15), rim) * (1.0 - bulb * 0.5);
 	METALLIC = 0.3;

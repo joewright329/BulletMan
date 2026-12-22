@@ -579,7 +579,7 @@ func _back_of_house() -> void:
 	for t in [Vector3(14.5, 0.45, -24.0), Vector3(19.5, 0.45, -24.0)]:
 		box(self, t, Vector3(3.0, 0.9, 1.6), felt)
 		box(self, t + Vector3(0, 0.5, 0), Vector3(2.2, 0.1, 1.0), _cash(0.5), false)
-	wall(self, Vector3(22.0, 0, BZ), Vector3(22.0, 0, -25.5), 2.8, 0.1, PT.material(PT.grate([Color("c8a040"), Color("d4ac4a")], Color("1a1410"), 178), 0.5))
+	wall(self, Vector3(22.0, 0, BZ), Vector3(22.0, 0, -25.5), 2.8, 0.1, vault_m if REAL else PT.material(PT.grate([Color("c8a040"), Color("d4ac4a")], Color("1a1410"), 178), 0.5))
 	box(self, Vector3(23.6, 0.5, -27.0), Vector3(2.4, 1.0, 1.4), _cash(0.4))
 	lamp(self, Vector3(17.0, 3.6, -24.0), Color(1.0, 0.95, 0.8), 1.2, 10.0)
 	# staff corridor: lockers (cover), a security desk with screens

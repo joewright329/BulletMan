@@ -118,7 +118,7 @@ def brass():
     b = noise(50, 0.7, seed=8) * 0.6 + noise(12, 0.6, seed=9) * 0.4
     col *= (1 + 0.025 * b + 0.05 * noise(90, seed=10))[..., None]
     col = mix(col, (200, 168, 118), 0.15 * ss(0.6, 2.2, b))
-    save("brass", col, 0.10 * b, 1.4)
+    save("brass", col, 0.10 * b, 0.5)
 
 
 # ---- lacquer panels, one metre each: oxblood field, raised frame, brass inlay

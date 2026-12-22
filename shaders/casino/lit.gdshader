@@ -38,7 +38,7 @@ void fragment() {
 	if (lum.a > 1.5) {
 		vec2 e2 = 0.5 - abs(UV - 0.5);
 		float e = min(e2.x, e2.y);
-		l *= 0.16 + exp(-e * 7.0) + 0.5 * exp(-e * 22.0);
+		l *= 0.26 + exp(-e * 7.0) + 0.5 * exp(-e * 22.0);
 	}
 	ALBEDO = c;
 	METALLIC = metal;
