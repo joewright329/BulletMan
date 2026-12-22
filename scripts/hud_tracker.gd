@@ -18,7 +18,11 @@ const MARGIN := Vector2(24, 24)
 var player: Node
 
 
-var _dial: Control        # the still part of the tracker, drawn once
+# Everything on the dial is drawn once and then only moved, scaled or tinted, so it costs next to nothing.
+var _dial: Control        # the still part
+var _pulse: Control       # the ring that runs outwards
+var _dots: Array[Control] = []
+var _used := 0            # how many dots show this frame
 
 
 func _ready() -> void:
@@ -32,6 +36,12 @@ func _ready() -> void:
 	_dial.position = Vector2(MARGIN.x + RADIUS, -MARGIN.y - RADIUS - 40.0)
 	_dial.draw.connect(_draw_dial)
 	add_child(_dial)
+	_pulse = Control.new()
+	_pulse.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pulse.draw.connect(func() -> void:
+		Style.arc(_pulse, Vector2.ZERO, RADIUS - 6.0, 0.0, TAU, 9.0, Color(Style.GOLD, 0.2))
+		Style.arc(_pulse, Vector2.ZERO, RADIUS - 3.0, 0.0, TAU, 1.6, Style.GOLD))
+	_dial.add_child(_pulse)
 
 
 func _process(_delta: float) -> void:
@@ -40,6 +50,13 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	_used = 0
+	_draw_all()
+	for i in range(_used, _dots.size()):
+		_dots[i].visible = false
+
+
+func _draw_all() -> void:
 	if player == null or not is_instance_valid(player) or not player.is_inside_tree():
 		return
 	if player.blind_left > 0.0:   # a flare went off in your face: white out, fading
@@ -53,14 +70,11 @@ func _draw() -> void:
 
 
 func _draw_tracker() -> void:
-	var c := Vector2(MARGIN.x + RADIUS, size.y - MARGIN.y - RADIUS - 40.0)
 	# A slow pulse runs out from you and fades at the rim (the dial itself: _draw_dial).
 	var t0 := fmod(Time.get_ticks_msec() / 1000.0 / PULSE, 1.0)
-	if t0 < 0.75:
-		var k := t0 / 0.75
-		var r0 := lerpf(8.0, RADIUS - 3.0, 1.0 - (1.0 - k) * (1.0 - k))
-		Style.arc(self, c, r0 - 3.0, 0.0, TAU, 7.0, Color(Style.GOLD, 0.10 * (1.0 - k)))
-		Style.arc(self, c, r0, 0.0, TAU, 1.3, Color(Style.GOLD, 0.5 * (1.0 - k)))
+	var k := minf(t0 / 0.75, 1.0)
+	_pulse.scale = Vector2.ONE * lerpf(0.12, 1.0, 1.0 - (1.0 - k) * (1.0 - k))
+	_pulse.modulate.a = 0.55 * (1.0 - k)
 	var me: Vector3 = player.global_position
 	var fwd: Vector3 = -player.global_transform.basis.z
 	var right: Vector3 = player.global_transform.basis.x
@@ -80,7 +94,7 @@ func _draw_tracker() -> void:
 		if absf(to.y) > 3.0:  # another floor
 			r = 3.5
 			col.a = 0.55
-		var dot := c + flat / RANGE * RADIUS
+		var dot := flat / RANGE * RADIUS
 		_blip(dot, r, col)
 	# An enemy radar jammer near you: fake enemies swarm the dial.
 	var jam: Node3D = Equipment.jammer_near(get_tree(), me, my_id)
@@ -92,17 +106,29 @@ func _draw_tracker() -> void:
 			var wander := Vector2(sin(t * (0.7 + i * 0.13) + ph), cos(t * (0.5 + i * 0.11) + ph * 1.3)) * RANGE * 0.75
 			var off := Vector2((jam.global_position - me).dot(right), -(jam.global_position - me).dot(fwd)) * 0.4
 			var fake := (wander + off).limit_length(RANGE * 0.95)
-			var dot2 := c + fake / RANGE * RADIUS
+			var dot2 := fake / RANGE * RADIUS
 			var blink := 0.6 + 0.4 * sin(t * 9.0 + i)
 			_blip(dot2, 5.0, Color(Style.DANGER, blink))
 
 
-## A dot: soft glow, dark edge, bright middle.
+## A dot at this spot on the dial: soft glow, dark edge, bright middle.
 func _blip(at: Vector2, r: float, col: Color) -> void:
-	Style.disc(self, at, r * 0.6, Color(col, col.a * 0.45), r * 1.5)
-	Style.disc(self, at, r - 0.2, Color(0, 0, 0, 0.55 * col.a))
-	Style.disc(self, at, r - 1.0, col)
-	Style.disc(self, at, r * 0.38, Color(col.lightened(0.6), col.a), 0.8)
+	if _used >= _dots.size():
+		var d := Control.new()
+		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		d.draw.connect(func() -> void:   # in greys: the tint gives it its colour
+			Style.disc(d, Vector2.ZERO, 3.0, Color(0.8, 0.8, 0.8, 0.5), 7.5)
+			Style.disc(d, Vector2.ZERO, 4.8, Color(0, 0, 0, 0.55))
+			Style.disc(d, Vector2.ZERO, 4.0, Color(0.72, 0.72, 0.72))
+			Style.disc(d, Vector2.ZERO, 1.6, Color.WHITE, 1.4))
+		_dial.add_child(d)
+		_dots.append(d)
+	var dot := _dots[_used]
+	_used += 1
+	dot.visible = true
+	dot.position = at
+	dot.scale = Vector2.ONE * r / 5.0
+	dot.modulate = Color(col.lightened(0.25), col.a)
 
 
 ## Smoked glass with a brass rim, a middle ring, four ticks and the wedge you can see.

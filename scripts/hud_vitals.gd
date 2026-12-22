@@ -9,6 +9,7 @@ const Style := preload("res://scripts/hud_style.gd")
 const W := 440.0
 const CELLS := 10
 const PIPS := 8
+const PIP_W := 25.0
 const TOP := 9.0         # shield cells: top edge, height, lean at the outer ends
 const H := 18.0
 const LEAN := 14.0
@@ -18,6 +19,8 @@ var _t := 0.0
 var _ghost := 0.0        # where the shield was before the last hit, catching up
 var _last := 0.0
 var _drawn: Array = []
+var _alarm: Control      # the red cells of a broken shield: drawn once, pulsed by tint
+var _hot: Control        # the pale throb over the last health pips, the same way
 var _rise := 0.0         # 1 while recharging, fading out after
 
 
@@ -35,6 +38,22 @@ func _ready() -> void:
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	back.draw.connect(_draw_plate.bind(back))
 	add_child(back)
+	_alarm = _layer(func() -> void:
+		var gap := 1.2 / (W - 28.0)
+		for i in CELLS:
+			var q := _span(float(i) / CELLS + gap, float(i + 1) / CELLS - gap)
+			Style.fill(_alarm, q, Color(Style.DANGER, 0.3), Color(Style.DANGER, 0.16))
+			Style.ring(_alarm, q, 1.2, Style.DANGER))
+	_hot = _layer(func() -> void: _pips(_hot, Color(1.0, 0.75, 0.65), Color(1.0, 0.6, 0.5)))
+
+
+func _layer(draws: Callable) -> Control:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.draw.connect(draws)
+	add_child(c)
+	return c
 
 
 func _process(delta: float) -> void:
@@ -44,11 +63,15 @@ func _process(delta: float) -> void:
 		_rise = 1.0 if sh > _last + 0.01 else maxf(_rise - delta * 3.0, 0.0)
 		_ghost = maxf(sh, _ghost - delta * float(player.MAX_SHIELD) * 0.9)
 		_last = sh
-		var moving: bool = _rise > 0.0 or (player.alive and (sh <= 0.0 or player.health <= player.MAX_HEALTH * 0.3))
+		_alarm.visible = sh <= 0.0 and player.alive
+		_alarm.modulate.a = 0.7 + 0.3 * sin(_t * 12.0)
+		_hot.visible = player.alive and _low()
+		_hot.modulate.a = 0.3 + 0.3 * sin(_t * 7.0)
 		var now := [sh, _ghost, player.health, player.stamina, player.alive]
-		if moving or now != _drawn:
+		if _rise > 0.0 or now != _drawn:
 			_drawn = now
 			queue_redraw()
+			_hot.queue_redraw()
 
 
 func _draw_plate(back: Control) -> void:
@@ -83,7 +106,6 @@ func _draw() -> void:
 	var gap := 1.2 / (W - 28.0)
 	var full := clampf(sh / max_s, 0.0, 1.0)
 	var ghost := clampf(_ghost / max_s, 0.0, 1.0)
-	var beat := 0.5 + 0.5 * sin(_t * 12.0)
 	if full > 0.0:   # a soft bloom behind the lit part
 		var glow := Style.OVERSHIELD if over > 0.0 else Style.SHIELD
 		Style.fill(self, _span(0.0, full), Color(glow, 0.16 + 0.12 * _rise), Color(glow, 0.16 + 0.12 * _rise), 7.0)
@@ -91,9 +113,7 @@ func _draw() -> void:
 		var u0 := float(i) / CELLS + gap
 		var u1 := float(i + 1) / CELLS - gap
 		if broken:
-			Style.fill(self, _span(u0, u1), Color(Style.DANGER, 0.10 + 0.22 * beat), Color(Style.DANGER, 0.05 + 0.12 * beat))
-			Style.ring(self, _span(u0, u1), 1.2, Color(Style.DANGER, 0.45 + 0.55 * beat))
-			continue
+			break   # the red cells: _alarm
 		Style.fill(self, _span(u0, u1), Color(Style.SHIELD, 0.10), Color(Style.SHIELD, 0.17))
 		if ghost > full and ghost > u0:
 			var g0 := maxf(u0, full)
@@ -114,24 +134,10 @@ func _draw() -> void:
 		Style.bar(self, _at(full, -0.12), _at(full, 1.12), 2.4, Color(1, 1, 1, _rise))
 		Style.disc(self, _at(full, 0.5), 3.0, Color(Style.SHIELD, 0.5 * _rise), 11.0)
 	# Health pips.
-	var hp: float = player.health
-	var max_h: float = player.MAX_HEALTH
-	var low := hp <= max_h * 0.3
-	var pw := 25.0
-	var total := PIPS * pw
-	var px := 8.0 + (W - total) / 2.0
-	var py := TOP + H + 8.0
-	var throb := 0.5 + 0.5 * sin(_t * 7.0)
 	for i in PIPS:
-		var per := max_h / PIPS
-		var f := clampf((hp - i * per) / per, 0.0, 1.0)
-		var x := px + i * pw + 1.5
-		_pip(x, py, pw - 3.0, Color(Style.HEALTH, 0.24), Color(Style.HEALTH, 0.24))
-		if f > 0.0:
-			var c := Style.HEALTH.lightened(0.12)
-			if low:
-				c = Style.DANGER.lerp(Color(1.0, 0.75, 0.65), 0.6 * throb)
-			_pip(x, py, (pw - 3.0) * f, c.lightened(0.18), c.darkened(0.18))
+		_pip(self, _pip_x(i), PIP_W - 3.0, Color(Style.HEALTH, 0.24), Color(Style.HEALTH, 0.24))
+	var c := Style.DANGER if _low() else Style.HEALTH.lightened(0.12)
+	_pips(self, c.lightened(0.18), c.darkened(0.18))
 	# Stamina: a thin gold line under the plate while it isn't full.
 	if player.stamina < player.STAMINA_MAX:
 		var sf: float = clampf(player.stamina / player.STAMINA_MAX, 0.0, 1.0)
@@ -141,7 +147,25 @@ func _draw() -> void:
 			Style.bar(self, a, a + Vector2(176.0 * sf, 0), 2.6, Style.GOLD)
 
 
-func _pip(x: float, y: float, w: float, top: Color, low: Color) -> void:
+func _low() -> bool:
+	return player.health <= player.MAX_HEALTH * 0.3
+
+
+func _pip_x(i: int) -> float:
+	return 8.0 + (W - PIPS * PIP_W) / 2.0 + i * PIP_W + 1.5
+
+
+## The lit part of the health pips.
+func _pips(on: Control, top: Color, low: Color) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var per: float = player.MAX_HEALTH / PIPS
+	for i in PIPS:
+		_pip(on, _pip_x(i), (PIP_W - 3.0) * clampf((player.health - i * per) / per, 0.0, 1.0), top, low)
+
+
+func _pip(on: Control, x: float, w: float, top: Color, low: Color) -> void:
 	if w < 0.5:
 		return
-	Style.fill(self, PackedVector2Array([Vector2(x, y), Vector2(x + w, y), Vector2(x + w, y + 6), Vector2(x, y + 6)]), top, low)
+	var y := TOP + H + 8.0
+	Style.fill(on, PackedVector2Array([Vector2(x, y), Vector2(x + w, y), Vector2(x + w, y + 6), Vector2(x, y + 6)]), top, low)

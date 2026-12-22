@@ -16,6 +16,7 @@ var _shield_flash := 0.0
 var _low := 0.0      # 0..1: the red rim while badly hurt
 var _beat := 0.0
 var _busy := false
+var _throb: Control   # the red rim while badly hurt: drawn once, pulsed by tint
 var _hit_col := Color(1, 1, 1, 0.9)
 const HIT_COLORS := {"shield": Color(0.45, 0.8, 1.0, 0.95), "shield_break": Color(0.7, 0.95, 1.0, 1.0),
 	"flesh": Color(1, 1, 1, 0.95), "head": Color(1.0, 0.65, 0.15, 1.0), "kill": Color(1, 0.2, 0.15, 1.0)}
@@ -25,6 +26,12 @@ func _ready() -> void:
 	anchor_right = 1.0
 	anchor_bottom = 1.0
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Badly hurt with no shield: the rim throbs red, slowly, until you recover.
+	_throb = Control.new()
+	_throb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_throb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_throb.draw.connect(func() -> void: Style.rim(_throb, _throb.size, 120.0, Color(0.85, 0.04, 0.0)))
+	add_child(_throb)
 	Net.hit_confirmed.connect(func() -> void: _hit_t = HIT_TIME)
 	Net.hit_predicted.connect(func() -> void: _hit_t = HIT_TIME)
 	Net.kill_confirmed.connect(func() -> void: _kill_t = KILL_TIME)
@@ -60,10 +67,12 @@ func _process(delta: float) -> void:
 	_beat = fmod(_beat + delta * 5.0, TAU)
 	var bad: bool = player != null and player.alive and player.shield <= 0.0 and player.health <= player.MAX_HEALTH * 0.3
 	_low = move_toward(_low, 1.0 if bad else 0.0, delta * 2.5)
+	_throb.visible = _low > 0.01
+	_throb.modulate.a = _low * (0.34 + 0.14 * sin(_beat))
 	for a in _arrows:
 		a[1] -= delta
 	_arrows = _arrows.filter(func(a) -> bool: return a[1] > 0.0)
-	var busy := maxf(maxf(_hit_t, _kill_t), maxf(_hurt_flash, _shield_flash)) > 0.0 or _low > 0.01 or not _arrows.is_empty()
+	var busy := maxf(maxf(_hit_t, _kill_t), maxf(_hurt_flash, _shield_flash)) > 0.0 or not _arrows.is_empty()
 	if busy or _busy:   # once more after it ends, to clear it
 		queue_redraw()
 	_busy = busy
@@ -84,9 +93,6 @@ func _draw() -> void:
 	# Red edge flash when hurt.
 	if _hurt_flash > 0.0:
 		Style.rim(self, size, 130.0, Color(0.95, 0.08, 0.02, _hurt_flash * 1.6))
-	# Badly hurt with no shield: the rim throbs red, slowly, until you recover.
-	if _low > 0.01:
-		Style.rim(self, size, 120.0, Color(0.85, 0.04, 0.0, _low * (0.34 + 0.14 * sin(_beat))))
 	# Damage arrows: angle of the source relative to where we face, 0 = straight ahead.
 	if player == null or not player.alive:
 		return

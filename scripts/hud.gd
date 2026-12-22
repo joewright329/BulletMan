@@ -7,7 +7,6 @@ const GunGame := preload("res://scripts/gun_game.gd")
 ## Local player's HUD: shield and health, ammo, crosshair, scores, kill feed, pause menu.
 
 var player: Node
-var ammo_label: Label
 var crosshair: Control           # hud_reticle.gd
 var feed_box: Control             # hud_feed.gd
 var score_rows: Control           # hud_score.gd
@@ -55,13 +54,6 @@ func _ready() -> void:
 	crosshair = preload("res://scripts/hud_reticle.gd").new()
 	root.add_child(crosshair)
 
-	ammo_label = _label("", 22)
-	ammo_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	ammo_label.position = Vector2(-620, -90)
-	ammo_label.size = Vector2(600, 70)
-	root.add_child(ammo_label)
-	ammo_label.visible = false  # replaced by the ammo counter (hud_ammo.gd)
 	var ammo_counter := preload("res://scripts/hud_ammo.gd").new()
 	ammo_counter.player = player
 	root.add_child(ammo_counter)
@@ -152,36 +144,6 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_update_countdown(delta)
 	var wid: String = player.weapons[player.active]
-	var st: Dictionary = player.ammo[wid]
-	var other: String = Weapons.def(player.weapons[1 - player.active])["name"]
-	var reload := "  RELOADING" if player.is_reloading() else ""
-	var count := "%d / %d" % [int(st["mag"]), int(st["reserve"])]
-	if Weapons.unlimited(wid):
-		count = ""
-	elif Weapons.is_melee(wid):
-		count = "%d swings" % int(st["mag"])
-	var d := Weapons.def(wid)
-	if d.has("charge") and player.charge > 0.0:
-		var pct := clampf(player.charge / float(d["charge"]), 0.0, 1.0)
-		reload = "  CHARGE " + "|".repeat(int(pct * 10)) + (" READY" if pct >= 1.0 else "")
-	# Grenades: the selected kind first, then any others you carry (X picks the next).
-	var nades: Array[String] = []
-	for k in Weapons.GRENADES.keys():
-		var n := int(player.grenades.get(k, 0))
-		var label := "%s %d" % [Weapons.GRENADES[k]["name"], n]
-		if k == player.grenade_kind:
-			nades.push_front(Keybinds.hint("grenade") + " " + label)
-		elif n > 0:
-			nades.append(label)
-	var main_line := "%s  %s%s" % [player.current_weapon_name(), count, reload]
-	if player.left_wid != "":
-		var la: Dictionary = player.left_ammo
-		main_line = "%s  %d / %d%s   +   %s  %s%s" % [Weapons.def(player.left_wid)["name"], int(la["mag"]), int(la["reserve"]),
-			"  RELOADING" if player.is_left_reloading() else "", player.current_weapon_name(), count, reload]
-	ammo_label.text = "%s\n%s   %s %s" % [
-		main_line, "  ".join(nades) + ("  %s next" % Keybinds.hint("grenade_switch") if nades.size() > 1 else ""),
-		Keybinds.hint("swap_weapon"), other]
-
 	_hit_timer -= delta
 	# Halo's red reticle: red while an enemy is under it and within the gun's range.
 	var on_enemy := _enemy_in_sights(wid)
@@ -204,6 +166,43 @@ func _process(delta: float) -> void:
 		_feed_timer = 4.0
 		feed_box.show_lines(_feed, false)
 
+	if Engine.get_process_frames() % 6 == 0:   # ten times a second is plenty for a list
+		_update_score()
+
+	_center_timer -= delta
+	if not player.alive:
+		var k := int(player.killed_by)
+		var wait := float(Net.settings.get("respawn_time", 5.0)) - (Time.get_ticks_msec() / 1000.0 - float(player.dead_at))
+		var line := "Respawning in %d" % maxi(ceili(wait), 0) if wait > 0.0 else "Respawning..."
+		if k != 0 and k != player.peer_id and Net.player_names.has(k):
+			var how := String(player.killed_with)
+			var wname := str(Weapons.def(how).get("name", "")) if Weapons.has(how) else ""
+			center_label.text = "Killed by %s%s\n%s" % [Net.name_of(k), " (%s)" % wname if wname != "" else "", line]
+		else:
+			center_label.text = line
+	elif _center_timer <= 0.0:
+		center_label.text = ""
+
+	var p: Node3D = player.nearby_pickup() if player.alive else null
+	var say: Array = []
+	if p:
+		say.append([Keybinds.hint("interact"), "PICK UP " + str(Weapons.def(p.weapon_id)["name"]).to_upper()])
+		if player.can_dual(p.weapon_id):
+			say.append(["HOLD " + Keybinds.hint("interact").trim_prefix("[").trim_suffix("]"), "DUAL-WIELD"])
+	prompt.parts = say
+
+	var paused := Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Net.bot
+	if not paused:
+		controls_overlay.visible = false
+		graphics_overlay.visible = false
+		sound_overlay.visible = false
+		voice_overlay.visible = false
+	pause_panel.visible = paused and not controls_overlay.visible and not graphics_overlay.visible \
+			and not sound_overlay.visible and not voice_overlay.visible
+
+
+## Top right: the goal, the clock and the standings (hud_score.gd draws the rows).
+func _update_score() -> void:
 	var ids := Net.kills.keys()
 	ids.sort_custom(func(a, b) -> bool: return int(Net.kills[a]) > int(Net.kills[b]))
 	var head := "First to %d" % Net.kills_to_win() if Net.kills_to_win() > 0 else "Most kills"
@@ -254,37 +253,6 @@ func _process(delta: float) -> void:
 	score_rows.set_rows(rows)
 	medals.offset_top = score_panel.offset_top + score_panel.size.y + 12.0
 	medals.offset_bottom = medals.offset_top + 200.0
-
-	_center_timer -= delta
-	if not player.alive:
-		var k := int(player.killed_by)
-		var wait := float(Net.settings.get("respawn_time", 5.0)) - (Time.get_ticks_msec() / 1000.0 - float(player.dead_at))
-		var line := "Respawning in %d" % maxi(ceili(wait), 0) if wait > 0.0 else "Respawning..."
-		if k != 0 and k != player.peer_id and Net.player_names.has(k):
-			var how := String(player.killed_with)
-			var wname := str(Weapons.def(how).get("name", "")) if Weapons.has(how) else ""
-			center_label.text = "Killed by %s%s\n%s" % [Net.name_of(k), " (%s)" % wname if wname != "" else "", line]
-		else:
-			center_label.text = line
-	elif _center_timer <= 0.0:
-		center_label.text = ""
-
-	var p: Node3D = player.nearby_pickup() if player.alive else null
-	var say: Array = []
-	if p:
-		say.append([Keybinds.hint("interact"), "PICK UP " + str(Weapons.def(p.weapon_id)["name"]).to_upper()])
-		if player.can_dual(p.weapon_id):
-			say.append(["HOLD " + Keybinds.hint("interact").trim_prefix("[").trim_suffix("]"), "DUAL-WIELD"])
-	prompt.parts = say
-
-	var paused := Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Net.bot
-	if not paused:
-		controls_overlay.visible = false
-		graphics_overlay.visible = false
-		sound_overlay.visible = false
-		voice_overlay.visible = false
-	pause_panel.visible = paused and not controls_overlay.visible and not graphics_overlay.visible \
-			and not sound_overlay.visible and not voice_overlay.visible
 
 
 ## Match start: "WAITING FOR PLAYERS", then 3, 2, 1, GO! with a tick each second.

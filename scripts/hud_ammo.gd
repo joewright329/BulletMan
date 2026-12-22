@@ -28,6 +28,7 @@ var _left: Label
 var _equip: Label   # equipment carried, above the panel in its own colour
 var _swap: Array = []    # the other gun: [key hint, name, rounds]
 var _flash := 0.0
+var _fitted := "?"       # the spare-rounds text the big count was last placed beside
 var _drawn: Array = []   # what the drawing shows now; redrawn when this changes
 
 
@@ -91,6 +92,12 @@ func _state() -> Dictionary:
 		"melee": Weapons.is_melee(wid), "unlimited": Weapons.unlimited(wid)}
 
 
+## Recolours a label only when the colour really changes: setting it again makes the label lay itself out again.
+func _tint(l: Label, col: Color) -> void:
+	if l.get_theme_color("font_color") != col:
+		l.add_theme_color_override("font_color", col)
+
+
 func _process(delta: float) -> void:
 	if player == null or not is_instance_valid(player):
 		return
@@ -111,32 +118,34 @@ func _process(delta: float) -> void:
 		_count.text = str(s["mag"])
 		_reserve.text = "/ %d" % s["reserve"]
 	# The big count sits just left of the spare rounds, however long those are.
-	var rw := Style.num_font().get_string_size(_reserve.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-	_count.size.x = W - PAD - (rw + 9.0 if rw > 0.0 else 0.0)
-	_count.add_theme_color_override("font_color", col)
-	_reserve.add_theme_color_override("font_color", LOW if (s["reserve"] == 0 and not s["melee"] and not s["unlimited"]) else Color(Style.TEXT, 0.7))
+	if _reserve.text != _fitted:
+		_fitted = _reserve.text
+		var rw := Style.num_font().get_string_size(_fitted, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		_count.size.x = W - PAD - (rw + 9.0 if rw > 0.0 else 0.0)
+	_tint(_count, col)
+	_tint(_reserve, LOW if (s["reserve"] == 0 and not s["melee"] and not s["unlimited"]) else Color(Style.TEXT, 0.7))
 
 	# What to do next.
 	var blink := fmod(_flash, 0.8) < 0.5
 	if player.is_reloading():
 		_status.text = "RELOADING"
-		_status.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
+		_tint(_status, Color(1, 0.85, 0.4))
 	elif d.has("charge") and player.charge > 0.0:
 		var pct := clampf(player.charge / float(d["charge"]), 0.0, 1.0)
 		_status.text = "CHARGED" if pct >= 1.0 else "CHARGING %d%%" % roundi(pct * 100.0)
-		_status.add_theme_color_override("font_color", Color(0.5, 0.9, 1.0))
+		_tint(_status, Color(0.5, 0.9, 1.0))
 	elif empty_all:
 		_status.text = "OUT OF AMMO" if blink else ""
-		_status.add_theme_color_override("font_color", LOW)
+		_tint(_status, LOW)
 	elif s["mag"] == 0 and s["reserve"] > 0:
 		_status.text = ("RELOAD %s" % Keybinds.hint("reload")) if blink else ""
-		_status.add_theme_color_override("font_color", LOW)
+		_tint(_status, LOW)
 	elif low and s["reserve"] > 0:
 		_status.text = "LOW AMMO %s" % Keybinds.hint("reload")
-		_status.add_theme_color_override("font_color", LOW)
+		_tint(_status, LOW)
 	elif low:
 		_status.text = "LAST ROUNDS"
-		_status.add_theme_color_override("font_color", LOW)
+		_tint(_status, LOW)
 	else:
 		_status.text = ""
 
@@ -150,7 +159,7 @@ func _process(delta: float) -> void:
 
 	if player.equipment != "":   # equipment carried (scripts/equipment.gd)
 		_equip.text = "%s  %s" % [Keybinds.hint("equipment"), Equipment.display_name(player.equipment).to_upper()]
-		_equip.add_theme_color_override("font_color", Equipment.KINDS[player.equipment]["color"])
+		_tint(_equip, Equipment.KINDS[player.equipment]["color"])
 	else:
 		_equip.text = ""
 	var other: String = player.weapons[1 - player.active]

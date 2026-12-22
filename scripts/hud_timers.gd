@@ -19,6 +19,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if Engine.get_process_frames() % 6 != 0:
+		return   # these only change once a second
 	var player: Node = get_parent().get_parent().player
 	var rows: Array = []
 	var mine: Array = []
