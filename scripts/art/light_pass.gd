@@ -38,7 +38,7 @@ const TUNE := {
 ## Photo skies (next round, 2026-12-19): [texture in assets/textures/sky, horizon_v, energy].
 const SKY := {
 	"desert": [0.49, 1.0], "rainforest": [0.5, 0.95], "beach": [0.77, 1.0],
-	"antarctica": [0.47, 0.9], "haunted_house": [0.46, 1.1], "steel_mill": [0.49, 1.3],
+	"antarctica": [0.86, 1.0], "haunted_house": [0.46, 1.1], "steel_mill": [0.49, 1.3],
 }
 
 var map_id := ""
