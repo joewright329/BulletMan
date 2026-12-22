@@ -35,15 +35,20 @@ void fragment() {
 		metal = 0.35 * (1.0 - cry);
 		e *= power.x;
 	} else if (kind == 1) {
-		float bot = smoothstep(0.10, 0.18, hi) * smoothstep(-0.08, -0.02, p.y);
-		float id = floor(p.x / 0.0255) + 61.0 * floor(p.y / 0.17) + floor(wp.z) * 7.0;
+		// four shelves of glass; the pale parts of the model are the bottles
+		float shelf = p.y > 0.302 ? 3.0 : (p.y > 0.111 ? 2.0 : (p.y > -0.016 ? 1.0 : 0.0));
+		float base = p.y > 0.302 ? 0.302 : (p.y > 0.111 ? 0.111 : (p.y > -0.016 ? -0.016 : -0.115));
+		float bot = smoothstep(0.10, 0.18, hi) * smoothstep(-0.125, -0.112, p.y);
+		float bx = p.x / 0.0255;
+		float id = floor(bx) + 61.0 * shelf + floor(wp.z / 6.0 + 0.5) * 7.0;
 		float q = h1(id);
-		vec3 g = q < 0.3 ? vec3(1.0, 0.30, 0.02) : (q < 0.5 ? vec3(0.03, 0.55, 0.12) : (q < 0.65 ? vec3(0.85, 0.02, 0.06) : (q < 0.8 ? vec3(0.04, 0.22, 0.95) : vec3(1.0, 0.85, 0.6))));
-		float shelf = fract((p.y + 0.02) / 0.17);
-		c = mix(c * vec3(1.9, 1.15, 0.8), g * g * 0.25, bot);
-		e = g * bot * (0.35 + 0.65 * h1(id + 3.0)) * 0.6;
-		e += vec3(0.95, 0.40, 0.55) * 0.025 * smoothstep(0.0, 0.05, p.y) * (1.0 - smoothstep(-0.02, 0.05, p.z)) * (1.0 - bot);
-		rough = mix(0.4, 0.2, bot);
+		vec3 g = q < 0.42 ? vec3(0.85, 0.26, 0.03) : (q < 0.58 ? vec3(0.05, 0.36, 0.10) : (q < 0.68 ? vec3(0.62, 0.02, 0.05) : (q < 0.78 ? vec3(0.04, 0.18, 0.62) : vec3(0.80, 0.62, 0.40))));
+		float tall = clamp((p.y - base) / 0.12, 0.0, 1.0);
+		float round_ = 1.0 - pow(abs(fract(bx) - 0.5) * 2.0, 2.0);
+		round_ = mix(round_, 0.6, smoothstep(0.3, 1.0, fwidth(bx)));
+		c = mix(c * vec3(1.9, 1.15, 0.8), g * 0.15, bot);
+		e = g * bot * (0.12 + 0.5 * round_) * (0.35 + 0.65 * h1(id + 3.0)) * mix(1.0, 0.35, tall) * 0.8;
+		rough = mix(0.4, 0.15, bot);
 		e *= power.y;
 	} else if (kind == 2) {
 		float up = smoothstep(0.3, 0.7, on.y);
