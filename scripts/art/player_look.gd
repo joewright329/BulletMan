@@ -1092,7 +1092,7 @@ const FP_SHOULDERS := Vector3(-0.03, -0.56, -0.06)
 # Which way each forearm points in the view (from lower left / lower right, behind the eye).
 const FP_FROM_L := Vector3(0.36, 0.47, -0.8)
 const FP_FROM_R := Vector3(-0.2, 0.34, -0.9)
-const FP_SLEEVE_OF := {"chef": 0.29, "ape": 0.28}   # wide arms, so the gauntlet still goes over them
+const FP_SLEEVE_OF := {"chef": 0.29, "ape": 0.28, "chicken": 0.29}   # wide arms, so the gauntlet still goes over them
 const FP_SLEEVE := 0.37   # forearm thickness in first person
 var _fp_gloves := {}
 
