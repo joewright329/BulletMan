@@ -6,9 +6,10 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 // UV = around / across, UV2.x = 0 column, 1 climbing ring, 2 flat halo, UV2.y = ring phase.
 
 uniform sampler2D wear_noise : filter_linear_mipmap, repeat_enable;
-uniform vec3 tint : source_color = vec3(0.7, 0.9, 1.0);
-uniform float strength = 1.0;
-uniform float power = 1.0;
+// per pad, so that every pad shares one material and the renderer can draw them together
+instance uniform vec3 tint : source_color = vec3(0.7, 0.9, 1.0);
+instance uniform float strength = 1.0;
+instance uniform float power = 1.0;
 uniform float climb = 1.0;       // metres the rings climb
 uniform float speed = 0.28;
 uniform float wrap = 2.0;        // noise repeats round the column

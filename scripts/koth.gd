@@ -56,7 +56,8 @@ func _build() -> void:
 	add_child(_ring)
 	_fill = MeshInstance3D.new()
 	_fill.mesh = PadKit.energy_mesh(RADIUS, RADIUS, 1.0, [RADIUS], 2, [RADIUS - 0.9, RADIUS + 0.35])
-	_fill.material_override = PadKit.energy_mat({"strength": 0.32, "climb": 0.8, "speed": 0.2, "wrap": 8.0, "far_reach": 1.0, "soft_edge": 0.0})
+	_fill.material_override = PadKit.energy_mat({"climb": 0.8, "speed": 0.2, "wrap": 8.0, "far_reach": 1.0, "soft_edge": 0.0})
+	_fill.set_instance_shader_parameter("strength", 0.32)
 	_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fill.position.y = 0.05
 	add_child(_fill)
@@ -72,7 +73,7 @@ func _colour(c: Color) -> void:
 	m.emission = c
 	m.emission_energy_multiplier = 0.7
 	_ring.material_override = m
-	(_fill.material_override as ShaderMaterial).set_shader_parameter("tint", c)
+	_fill.set_instance_shader_parameter("tint", c)
 	(_beam.material_override as StandardMaterial3D).albedo_color = Color(c.r, c.g, c.b, 0.35)
 
 

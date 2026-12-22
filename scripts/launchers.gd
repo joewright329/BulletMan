@@ -141,10 +141,12 @@ func _disc(at: Vector3, r: float, yaw: float, c: Color, portal: bool) -> void:
 
 
 ## Light standing over a pad: a soft column with rings climbing it. One mesh.
-func _energy(at: Vector3, mesh: ArrayMesh, opts: Dictionary) -> void:
+func _energy(at: Vector3, mesh: ArrayMesh, c: Color, strength: float, opts: Dictionary) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = PadKit.energy_mat(opts)
+	mi.set_instance_shader_parameter("tint", c)
+	mi.set_instance_shader_parameter("strength", strength)
 	mi.layers = PadKit.LAYER
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = at
@@ -175,7 +177,7 @@ func _build_pad(at: Vector3, to: Vector3) -> void:
 	var yaw := atan2(-flat.x, -flat.z) if flat.length() > 0.1 else 0.0
 	_disc(at + Vector3.UP * (0.21 + lift), PAD_RADIUS - 0.05, yaw, Color(0.2, 1.0, 0.5), false)
 	_energy(at + Vector3.UP * (0.2 + lift), PadKit.energy_mesh(PAD_RADIUS * 0.92, PAD_RADIUS * 0.98, 1.1, [PAD_RADIUS * 0.8], 3),
-		{"tint": Color(0.25, 1.0, 0.55), "strength": 0.5, "climb": 1.7, "speed": 0.8, "wrap": 4.0, "far_reach": 1.0, "soft_edge": 0.35})
+		Color(0.25, 1.0, 0.55), 0.5, {"climb": 1.7, "speed": 0.8, "wrap": 4.0, "far_reach": 1.0, "soft_edge": 0.35})
 	_sparks(at, Color(0.5, 1.0, 0.7), PAD_RADIUS * 0.8, 2.5, 0.34)
 	var light := OmniLight3D.new()
 	light.light_color = Color(0.35, 1.0, 0.6)
@@ -207,7 +209,7 @@ func _build_tele(at: Vector3, c: Color) -> void:
 		add_child(base)
 	_disc(at + Vector3.UP * (0.2 + lift), TELE_RADIUS + 0.1, 0.0, c, true)
 	_energy(at + Vector3.UP * (0.2 + lift), PadKit.energy_mesh(TELE_RADIUS * 0.96, TELE_RADIUS * 0.8, 2.3, [TELE_RADIUS * 0.93], 4),
-		{"tint": c.lightened(0.15), "strength": 0.85, "climb": 2.0, "speed": 0.22, "wrap": 3.0, "swirl": 1.0, "far_reach": 1.0, "soft_edge": 0.3})
+		c.lightened(0.15), 0.85, {"climb": 2.0, "speed": 0.22, "wrap": 3.0, "swirl": 1.0, "far_reach": 1.0, "soft_edge": 0.3})
 	_sparks(at, c.lightened(0.4), TELE_RADIUS * 0.8, 1.6, 0.26)
 	var light := OmniLight3D.new()
 	light.light_color = c.lightened(0.2)

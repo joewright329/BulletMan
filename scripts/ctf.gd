@@ -89,13 +89,16 @@ func _build_base(t: int) -> void:
 		k.bolt(Basis(Vector3.UP, TAU * i / 8.0) * Vector3(0.78, 0.08, 0), Vector3.UP, 0.03)
 	var pad := MeshInstance3D.new()
 	pad.mesh = k.commit()
-	pad.material_override = PadKit.metal_mat({"glow_color": c, "lift": 0.08, "rust": 0.12})
+	pad.material_override = PadKit.metal_mat({"lift": 0.08, "rust": 0.12})
+	pad.set_instance_shader_parameter("glow_color", c)
 	pad.layers = PadKit.LAYER
 	pad.position = bases[t]
 	add_child(pad)
 	var haze := MeshInstance3D.new()
 	haze.mesh = PadKit.energy_mesh(1.19, 1.19, 0.8, [1.19], 2)
-	haze.material_override = PadKit.energy_mat({"tint": c, "strength": 0.6, "climb": 0.7, "speed": 0.2, "wrap": 4.0, "far_reach": 1.0, "soft_edge": 0.0})
+	haze.material_override = PadKit.energy_mat({"climb": 0.7, "speed": 0.2, "wrap": 4.0, "far_reach": 1.0, "soft_edge": 0.0})
+	haze.set_instance_shader_parameter("tint", c)
+	haze.set_instance_shader_parameter("strength", 0.6)
 	haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	haze.position = bases[t] + Vector3.UP * 0.07
 	add_child(haze)

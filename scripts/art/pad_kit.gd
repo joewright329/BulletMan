@@ -16,16 +16,16 @@ const NOISE := "res://assets/fx/wear_noise.png"
 const LAYER := 2
 
 ## Two tiers, so a glance says which: cool white for a normal gun, amber for a power weapon.
-const TIER_NORMAL := Color(0.62, 0.86, 1.0)
+const TIER_NORMAL := Color(0.34, 0.72, 1.0)
 const TIER_POWER := Color(1.0, 0.58, 0.16)
 
 static var _meshes := {}
 static var _rims := {}
+static var _shared := {}   # materials every pad uses (its own colour and power are per instance)
 
 var tint := TIER_NORMAL
 var live := true
-var _metal: ShaderMaterial
-var _energy: ShaderMaterial
+var _body: MeshInstance3D
 var _beam: MeshInstance3D
 var _power := 1.0
 var _item: Node
@@ -37,17 +37,20 @@ var _check := 0.0
 ## radius and height of the stand; item: how far over its top the item floats.
 func setup(radius: float, height: float, item: float) -> void:
 	name = "Pad"
-	_metal = metal_mat({"lift": 0.08, "rust": 0.10, "wear": 0.92, "dirt": 0.25, "metal": 0.4, "rough": 0.42, "glow_energy": 2.0,
-		"chip_color": Color(0.62, 0.62, 0.60)})
-	var body := MeshInstance3D.new()
-	body.mesh = _stand_mesh(radius, height)
-	body.material_override = _metal
-	body.layers = LAYER
-	add_child(body)
-	_energy = energy_mat({"strength": 0.55, "climb": item + 0.15})
+	if not _shared.has("metal"):
+		_shared["metal"] = metal_mat({"lift": 0.08, "rust": 0.10, "wear": 0.92, "dirt": 0.25, "metal": 0.4, "rough": 0.42, "glow_energy": 1.5,
+			"chip_color": Color(0.62, 0.62, 0.60)})
+	_body = MeshInstance3D.new()
+	_body.mesh = _stand_mesh(radius, height)
+	_body.material_override = _shared["metal"]
+	_body.layers = LAYER
+	add_child(_body)
+	var key := "energy%.2f" % item
+	if not _shared.has(key):
+		_shared[key] = energy_mat({"climb": item + 0.15})
 	_beam = MeshInstance3D.new()
 	_beam.mesh = energy_mesh(radius * 0.42, radius * 0.66, item + 0.55, [radius * 0.60], 3, [radius * 0.60, radius * 0.80])
-	_beam.material_override = _energy
+	_beam.material_override = _shared[key]
 	_beam.position.y = height * 0.62
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_beam.layers = LAYER
@@ -58,9 +61,9 @@ func setup(radius: float, height: float, item: float) -> void:
 
 func set_tint(c: Color, strength := 0.55) -> void:
 	tint = c
-	_metal.set_shader_parameter("glow_color", c)
-	_energy.set_shader_parameter("tint", c)
-	_energy.set_shader_parameter("strength", strength)
+	_body.set_instance_shader_parameter("glow_color", c)
+	_beam.set_instance_shader_parameter("tint", c)
+	_beam.set_instance_shader_parameter("strength", strength)
 
 
 ## Outlines the item on this pad, and stops drawing the outline once it is too far to see.
@@ -103,8 +106,8 @@ func set_live(on: bool) -> void:
 
 func _set_power(v: float) -> void:
 	_power = v
-	_metal.set_shader_parameter("power", v)
-	_energy.set_shader_parameter("power", v)
+	_body.set_instance_shader_parameter("power", v)
+	_beam.set_instance_shader_parameter("power", v)
 	_beam.visible = v > 0.01
 
 

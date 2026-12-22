@@ -15,9 +15,9 @@ uniform float metal : hint_range(0.0, 1.0) = 0.25;
 uniform float rough : hint_range(0.0, 1.0) = 0.5;
 uniform float lift = 0.0;           // share of its own colour a pad gives off, so it reads in the dark
 uniform float cut : hint_range(0.0, 1.0) = 0.0;   // floor paint: worn right through in patches
-uniform vec3 glow_color : source_color = vec3(0.7, 0.9, 1.0);
+instance uniform vec3 glow_color : source_color = vec3(0.7, 0.9, 1.0);
 uniform float glow_energy = 3.0;
-uniform float power : hint_range(0.0, 2.0) = 1.0; // 1 = live, 0 = idle
+instance uniform float power : hint_range(0.0, 2.0) = 1.0; // 1 = live, 0 = idle
 
 varying vec3 lp;
 varying vec3 ln;
