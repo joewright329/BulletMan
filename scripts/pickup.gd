@@ -77,7 +77,7 @@ func _show_weapon() -> void:
 	_label.text = display_name()
 	var tier: Color = PadKit.TIER_POWER if is_power() else PadKit.TIER_NORMAL
 	_glow.light_color = tier.lerp(Color.WHITE, 0.5)
-	_pad.set_tint(tier, 0.8 if is_power() else 0.55)
+	_pad.set_tint(tier, 0.6 if is_power() else 0.36)
 	if _shown == weapon_id:
 		return
 	_shown = weapon_id

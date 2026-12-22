@@ -38,7 +38,7 @@ var _check := 0.0
 func setup(radius: float, height: float, item: float) -> void:
 	name = "Pad"
 	if not _shared.has("metal"):
-		_shared["metal"] = metal_mat({"lift": 0.08, "rust": 0.10, "wear": 0.92, "dirt": 0.25, "metal": 0.4, "rough": 0.42, "glow_energy": 1.5,
+		_shared["metal"] = metal_mat({"lift": 0.04, "rust": 0.10, "wear": 0.92, "dirt": 0.25, "metal": 0.4, "rough": 0.42, "glow_energy": 1.5,
 			"chip_color": Color(0.62, 0.62, 0.60)})
 	_body = MeshInstance3D.new()
 	_body.mesh = _stand_mesh(radius, height)
@@ -182,8 +182,8 @@ static func _stand_mesh(r: float, h: float) -> ArrayMesh:
 		return _meshes[key]
 	var k := MeshKit.new()
 	var dark := Color(0.13, 0.14, 0.15)
-	var body := Color(0.27, 0.30, 0.31)
-	var pale := Color(0.37, 0.40, 0.41)
+	var body := Color(0.17, 0.19, 0.20)
+	var pale := Color(0.25, 0.27, 0.28)
 	var well := Color(0.10, 0.11, 0.12)
 	k.lathe(Transform3D.IDENTITY, [
 		[r, 0.0, dark, 0.0, 0.0],

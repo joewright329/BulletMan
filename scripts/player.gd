@@ -20,6 +20,7 @@ const PowerupScript := preload("res://scripts/powerup.gd")
 const EquipmentScript := preload("res://scripts/equipment.gd")
 const Explosion := preload("res://scripts/explosion.gd")
 const GunFx := preload("res://scripts/art/gun_fx.gd")
+const HitFx := preload("res://scripts/art/hit_fx.gd")
 const PaintFx := preload("res://scripts/art/paint_fx.gd")
 const Recoil := preload("res://scripts/recoil.gd")
 const SurfaceFx := preload("res://scripts/art/surface_fx.gd")
@@ -2840,17 +2841,7 @@ func _shield_flash(at: Vector3, burst := false) -> void:
 
 
 func _shield_spark(at: Vector3, col: Color, burst: bool) -> void:
-	var spark := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.35 if burst else 0.1
-	sm.height = sm.radius * 2.0
-	sm.radial_segments = 8
-	sm.rings = 4
-	spark.mesh = sm
-	spark.material_override = _flat(col.lightened(0.4), true)
-	_fx_root().add_child(spark)
-	spark.global_position = at
-	get_tree().create_timer(0.07 if not burst else 0.12).timeout.connect(spark.queue_free)
+	HitFx.shield_spark(_fx_root(), at, col, burst)
 
 
 ## Everyone: a shot went off (sound hook, and camo flickers).
@@ -3043,14 +3034,7 @@ func _draw_tracer(end: Vector3, impact: bool) -> void:
 	var length := start.distance_to(end)
 	if length < 0.1:
 		return
-	var tracer := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.025, 0.025, length)
-	tracer.mesh = bm
-	tracer.material_override = _flat(Color(1.0, 0.85, 0.4), true)
-	_fx_root().add_child(tracer)
-	tracer.global_transform = Transform3D(Basis.looking_at((end - start).normalized(), Vector3.UP), (start + end) * 0.5)
-	get_tree().create_timer(0.05).timeout.connect(tracer.queue_free)
+	GunFx.tracer(_fx_root(), start, end)
 	if impact:
 		var surface := "world"
 		var hit_p: Node = _player_at(end)
