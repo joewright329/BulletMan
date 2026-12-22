@@ -1,6 +1,7 @@
 extends RefCounted
 ## Textures and materials shared by the effects (blood, explosions, muzzle flashes, paint).
-## All made in code once and cached, so effects cost nothing to load.
+## Made in code once and cached, or small pictures in assets/fx made by
+## tools/fx_flipbooks/combat_textures.py.
 
 const Gfx := preload("res://scripts/gfx.gd")   # effects amount (graphics setting)
 
@@ -14,6 +15,11 @@ static func _noise(seed: int, freq: float, octaves := 4) -> FastNoiseLite:
 	n.fractal_octaves = octaves
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	return n
+
+
+## A picture from assets/fx, by name.
+static func img(name: String) -> Texture2D:
+	return load("res://assets/fx/%s.png" % name)
 
 
 ## A soft round puff with a ragged, cloudy edge (smoke, dust, mist). White, alpha only.
@@ -60,133 +66,49 @@ static func fire(seed := 3) -> Texture2D:
 	return _cache[key]
 
 
-## A muzzle flash seen from the front: hot centre and 5 to 7 uneven spikes.
-static func star(seed := 5) -> Texture2D:
-	var key := "star%d" % seed
-	if _cache.has(key):
-		return _cache[key]
-	var s := 64
-	var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
-	var spikes := []
-	for i in rng.randi_range(5, 7):
-		spikes.append([TAU * (i + rng.randf_range(-0.2, 0.2)) / 6.0, rng.randf_range(0.6, 1.0), rng.randf_range(0.12, 0.22)])
-	for y in s:
-		for x in s:
-			var p := Vector2(x - s * 0.5 + 0.5, y - s * 0.5 + 0.5) / (s * 0.5)
-			var r := p.length()
-			var a := clampf(1.0 - r * 2.2, 0.0, 1.0)
-			var ang := p.angle()
-			for sp in spikes:
-				var da := absf(wrapf(ang - sp[0], -PI, PI))
-				var w: float = sp[2] * (1.0 - r / sp[1])
-				if w > 0.0 and da < w:
-					a = maxf(a, (1.0 - da / w) * (1.0 - r / sp[1]))
-			var hot := clampf(1.0 - r * 3.0, 0.0, 1.0)
-			img.set_pixel(x, y, Color(1.0, 0.8 + hot * 0.2, 0.5 + hot * 0.5, clampf(a * 1.5, 0.0, 1.0)))
-	img.generate_mipmaps()
-	_cache[key] = ImageTexture.create_from_image(img)
+## A wet splat: a thick blob, arms that end in beads, flung drops. Grey, tinted by its
+## user. splat_n is the same splat's surface, so it catches the light like liquid.
+static func splat(seed := 11, _size := 128) -> Texture2D:
+	return img("splat%d" % (seed % 4))
+
+
+static func splat_n(seed := 11) -> Texture2D:
+	return img("splat%d_n" % (seed % 4))
+
+
+## Wet or glossy, for decals: low roughness, no metal.
+static func gloss(rough := 0.16) -> Texture2D:
+	var key := "gloss%.2f" % rough
+	if not _cache.has(key):
+		var g := Image.create(4, 4, false, Image.FORMAT_RGB8)
+		g.fill(Color(1.0, rough, 0.0))
+		_cache[key] = ImageTexture.create_from_image(g)
 	return _cache[key]
 
 
-## A muzzle flash seen from the side: a flame tongue, base at the bottom (UV y = 1).
-static func tongue(seed := 7) -> Texture2D:
-	var key := "tongue%d" % seed
-	if _cache.has(key):
-		return _cache[key]
-	var w := 32
-	var h := 64
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	var n := _noise(seed, 0.15, 3)
-	for y in h:
-		for x in w:
-			var t := 1.0 - float(y) / h          # 0 at the base, 1 at the tip
-			var half := 0.5 * (1.0 - t) * (0.75 + 0.5 * (n.get_noise_2d(x, y) * 0.5 + 0.5))
-			var dx := absf(x - w * 0.5 + 0.5) / (w * 0.5)
-			var a := clampf((half - dx) * 4.0, 0.0, 1.0)
-			var hot := clampf(1.0 - dx * 3.0 - t * 1.2, 0.0, 1.0)
-			img.set_pixel(x, y, Color(1.0, 0.7 + hot * 0.3, 0.35 + hot * 0.65, a))
-	img.generate_mipmaps()
-	_cache[key] = ImageTexture.create_from_image(img)
-	return _cache[key]
+## Dresses a decal as a wet splat: thick edges that catch the light.
+static func wet(dc: Decal, pick: int) -> void:
+	dc.texture_albedo = splat(pick)
+	dc.texture_normal = splat_n(pick)
+	dc.texture_orm = gloss(0.5)   # damp; any shinier and the sky washes its colour out
+	dc.normal_fade = 0.25   # the surface it landed on, not smeared down the sides of things
 
 
-## A wet splat: a thick blob, ragged lobes, a few flung drops and streaks. Grey, tinted.
-## dir_streaks > 0 throws drops one way (shots that hit at an angle).
-static func splat(seed := 11, size := 128) -> Texture2D:
-	var key := "splat%d_%d" % [seed, size]
-	if _cache.has(key):
-		return _cache[key]
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
-	var n := _noise(seed, 3.0 / size * 4.0, 3)
-	var c := size * 0.5
-	# Blobs: a main body, lobes round it, then flung drops further out.
-	var blobs: Array = [[c, c, size * 0.2]]
-	for i in 10:
-		var a := rng.randf() * TAU
-		var d := rng.randf_range(0.12, 0.26) * size
-		blobs.append([c + cos(a) * d, c + sin(a) * d, rng.randf_range(0.05, 0.1) * size])
-	for i in 18:
-		var a := rng.randf() * TAU
-		var d := rng.randf_range(0.3, 0.47) * size
-		blobs.append([c + cos(a) * d, c + sin(a) * d, rng.randf_range(0.012, 0.03) * size])
-	# Streaks: rows of shrinking drops flung outwards.
-	for i in 5:
-		var a := rng.randf() * TAU
-		var r0 := rng.randf_range(0.18, 0.25) * size
-		for k in 6:
-			var d := r0 + k * size * 0.035
-			blobs.append([c + cos(a) * d, c + sin(a) * d, (0.035 - k * 0.005) * size])
-	var field := PackedFloat32Array()
-	field.resize(size * size)
-	for b in blobs:
-		var r: float = b[2]
-		for y in range(maxi(0, int(b[1] - r - 1)), mini(size, int(b[1] + r + 2))):
-			for x in range(maxi(0, int(b[0] - r - 1)), mini(size, int(b[0] + r + 2))):
-				var f: float = 1.0 - Vector2(x - b[0], y - b[1]).length() / r
-				if f > field[y * size + x]:
-					field[y * size + x] = f
-	for y in size:
-		for x in size:
-			var f0 := field[y * size + x]
-			if f0 <= 0.0:
-				continue
-			var f := f0 + n.get_noise_2d(x, y) * 0.12
-			if f <= 0.0:
-				continue
-			var edge := clampf(f * 6.0, 0.0, 1.0)
-			# Thicker (darker) in the middle, a lighter wet rim.
-			var shade := 0.72 + 0.28 * clampf(1.0 - f * 1.6, 0.0, 1.0)
-			img.set_pixel(x, y, Color(shade, shade, shade, edge))
-	img.generate_mipmaps()
-	_cache[key] = ImageTexture.create_from_image(img)
-	return _cache[key]
-
-
-## Dark burnt ground with a ragged edge, for where a blast went off.
-static func scorch() -> Texture2D:
-	if _cache.has("scorch"):
-		return _cache["scorch"]
+## A thin bright ring with a soft tail inside it: a blast's shock front.
+static func ring() -> Texture2D:
+	if _cache.has("ring"):
+		return _cache["ring"]
 	var s := 128
-	var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
-	var n := _noise(21, 0.05, 5)
+	var im := Image.create(s, s, false, Image.FORMAT_RGBA8)
+	var n := _noise(31, 0.05)
 	for y in s:
 		for x in s:
-			var p := Vector2(x - s * 0.5 + 0.5, y - s * 0.5 + 0.5) / (s * 0.5)
-			var v := n.get_noise_2d(x, y) * 0.5 + 0.5
-			var ang := p.angle()
-			var rays := 0.5 + 0.5 * sin(ang * 9.0 + v * 4.0)
-			var d := p.length() * (1.25 - v * 0.5) * (1.0 - rays * 0.15)
-			var a := clampf((1.0 - d) * 2.0, 0.0, 1.0) * (0.7 + v * 0.3)
-			var g := 0.05 + v * 0.08
-			img.set_pixel(x, y, Color(g, g * 0.9, g * 0.8, a))
-	img.generate_mipmaps()
-	_cache["scorch"] = ImageTexture.create_from_image(img)
-	return _cache["scorch"]
+			var r := Vector2(x - s * 0.5 + 0.5, y - s * 0.5 + 0.5).length() / (s * 0.5)
+			var a := smoothstep(0.5, 0.9, r) * (1.0 - smoothstep(0.9, 0.98, r))
+			im.set_pixel(x, y, Color(1, 1, 1, a * a * (0.75 + 0.5 * n.get_noise_2d(x, y))))
+	im.generate_mipmaps()
+	_cache["ring"] = ImageTexture.create_from_image(im)
+	return _cache["ring"]
 
 
 ## A billboard material for particles: unshaded (fire, flashes) or lit (smoke, dust).
@@ -209,6 +131,38 @@ static func particle_mat(tex: Texture2D, lit := false, additive := false) -> Sta
 	if lit:
 		m.roughness = 1.0
 		m.disable_receive_shadows = true
+		m.proximity_fade_enabled = true   # soft where a puff meets a wall or the floor
+		m.proximity_fade_distance = 0.2
+	_cache[key] = m
+	return m
+
+
+## Dust, dirt or grey gun smoke: the smoke flipbook in one colour (alpha = how thick),
+## lit by the map. glow lifts it a little so it stays the colour of what it came off.
+static func dust_mat(col: Color, glow := 0.35) -> StandardMaterial3D:
+	col = Color(snappedf(col.r, 0.04), snappedf(col.g, 0.04), snappedf(col.b, 0.04), snappedf(col.a, 0.05))
+	var key := "dust%s_%.2f" % [col.to_html(), glow]
+	if _cache.has(key):
+		return _cache[key]
+	var m: StandardMaterial3D = flipbook_mat("smoke", true).duplicate()
+	m.albedo_color = col
+	m.proximity_fade_distance = 0.2
+	m.backlight = Color(col.r, col.g, col.b) * 0.3
+	m.emission_enabled = glow > 0.0
+	m.emission = Color(col.r, col.g, col.b) * glow
+	_cache[key] = m
+	return m
+
+
+## Solid lit bits in one colour (stone chips, splinters, clods of dirt).
+static func bit_mat(col: Color, rough := 0.9) -> StandardMaterial3D:
+	col = Color(snappedf(col.r, 0.04), snappedf(col.g, 0.04), snappedf(col.b, 0.04))
+	var key := "bit%s_%.1f" % [col.to_html(), rough]
+	if _cache.has(key):
+		return _cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = rough
 	_cache[key] = m
 	return m
 
@@ -242,6 +196,44 @@ static func flipbook_mat(name: String, lit := false) -> StandardMaterial3D:
 		m.backlight = Color(0.35, 0.35, 0.35)
 	_cache[key] = m
 	return m
+
+
+## An additive picture that lights up the screen for a blink (muzzle flashes, glints).
+static func flash_mat(name: String, col: Color, billboard: bool) -> StandardMaterial3D:
+	var key := "flash%s_%s_%s" % [name, col, billboard]
+	if _cache.has(key):
+		return _cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = img(name)
+	m.albedo_color = col
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if billboard:
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_cache[key] = m
+	return m
+
+
+## The same pictures without their fire colours: white-hot in the middle, col outside.
+static func shield_mat(name: String, col: Color) -> StandardMaterial3D:
+	var key := "shield%s_%s" % [name, col]
+	if not _cache.has(key):
+		var im := img(name).get_image()
+		if im.is_compressed():
+			im.decompress()
+		im.convert(Image.FORMAT_RGBA8)
+		var glow := Color(col.r, col.g, col.b)
+		for y in im.get_height():
+			for x in im.get_width():
+				var c := im.get_pixel(x, y)   # red is how hot it is
+				var hot := glow.lerp(Color.WHITE, c.b)
+				im.set_pixel(x, y, Color(hot.r, hot.g, hot.b, c.a * c.r))
+		var m: StandardMaterial3D = flash_mat(name, Color.WHITE, true).duplicate()
+		m.albedo_texture = ImageTexture.create_from_image(im)
+		_cache[key] = m
+	return _cache[key]
 
 
 ## A solid, unshaded, vertex-coloured material (sparks, embers, glowing bits).
@@ -298,11 +290,48 @@ static func quad(size: float) -> QuadMesh:
 	return q
 
 
-## A thin box, long along Y: with particle_flag_align_y it points the way it flies (streaks).
-static func streak(width: float, length: float) -> BoxMesh:
-	var b := BoxMesh.new()
-	b.size = Vector3(width, length, width)
-	return b
+## A spark: a needle, long along Y and pointed at both ends; with particle_flag_align_y
+## it points the way it flies. The fat end leads.
+static func streak(width: float, length: float) -> Mesh:
+	var key := "streak%.3f_%.3f" % [width, length]
+	if not _cache.has(key):
+		var w := width * 0.5
+		_cache[key] = _gem([Vector3(0, length * 0.5, 0), Vector3(0, -length * 0.5, 0)],
+				[Vector3(w, length * 0.2, 0), Vector3(0, length * 0.2, w), Vector3(-w, length * 0.2, 0), Vector3(0, length * 0.2, -w)])
+	return _cache[key]
+
+
+## A broken chip about 1 m across (scale it down): uneven corners and flat faces, not a cube.
+static func chip(seed := 0) -> Mesh:
+	var key := "chip%d" % (seed % 5)
+	if not _cache.has(key):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 40 + seed % 5
+		var belt := []
+		for i in 5:
+			var a := TAU * (i + rng.randf_range(-0.3, 0.3)) / 5.0
+			belt.append(Vector3(cos(a), rng.randf_range(-0.25, 0.25), sin(a) * 0.75) * rng.randf_range(0.36, 0.55))
+		belt.reverse()
+		_cache[key] = _gem([Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(0.2, 0.4), 0.05), Vector3(0.05, rng.randf_range(-0.35, -0.2), rng.randf_range(-0.2, 0.2))], belt)
+	return _cache[key]
+
+
+## Two points joined to a belt of corners, with flat faces.
+static func _gem(tips: Array, belt: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in belt.size():
+		var a: Vector3 = belt[i]
+		var b: Vector3 = belt[(i + 1) % belt.size()]
+		for tri in [[tips[0], a, b], [tips[1], b, a]]:
+			var n: Vector3 = (tri[2] - tri[0]).cross(tri[1] - tri[0]).normalized()
+			if n.dot((tri[0] + tri[1] + tri[2]) / 3.0) < 0.0:
+				n = -n
+				tri.reverse()
+			for v in tri:
+				st.set_normal(n)
+				st.add_vertex(v)
+	return st.commit()
 
 
 ## A drop of liquid, long along Y (stretched with speed when particle_flag_align_y is on).

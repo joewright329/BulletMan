@@ -6,14 +6,13 @@ extends RefCounted
 ##   Fx.blood(get_tree().current_scene, hit_point, shot_direction)        # body hit
 ##   Fx.blood(get_tree().current_scene, hit_point, shot_direction, 2.0)   # headshot / kill: bigger
 ##   Fx.impact(get_tree().current_scene, hit_point, surface_normal)       # wall hit
+##   Fx.shield_spark(get_tree().current_scene, hit_point, colour, broke)  # shield hit
 
 const Tex := preload("res://scripts/art/fx_tex.gd")
 const Gfx := preload("res://scripts/gfx.gd")   # effects amount (graphics setting)
+const SurfaceFx := preload("res://scripts/art/surface_fx.gd")
 
-static var _splat_tex: Texture2D
 static var _drop_mat: StandardMaterial3D
-static var _mist_mat: StandardMaterial3D
-static var _dust_mat: StandardMaterial3D
 
 const RED := Color(0.55, 0.03, 0.04)
 ## Blood colour per character (Joe): the Fat Alien bleeds blue, the Fish Person yellow.
@@ -34,33 +33,6 @@ static func _tint(base: StandardMaterial3D, kind: String, col: Color) -> Standar
 	return _tinted[k]
 
 
-static func _splat_texture() -> Texture2D:
-	if _splat_tex:
-		return _splat_tex
-	# A chunky pixel splat: a blob with a few drips, 32x32, red with darker spots.
-	var size := 32
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 99
-	var blobs := [[16.0, 16.0, 8.0]]
-	for i in 9:
-		var a := rng.randf() * TAU
-		var d := rng.randf_range(6, 13)
-		blobs.append([16 + cos(a) * d, 16 + sin(a) * d, rng.randf_range(1.5, 3.5)])
-	for y in size:
-		for x in size:
-			for b in blobs:
-				if Vector2(x - b[0], y - b[1]).length() < b[2]:
-					var shade := 0.38 + 0.15 * rng.randf()
-					var g := shade / 0.53   # grey, tinted per character (red, alien blue, fish yellow)
-					img.set_pixel(x, y, Color(g, g, g, 0.95))
-					break
-	img.generate_mipmaps()
-	_splat_tex = ImageTexture.create_from_image(img)
-	return _splat_tex
-
-
 static func _mats() -> void:
 	if _drop_mat:
 		return
@@ -68,28 +40,6 @@ static func _mats() -> void:
 	_drop_mat.albedo_color = Color(0.62, 0.02, 0.03)
 	_drop_mat.roughness = 0.2   # wet: lit, catches the light
 	_drop_mat.vertex_color_use_as_albedo = true
-	_mist_mat = StandardMaterial3D.new()
-	_mist_mat.albedo_color = Color(0.7, 0.05, 0.06, 0.55)
-	_mist_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mist_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mist_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	_mist_mat.vertex_color_use_as_albedo = true
-	var puff := GradientTexture2D.new()
-	puff.fill = GradientTexture2D.FILL_RADIAL
-	puff.fill_from = Vector2(0.5, 0.5)
-	puff.fill_to = Vector2(1.0, 0.5)
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 1))
-	g.set_color(1, Color(1, 1, 1, 0))
-	puff.gradient = g
-	_mist_mat.albedo_texture = puff
-	_dust_mat = StandardMaterial3D.new()
-	_dust_mat.albedo_color = Color(0.75, 0.66, 0.52, 0.7)
-	_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_dust_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	_dust_mat.vertex_color_use_as_albedo = true
-	_dust_mat.albedo_texture = _mist_mat.albedo_texture
 
 
 static func _burst(parent: Node, pos: Vector3, dir: Vector3, mat: Material, mesh: Mesh, count: int,
@@ -149,8 +99,24 @@ static func blood(parent: Node, pos: Vector3, dir: Vector3, amount := 1.0, col :
 	b2.initial_velocity_max = 3.0
 	b2.gravity = Vector3(0, -13, 0)
 	b2.color_ramp = Tex.ramp([[0.0, col], [1.0, dark]])
-	# A puff of fine mist that hangs for a moment.
-	var mist := Tex.burst(parent, pos, Tex.quad(0.3), Tex.particle_mat(Tex.puff(12), true), int(5 * amount), 0.45)
+	# The burst itself: torn sheets of droplets that open up and are gone in a blink.
+	for i in 2:
+		var sp := Tex.burst(parent, pos, Tex.quad(0.62), Tex.particle_mat(Tex.img("spray%d" % i), true), maxi(1, int(1.7 * amount)), 0.26 + 0.08 * i)
+		sp.direction = d
+		sp.spread = 25.0
+		sp.initial_velocity_min = 0.8
+		sp.initial_velocity_max = 2.4
+		sp.gravity = Vector3(0, -2.5, 0)
+		sp.angle_max = 360.0
+		sp.scale_amount_min = 0.8 * sqrt(amount)
+		sp.scale_amount_max = 1.15 * sqrt(amount)
+		sp.scale_amount_curve = Tex.curve([[0.0, 0.35], [0.3, 0.85], [1.0, 1.25]])
+		sp.color_ramp = Tex.ramp([[0.0, wet], [0.5, col], [1.0, Color(dark, 0.0)]])
+	# Fine mist that hangs for a moment.
+	var mist := Tex.burst(parent, pos, Tex.quad(0.45), Tex.flipbook_mat("smoke", true), int(3 * amount), 0.5)
+	mist.anim_speed_min = 1.0
+	mist.anim_speed_max = 1.0
+	mist.angle_max = 360.0
 	mist.direction = d
 	mist.spread = 60.0
 	mist.initial_velocity_min = 0.4
@@ -161,7 +127,7 @@ static func blood(parent: Node, pos: Vector3, dir: Vector3, amount := 1.0, col :
 	mist.scale_amount_min = 0.7 * sqrt(amount)
 	mist.scale_amount_max = 1.3 * sqrt(amount)
 	mist.scale_amount_curve = Tex.curve([[0.0, 0.5], [1.0, 1.6]])
-	mist.color_ramp = Tex.ramp([[0.0, Color(col, 0.5)], [1.0, Color(dark, 0.0)]])
+	mist.color_ramp = Tex.ramp([[0.0, Color(col, 0.55)], [1.0, Color(dark, 0.0)]])
 	_splat_on_world(parent, pos, d, amount, col)
 
 
@@ -188,7 +154,7 @@ class Spurt extends CPUParticles3D:
 		if hit.is_empty():
 			return
 		var dc := Decal.new()
-		dc.texture_albedo = Tex.splat(13)
+		Tex.wet(dc, 13)
 		dc.modulate = col * 0.85
 		dc.size = Vector3(1.3, 0.4, 1.3)
 		get_parent().add_child(dc)
@@ -248,7 +214,7 @@ class Spurt extends CPUParticles3D:
 		if hit.is_empty():
 			return
 		var dc := Decal.new()
-		dc.texture_albedo = Tex.splat(11 + randi() % 4)
+		Tex.wet(dc, randi() % 4)
 		dc.modulate = col
 		var sz := randf_range(0.35, 0.7)
 		dc.size = Vector3(sz, 0.3, sz)
@@ -343,16 +309,21 @@ static func gore_death(parent: Node, pos: Vector3, dir: Vector3, col := RED) -> 
 	var hit := world.direct_space_state.intersect_ray(q)
 	if hit.is_empty():
 		return
-	var pool := stain(col)
-	(pool.mesh as QuadMesh).size = Vector2(1.4, 1.4)
+	var pool := Decal.new()
+	Tex.wet(pool, randi() % 4)
+	pool.modulate = Color(col.r * 0.8, col.g * 0.8, col.b * 0.8)
+	pool.size = Vector3(1.9, 0.3, 1.9)
+	pool.cull_mask = 1
 	parent.add_child(pool)
-	pool.global_position = hit.position + hit.normal * 0.02
-	pool.global_basis = Basis.looking_at(-hit.normal, Vector3.FORWARD if absf(hit.normal.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).rotated(hit.normal, randf() * TAU)
-	pool.scale = Vector3(0.2, 0.2, 1.0)
+	var n: Vector3 = hit.normal
+	var side := n.cross(Vector3.FORWARD if absf(n.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
+	pool.global_transform = Transform3D(Basis(side, n, side.cross(n)).rotated(n, randf() * TAU), hit.position)
+	var full := pool.size
+	pool.size = Vector3(0.4, 0.3, 0.4)
 	var tw := pool.create_tween()
-	tw.tween_property(pool, "scale", Vector3.ONE, 1.5).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pool, "size", full, 1.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	tw.tween_interval(25.0)
-	tw.tween_property(pool, "scale", Vector3(0.01, 0.01, 1.0), 3.0)
+	tw.tween_property(pool, "modulate:a", 0.0, 3.0)
 	tw.tween_callback(pool.queue_free)
 
 
@@ -375,8 +346,9 @@ static func _splat_on_world(parent: Node, pos: Vector3, dir: Vector3, amount: fl
 
 static func _decal(parent: Node, pos: Vector3, normal: Vector3, size: float, col := RED) -> void:
 	var dc := Decal.new()
-	dc.texture_albedo = Tex.splat(11 + randi() % 4)
+	Tex.wet(dc, randi() % 4)
 	dc.modulate = col
+	size *= 1.25
 	dc.size = Vector3(size, 0.3, size)
 	dc.upper_fade = 0.1
 	dc.lower_fade = 0.1
@@ -392,22 +364,42 @@ static func _decal(parent: Node, pos: Vector3, normal: Vector3, size: float, col
 	tw.tween_callback(dc.queue_free)
 
 
-## Dust puff and a few chips where a bullet hits the world.
+## A bullet hit on plain stone; surface_fx.gd picks the look by what was really hit.
 static func impact(parent: Node, pos: Vector3, normal: Vector3) -> void:
-	_mats()
-	var chip := BoxMesh.new()
-	chip.size = Vector3.ONE * 0.035
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.3, 0.3)
-	_burst(parent, pos, normal, _dust_mat, quad, 4, 0.8, 0.3, 0.5, 40.0, 0.7, 1.4)
-	_burst(parent, pos, normal, _chip_mat(), chip, 6, 3.0, 9.0, 0.5, 45.0, 0.6, 1.2)
+	SurfaceFx.play(parent, pos, normal, "stone")
 
 
-static var _chip: StandardMaterial3D
-
-
-static func _chip_mat() -> StandardMaterial3D:
-	if not _chip:
-		_chip = StandardMaterial3D.new()
-		_chip.albedo_color = Color(0.55, 0.45, 0.33)
-	return _chip
+## A shot on an energy shield (player.gd): a star of light with sparks skating off it.
+## burst = the shield just broke: a bigger pop with shards of light flung outwards.
+static func shield_spark(parent: Node, at: Vector3, col: Color, burst := false) -> void:
+	var size := 1.1 if burst else 0.42
+	var m := MeshInstance3D.new()
+	m.mesh = Tex.quad(size)
+	m.material_override = Tex.shield_mat("flash_front%d" % (randi() % 3), col)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(m)
+	m.global_position = at
+	if burst:
+		var l := OmniLight3D.new()
+		l.light_color = col
+		l.light_energy = 3.5
+		l.omni_range = 4.0
+		l.shadow_enabled = false
+		m.add_child(l)
+	m.scale = Vector3.ONE * 0.5
+	var tw := m.create_tween()
+	tw.tween_property(m, "scale", Vector3.ONE, 0.05)
+	tw.tween_property(m, "scale", Vector3.ONE * 0.01, 0.12 if burst else 0.06)
+	tw.tween_callback(m.queue_free)
+	var p := Tex.burst(parent, at, Tex.streak(0.014, 0.16), Tex.glow_mat(), 26 if burst else 7, 0.5 if burst else 0.25)
+	p.lifetime_randomness = 0.5
+	p.particle_flag_align_y = true
+	p.spread = 180.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.45 if burst else 0.05
+	p.initial_velocity_min = 1.5
+	p.initial_velocity_max = 7.0 if burst else 4.5
+	p.damping_min = 4.0
+	p.damping_max = 8.0
+	p.gravity = Vector3(0, -3, 0)
+	p.color_ramp = Tex.ramp([[0.0, Color(col.r * 2.5, col.g * 2.5, col.b * 2.5, 1.0)], [1.0, Color(col, 0.0)]])

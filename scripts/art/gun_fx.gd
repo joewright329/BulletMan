@@ -1,6 +1,6 @@
 extends RefCounted
-## Gun effects on every shot: a muzzle flash (a star at the muzzle plus flame
-## tongues along the barrel, sized per gun), a puff of smoke, a flash of light,
+## Gun effects on every shot: a muzzle flash (a star of burning gas at the muzzle plus
+## tongues of it along the barrel, sized per gun), hot grains, a puff of smoke, a flash of light,
 ## and a brass shell casing kicked out of the side that bounces on the floor.
 ##
 ##   GunFx.muzzle(muzzle_node, offset, weapon_id)
@@ -53,59 +53,66 @@ static func muzzle(at: Node3D, offset: Vector3, wid: String) -> void:
 	var k := s * randf_range(0.85, 1.2)
 	# The star, facing the camera.
 	var front := MeshInstance3D.new()
-	front.mesh = Tex.quad(k * 1.35)
-	var fm := _flash_mat(Tex.star(5 + randi() % 3), col, true)
-	front.material_override = fm
+	front.mesh = Tex.quad(k * 1.5)
+	front.material_override = Tex.flash_mat("flash_front%d" % (randi() % 3), col * 1.5, true)
 	front.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(front)
-	front.position = Vector3(0, 0, -k * 0.15)
-	# Flame tongues along the barrel, crossed so they show from any side.
+	front.position = Vector3(0, 0, -k * 0.12)
+	# Tongues of burning gas along the barrel, crossed so they show from any side.
+	var pick := randi() % 3
 	for i in 2:
 		var t := MeshInstance3D.new()
 		var q := QuadMesh.new()
-		q.size = Vector2(k * 0.8, k * 1.35)
+		q.size = Vector2(k * 1.25, k * 2.1)
 		t.mesh = q
-		t.material_override = _flash_mat(Tex.tongue(7 + i), col, false)
+		t.material_override = Tex.flash_mat("flash_side%d" % ((pick + i) % 3), col * 1.6, false)
 		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(t)
-		t.rotation = Vector3(-PI * 0.5, 0, i * PI * 0.5)   # quad's up runs out along -Z
-		t.position = Vector3(0, 0, -k * 0.62)
+		t.basis = Basis(Vector3.BACK, i * PI * 0.5) * Basis(Vector3.RIGHT, -PI * 0.5)   # quad's up runs out along -Z
+		t.position = Vector3(0, 0, -k * 1.0)
 	var light := OmniLight3D.new()
 	light.light_color = col
-	light.light_energy = 0.8 + s * 2.0
-	light.omni_range = 2.0 + s * 4.0
+	light.light_energy = 1.1 + s * 3.4
+	light.omni_range = 3.0 + s * 7.0
 	light.shadow_enabled = false
 	root.add_child(light)
+	light.position = Vector3(0, 0, -k * 0.6)
 	root.get_tree().create_timer(flash_time).timeout.connect(root.queue_free)
-	# A wisp of smoke left in the air where the muzzle was.
+	var scene := at.get_tree().current_scene
+	var out := -at.global_basis.z.normalized()
+	if s >= 0.32 and wid != "railgun":   # the big guns spit burning grains
+		var g := Tex.burst(scene, root.global_position, Tex.streak(0.01, 0.12), Tex.glow_mat(), int(s * 22.0), 0.22)
+		g.lifetime_randomness = 0.6
+		g.particle_flag_align_y = true
+		g.direction = out
+		g.spread = 14.0
+		g.initial_velocity_min = 5.0
+		g.initial_velocity_max = 14.0
+		g.damping_min = 10.0
+		g.damping_max = 20.0
+		g.gravity = Vector3(0, -6, 0)
+		g.color_ramp = Tex.ramp([[0.0, Color(2.5, 1.9, 1.0, 1.0)], [0.5, Color(2.0, 0.9, 0.2, 1.0)], [1.0, Color(0.9, 0.2, 0.0, 0.0)]])
+	# Smoke that rolls out of the muzzle, slows and drifts up as it thins.
 	var n: int = SMOKE.get(wid, 1 if randf() < 0.35 else 0)
 	if n > 0:
-		var scene := at.get_tree().current_scene
-		var p := Tex.burst(scene, root.global_position, Tex.quad(0.12 + s * 0.3), Tex.particle_mat(Tex.puff(8), true), n, 1.1)
+		var p := Tex.burst(scene, root.global_position, Tex.quad(0.28 + s * 0.7), Tex.dust_mat(Color(0.7, 0.69, 0.67, 0.4), 0.1), n, 1.2)
 		p.lifetime_randomness = 0.4
-		p.direction = -at.global_basis.z.normalized()
-		p.spread = 25.0
-		p.initial_velocity_min = 0.4
-		p.initial_velocity_max = 1.4
-		p.damping_min = 1.5
-		p.damping_max = 2.5
+		p.direction = out
+		p.spread = 14.0
+		p.initial_velocity_min = 0.6
+		p.initial_velocity_max = 2.6
+		p.damping_min = 2.5
+		p.damping_max = 4.0
 		p.gravity = Vector3(0, 0.5, 0)
-		p.scale_amount_curve = Tex.curve([[0.0, 0.4], [1.0, 2.0]])
-		p.color_ramp = Tex.ramp([[0.0, Color(0.75, 0.73, 0.7, 0.4)], [1.0, Color(0.8, 0.78, 0.75, 0.0)]])
-
-
-static func _flash_mat(tex: Texture2D, col: Color, billboard: bool) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = tex
-	m.albedo_color = col
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.no_depth_test = false
-	if billboard:
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	return m
+		p.anim_speed_min = 1.0
+		p.anim_speed_max = 1.0
+		p.anim_offset_min = 0.12
+		p.anim_offset_max = 0.3
+		p.angle_max = 360.0
+		p.scale_amount_min = 0.7
+		p.scale_amount_max = 1.2
+		p.scale_amount_curve = Tex.curve([[0.0, 0.4], [1.0, 1.7]])
+		p.color_ramp = Tex.ramp([[0.0, Color(1, 1, 1, 0.9)], [0.5, Color(1, 1, 1, 0.5)], [1.0, Color(1, 1, 1, 0.0)]])
 
 
 ## A spent casing kicked out to the right of the gun, spinning, that bounces and rests.

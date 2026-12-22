@@ -25,22 +25,125 @@ func _ready() -> void:
 	_d = Weapons.def(wid)
 	_start = global_position
 	add_to_group("projectiles")
-	var mesh := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	var bolt := Weapons.type_of(wid) == "bolt"
-	cm.top_radius = 0.02 if bolt else 0.05
-	cm.bottom_radius = 0.03 if bolt else 0.09
-	cm.height = 0.6 if bolt else 0.5
-	cm.radial_segments = 6
-	mesh.mesh = cm
-	mesh.rotation_degrees.x = -90
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.5, 0.35, 0.2) if bolt else Color(0.9, 0.5, 0.2)
-	m.emission_enabled = not bolt
-	m.emission = Color(1.0, 0.6, 0.2)
-	mesh.material_override = m
-	add_child(mesh)
+	_build_look()
 	_face(velocity)
+
+
+# ---- looks only: the body, and for a rocket its flame, light and smoke trail
+
+const Tex := preload("res://scripts/art/fx_tex.gd")
+const TRAIL_LIFE := 0.95
+var _trail: CPUParticles3D = null
+
+
+func _build_look() -> void:
+	if Weapons.type_of(wid) == "bolt":
+		_part(0.009, 0.013, 0.56, 0.0, Color(0.16, 0.15, 0.14), 0.4)      # carbon shaft
+		_part(0.0, 0.024, 0.09, -0.32, Color(0.6, 0.6, 0.62), 0.25, 0.9)   # broadhead
+		for i in 3:   # fletching
+			var fin := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.004, 0.05, 0.12)
+			fin.mesh = bm
+			fin.material_override = Tex.bit_mat(Color(0.75, 0.22, 0.12))
+			add_child(fin)
+			fin.rotation.z = TAU * i / 3.0
+			fin.position = Basis(Vector3.BACK, TAU * i / 3.0) * Vector3(0, 0.03, 0) + Vector3(0, 0, 0.22)
+		return
+	_part(0.055, 0.055, 0.34, 0.0, Color(0.3, 0.33, 0.24), 0.5)            # olive body
+	_part(0.0, 0.058, 0.16, -0.25, Color(0.17, 0.17, 0.18), 0.35, 0.5)     # nose
+	_part(0.06, 0.06, 0.03, -0.12, Color(0.75, 0.5, 0.12), 0.5)            # brass band
+	_part(0.045, 0.06, 0.07, 0.2, Color(0.12, 0.12, 0.13), 0.4, 0.7)       # nozzle
+	for i in 2:   # crossed tail fins
+		var f := MeshInstance3D.new()
+		var fm := BoxMesh.new()
+		fm.size = Vector3(0.24, 0.008, 0.11)
+		f.mesh = fm
+		f.material_override = Tex.bit_mat(Color(0.2, 0.21, 0.2), 0.5)
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(f)
+		f.rotation.z = PI * 0.25 + PI * 0.5 * i
+		f.position.z = 0.17
+	# The motor: a jet of flame out of the back and a hot glow round it.
+	for i in 2:
+		var q := QuadMesh.new()
+		q.size = Vector2(0.34, 0.85)
+		var t := MeshInstance3D.new()
+		t.mesh = q
+		t.material_override = Tex.flash_mat("flash_side%d" % i, Color(1.7, 1.45, 1.15), false)
+		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(t)
+		t.basis = Basis(Vector3.BACK, PI * 0.5 * i) * Basis(Vector3.RIGHT, PI * 0.5)   # the tip points back
+		t.position.z = 0.6
+	var glow := MeshInstance3D.new()
+	glow.mesh = Tex.quad(0.5)
+	glow.material_override = Tex.flash_mat("flash_front1", Color(1.3, 1.1, 0.9), true)
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(glow)
+	glow.position.z = 0.26
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.65, 0.32)
+	l.light_energy = 2.5
+	l.omni_range = 5.0
+	l.shadow_enabled = false
+	add_child(l)
+	l.position.z = 0.5
+	_trail = CPUParticles3D.new()
+	_trail.amount = Tex.Gfx.count(42)
+	_trail.lifetime = TRAIL_LIFE
+	_trail.local_coords = false
+	_trail.fract_delta = true
+	_trail.mesh = Tex.quad(0.85)
+	_trail.material_override = Tex.dust_mat(Color(0.76, 0.74, 0.72, 0.7), 0.2)
+	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_trail.direction = Vector3.BACK
+	_trail.spread = 20.0
+	_trail.initial_velocity_min = 0.3
+	_trail.initial_velocity_max = 1.2
+	_trail.gravity = Vector3(0, 0.4, 0)
+	_trail.anim_speed_min = 1.0
+	_trail.anim_speed_max = 1.0
+	_trail.anim_offset_min = 0.12
+	_trail.anim_offset_max = 0.3
+	_trail.angle_max = 360.0
+	_trail.scale_amount_min = 0.7
+	_trail.scale_amount_max = 1.2
+	_trail.scale_amount_curve = Tex.curve([[0.0, 0.5], [1.0, 1.8]])
+	_trail.color_ramp = Tex.ramp([[0.0, Color(2.0, 1.3, 0.7, 0.9)], [0.1, Color(1, 1, 1, 0.9)], [0.5, Color(1, 1, 1, 0.5)], [1.0, Color(1, 1, 1, 0.0)]])
+	add_child(_trail)
+	_trail.position.z = 0.4
+
+
+## A round part of the body, its axis along the flight: front radius, back radius, length, where.
+func _part(front: float, back: float, length: float, z: float, col: Color, rough: float, metal := 0.0) -> void:
+	var cm := CylinderMesh.new()
+	cm.top_radius = front
+	cm.bottom_radius = back
+	cm.height = length
+	cm.radial_segments = 10
+	cm.rings = 0
+	var m := MeshInstance3D.new()
+	m.mesh = cm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.roughness = rough
+	mat.metallic = metal
+	m.material_override = mat
+	m.rotation_degrees.x = -90
+	m.position.z = z
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+
+
+## The smoke outlives the rocket: it stays in the air behind the blast and thins away.
+func _leave_trail() -> void:
+	if _trail == null or not is_inside_tree():
+		return
+	var t := _trail
+	_trail = null
+	t.reparent(get_parent())
+	t.emitting = false
+	t.get_tree().create_timer(TRAIL_LIFE + 0.2).timeout.connect(t.queue_free)
 
 
 func _face(v: Vector3) -> void:
@@ -119,5 +222,6 @@ func _stick(target_id: int, offset: Vector3, at: Vector3) -> void:
 @rpc("authority", "call_local", "reliable")
 func _boom(at: Vector3) -> void:
 	_done = true
+	_leave_trail()
 	Explosion.flash(get_parent(), at, float(_d["blast_radius"]))
 	queue_free()
