@@ -83,7 +83,7 @@ func setup(id: String, k: String, respawn_time: float) -> void:
 		m.emission_energy_multiplier = 1.2
 		orb.material_override = m
 		_orb.add_child(orb)
-	PadKit.highlight(_orb, c.lerp(Color.WHITE, 0.3), 0.4 if k.begins_with("nade_") else 0.6)
+	_pad.light_item(_orb, c.lerp(Color.WHITE, 0.3), 0.4 if k.begins_with("nade_") else 0.6)
 	# Coloured glow so each power-up reads from across the map. Over the item, so it lights
 	# the item and the stand rather than a disc of floor.
 	var light := OmniLight3D.new()

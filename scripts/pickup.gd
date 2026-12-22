@@ -96,7 +96,7 @@ func _show_weapon() -> void:
 	gun.scale = Vector3.ONE * 1.3   # a touch bigger than in hand, so it reads across the map
 	gun.position *= 1.3
 	_mesh.add_child(gun)
-	PadKit.highlight(gun, tier.lerp(Color.WHITE, 0.4), 0.42)
+	_pad.light_item(gun, tier.lerp(Color.WHITE, 0.4), 0.42)
 
 
 ## Host: the next weapon from the pool, not the same as the last one.

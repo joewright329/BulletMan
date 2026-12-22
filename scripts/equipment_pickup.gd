@@ -50,7 +50,7 @@ func _show_kind() -> void:
 	var c: Color = Equipment.KINDS[kind]["color"]
 	_light.light_color = c.lerp(Color.WHITE, 0.35)
 	_pad.set_tint(c, 0.6)
-	PadKit.highlight(_model, c.lerp(Color.WHITE, 0.3), 0.45)
+	_pad.light_item(_model, c.lerp(Color.WHITE, 0.3), 0.45)
 
 
 func display_name() -> String:

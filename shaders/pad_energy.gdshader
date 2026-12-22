@@ -15,6 +15,7 @@ uniform float wrap = 2.0;        // noise repeats round the column
 uniform float swirl = 0.0;
 uniform float soft_edge = 1.0;   // 1 = the column's sides melt away
 uniform float near_fade = 1.0;
+uniform float far_reach = 0.0;   // 1 = seen from further off (objectives, teleporters)
 
 varying float kind;
 varying float t;
@@ -42,6 +43,6 @@ void fragment() {
 		a = x * x * arc;
 	}
 	float d = length(VERTEX);
-	a *= mix(1.0, smoothstep(0.5, 2.2, d), near_fade) * (1.0 - smoothstep(18.0, 60.0, d));
+	a *= mix(1.0, smoothstep(0.5, 2.2, d), near_fade) * (1.0 - smoothstep(18.0, mix(35.0, 60.0, step(1.0, far_reach)), d));
 	ALBEDO = tint * strength * power * a;
 }

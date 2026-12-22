@@ -8,5 +8,5 @@ uniform float strength = 0.5;
 void fragment() {
 	float f = pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 2.2);
 	float sweep = 0.75 + 0.25 * sin(TIME * 2.2 - VERTEX.y * 4.0);
-	ALBEDO = tint * strength * (f * sweep + 0.045) * (1.0 - smoothstep(25.0, 45.0, length(VERTEX)));
+	ALBEDO = tint * strength * (f * sweep + 0.045) * (1.0 - smoothstep(14.0, 26.0, length(VERTEX)));
 }

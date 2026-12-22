@@ -95,7 +95,7 @@ func _build_base(t: int) -> void:
 	add_child(pad)
 	var haze := MeshInstance3D.new()
 	haze.mesh = PadKit.energy_mesh(1.19, 1.19, 0.8, [1.19], 2)
-	haze.material_override = PadKit.energy_mat({"tint": c, "strength": 0.6, "climb": 0.7, "speed": 0.2, "wrap": 4.0, "soft_edge": 0.0})
+	haze.material_override = PadKit.energy_mat({"tint": c, "strength": 0.6, "climb": 0.7, "speed": 0.2, "wrap": 4.0, "far_reach": 1.0, "soft_edge": 0.0})
 	haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	haze.position = bases[t] + Vector3.UP * 0.07
 	add_child(haze)

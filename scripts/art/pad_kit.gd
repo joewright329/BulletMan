@@ -28,12 +28,16 @@ var _metal: ShaderMaterial
 var _energy: ShaderMaterial
 var _beam: MeshInstance3D
 var _power := 1.0
+var _item: Node
+var _rim: Material
+var _rim_on := false
+var _check := 0.0
 
 
 ## radius and height of the stand; item: how far over its top the item floats.
 func setup(radius: float, height: float, item: float) -> void:
 	name = "Pad"
-	_metal = metal_mat({"lift": 0.08, "rust": 0.10, "wear": 0.92, "dirt": 0.25, "metal": 0.4, "rough": 0.42,
+	_metal = metal_mat({"lift": 0.08, "rust": 0.10, "wear": 0.92, "dirt": 0.25, "metal": 0.4, "rough": 0.42, "glow_energy": 2.0,
 		"chip_color": Color(0.62, 0.62, 0.60)})
 	var body := MeshInstance3D.new()
 	body.mesh = _stand_mesh(radius, height)
@@ -47,6 +51,7 @@ func setup(radius: float, height: float, item: float) -> void:
 	_beam.position.y = height * 0.62
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_beam.layers = LAYER
+	_beam.visibility_range_end = 36.0   # the shader has faded it out by then
 	add_child(_beam)
 	set_tint(tint)
 
@@ -56,6 +61,28 @@ func set_tint(c: Color, strength := 0.55) -> void:
 	_metal.set_shader_parameter("glow_color", c)
 	_energy.set_shader_parameter("tint", c)
 	_energy.set_shader_parameter("strength", strength)
+
+
+## Outlines the item on this pad, and stops drawing the outline once it is too far to see.
+func light_item(n: Node, c: Color, strength := 0.5) -> void:
+	_item = n
+	_rim = highlight(n, c, strength)
+	_rim_on = true
+
+
+func _process(delta: float) -> void:
+	_check -= delta
+	if _check > 0.0 or not is_instance_valid(_item):
+		return
+	_check = randf_range(0.2, 0.3)
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var near := cam.global_position.distance_to(global_position) < 27.0
+	if near != _rim_on:
+		_rim_on = near
+		for mi in _item.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).material_overlay = _rim if near else null
 
 
 ## Live, or empty and waiting. Coming back flares for a moment.
@@ -100,7 +127,7 @@ static func energy_mat(opts := {}) -> ShaderMaterial:
 
 
 ## Lights an item's outline so it reads against a dark room.
-static func highlight(n: Node, c: Color, strength := 0.5) -> void:
+static func highlight(n: Node, c: Color, strength := 0.5) -> Material:
 	var key := "%s_%.2f" % [c.to_html(), strength]
 	if not _rims.has(key):
 		var m := ShaderMaterial.new()
@@ -110,6 +137,7 @@ static func highlight(n: Node, c: Color, strength := 0.5) -> void:
 		_rims[key] = m
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_overlay = _rims[key]
+	return _rims[key]
 
 
 ## A column (r_bot to r_top over height), climbing rings of the given radii (count each)

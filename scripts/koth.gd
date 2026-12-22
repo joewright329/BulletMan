@@ -56,7 +56,7 @@ func _build() -> void:
 	add_child(_ring)
 	_fill = MeshInstance3D.new()
 	_fill.mesh = PadKit.energy_mesh(RADIUS, RADIUS, 1.0, [RADIUS], 2, [RADIUS - 0.9, RADIUS + 0.35])
-	_fill.material_override = PadKit.energy_mat({"strength": 0.32, "climb": 0.8, "speed": 0.2, "wrap": 8.0, "soft_edge": 0.0})
+	_fill.material_override = PadKit.energy_mat({"strength": 0.32, "climb": 0.8, "speed": 0.2, "wrap": 8.0, "far_reach": 1.0, "soft_edge": 0.0})
 	_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fill.position.y = 0.05
 	add_child(_fill)
