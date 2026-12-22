@@ -200,6 +200,7 @@ func _process(delta: float) -> void:
 	_animate(delta)
 	_track_life()
 	_update_grime(delta)
+	_update_ground(delta, t)
 	_update_fp_arms()
 
 
@@ -789,6 +790,88 @@ func _wear_grime(root: Node, mat: ShaderMaterial = null) -> void:
 				var own: Material = base.duplicate()
 				own.next_pass = mat
 				mi.set_surface_override_material(si, own)
+	Chars.set_look(root, "air", _air_light())
+
+
+## The map's ambient light, for the fighters' edge light and fill (shaders/fighter.gdshader):
+## kept within limits so dark maps still show an outline and bright ones don't wash out.
+func _air_light() -> Vector3:
+	var c := Color(0.75, 0.78, 0.85)
+	var k := 0.35
+	var w := p.get_world_3d() if p.is_inside_tree() else null
+	if w and w.environment:
+		k = w.environment.ambient_light_energy
+		if w.environment.ambient_light_source == Environment.AMBIENT_SOURCE_COLOR:
+			c = w.environment.ambient_light_color.lerp(Color.WHITE, 0.25)
+	c = c.srgb_to_linear()
+	k = clampf(k, 0.3, 0.6)
+	return Vector3(c.r, c.g, c.b) * k
+
+
+# ---------------------------------------------------------------- grounding
+# A soft dark patch under each foot and the body, so a fighter stands on the floor instead
+# of floating over it (most lamps on Medium cast no shadows). Projected (Decal), so it bends
+# over steps and never flickers against the floor. Gone in the air, in camo and first person.
+static var _ground_tex: GradientTexture2D = null
+var _ground: Array[Decal] = []
+var _ground_k := 0.0
+
+
+func _update_ground(delta: float, camo: float) -> void:
+	var body: Node3D = p.get("body_mesh")
+	var sk: Skeleton3D = model.get_meta("skeleton") if model and model.has_meta("skeleton") else null
+	if sk == null or body == null:
+		return
+	if _ground.is_empty():
+		for i in 3:
+			_ground.append(_ground_patch(0.95 if i == 0 else 0.36))
+	var show := body.is_visible_in_tree() and camo < 0.01
+	_ground_k = move_toward(_ground_k, 1.0 if _air_t < 0.12 else 0.0, delta * 7.0) if show else 0.0
+	var feet := model.global_position
+	var at := [feet, feet, feet]
+	for i in 2:
+		var b := sk.find_bone("LeftFoot" if i == 0 else "RightFoot")
+		var toe := sk.find_bone("LeftToeBase" if i == 0 else "RightToeBase")
+		if b >= 0:
+			var q := (sk.global_transform * sk.get_bone_global_pose(b)).origin
+			if toe >= 0:
+				q = q.lerp((sk.global_transform * sk.get_bone_global_pose(toe)).origin, 0.6)
+			at[i + 1] = q
+	at[0] = (at[1] as Vector3).lerp(at[2], 0.5)
+	for i in 3:
+		var d := _ground[i]
+		var lift := 0.0 if i == 0 else maxf((at[i] as Vector3).y - feet.y - 0.06, 0.0)   # a raised foot leaves its patch
+		var a := _ground_k * (0.5 if i == 0 else 0.62 * clampf(1.0 - lift / 0.16, 0.0, 1.0))
+		d.visible = a > 0.02
+		if d.visible:
+			d.modulate.a = a
+			d.global_transform = Transform3D(Basis.IDENTITY, Vector3(at[i].x, feet.y, at[i].z))
+
+
+func _ground_patch(size: float) -> Decal:
+	if _ground_tex == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
+		g.colors = PackedColorArray([Color(0, 0, 0, 1), Color(0, 0, 0, 0.7), Color(0, 0, 0, 0.18), Color(0, 0, 0, 0)])
+		_ground_tex = GradientTexture2D.new()
+		_ground_tex.gradient = g
+		_ground_tex.width = 64
+		_ground_tex.height = 64
+		_ground_tex.fill = GradientTexture2D.FILL_RADIAL
+		_ground_tex.fill_from = Vector2(0.5, 0.5)
+		_ground_tex.fill_to = Vector2(1.0, 0.5)
+	var d := Decal.new()
+	d.texture_albedo = _ground_tex
+	d.size = Vector3(size, 0.5, size)
+	d.upper_fade = 0.6
+	d.lower_fade = 0.6
+	d.normal_fade = 0.6   # floors and the tops of feet, not shins or walls
+	d.distance_fade_enabled = true
+	d.distance_fade_begin = 22.0
+	d.distance_fade_length = 8.0
+	d.top_level = true
+	add_child(d)
+	return d
 
 
 func _update_grime(delta: float) -> void:
@@ -1034,6 +1117,7 @@ func _build_fp_arms() -> void:
 	_fp = Chars.build(_char_id, _color)
 	_fp.name = "FirstPersonArms"
 	_wear_grime(_fp)   # your own sleeves get just as dirty
+	Chars.set_look(_fp, "band_on", 0.0)   # no team armband in your own view
 	var head: Node3D = p.get("head")
 	head.add_child(_fp)
 	var sk: Skeleton3D = _fp.get_meta("skeleton")
@@ -1064,9 +1148,6 @@ func _build_fp_arms() -> void:
 		var g := n as GeometryInstance3D
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.extra_cull_margin = 2.0
-	# The team armband and the third-person head marker aren't wanted here.
-	for n in _fp.find_children("TeamBand*", "", true, false):
-		n.queue_free()
 	# Fit the arms to the view, whatever the character's size: scale the copy so
 	# an arm is about 0.85 m long, then put the middle of the shoulders just
 	# below and level with the camera.

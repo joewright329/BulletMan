@@ -179,7 +179,7 @@ static func _fit(cid: String, model: Node3D, sk: Skeleton3D) -> Dictionary:
 	var pts := PackedVector3Array()
 	for n in model.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
-		if mi.mesh == null or str(mi.name) == "TeamBand":
+		if mi.mesh == null:
 			continue
 		var xf := _chain(model, mi)
 		for si in mi.mesh.get_surface_count():
