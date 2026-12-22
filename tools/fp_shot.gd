@@ -5,6 +5,7 @@ extends Node
 ##   godot --path . res://tools/fp_shot.tscn -- --map=desert --gfx=medium --out=DIR --guns=rifle,smg
 ## --view=x,y,z,tx,ty,tz the eye and what it looks at (default: the map's first look_view);
 ## --studio=dark or bright: a plain test room instead of a map, starts in seconds;
+## --dual a second gun in the left hand; --reload=mag the left hand off the gun with a magazine;
 ## --side also looks from outside at the hands and arms; --char=sheriff the sleeves; --ads aimed instead of from the hip; --size=1280x720.
 
 const Maps := preload("res://scripts/maps.gd")
@@ -22,6 +23,10 @@ var alive := true
 var peer_id := 1
 var crouching := false
 var sprinting := false
+var ads := 0.0
+var gun_moves = null
+var left_gun_mesh: MeshInstance3D
+var left_wid := ""
 func body_height() -> float: return 1.8
 func is_local_human() -> bool: return true
 """
@@ -94,6 +99,18 @@ func _ready() -> void:
 	var k := Player.VM_SQUEEZE
 	f.gun_mesh.position = Player.ADS_POS if ads else Vector3(0.22 * k, -0.2 * k, -0.42)
 	f.head.add_child(f.gun_mesh)
+	f.ads = 1.0 if ads else 0.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--reload="):
+			f.gun_moves = {"hand_w": 1.0, "hand_pos": Vector3(-0.13, -0.13, -0.2), "prop": a.substr(9)}
+		elif a == "--dual":
+			f.left_wid = guns[0]
+			f.left_gun_mesh = MeshInstance3D.new()
+			f.left_gun_mesh.position = Vector3(-0.22 * k, -0.2 * k, -0.42)
+			f.head.add_child(f.left_gun_mesh)
+			var lm: Node3D = load("res://scripts/art/weapon_models.gd").build(guns[0])
+			lm.name = "Model"
+			f.left_gun_mesh.add_child(lm)
 	f.weapons = [guns[0]]
 	Look.attach(f)
 	for i in 16:
@@ -112,18 +129,6 @@ func _ready() -> void:
 		print("VIEW %s %s draw=%d prims=%d" % [tag, g,
 			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
-		if OS.has_environment("FP_DBG"):
-			var L: Node = null
-			for n in f.get_children():
-				if n.get_script() == Look: L = n
-			if L == null:
-				for n in f.find_children("*", "", true, false):
-					if n.get_script() == Look: L = n
-			var sk: Skeleton3D = L._fp.get_meta("skeleton")
-			var inv: Transform3D = f.head.global_transform.affine_inverse()
-			for b in ["LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand"]:
-				print(g, " ", b, inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b)).origin), " rest ", sk.get_bone_rest(sk.find_bone(b)).origin.length(), " kids ", sk.get_bone_children(sk.find_bone(b)).size())
-			print("  gloves r ", inv * L._fp_gloves.r.global_position, " l ", inv * L._fp_gloves.l.global_position, " sc ", (sk.global_basis.get_scale()))
 		if side:   # from the left and outside, to check the hands against the gun
 			var c2 := Camera3D.new()
 			c2.fov = 40

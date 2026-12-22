@@ -63,7 +63,7 @@ void fragment() {
 	}
 
 	// paint: grime sits in the corners, varnish and leather break up into duller patches
-	vec3 col = paint * mix(vec3(0.42, 0.38, 0.33), vec3(1.0), ao) * mix(0.72, 1.08, wear.b);
+	vec3 col = paint * 0.8 * mix(vec3(0.42, 0.38, 0.33), vec3(1.0), ao) * mix(0.72, 1.08, wear.b);
 	vec3 gunmetal = paint * 1.35 + vec3(0.024, 0.025, 0.027);
 	col = mix(col, gunmetal * mix(0.8, 1.1, wear.b), metal);
 	float rough = mix(clamp(mr.g * 1.25 + 0.12, 0.45, 0.95) + (0.5 - wear.b) * 0.12, mr.g * 0.85 + (0.5 - wear.b) * 0.16, metal);
@@ -74,7 +74,7 @@ void fragment() {
 
 	// parts right under the eye (the stock) fall into shadow, so the sights lead
 	float depth = -VERTEX.z;
-	float near_dim = mix(0.4, 1.0, smoothstep(0.14, 0.46, depth));
+	float near_dim = mix(0.35, 1.0, smoothstep(0.15, 0.52, depth));
 	ALBEDO = col * near_dim * contact;
 	METALLIC = metal * 0.85;
 	ROUGHNESS = clamp(rough, 0.18, 1.0);

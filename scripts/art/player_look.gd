@@ -1057,7 +1057,8 @@ func _build_fp_arms() -> void:
 	for b in ["LeftForeArm", "RightForeArm"]:
 		var i := sk.find_bone(b)
 		if i >= 0:
-			sk.set_bone_pose_scale(i, Vector3(FP_SLEEVE, 1.0, FP_SLEEVE))
+			var k := float(FP_SLEEVE_OF.get(_char_id, FP_SLEEVE))
+			sk.set_bone_pose_scale(i, Vector3(k, 1.0, k))
 	for b in FP_HIDE:
 		var i := sk.find_bone(b)
 		if i >= 0:
@@ -1091,7 +1092,8 @@ const FP_SHOULDERS := Vector3(-0.03, -0.56, -0.06)
 # Which way each forearm points in the view (from lower left / lower right, behind the eye).
 const FP_FROM_L := Vector3(0.36, 0.47, -0.8)
 const FP_FROM_R := Vector3(-0.2, 0.34, -0.9)
-const FP_SLEEVE := 0.4   # forearm thickness in first person
+const FP_SLEEVE_OF := {"chef": 0.29, "ape": 0.28}   # wide arms, so the gauntlet still goes over them
+const FP_SLEEVE := 0.37   # forearm thickness in first person
 var _fp_gloves := {}
 
 # Finger-rigged hands (fp_hands.gd): where each wrist sits on the gun, in the
@@ -1151,7 +1153,7 @@ func _fp_reach(sk: Skeleton3D, side: String, u: int, f: int, h: int, wrist: Vect
 	var cuff := g.get_node_or_null("Cuff") as Node3D if g and is_instance_valid(g) else null
 	if cuff:   # its length runs back along +Z
 		var back := (g.global_basis.orthonormalized().inverse() * -dir).normalized()
-		cuff.basis = Basis(Quaternion(Vector3(0, 0, 1), back)) * Basis.from_scale(Vector3(1.0, 0.88, 1.0))
+		cuff.basis = Basis(Quaternion(Vector3(0, 0, 1), back)) * Basis.from_scale(Vector3(1.14, 1.04, 1.0))
 
 
 ## Turns bone b so its child joint really lies along dir (skeleton space). (_point_bone

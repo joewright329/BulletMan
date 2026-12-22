@@ -149,7 +149,7 @@ static func _gauntlet() -> ArrayMesh:
 		return _gauntlet_mesh
 	var hide := Color(0.05, 0.043, 0.036, 0.0)
 	var hem := Color(0.095, 0.078, 0.06, 0.0)
-	var strap := Color(0.13, 0.13, 0.135, 1.0)
+	var strap := Color(0.035, 0.035, 0.037, 1.0)
 	var rows := [
 		[-0.012, 0.020, hide], [-0.012, 0.031, hem], [-0.008, 0.035, hem], [-0.003, 0.034, hem], [-0.001, 0.0315, hide],
 		[0.018, 0.0335, hide], [0.020, 0.0375, strap], [0.022, 0.0385, strap], [0.034, 0.0395, strap], [0.036, 0.0385, strap], [0.038, 0.036, hide],
