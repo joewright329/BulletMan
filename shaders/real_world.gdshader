@@ -214,8 +214,8 @@ void fragment() {
 	col *= mix(1.0, 0.78 + 0.4 * m, macro);
 	// Soft stains a metre or two across that never repeat (the textures' own were taken out).
 	float stain = smoothstep(0.5, 0.8, vnoise(wuv * 0.42 + vec2(9.1, 4.7)) * 0.7 + vnoise(wuv * 1.9) * 0.3);
-	float dirty = min(grime + macro, 1.0);
-	col *= 1.05 - 0.38 * stain * dirty;
+	float dirty = min(grime + macro, 1.0) * (world_nrm.y < -0.7 ? 0.2 : 1.0);   // ceilings stay cleaner
+	col *= 1.04 - 0.28 * stain * dirty;
 	// Grime near the ground on walls, plus streaks running down.
 	float wall = 1.0 - smoothstep(0.6, 0.9, n.y);
 	float low = 1.0 - smoothstep(0.0, 1.4, world_pos.y);
@@ -240,6 +240,8 @@ void fragment() {
 			float w = mix(0.03, 0.08, wear) * mix(1.0, 0.5 + chip, wear);
 			w = min(w, 0.4 * min(bh.x, min(bh.y, bh.z)));
 			float keep = (1.0 - smoothstep(1.0, 4.0, px / w)) * bevel;
+			// Ceilings are often several boxes side by side: no lit seams across them. Floors less so.
+			keep *= an.y > 0.5 ? (world_nrm.y < 0.0 ? 0.0 : 0.6) : 1.0;
 			w = max(w, px * 1.5);
 			vec3 k3 = clamp(1.0 - d3 / w, 0.0, 1.0);
 			k3 *= k3;
