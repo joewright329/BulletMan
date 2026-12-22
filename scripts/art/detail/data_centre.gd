@@ -60,6 +60,7 @@ func _mend_trims() -> void:
 		var mat := mi.material_override as ShaderMaterial
 		if mat == null or mi.mesh.get_surface_count() != 1:
 			continue
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # flat on the walls: no shadow to see
 		var a: Array = mi.mesh.surface_get_arrays(0)
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var nr: PackedVector3Array = a[Mesh.ARRAY_NORMAL]

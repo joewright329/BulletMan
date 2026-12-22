@@ -175,6 +175,11 @@ func _environment() -> void:
 	add_child(we)
 
 
+## Floors, the roof and flat stripes throw no shadow anyone sees: left out of the lamps' shadow passes (speed).
+func _no_shadow(b: CSGBox3D) -> void:
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func _light(parent: Node3D, pos: Vector3, col: Color, energy: float, range_: float, shadows := false) -> void:
 	var l := lamp(parent, pos, col, energy, range_, shadows)
 	lights.append(l)
@@ -182,8 +187,8 @@ func _light(parent: Node3D, pos: Vector3, col: Color, energy: float, range_: flo
 
 
 func _shell() -> void:
-	box(self, Vector3(0, -0.5, 0), Vector3(HX * 2 + 2, 1, HZ * 2 + 2), tile)
-	box(self, Vector3(0, HH + 0.25, 0), Vector3(HX * 2 + 2, 0.5, HZ * 2 + 2), ceil_m)
+	_no_shadow(box(self, Vector3(0, -0.5, 0), Vector3(HX * 2 + 2, 1, HZ * 2 + 2), tile))
+	_no_shadow(box(self, Vector3(0, HH + 0.25, 0), Vector3(HX * 2 + 2, 0.5, HZ * 2 + 2), ceil_m))
 	wall(self, Vector3(-HX, 0, -HZ), Vector3(HX, 0, -HZ), HH, 0.5, wall_m)
 	wall(self, Vector3(-HX, 0, HZ), Vector3(HX, 0, HZ), HH, 0.5, wall_m)
 	# expansion: west wall doors out to the cooling yard
@@ -231,7 +236,7 @@ func _door_wall(x: float, doors: Array, window := false, gap_z := INF) -> void:
 			box(self, Vector3(x, HH / 2.0, (z0 + z1) / 2.0), Vector3(0.5, HH, z1 - z0), wall_m)
 	for z in doors:
 		box(self, Vector3(x, (3.2 + HH) / 2.0, z), Vector3(0.5, HH - 3.2, 3.2), wall_m)
-		box(self, Vector3(x, 3.3, z), Vector3(0.6, 0.12, 3.2), stripe, false)
+		_no_shadow(box(self, Vector3(x, 3.3, z), Vector3(0.6, 0.12, 3.2), stripe, false))
 
 
 func _racks() -> void:
@@ -386,7 +391,7 @@ func _cooling_yard() -> void:
 	var ywall := RM.surface("office", "concrete", 3.4, {"grime": 0.8, "macro": 0.6, "tint": Color(0.95, 0.98, 1.04)}) if REAL else wall_m
 	var cx := (YX - HX) / 2.0
 	var lx := -HX - YX
-	box(self, Vector3((YX - 0.5 - HX - 1.0) / 2.0, -0.5, 0), Vector3(-HX - 1.0 - YX + 0.5, 1, HZ * 2 + 1), conc)
+	_no_shadow(box(self, Vector3((YX - 0.5 - HX - 1.0) / 2.0, -0.5, 0), Vector3(-HX - 1.0 - YX + 0.5, 1, HZ * 2 + 1), conc))
 	# walls (3.4 m) and an invisible fence above
 	box(self, Vector3(YX, 1.7, 0), Vector3(0.5, 3.4, HZ * 2 + 0.5), ywall)
 	for s in [-1.0, 1.0]:
@@ -465,7 +470,7 @@ func _shutters() -> void:
 	for x in [-10.0, 10.0]:
 		_shutter(Vector3(x, 0, 0), Vector3(0.3, SHUT_H, 8.8), m)
 		box(self, Vector3(x, HH - 0.5, 0), Vector3(0.8, 1.0, 9.2), steel_m, false)
-		box(self, Vector3(x, 0.01, 0), Vector3(0.6, 0.02, 8.8), stripe, false)
+		_no_shadow(box(self, Vector3(x, 0.01, 0), Vector3(0.6, 0.02, 8.8), stripe, false))
 
 
 func _shutter(base: Vector3, size: Vector3, m: Material) -> void:
