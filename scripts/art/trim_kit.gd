@@ -366,6 +366,8 @@ func _add_box(mat: Material, centre: Vector3, size_vec: Vector3, u: Vector3, v: 
 	var sv := absf(size_vec.dot(v))
 	var sy := absf(size_vec.y)
 	var basis := Basis(u * su, Vector3.UP * sy, v * sv)
+	if basis.determinant() < 0.0:   # a mirrored box comes out inside-out; it is symmetric, so turn it back
+		basis.x = -basis.x
 	_append(mat, _box, Transform3D(basis, centre))
 
 

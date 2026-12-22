@@ -72,7 +72,9 @@ float fbm(vec2 p) { return vnoise(p) * 0.6 + vnoise(p * 2.13) * 0.3 + vnoise(p *
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	// dividing by the squared scale keeps slopes right on unevenly stretched pieces
+	vec3 sc2 = vec3(dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz), dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz), dot(MODEL_MATRIX[2].xyz, MODEL_MATRIX[2].xyz));
+	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL / sc2, 0.0)).xyz);
 	if (CUSTOM1.w > 0.5) {
 		// Merged with other still boxes into one mesh (scripts/art/static_batch.gd): each
 		// corner carries its own box's position, normal, half size and place in the world.
