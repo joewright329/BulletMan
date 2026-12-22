@@ -2,7 +2,7 @@
 """Draws Server Farm's own textures (graphics swarm wave 2, 2026-12-22): server cabinet fronts,
 raised floor, wall panels, tread plate, ceiling, yard concrete, worn hazard paint.
 Everything is drawn from code (numpy + PIL), nothing downloaded.
-    python3 tools/tex_data_centre.py [rack floor wall deck ceil yard hazard]
+    python3 tools/tex_data_centre.py [rack floor wall deck steel plate ceil yard hazard]
 Writes assets/textures/data_centre/dc_*.jpg / _n.png (and dc_rack_led.png)."""
 import sys, os, math
 import numpy as np
@@ -478,7 +478,11 @@ def deck():
     save("dc_deck", c, gaussian_filter(h, 0.8, mode="wrap"), 0.5, 90)
 
 
-def steel():
+def plate():
+    steel("dc_plate", ())          # the same sheet without louvres: trims, ramp beams, tanks
+
+
+def steel(name="dc_steel", louvres=((1, 0), (2, 1))):
     n = 1024; M = 2.4; p = n / M       # painted sheet panels for housings and blocks: 1.2 x 0.8 m
     c = np.zeros((n, n, 3), np.float32); h = np.zeros((n, n), np.float32); r = np.random.default_rng(71)
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float32); pw = n / 2; ph = n / 3
@@ -493,7 +497,7 @@ def steel():
             for fx in (18, pw - 18):
                 for fy in (18, ph / 2, ph - 18):
                     d = np.hypot(xx - j * pw - fx, yy - i * ph - fy); k = np.clip(6 - d, 0, 1); h += 3 * k; c = c * (1 - k)[..., None] + np.array([124, 130, 136]) * k[..., None]
-    for (i, j) in ((1, 0), (2, 1)):                         # louvred panels
+    for (i, j) in louvres:                         # louvred panels
         for q in range(9):
             y = i * ph + 70 + q * 22; m = (xx > j * pw + 90) & (xx < (j + 1) * pw - 90) & (yy > y) & (yy < y + 10); c[m] = (18, 20, 22); h[m] -= 7
             m2 = (xx > j * pw + 90) & (xx < (j + 1) * pw - 90) & (yy > y - 5) & (yy <= y); c[m2] = (128, 137, 146); h[m2] += 4
@@ -501,7 +505,7 @@ def steel():
     chip = np.clip((noise(n, 24, 73, 4) - 0.60) * 14, 0, 1) * np.clip(1 - e / 26, 0, 1); c = c * (1 - chip)[..., None] + np.array([120, 118, 114]) * chip[..., None]
     runs = np.clip(noise(n, 40, 74, 3, 16.0) - 0.55, 0, 1) * 2; c = c * (1 - .3 * runs)[..., None] + np.array([70, 48, 30]) * (.12 * runs)[..., None]
     c += (26 * scratches(n, 80, 75, (30, 200), 1, .6))[..., None]; c *= (1 + .025 * speck(n, 76))[..., None]
-    save("dc_steel", c, gaussian_filter(h, 1.0, mode="wrap"), 0.55, 90)
+    save(name, c, gaussian_filter(h, 1.0, mode="wrap"), 0.55, 90)
 
 
 def ceil():
@@ -557,5 +561,5 @@ def hazard():
 
 
 if __name__ == "__main__":
-    for f in sys.argv[1:] or ["rack", "floor", "wall", "deck", "steel", "ceil", "yard", "hazard"]:
+    for f in sys.argv[1:] or ["rack", "floor", "wall", "deck", "steel", "plate", "ceil", "yard", "hazard"]:
         globals()[f]()

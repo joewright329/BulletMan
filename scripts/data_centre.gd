@@ -107,7 +107,7 @@ func _ready() -> void:
 		steel_m = _own("dc_steel", 2.4, {"grime": 0.35, "macro": 0.3})
 		ceil_m = _own("dc_ceil", 3.0, {"grime": 0.2})
 		stripe = _own("dc_hazard", 1.6, {"grime": 0.3})
-		tank_m = _own("dc_steel", 2.4, {"grime": 0.5, "macro": 0.4, "tint": Color(2.0, 2.05, 2.05)})
+		tank_m = _own("dc_plate", 2.4, {"grime": 0.5, "macro": 0.4, "tint": Color(2.0, 2.05, 2.05)})
 		rack = RM.surface("data_centre", "rack", 1.2, {"grime": 0.2})
 		pipe = RM.surface("data_centre", "pipe", 2.0, {"grime": 0.5})
 		dark = steel_m   # rails, hangers, housings: one material, so they are drawn together
@@ -341,6 +341,7 @@ func _noc() -> void:
 	_status_screens.append(scr)
 	box(h, Vector3(HX - 0.3, NOC_Y + 2.0, -13.0), Vector3(0.1, 2.0, 9.0), scr, false)
 	_light(h, Vector3(25, NOC_Y + 3.0, -13), Color(0.8, 0.9, 1.0), 1.0, 9.0)
+	lights[-1].light_specular = 0.0   # the window mirrored it as a big white ball over the hall
 	# loading dock below: crates, a pallet jack and the roll-up door
 	# layout pass 2: two more pallet stacks break up the long east aisle
 	for p in [Vector3(23, 0, 3), Vector3(27.5, 0, 12), Vector3(22.5, 0, 16), Vector3(28.9, 0, -1),
@@ -382,7 +383,7 @@ func _gantries() -> void:
 ## raised chiller deck in the north-west corner that looks over the whole yard.
 func _cooling_yard() -> void:
 	var conc := _own("dc_yard", 8.0, {"grime": 0.3, "macro": 0.35}) if REAL else tile
-	var ywall := RM.surface("office", "concrete", 3.4, {"grime": 0.8, "macro": 0.6, "tint": Color(0.62, 0.65, 0.7)}) if REAL else wall_m
+	var ywall := RM.surface("office", "concrete", 3.4, {"grime": 0.8, "macro": 0.6, "tint": Color(0.95, 0.98, 1.04)}) if REAL else wall_m
 	var cx := (YX - HX) / 2.0
 	var lx := -HX - YX
 	box(self, Vector3((YX - 0.5 - HX - 1.0) / 2.0, -0.5, 0), Vector3(-HX - 1.0 - YX + 0.5, 1, HZ * 2 + 1), conc)

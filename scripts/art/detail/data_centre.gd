@@ -44,6 +44,44 @@ func _ready() -> void:
 	_hall()
 	_wings()
 	_yard()
+	for i in 8:   # the trim kit builds its trims a few physics frames in
+		await get_tree().physics_frame
+	if is_instance_valid(map):
+		_mend_trims()
+
+
+## The trim kit's pieces on one side of each wall come out inside-out (mirrored, so their
+## triangles face the wrong way): jagged, wrongly lit strips. Turn those triangles round.
+func _mend_trims() -> void:
+	for n in map.get_children():
+		var mi := n as MeshInstance3D
+		if mi == null or not str(mi.name).begins_with("Trim") and not str(mi.name).begins_with("@MeshInstance3D") or mi.mesh == null:
+			continue
+		var mat := mi.material_override as ShaderMaterial
+		if mat == null or mi.mesh.get_surface_count() != 1:
+			continue
+		var a: Array = mi.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var nr: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var ix := PackedInt32Array(range(v.size()))
+		if a[Mesh.ARRAY_INDEX] != null and (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() > 0:
+			ix = a[Mesh.ARRAY_INDEX]
+		var turned := 0
+		for t in range(0, ix.size(), 3):
+			var p := v[ix[t]]
+			if (v[ix[t + 1]] - p).cross(v[ix[t + 2]] - p).dot(nr[ix[t]]) > 0.0:   # Godot's fronts run clockwise
+				var k := ix[t + 1]
+				ix[t + 1] = ix[t + 2]
+				ix[t + 2] = k
+				turned += 1
+		if OS.get_cmdline_user_args().has("--detail-check"):
+			print("TRIM MEND %s turned %d of %d" % [mi.name, turned, ix.size() / 3])
+		if turned == 0:
+			continue
+		a[Mesh.ARRAY_INDEX] = ix
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		mi.mesh = am
 
 
 func _metal(wear := 0.6, rust := 0.12, metal := 0.3, rough := 0.5, dirt := 0.12) -> ShaderMaterial:
@@ -239,7 +277,7 @@ func _hall() -> void:
 		var ln := x1 - x0 - 0.8
 		k.box(_at((x0 + x1) / 2.0, 2.52, z), Vector3(ln, 0.03, 0.34), GALV * 0.7, 0.0)
 		for s in [-0.17, 0.17]:
-			k.box(_at((x0 + x1) / 2.0, 2.545, z + s), Vector3(ln, 0.07, 0.015), YELLOW, 0.0)
+			k.box(_at((x0 + x1) / 2.0, 2.545, z + s), Vector3(ln, 0.07, 0.015), GREY, 0.0)
 		for s in 3:
 			k.tube(Vector3(x0 + 0.5, 2.555, z - 0.1 + s * 0.09), Vector3(x1 - 0.5, 2.555, z - 0.1 + s * 0.09), 0.026, [BLUE, YELLOW * 0.7, TEAL][s], 6)
 		if absf(z) < 6.0:
@@ -249,15 +287,16 @@ func _hall() -> void:
 			var x := lerpf(x0, x1, 0.27 + 0.46 * i) + _rng.randf_range(-0.6, 0.6)
 			for c in 5:
 				var col: Color = [BLUE * 1.3, YELLOW, TEAL, Color(0.45, 0.47, 0.5), BLUE][(c + i) % 5]
-				var a := Vector3(x + c * 0.05, HH - 2.35, tz)
-				var b := Vector3(x + c * 0.05 + 0.06, 2.58, z)
+				var o := Vector3(cos(c * 1.257), 0, sin(c * 1.257)) * 0.022   # a round bundle
+				var a := Vector3(x, HH - 2.35, tz) + o
+				var b := Vector3(x + 0.05, 2.58, z) + o
 				var prev := a
-				for s in range(1, 10):
-					var t := s / 9.0
+				for s in range(1, 15):
+					var t := s / 14.0
 					var p := Vector3(lerpf(a.x, b.x, t), 0, 0)
 					p.z = lerpf(a.z, b.z, smoothstep(0.0, 0.55, t))
-					p.y = lerpf(a.y, b.y, smoothstep(0.15, 1.0, t)) - sin(t * PI) * (0.10 + 0.03 * c)
-					k.tube(prev, p, 0.017, col, 5)
+					p.y = lerpf(a.y, b.y, smoothstep(0.15, 1.0, t)) - sin(t * PI) * 0.12
+					k.tube(prev, p, 0.015, col, 5)
 					prev = p
 	_put(k, "HallMetal", _metal(0.35, 0.06, 0.35, 0.48))
 
@@ -318,12 +357,12 @@ func _wings() -> void:
 	var fx := HX - 0.25
 	for i in 13:
 		var y := 0.28 + i * 0.3
-		k.box(Transform3D(Basis(Vector3.BACK, 0.1), Vector3(fx - 0.035, y, 10.0)), Vector3(0.04, 0.31, 5.6), Color(0.33, 0.37, 0.41) * (0.92 + 0.1 * _rng.randf()), 0.006)
+		k.box(Transform3D(Basis(Vector3.BACK, 0.1), Vector3(fx - 0.10, y, 10.0)), Vector3(0.04, 0.31, 5.6), Color(0.33, 0.37, 0.41) * (0.92 + 0.1 * _rng.randf()), 0.006)
 	for s in [-1.0, 1.0]:
-		k.box(_at(fx - 0.06, 2.05, 10.0 + s * 2.9), Vector3(0.12, 4.1, 0.2), GREY, 0.012)
-		k.box(_at(fx - 0.125, 1.0, 10.0 + s * 2.9), Vector3(0.02, 1.9, 0.21), YELLOW, 0.006)
+		k.box(_at(fx - 0.09, 2.05, 10.0 + s * 2.9), Vector3(0.18, 4.1, 0.2), GREY, 0.012)
+		k.box(_at(fx - 0.185, 1.0, 10.0 + s * 2.9), Vector3(0.02, 1.9, 0.21), YELLOW, 0.006)
 	k.box(_at(fx - 0.17, 4.2, 10.0), Vector3(0.34, 0.5, 6.1), GREY, 0.02)
-	k.box(_at(fx - 0.06, 0.07, 10.0), Vector3(0.09, 0.12, 5.6), DARK * 0.5, 0.01)
+	k.box(_at(fx - 0.10, 0.07, 10.0), Vector3(0.12, 0.12, 5.6), DARK * 0.5, 0.01)
 	k.box(_at(fx - 0.05, 1.5, 13.45), Vector3(0.1, 0.42, 0.26), YELLOW * 0.9, 0.012)   # its control box
 	k.lathe(Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3(fx - 0.1, 1.58, 13.45)), [[0.035, 0.0, Color(0.05, 0.3, 0.1), 0.0, 0.0], [0.03, 0.03, Color(0.05, 0.4, 0.12), 0.0, 0.0], [0.0, 0.032, Color(0.05, 0.4, 0.12), 0.0, 0.0]], 12)
 	k.lathe(Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3(fx - 0.1, 1.44, 13.45)), [[0.045, 0.0, Color(0.5, 0.03, 0.02), 0.0, 0.0], [0.04, 0.04, Color(0.6, 0.04, 0.03), 0.0, 0.0], [0.0, 0.042, Color(0.6, 0.04, 0.03), 0.0, 0.0]], 12)
@@ -337,8 +376,8 @@ func _wings() -> void:
 					k.box(_at(px + f * 0.032, 0.62, z + s * 1.72), Vector3(0.012, 1.15, 0.2), YELLOW, 0.0)
 				k.box(_at(px, 3.46, z), Vector3(0.08, 0.28, 3.9), GREY * 0.85, 0.012)
 	# control room window: sill and head
-	for y: float in [5.0, 7.0]:
-		k.box(_at(20.0, y, -13.0), Vector3(0.62, 0.09, 9.6), GREY, 0.015)
+	for w in [[7.0, -18.3, 3.3], [7.0, -7.5, 11.7], [5.0, -18.3, 3.3], [5.0, -12.8, 1.2], [5.0, -5.7, 8.2]]:   # not across the gantry's doorway
+		k.box(_at(20.0, w[0], w[1]), Vector3(0.62, 0.09, w[2]), GREY, 0.015)
 	# service mains under the dock's roof
 	_pipe(k, Vector3(29.3, HH - 0.9, -5.5), Vector3(29.3, HH - 0.9, 19.6), 0.15, GALV, 3.0)
 	_pipe(k, Vector3(28.9, HH - 0.9, -5.5), Vector3(28.9, HH - 0.9, 19.6), 0.08, Color(0.36, 0.05, 0.035), 3.0)
@@ -407,6 +446,6 @@ func _yard() -> void:
 		for s in [-1.0, 1.0]:
 			p.box(_at(-38.0, 0.008, z0 + 0.6 + s * 4.2), Vector3(7.0, 0.012, 0.1), white, 0.0)
 	var lines := _metal(1.1, 0.0, 0.0, 0.7)
-	lines.set_shader_parameter("cut", 0.7)
+	lines.set_shader_parameter("cut", 0.4)
 	lines.set_shader_parameter("dirt", 0.6)
 	_put(p, "YardLines", lines)

@@ -36,6 +36,7 @@ const GLOSS := {
 	"data_centre/dc_wall": [0.50, 0.10, 0.30, 0.211],
 	"data_centre/dc_deck": [0.46, 0.35, 0.45, 0.088],
 	"data_centre/dc_steel": [0.48, 0.15, 0.40, 0.087],
+	"data_centre/dc_plate": [0.48, 0.15, 0.40, 0.090],
 	"data_centre/dc_ceil": [0.75, 0.00, 0.20, 0.040],
 	"data_centre/dc_yard": [0.55, 0.00, -0.45, 0.100],
 	"data_centre/dc_hazard": [0.62, 0.00, 0.20, 0.146],
