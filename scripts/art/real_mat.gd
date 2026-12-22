@@ -80,6 +80,8 @@ const GLOSS := {
 	"steel_mill/dark": [0.50, 0.40, 0.40, 0.024],
 	"steel_mill/floor": [0.42, 0.50, 0.40, 0.077],
 	"steel_mill/rust": [0.70, 0.20, -0.40, 0.184],
+	"underwater/bulkhead": [0.52, 0.00, 0.30, 0.350],
+	"underwater/deck": [0.50, 0.12, 0.30, 0.181],
 	"underwater/floor": [0.36, 0.30, 0.40, 0.129],
 	"underwater/grate": [0.52, 0.20, 0.40, 0.089],
 	"underwater/hull": [0.50, 0.12, 0.50, 0.131],
