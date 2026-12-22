@@ -75,6 +75,13 @@ var rack: Material
 var dark: Material
 var pipe: Material
 var stripe: Material
+## Wave 2 (2026-12-22): Server Farm's own surfaces, drawn by tools/tex_data_centre.py.
+var deck_m: Material    # tread plate: gantries, ramps, landings
+var steel_m: Material   # painted sheet panels: housings, plinths, blocks
+var ceil_m: Material    # profiled roof deck
+var tank_m: Material
+var rack_rows: Array = []                 # [x0, x1, z] of each rack block, for scripts/art/detail/data_centre.gd
+var rack_mats: Array[ShaderMaterial] = [] # cabinets: their lights go red in the lockdown
 var leds: Array[StandardMaterial3D] = []
 const STATUS_TEX := preload("res://assets/textures/data_centre/status_screen.png")
 var _status_screens: Array[StandardMaterial3D] = []
@@ -94,11 +101,16 @@ func _ready() -> void:
 	pipe = PT.material(PT.metal([Color("3a6a8a"), Color("427494"), Color("4a7e9e")], Color("22404e"), 95), 1.0)
 	stripe = PT.material(PT.hazard(), 1.0)
 	if REAL:
-		tile = RM.surface("data_centre", "tile", 3.0, {"grime": 0.3})
-		wall_m = RM.surface("data_centre", "wall", 3.0, {"grime": 0.4})
+		tile = _own("dc_floor", 4.8, {"grime": 0.3, "macro": 0.3})
+		wall_m = _own("dc_wall", 8.0, {"grime": 0.35, "macro": 0.25})   # 8 m = floor to ceiling
+		deck_m = _own("dc_deck", 1.2, {"grime": 0.3, "macro": 0.4})
+		steel_m = _own("dc_steel", 2.4, {"grime": 0.35, "macro": 0.3})
+		ceil_m = _own("dc_ceil", 3.0, {"grime": 0.2})
+		stripe = _own("dc_hazard", 1.6, {"grime": 0.3})
+		tank_m = _own("dc_steel", 2.4, {"grime": 0.5, "macro": 0.4, "tint": Color(2.0, 2.05, 2.05)})
 		rack = RM.surface("data_centre", "rack", 1.2, {"grime": 0.2})
-		dark = RM.surface("data_centre", "dark", 2.0, {"grime": 0.4})
 		pipe = RM.surface("data_centre", "pipe", 2.0, {"grime": 0.5})
+		dark = steel_m   # rails, hangers, housings: one material, so they are drawn together
 	hm = HeroMachines.attach(self) if REAL else null
 	_environment()
 	_shell()
@@ -119,10 +131,24 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- look
 
+## One of the map's own drawn surfaces. They carry their own fine grain, so the shader's
+## close-up repeat of the picture is turned right down.
+func _own(name_: String, metres: float, opts := {}) -> ShaderMaterial:
+	var m := RM.surface("data_centre", name_, metres, opts)
+	m.set_shader_parameter("detail", 0.0)
+	return m
+
+
 func _environment() -> void:
 	env = Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.02, 0.03, 0.05)
+	env.background_mode = Environment.BG_SKY   # night over the yard: cloud lit by the city, a far skyline
+	var sky := Sky.new()
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://shaders/data_centre_sky.gdshader")
+	sky.sky_material = sm
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	env.sky = sky
+	env.fog_sky_affect = 0.0
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.7, 0.8, 0.95)
 	env.ambient_light_energy = 0.25
@@ -135,7 +161,7 @@ func _environment() -> void:
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
 	# map upgrade round 2 (loading art): cold blue haze from the cooling
-	Atmos.air(env, {"density": 0.03, "albedo": Color(0.55, 0.72, 1.0), "anisotropy": 0.5, "length": 48.0, "ambient": 0.25})
+	Atmos.air(env, {"density": 0.03, "albedo": Color(0.55, 0.72, 1.0), "anisotropy": 0.5, "length": 48.0, "ambient": 0.25, "sky": 0.12})
 	Atmos.grade(env, 0.85, 1.06)
 	we.environment = env
 	Atmos.gi(env)   # round 4 standard: bounce light
@@ -157,7 +183,7 @@ func _light(parent: Node3D, pos: Vector3, col: Color, energy: float, range_: flo
 
 func _shell() -> void:
 	box(self, Vector3(0, -0.5, 0), Vector3(HX * 2 + 2, 1, HZ * 2 + 2), tile)
-	box(self, Vector3(0, HH + 0.25, 0), Vector3(HX * 2 + 2, 0.5, HZ * 2 + 2), dark)
+	box(self, Vector3(0, HH + 0.25, 0), Vector3(HX * 2 + 2, 0.5, HZ * 2 + 2), ceil_m)
 	wall(self, Vector3(-HX, 0, -HZ), Vector3(HX, 0, -HZ), HH, 0.5, wall_m)
 	wall(self, Vector3(-HX, 0, HZ), Vector3(HX, 0, HZ), HH, 0.5, wall_m)
 	# expansion: west wall doors out to the cooling yard
@@ -174,7 +200,7 @@ func _shell() -> void:
 		box(self, Vector3(0, HH - 0.75, z), Vector3(WING * 2 - 1, 0.05, 0.25), glow(Color(0.85, 0.92, 1.0), 1.2), false)
 	for x in [-14.0, 0.0, 14.0]:
 		for z in [-9.0, 0.0, 9.0]:
-			_light(self, Vector3(x, HH - 1.2, z), Color(0.85, 0.92, 1.0), 0.9 if z != 0.0 else 1.3, 11.0, x == 0.0 and z == 0.0)
+			_light(self, Vector3(x, HH - 1.2, z), Color(0.66, 0.84, 1.0), 2.7 if z != 0.0 else 3.2, 12.0, x == 0.0 and z == 0.0)
 	for x in [-HX + 1.0, HX - 1.0, 0.0]:
 		var a := lamp(self, Vector3(x, HH - 1.0, -HZ + 1.0 if x != 0.0 else 0.0), Color(1.0, 0.1, 0.05), 0.0, 26.0)
 		alarms.append(a)
@@ -218,7 +244,9 @@ func _racks() -> void:
 			var rb := box(h, Vector3((x0 + x1) / 2.0, RACK_H / 2.0, z), Vector3(x1 - x0, RACK_H, 1.2), rack)
 			if REAL:
 				_rack_row(h, rb, x0, x1, z)
-			box(h, Vector3((x0 + x1) / 2.0, RACK_H + 0.05, z), Vector3(x1 - x0, 0.1, 1.3), dark)
+			box(h, Vector3((x0 + x1) / 2.0, RACK_H + 0.05, z), Vector3(x1 - x0, 0.1, 1.3), steel_m)
+			if REAL:
+				continue   # the cabinets carry their own lights
 			# blinking LED strips on both faces
 			for f in [-1.0, 1.0]:
 				var m := glow(Color(0.2, 0.9, 1.0) if int(z) % 2 else Color(0.3, 1.0, 0.45), 2.0)
@@ -243,11 +271,11 @@ func _racks() -> void:
 	# Layout pass 2: a raised grating over the north side of the main aisle,
 	# 3.2 m up with a ramp at each end. Height with a cost: you see over the
 	# racks, and everyone in the aisle sees you (round 3: no height in the halls).
-	var gr := box(h, Vector3(0, 3.05, -2.6), Vector3(28.0, 0.3, 2.0), dark)   # expansion: 2.0 wide (was 1.6) so bots can path along it
+	var gr := box(h, Vector3(0, 3.05, -2.6), Vector3(28.0, 0.3, 2.0), deck_m)   # expansion: 2.0 wide (was 1.6) so bots can path along it
 	gr.name = "AisleWalk"
 	box(h, Vector3(0, 3.7, -3.58), Vector3(28.0, 1.0, 0.06), dark, false)   # thin rail on the rack side (looks only)
-	wedge(h, Vector3(-19.0, 0, -2.6), Vector3(-14.0, 3.2, -2.6), 2.0, dark)
-	wedge(h, Vector3(19.0, 0, -2.6), Vector3(14.0, 3.2, -2.6), 2.0, dark)
+	wedge(h, Vector3(-19.0, 0, -2.6), Vector3(-14.0, 3.2, -2.6), 2.0, deck_m)
+	wedge(h, Vector3(19.0, 0, -2.6), Vector3(14.0, 3.2, -2.6), 2.0, deck_m)
 
 
 func _cooling() -> void:
@@ -265,19 +293,19 @@ func _cooling() -> void:
 		t.radius = 1.4
 		t.height = 5.0
 		t.position = Vector3(-2.5, 2.5, z)
-		t.material = wall_m
+		t.material = tank_m
 		t.use_collision = true
 		h.add_child(t)
 	# pipes along the ceiling and down the walls (looks only)
-	for z in [-18.0, -1.0, 17.0]:
+	for z in ([] if REAL else [-18.0, -1.0, 17.0]):   # real pipes: scripts/art/detail/data_centre.gd
 		box(h, Vector3(0, HH - 1.4, z), Vector3(9.5, 0.4, 0.4), pipe, false)
-	for x in [-3.5, 3.5]:
+	for x in ([] if REAL else [-3.5, 3.5]):
 		box(h, Vector3(x, HH - 1.4, 0), Vector3(0.4, 0.4, HZ * 2 - 1), pipe, false)
 	# a raised maintenance platform with steps (height variety)
-	box(h, Vector3(-2.5, 0.75, 1.0), Vector3(4.0, 1.5, 6.0), dark)
-	wedge(h, Vector3(1.5, 0, 2.6), Vector3(-0.5, 1.5, 2.6), 2.0, dark)
-	_light(h, Vector3(0, HH - 1.8, -9), Color(0.7, 0.85, 1.0), 1.0, 10.0)
-	_light(h, Vector3(0, HH - 1.8, 9), Color(0.7, 0.85, 1.0), 1.0, 10.0)
+	box(h, Vector3(-2.5, 0.75, 1.0), Vector3(4.0, 1.5, 6.0), steel_m)
+	wedge(h, Vector3(1.5, 0, 2.6), Vector3(-0.5, 1.5, 2.6), 2.0, deck_m)
+	_light(h, Vector3(0, HH - 1.8, -9), Color(1.0, 0.74, 0.44), 1.9, 11.0)
+	_light(h, Vector3(0, HH - 1.8, 9), Color(1.0, 0.74, 0.44), 1.9, 11.0)
 
 
 func _noc() -> void:
@@ -285,10 +313,10 @@ func _noc() -> void:
 	# mezzanine floor over the north half of the east wing, stairs up from the south
 	box(h, Vector3(25.0, NOC_Y - 0.15, -13.0), Vector3(9.5, 0.3, 13.5), tile)
 	for p in [Vector3(21, 0, -6.6), Vector3(29, 0, -6.6)]:
-		box(h, p + Vector3(0, NOC_Y / 2.0, 0), Vector3(0.4, NOC_Y, 0.4), dark)
-	wedge(h, Vector3(26.0, 0, 6.0), Vector3(26.0, NOC_Y, -6.3), 2.4, dark)
-	box(h, Vector3(22.9, NOC_Y + 0.5, -6.35), Vector3(3.6, 1.0, 0.12), dark)  # railing beside the stairs
-	box(h, Vector3(28.5, NOC_Y + 0.5, -6.35), Vector3(2.4, 1.0, 0.12), dark)
+		box(h, p + Vector3(0, NOC_Y / 2.0, 0), Vector3(0.4, NOC_Y, 0.4), steel_m)
+	wedge(h, Vector3(26.0, 0, 6.0), Vector3(26.0, NOC_Y, -6.3), 2.4, deck_m)
+	box(h, Vector3(22.9, NOC_Y + 0.5, -6.35), Vector3(3.6, 1.0, 0.12), steel_m)  # railing beside the stairs
+	box(h, Vector3(28.5, NOC_Y + 0.5, -6.35), Vector3(2.4, 1.0, 0.12), steel_m)
 	# control desks and a wall of screens
 	var d1 := box(h, Vector3(23.4, NOC_Y + 0.45, -13.0), Vector3(1.0, 0.9, 8.0), dark)   # expansion: moved 1.2 m east for the gantry ramp
 	var d2 := box(h, Vector3(26.0, NOC_Y + 0.45, -16.0), Vector3(4.0, 0.9, 1.0), dark)
@@ -320,8 +348,12 @@ func _noc() -> void:
 		var dk := box(h, p + Vector3(0, 0.6, 0), Vector3(1.6, 1.2, 1.6), PT.material(PT.planks([Color("8a6a44"), Color("94744c")], Color("4a3a22"), 96), 1.0))
 		if REAL:
 			dress(dk, "data_centre", "pallet", {"metal": false})
-	box(h, Vector3(HX - 0.3, 2.0, 10.0), Vector3(0.1, 4.0, 6.0), stripe, false)
-	_light(h, Vector3(25, HH - 1.5, 10), Color(1.0, 0.92, 0.8), 1.2, 12.0, true)
+	if not REAL:   # a real roller door: scripts/art/detail/data_centre.gd
+		box(h, Vector3(HX - 0.3, 2.0, 10.0), Vector3(0.1, 4.0, 6.0), stripe, false)
+	_light(h, Vector3(25, HH - 1.5, 10), Color(1.0, 0.76, 0.48), 2.3, 13.0, true)
+	# service wall lights in the wings
+	for w in [Vector3(29.68, 3.4, 5.0), Vector3(29.68, 3.4, 15.0), Vector3(20.32, 3.6, 11.5), Vector3(-29.68, 3.6, -9.0), Vector3(-20.32, 3.6, -7.5), Vector3(-20.32, 3.6, 8.0), Vector3(29.68, 3.0, -13.0)]:
+		box(h, w, Vector3(0.08, 0.16, 0.9), glow(Color(1.0, 0.72, 0.38), 2.2), false)
 
 
 ## Cable gantries (expansion 2026-12-20): grated walkways over the outer rack aisles,
@@ -332,15 +364,15 @@ func _gantries() -> void:
 	var h := holder("Gantries", Vector3.ZERO)
 	var y := GANT_Y - 0.15
 	for s in [-1.0, 1.0]:
-		box(h, Vector3(0, y, s * GANT_Z), Vector3(35.0, 0.3, 2.4), dark)
+		box(h, Vector3(0, y, s * GANT_Z), Vector3(35.0, 0.3, 2.4), deck_m)
 		for x in [-17.5, -8.0, 8.0, 17.5]:   # hangers up to the ceiling (looks only)
 			box(h, Vector3(x, (GANT_Y + HH) / 2.0, s * GANT_Z), Vector3(0.08, HH - GANT_Y, 0.08), dark, false)
 		box(h, Vector3(0, GANT_Y + 0.95, s * (GANT_Z + 1.18)), Vector3(35.0, 0.06, 0.06), dark, false)
 		box(h, Vector3(0, 2.9, s * GANT_Z), Vector3(34.0, 0.12, 0.5), glow(Color(0.5, 0.8, 1.0), 0.6), false)   # under-lights
 	for x in [-5.25, 5.25]:   # cross bridges over the cross aisles, through the aisle walk
-		box(h, Vector3(x, y, 0), Vector3(2.4, 0.3, GANT_Z * 2), dark)
+		box(h, Vector3(x, y, 0), Vector3(2.4, 0.3, GANT_Z * 2), deck_m)
 	# ramp from the north gantry's east end up through the wing wall into the NOC
-	wedge(h, Vector3(17.5, GANT_Y - 0.05, -GANT_Z), Vector3(21.5, NOC_Y, -GANT_Z), 2.0, dark)
+	wedge(h, Vector3(17.5, GANT_Y - 0.05, -GANT_Z), Vector3(21.5, NOC_Y, -GANT_Z), 2.0, deck_m)
 	for p in [Vector3(-12, GANT_Y + 2.0, -GANT_Z), Vector3(12, GANT_Y + 2.0, GANT_Z)]:
 		_light(h, p, Color(0.7, 0.85, 1.0), 0.6, 7.0)
 
@@ -349,14 +381,15 @@ func _gantries() -> void:
 ## towers (tall cover), a generator container you can climb, a pipe rack, and a
 ## raised chiller deck in the north-west corner that looks over the whole yard.
 func _cooling_yard() -> void:
-	var conc := RM.surface("steel_mill", "concrete", 4.0, {"grime": 0.9, "macro": 0.8, "tint": Color(0.6, 0.62, 0.65)}) if REAL else tile
+	var conc := _own("dc_yard", 8.0, {"grime": 0.3, "macro": 0.35}) if REAL else tile
+	var ywall := RM.surface("office", "concrete", 3.4, {"grime": 0.8, "macro": 0.6, "tint": Color(0.62, 0.65, 0.7)}) if REAL else wall_m
 	var cx := (YX - HX) / 2.0
 	var lx := -HX - YX
 	box(self, Vector3((YX - 0.5 - HX - 1.0) / 2.0, -0.5, 0), Vector3(-HX - 1.0 - YX + 0.5, 1, HZ * 2 + 1), conc)
 	# walls (3.4 m) and an invisible fence above
-	box(self, Vector3(YX, 1.7, 0), Vector3(0.5, 3.4, HZ * 2 + 0.5), wall_m)
+	box(self, Vector3(YX, 1.7, 0), Vector3(0.5, 3.4, HZ * 2 + 0.5), ywall)
 	for s in [-1.0, 1.0]:
-		box(self, Vector3(cx, 1.7, s * HZ), Vector3(lx, 3.4, 0.5), wall_m)
+		box(self, Vector3(cx, 1.7, s * HZ), Vector3(lx, 3.4, 0.5), ywall)
 		barrier(Vector3(cx, 20.0, s * (HZ + 0.4)), Vector3(lx + 2, 40.0, 0.5))
 		barrier(Vector3(cx, 3.4 + 20.0, s * HZ), Vector3(lx + 2, 40.0, 0.9))   # nobody stands on the wall top
 	barrier(Vector3(YX - 0.4, 20.0, 0), Vector3(0.5, 40.0, HZ * 2 + 2))
@@ -379,7 +412,8 @@ func _cooling_yard() -> void:
 		add_child(lip)
 		if hm != null:   # hero machine: a real cooling tower with its fan turning
 			hm.tower(t, lip, dark, 0.0)
-		box(self, Vector3(-38.0, 0.6, z + 3.4), Vector3(2.0, 1.2, 0.8), dark)   # pump skid (low cover)
+		var sk := box(self, Vector3(-38.0, 0.6, z + 3.4), Vector3(2.0, 1.2, 0.8), steel_m)   # pump skid (low cover)
+		sk.visible = not REAL or DisplayServer.get_name() == "headless"   # drawn as pumps: scripts/art/detail/data_centre.gd
 	# generator container, crates to climb it
 	var gb := box(self, Vector3(-42.5, 1.3, 0.5), Vector3(2.6, 2.6, 6.5), dark)
 	if hm != null:   # hero machine: the backup generator, running
@@ -390,25 +424,25 @@ func _cooling_yard() -> void:
 			dress(cr, "data_centre", "pallet", {"metal": false})
 	# pipe rack along the wall (looks only above, solid legs)
 	for z in [-16.0, -10.0, -2.0, 4.0, 12.0, 17.0]:
-		box(self, Vector3(-31.2, 2.0, z), Vector3(0.3, 4.0, 0.3), dark)
-	for k in 3:
+		box(self, Vector3(-31.2, 2.0, z), Vector3(0.3, 4.0, 0.3), steel_m)
+	for k in (0 if REAL else 3):
 		box(self, Vector3(-31.2, 3.3 + k * 0.35, 0), Vector3(0.3, 0.3, HZ * 2 - 2), pipe, false)
 	# chiller deck in the north-west corner, stair up from the south
-	box(self, Vector3(-41.0, GANT_Y - 0.15, -16.5), Vector3(9.5, 0.3, 6.5), dark)
+	box(self, Vector3(-41.0, GANT_Y - 0.15, -16.5), Vector3(9.5, 0.3, 6.5), deck_m)
 	for p in [Vector3(-45.5, 0, -13.5), Vector3(-36.5, 0, -13.5)]:
-		box(self, p + Vector3(0, GANT_Y / 2.0, 0), Vector3(0.4, GANT_Y, 0.4), dark)
-	stairs(self, Vector3(-33.0, 0, -6.5), Vector3(-33.0, GANT_Y, -13.3), 2.0, dark, dark)
-	box(self, Vector3(-34.4, GANT_Y - 0.15, -15.5), Vector3(4.6, 0.3, 4.5), dark)
+		box(self, p + Vector3(0, GANT_Y / 2.0, 0), Vector3(0.4, GANT_Y, 0.4), steel_m)
+	stairs(self, Vector3(-33.0, 0, -6.5), Vector3(-33.0, GANT_Y, -13.3), 2.0, deck_m, dark)
+	box(self, Vector3(-34.4, GANT_Y - 0.15, -15.5), Vector3(4.6, 0.3, 4.5), deck_m)
 	for p in [Vector3(-43.0, GANT_Y, -18.0), Vector3(-39.5, GANT_Y, -15.0)]:
 		var ch := box(self, p + Vector3(0, 1.0, 0), Vector3(2.6, 2.0, 1.8), pipe)
 		if REAL:
 			dress(ch, "data_centre", "chiller")
 		barrier(p + Vector3(0, 3.5, 0), Vector3(2.6, 3.0, 1.8))   # no standing on top: it's a step up onto the cooling tower (glitch hunter)
-	box(self, Vector3(-41.0, GANT_Y + 0.5, -13.3), Vector3(7.0, 1.0, 0.08), dark, false)   # deck rail (looks only)
+	box(self, Vector3(-41.0, GANT_Y + 0.5, -13.3), Vector3(7.0, 1.0, 0.08), steel_m, false)   # deck rail (looks only)
 	# sodium yard lights
 	for p in [Vector3(-45.5, 4.5, -4.0), Vector3(-45.5, 4.5, 14.0), Vector3(-31.0, 5.5, -14.0), Vector3(-31.0, 5.5, 10.0)]:
 		box(self, p, Vector3(0.5, 0.2, 0.8), glow(Color(1.0, 0.7, 0.35), 2.0), false)
-		lamp(self, p + Vector3(0.8 if p.x < -40.0 else -0.8, -0.4, 0), Color(1.0, 0.72, 0.42), 1.3, 16.0)
+		lamp(self, p + Vector3(0.8 if p.x < -40.0 else -0.8, -0.4, 0), Color(1.0, 0.68, 0.36), 1.9, 16.0)
 	if REAL:
 		var fx: Node3D = LifeFx.new()
 		add_child(fx)
@@ -421,13 +455,15 @@ func _cooling_yard() -> void:
 
 func _shutters() -> void:
 	var m := PT.material(PT.metal([Color("6a6e72"), Color("74787c"), Color("7e8286")], Color("3a3c3e"), 97), 1.0)
+	if REAL:
+		m = _own("dc_steel", 2.4, {"grime": 0.3})
 	# over the middle door of each wing wall
 	for x in [-WING, WING]:
 		_shutter(Vector3(x, 0, 0), Vector3(0.3, SHUT_H, 3.4), m)
 	# across the main aisle, in two places, with a housing above each
 	for x in [-10.0, 10.0]:
 		_shutter(Vector3(x, 0, 0), Vector3(0.3, SHUT_H, 8.8), m)
-		box(self, Vector3(x, HH - 0.5, 0), Vector3(0.8, 1.0, 9.2), dark, false)
+		box(self, Vector3(x, HH - 0.5, 0), Vector3(0.8, 1.0, 9.2), steel_m, false)
 		box(self, Vector3(x, 0.01, 0), Vector3(0.6, 0.02, 8.8), stripe, false)
 
 
@@ -492,6 +528,8 @@ func _on_phase(state: String, frac: float, _delta: float) -> void:
 	var blink := 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.01)
 	for m in leds:
 		m.emission_energy_multiplier = lerpf(2.0, 0.6 + blink, red)
+	for m in rack_mats:
+		m.set_shader_parameter("alarm", red * (0.55 + 0.45 * blink))
 	for m in _status_screens:   # read-outs creep upwards
 		m.uv1_offset.y = fmod(Time.get_ticks_msec() * 0.00003, 1.0)
 
@@ -539,21 +577,19 @@ func _spawns() -> void:
 
 # ---------------------------------------------------------------- batch 3 dressing (looks only)
 
-## A rack row block (still solid) shown as real cabinets: back-to-back pairs facing both aisles.
+## Wave 2: the cabinets themselves (doors, servers, blinking lights) are drawn together by
+## scripts/art/detail/data_centre.gd. Here: the dark body behind the fronts, which throws the
+## shadow, and markers that keep the server hum on each pair (sound_life.gd finds them by name).
 func _rack_row(h: Node3D, rb: CSGBox3D, x0: float, x1: float, z: float) -> void:
-	if Props.scene("data_centre", "rack") == null:
-		return
 	rb.visible = false
-	var b: AABB = Props.bounds("data_centre", "rack")
-	var wide_x := b.size.x >= b.size.z
+	rack_rows.append([x0, x1, z])
+	box(h, Vector3((x0 + x1) / 2.0, RACK_H / 2.0, z), Vector3(x1 - x0 - 0.02, RACK_H, 0.94), dark, false)
 	var n := maxi(1, int(round((x1 - x0) / 1.2)))
-	var w := (x1 - x0) / float(n)
 	for i in n:
-		var x := x0 + w * (i + 0.5)
-		for f in [-1.0, 1.0]:
-			var yaw := (0.0 if f > 0.0 else 180.0) + (0.0 if wide_x else 90.0)
-			var fit := Vector3(w, RACK_H, 0.6) if wide_x else Vector3(0.6, RACK_H, w)
-			Props.place(h, "data_centre", "rack", Vector3(x, 0, z + f * 0.3), {"fit": fit, "yaw": yaw})
+		var p := Node3D.new()
+		p.set_meta("prop", "rack")
+		p.position = Vector3(x0 + (x1 - x0) * (i + 0.5) / n, 0, z)
+		h.add_child(p)
 
 
 ## Audit 2: overhead cable trays above the rack aisles (looks only, well above head height).
