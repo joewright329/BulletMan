@@ -26,6 +26,7 @@ const TUNE := {
 	"desert/slabs.jpg": {"box_vary": 0.5},
 	"steel_mill/brick.jpg": {"box_vary": 0.8},
 	"steel_mill/rust.jpg": {"box_vary": 0.5},
+	"steel_mill/brick_soot.jpg": {"box_vary": 0.3},
 	"haunted_house/stone.jpg": {"box_vary": 0.5},
 	"haunted_house/siding.jpg": {"box_vary": 0.35},
 	"wet_market/plaster.jpg": {"box_vary": 0.5},

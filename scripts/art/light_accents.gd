@@ -16,8 +16,9 @@ const STYLE := {
 	"steel_mill": {
 		"props": [["furnace", Color(1.0, 0.42, 0.12), 4.0, 12.0, true], ["lm_foundry_ladle", Color(1.0, 0.45, 0.1), 5.0, 16.0, true],
 			["mould", Color(1.0, 0.5, 0.15), 1.2, 5.0, true]],
-		"fills": [[Vector3(-20, 11, -20), Color(0.72, 0.8, 0.9), 1.6, 22.0], [Vector3(20, 11, 20), Color(0.72, 0.8, 0.9), 1.6, 22.0],
-			[Vector3(20, 11, -20), Color(0.72, 0.8, 0.9), 1.2, 18.0], [Vector3(-20, 11, 20), Color(0.72, 0.8, 0.9), 1.2, 18.0]],
+		# daylight from the end-wall windows and the roof light (graphics swarm: they sat outside the walls)
+		"fills": [[Vector3(-22.5, 9.2, 4), Color(0.55, 0.72, 1.0), 2.2, 20.0], [Vector3(22.5, 9.2, -3), Color(0.55, 0.72, 1.0), 2.2, 20.0],
+			[Vector3(-8, 10.4, 9), Color(0.6, 0.76, 1.0), 1.6, 18.0], [Vector3(8, 10.4, -9), Color(0.6, 0.76, 1.0), 1.6, 18.0]],
 	},
 	"data_centre": {
 		"props": [["rack", Color(1.0, 0.62, 0.2), 0.7, 3.5, false, 2], ["rack", Color(0.35, 1.0, 0.45), 0.5, 3.0, false, 3],

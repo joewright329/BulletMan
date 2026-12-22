@@ -80,6 +80,14 @@ const GLOSS := {
 	"steel_mill/dark": [0.50, 0.40, 0.40, 0.024],
 	"steel_mill/floor": [0.42, 0.50, 0.40, 0.077],
 	"steel_mill/rust": [0.70, 0.20, -0.40, 0.184],
+	"steel_mill/mill_floor": [0.46, 0.00, -0.35, 0.181],
+	"steel_mill/deck": [0.50, 0.35, 0.40, 0.089],
+	"steel_mill/plate": [0.50, 0.25, 0.35, 0.125],
+	"steel_mill/corrug": [0.58, 0.20, 0.30, 0.152],
+	"steel_mill/hazard": [0.60, 0.00, 0.10, 0.159],
+	"steel_mill/yard": [0.72, 0.00, -0.35, 0.102],
+	"steel_mill/brick_soot": [0.80, 0.00, 0.30, 0.119],
+	"steel_mill/rust_dull": [0.75, 0.10, -0.30, 0.112],
 	"underwater/floor": [0.36, 0.30, 0.40, 0.129],
 	"underwater/grate": [0.52, 0.20, 0.40, 0.089],
 	"underwater/hull": [0.50, 0.12, 0.50, 0.131],
@@ -108,7 +116,7 @@ const GLOSS := {
 ## Textures that jump by this much (in tiles) in patches so long walls don't repeat: chosen
 ## so brick courses still line up. Panels and planks with set joints are left out.
 const SHIFT := {
-	"steel_mill/brick": Vector2(0.328, 0.938), "steel_mill/concrete": Vector2(0.31, 0.23), "steel_mill/rust": Vector2(0.3, 0.6),
+	"steel_mill/brick_soot": Vector2(0.328, 0.938), "steel_mill/brick": Vector2(0.328, 0.938), "steel_mill/concrete": Vector2(0.31, 0.23), "steel_mill/rust": Vector2(0.3, 0.6),
 	"desert/adobe": Vector2(0.184, 0.266), "desert/sandstone": Vector2(0.234, 0.766), "desert/rock": Vector2(0.27, 0.0),
 	"haunted_house/stone": Vector2(0.264, 0.828), "rainforest/stone": Vector2(0.24, 0.24), "rainforest/moss": Vector2(0.234, 0.129),
 	"underwater/hull": Vector2(0.268, 0.803), "mine/rock": Vector2(0.375, 0.156), "mine/iron": Vector2(0.152, 0.23),

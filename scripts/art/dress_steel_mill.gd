@@ -13,12 +13,12 @@ const CH_X := 8.0
 
 
 func dress() -> void:
-	var steel := surf("trim", "tr_ruststeel", 0.8, {"grime": 0.6, "tint": Color(0.85, 0.8, 0.78)})
-	var dark := surf("steel_mill", "dark", 2.0, {"grime": 0.6})
-	var galv := surf("trim", "tr_galv", 0.6, {"grime": 0.6, "tint": Color(0.75, 0.72, 0.7)})
-	var concrete := surf("steel_mill", "concrete", 2.0, {"grime": 0.7, "tint": Color(0.55, 0.53, 0.5)})
-	var paint := surf("trim", "tr_galv", 0.7, {"grime": 0.7, "tint": Color(0.72, 0.78, 0.8)})   # painted column steel
-	var hazard := surf("trim", "tr_ruststeel", 0.5, {"grime": 0.3, "tint": Color(1.7, 1.3, 0.3)})
+	var steel := surf("steel_mill", "plate", 1.6, {"grime": 0.5, "tint": Color(0.72, 0.75, 0.8)})
+	var dark := surf("steel_mill", "plate", 2.0, {"grime": 0.5, "tint": Color(0.45, 0.47, 0.5)})
+	var galv := surf("trim", "tr_galv", 0.9, {"grime": 0.6, "tint": Color(0.6, 0.63, 0.68)})
+	var concrete := surf("steel_mill", "mill_floor", 3.0, {"grime": 0.7, "tint": Color(0.8, 0.8, 0.82)})
+	var paint := surf("steel_mill", "plate", 2.0, {"grime": 0.5, "tint": Color(0.86, 1.02, 1.14)})   # painted column steel
+	var hazard := surf("steel_mill", "hazard", 1.0, {"grime": 0.3})
 	var amber := lit(Color(1.0, 0.6, 0.2), 2.5)
 	var red := lit(Color(1.0, 0.15, 0.05), 2.2)
 	var green := lit(Color(0.4, 1.0, 0.4), 1.8)

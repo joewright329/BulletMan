@@ -31,7 +31,7 @@ const STYLE := {
 		"pipe": ["trim", "tr_galv", 0.5], "pipes": 0.45, "tray": true},
 	"underwater": {"pil_w": 0.25, "pil_d": 0.1, "pil_every": 2.5, "trim": ["trim", "tr_ruststeel", 0.7], "skirt": 0.2, "crown": 0.18, "cap": 0.1, "posts": true,
 		"pipe": ["trim", "tr_ruststeel", 0.6], "pipes": 0.5, "pipe_r": 0.09},
-	"steel_mill": {"pil_w": 0.35, "pil_d": 0.12, "pil_every": 5.0, "trim": ["trim", "tr_ruststeel", 0.7], "skirt": 0.25, "crown": 0.12, "cap": 0.1, "posts": true,
+	"steel_mill": {"pil_w": 0.35, "pil_d": 0.12, "pil_every": 5.0, "trim": ["steel_mill", "plate", 1.6], "tint": Color(0.72, 0.75, 0.8), "skirt": 0.25, "crown": 0.12, "cap": 0.1, "posts": true,
 		"pipe": ["trim", "tr_ruststeel", 0.6], "pipes": 0.4, "pipe_r": 0.08},
 	"mine": {"pil_w": 0.25, "pil_d": 0.12, "pil_every": 3.0, "trim": ["mine", "timber", 1.2], "skirt": 0.2, "crown": 0.0, "cap": 0.1, "posts": true,
 		"pipe": ["trim", "tr_galv", 0.5], "pipes": 0.3, "pipe_r": 0.05},
