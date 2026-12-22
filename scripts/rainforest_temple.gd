@@ -18,7 +18,7 @@ const RM := preload("res://scripts/art/real_mat.gd")
 const REAL := true
 
 ## The clear-weather look (graphics swarm, 2026-12-22): strong warm sun, thin mist.
-const SUN := 2.1
+const SUN := 2.0
 const AMBIENT := 0.42
 const MIST_CLEAR := 0.0045
 const MIST := Color(0.44, 0.54, 0.52)
@@ -121,7 +121,7 @@ func _environment() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	# 2026-12-22: cool sky light in the shade against a warm sun. It was all one green.
-	env.ambient_light_color = Color(0.62, 0.78, 0.86)
+	env.ambient_light_color = Color(0.66, 0.79, 0.80)
 	env.ambient_light_energy = AMBIENT
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
@@ -136,7 +136,7 @@ func _environment() -> void:
 	# 2026-12-21 (Joe: the level "greys out" as you move): the mist was 0.035 thick with a
 	# strong forward glow (0.75), so turning toward the sun or walking up to a tree washed the
 	# whole view beige-grey. Thinner and less sun-facing; the canopy shafts stay.
-	Atmos.air(env, {"density": 0.006, "albedo": Color(0.94, 0.95, 0.84), "anisotropy": 0.55, "length": 64.0, "sky": 0.3})
+	Atmos.air(env, {"density": 0.0035, "albedo": Color(0.88, 0.95, 0.9), "anisotropy": 0.35, "length": 64.0, "sky": 0.3})
 	Atmos.grade(env, 0.96, 1.08)
 	we.environment = env
 	Atmos.gi(env)   # round 4 standard: bounce light

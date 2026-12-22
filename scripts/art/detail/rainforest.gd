@@ -52,6 +52,7 @@ func _ready() -> void:
 				_keep_off.append((n as Node3D).global_position)
 	for j: Array in map.JUMP_PADS:
 		_keep_off.append(j[0])
+	_boulders()
 	_ruins()
 	_pebbles()
 	_hedge()
@@ -128,7 +129,21 @@ func _pyramid() -> void:
 		if src == null:
 			continue
 		mi.set_surface_override_material(0, _rock_mat("stone", 4.5, {"has_own": true, "own_tex": src.albedo_texture, "own_n": src.normal_texture,
-			"moss_up": 0.95, "moss_low": 0.42, "moss_metres": 3.0, "tint": Color(1.0, 0.93, 0.8)}))
+			"moss_up": 0.62, "moss_low": 0.3, "moss_metres": 3.0, "tint": Color(0.92, 0.84, 0.72)}))
+
+
+## The boulders were smooth grey-brown lumps close up: the same rocks in mossy stone.
+func _boulders() -> void:
+	var made := {}
+	for p: Array in _props(["rocks"]):
+		var mi: MeshInstance3D = p[1]
+		var src := mi.mesh.surface_get_material(0) as BaseMaterial3D
+		if src == null:
+			continue
+		if not made.has(src):
+			made[src] = _rock_mat("stone", 1.9, {"has_own": true, "own_tex": src.albedo_texture, "own_n": src.normal_texture,
+				"moss_up": 0.85, "moss_low": 0.3, "tint": Color(0.95, 0.88, 0.76)})
+		mi.set_surface_override_material(0, made[src])
 
 
 func _trees() -> void:
@@ -193,7 +208,7 @@ func _ruins() -> void:
 			_moss_edge(moss, top + out * half, out, along, wide, b.size.y)
 			if top.y - b.size.y < 0.1 and b.size.y > 1.0:
 				_rubble(rubble, Vector3(top.x, 0, top.z) + out * half, out, along, wide)
-	_show(moss.commit(), _rock_mat("moss_carpet", 1.3, {"moss_up": 0.0, "bump": 1.5, "rough": 0.95}), "MossEdges", true)
+	_show(moss.commit(), _rock_mat("moss_carpet", 1.3, {"moss_up": 0.0, "bump": 1.5, "rough": 0.95}), "MossEdges")
 	_show(rubble.commit(), _rock_mat("stone", 1.1, {"moss_up": 0.75, "tint": Color(1.05, 0.98, 0.88)}), "Rubble", false, 60.0)
 	_roots()
 
@@ -227,9 +242,9 @@ func _moss_run(g: _Grid, run: Array, out: Vector3, high: float) -> void:
 		var s := p.x * 1.0 + p.z * 1.37 + p.y * 3.1
 		var ends := minf(1.0, minf(i, run.size() - 1 - i) / 2.0 + 0.25)
 		var amt := smoothstep(0.30, 0.62, _n(s * 0.45, p.y * 2.0)) * ends
-		var tongue := pow(_n(s * 2.1, 7.0 + p.y), 2.2) * 1.5 + 0.35 * _n(s * 6.0, 3.0)
+		var tongue := pow(_n(s * 1.7, 7.0 + p.y), 3.0) * 1.5 + 0.55 * pow(_n(s * 6.5, 3.0), 2.0)
 		var drop := minf(0.08 + amt * (0.10 + tongue), high * 0.72)
-		var o := lerpf(-0.03, 0.17, amt)
+		var o := lerpf(-0.03, 0.13, amt) * (0.75 + 0.5 * _n(s * 5.0, 12.0))
 		var rise := lerpf(-0.03, 0.12, amt) * (0.8 + 0.4 * _n(s * 3.0, 1.0))
 		var into := 0.12 + 0.55 * amt * _n(s * 1.6, 20.0)
 		var row := [p - out * into - Vector3(0, 0.03, 0),
@@ -311,10 +326,10 @@ func _roots() -> void:
 			continue
 		var foot := _ray(top + out * 0.3, top + out * 0.3 - Vector3.UP * 8.0)
 		var fall: float = top.y - ((foot.position as Vector3).y if not foot.is_empty() else 0.0)
-		var count: int = r[2]
+		var count: int = int(r[2] * 1.6)
 		for k in count:
 			var side := (k + 0.5) / count * 2.0 - 1.0   # -1 .. 1 across the fan
-			var rad := lerpf(0.115, 0.055, absf(side)) * _rng.randf_range(0.8, 1.25)
+			var rad := lerpf(0.10, 0.045, absf(side)) * _rng.randf_range(0.45, 1.2)
 			var spread := side * _rng.randf_range(0.7, 1.25)
 			var ph := _rng.randf() * 40.0
 			var pts := []
@@ -324,14 +339,22 @@ func _roots() -> void:
 			var m := maxi(4, int(fall / 0.3))
 			for i in range(0, m + 1):
 				var f := float(i) / m
-				var wig := (_n(ph + f * 3.2, 2.0) - 0.5) * 0.7 * f + (_n(ph + f * 9.0, 5.0) - 0.5) * 0.14
+				var wig := (_n(ph + f * 3.2, 2.0) - 0.5) * 0.9 * f + (_n(ph + f * 9.0, 5.0) - 0.5) * 0.14
 				pts.append([top + out * (0.05 + 0.03 * f) + along * (side * 0.3 + spread * pow(f, 0.8) + wig) + Vector3(0, -0.12 - (fall - 0.16) * f, 0), rad * lerpf(1.05, 0.6, f)])
 			var last: Vector3 = pts[-1][0]
 			var reach := _rng.randf_range(0.35, 0.9)
 			pts.append([last + out * reach * 0.45 + along * spread * 0.15 + Vector3(0, -0.02, 0), rad * 0.45])
 			pts.append([last + out * reach + along * spread * 0.35 + Vector3(0, -0.10, 0), rad * 0.2])
 			g.tube(pts, 6)
-	_show(g.commit(), _rock_mat("bark", 0.9, {"tint": Color(2.3, 2.05, 1.75), "moss_up": 0.65, "moss_low": 0.12, "bump": 1.0}), "TempleRoots", true)
+			if k % 2 == 0:   # a thinner one splits off part way down
+				var twig := []
+				var from := _rng.randi_range(4, pts.size() - 4)
+				var way := signf(_rng.randf() - 0.5) * _rng.randf_range(0.10, 0.2)
+				for i in range(from, pts.size() - 1):
+					var u := i - from
+					twig.append([pts[i][0] + along * way * pow(u, 0.8) + out * 0.005 * u, float(pts[i][1]) * 0.55 * pow(0.93, u)])
+				g.tube(twig, 5)
+	_show(g.commit(), _rock_mat("bark", 0.9, {"tint": Color(1.25, 1.2, 1.1), "moss_up": 0.7, "moss_low": 0.3, "moss_metres": 0.9, "bump": 1.0}), "TempleRoots")
 
 
 ## Stones along both banks of the river, thickest at the water's edge.
@@ -369,16 +392,16 @@ func _hedge() -> void:
 	var mat := _tree_mat(src.albedo_texture, b, {"leaf_mix": 0.55, "leaf_metres": 3.0, "under_dark": 0.16, "tint": Color(0.75, 0.85, 0.7), "moss_height": 9.0})
 	for s in 4:
 		var xfs: Array[Transform3D] = []
-		for i in 34:
-			var along := lerpf(-52.0, 52.0, (i + _rng.randf()) / 34.0)
-			var row := i % 2
-			var d := 43.5 + row * 6.0 + _rng.randf_range(0.0, 3.0)
+		for i in 40:
+			var along := lerpf(-58.0, 58.0, (i + _rng.randf()) / 40.0)
+			var row := i % 3
+			var d := 43.5 + row * 5.0 + _rng.randf_range(0.0, 3.0)
 			var p: Vector3 = [Vector3(d, 0, along), Vector3(along, 0, d), Vector3(-d, 0, along), Vector3(along, 0, -d)][s]
-			var h := _rng.randf_range(3.2, 4.8) + row * 3.0
+			var h := _rng.randf_range(3.2, 4.8) + row * 3.6
 			if p.x < -37.0 and p.z > -30.0 and p.z < -7.0:
 				continue   # the crashed plane and the camp
 			if s == 3 and p.x > -27.0 and p.x < 15.0:
-				h *= 0.6   # the clearing that shows the pyramid
+				h *= 0.45   # the clearing that shows the pyramid
 			if s == 3 and absf(p.x - 31.0) < 5.0:
 				continue   # the waterfall
 			var k := h / b.size.y
@@ -394,6 +417,7 @@ func _hedge() -> void:
 		mmi.name = "Hedge%d" % s
 		mmi.multimesh = mm
 		mmi.material_override = mat
+		mmi.lod_bias = 0.35   # it is all 20 m or more away: the light versions of the bush do
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		add_child(mmi)
@@ -417,9 +441,15 @@ func _shafts() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = q
 	mm.custom_aabb = AABB(Vector3(-45, -2, -45), Vector3(90, 34, 90))
-	var feet := [Vector3(-21.5, 0, -24), Vector3(15.2, 0, -27.2), Vector3(-19.4, 0, 21.5), Vector3(19.7, 0, -22.4), Vector3(19.3, 0, 19.1),
-		Vector3(-26.9, 0, -31), Vector3(11, 0, 12), Vector3(-15, 0, -13), Vector3(-12, 0, -30), Vector3(25, 0, 4), Vector3(-28, 0, 5), Vector3(4, 0, 27),
-		Vector3(33, 0, -30), Vector3(30, 0, 26), Vector3(-6, 0, -46), Vector3(-34, 0, 30)]
+	# each beam comes out of a crown: a giant tree's, or the forest's beyond the edge
+	var feet: Array[Vector3] = []
+	var slide := Vector3(up.x, 0, up.z) * 21.0
+	for c: Vector2 in [Vector2(22, 22), Vector2(22, -22), Vector2(-22, 22), Vector2(-22, -22)]:
+		for k in 3:
+			var a := TAU * (k + _rng.randf()) / 3.0
+			feet.append(Vector3(c.x + cos(a) * 6.0, 0, c.y + sin(a) * 6.0) - slide)
+	for p: Vector2 in [Vector2(-34, 41), Vector2(2, 42), Vector2(24, 42), Vector2(42, 8), Vector2(42, -18), Vector2(-4, -42)]:
+		feet.append(Vector3(p.x, 0, p.y) - slide)
 	mm.instance_count = feet.size() * 2
 	for i in feet.size():
 		for k in 2:   # a broad beam and a thin one beside it
@@ -442,7 +472,7 @@ func _process(_d: float) -> void:
 	var k := clampf(_sun.light_energy / float(map.SUN), 0.0, 1.0)
 	if absf(k - _shaft_last) > 0.01:
 		_shaft_last = k
-		_shaft_mat.set_shader_parameter("strength", 0.085 * k * k)
+		_shaft_mat.set_shader_parameter("strength", 0.06 * k * k)
 
 
 ## The two lamps by the tunnel mouths were bare glowing cubes: now torches in a wall bracket.

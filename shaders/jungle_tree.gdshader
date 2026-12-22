@@ -37,6 +37,28 @@ float vnoise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
+// Three-sided texture lookups that only read the sides that show (most pixels: one or two).
+vec3 tri(sampler2D t, vec3 p, vec3 dx, vec3 dy, vec3 w) {
+	vec3 c = vec3(0.0);
+	if (w.x > 0.0) { c += textureGrad(t, vec2(p.z, -p.y), vec2(dx.z, -dx.y), vec2(dy.z, -dy.y)).rgb * w.x; }
+	if (w.y > 0.0) { c += textureGrad(t, p.xz, dx.xz, dy.xz).rgb * w.y; }
+	if (w.z > 0.0) { c += textureGrad(t, vec2(p.x, -p.y), vec2(dx.x, -dx.y), vec2(dy.x, -dy.y)).rgb * w.z; }
+	return c;
+}
+// The same for a normal map: the lean it adds, in world space.
+vec3 tri_bump(sampler2D t, vec3 p, vec3 dx, vec3 dy, vec3 w) {
+	vec3 b = vec3(0.0);
+	if (w.x > 0.0) { vec2 n = textureGrad(t, vec2(p.z, -p.y), vec2(dx.z, -dx.y), vec2(dy.z, -dy.y)).xy * 2.0 - 1.0; b += vec3(0.0, n.y, n.x) * w.x; }
+	if (w.y > 0.0) { vec2 n = textureGrad(t, p.xz, dx.xz, dy.xz).xy * 2.0 - 1.0; b += vec3(n.x, 0.0, -n.y) * w.y; }
+	if (w.z > 0.0) { vec2 n = textureGrad(t, vec2(p.x, -p.y), vec2(dx.x, -dx.y), vec2(dy.x, -dy.y)).xy * 2.0 - 1.0; b += vec3(n.x, n.y, 0.0) * w.z; }
+	return b;
+}
+vec3 sides(vec3 n) {
+	vec3 w = max(abs(n) - 0.28, 0.0);
+	w *= w;
+	return w / (w.x + w.y + w.z);
+}
+
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -58,40 +80,38 @@ void fragment() {
 	vec3 own = texture(albedo_tex, UV).rgb * tint.rgb;
 	float leaf = smoothstep(0.05, 0.3, (own.g - max(own.r, own.b)) / max(own.g, 0.01));
 	vec3 nn = normalize(wn);
-	vec3 w = pow(abs(nn), vec3(4.0));
-	w /= w.x + w.y + w.z;
-	vec2 ux = vec2(wp.z, -wp.y);
-	vec2 uy = wp.xz;
-	vec2 uz = vec2(wp.x, -wp.y);
+	vec3 w = sides(nn);
+	vec3 dx = dFdx(wp);
+	vec3 dy = dFdy(wp);
 	vec3 col;
-	vec2 bx;
-	vec2 by;
-	vec2 bz;
+	vec3 lean = vec3(0.0);
+	bool near = length(VERTEX) < 32.0;   // too small to see past this
 	if (leaf > 0.5) {
 		float s = 1.0 / leaf_metres;
-		vec3 lc = texture(leaf_tex, ux * s).rgb * w.x + texture(leaf_tex, uy * s).rgb * w.y + texture(leaf_tex, uz * s).rgb * w.z;
-		bx = texture(leaf_n, ux * s).xy * 2.0 - 1.0;
-		by = texture(leaf_n, uy * s).xy * 2.0 - 1.0;
-		bz = texture(leaf_n, uz * s).xy * 2.0 - 1.0;
+		vec3 lc = leaf_mix > 0.0 ? tri(leaf_tex, wp * s, dx * s, dy * s, w) : own;
+		if (near) {
+			lean = tri_bump(leaf_n, wp * s, dx * s, dy * s, w) * 1.1;
+		}
 		col = mix(own, lc * vec3(1.5, 1.35, 1.3), leaf_mix) * leaf_tint * foot;
 	} else {
 		float s = 1.0 / bark_metres;
 		w.y *= 0.35;   // bark runs up the trunk: use the top view only on really flat parts
 		w /= w.x + w.y + w.z;
-		col = texture(bark_tex, ux * s).rgb * w.x + texture(bark_tex, uy * s).rgb * w.y + texture(bark_tex, uz * s).rgb * w.z;
-		bx = texture(bark_n, ux * s).xy * 2.0 - 1.0;
-		by = texture(bark_n, uy * s).xy * 2.0 - 1.0;
-		bz = texture(bark_n, uz * s).xy * 2.0 - 1.0;
+		col = tri(bark_tex, wp * s, dx * s, dy * s, w);
+		if (near) {
+			lean = tri_bump(bark_n, wp * s, dx * s, dy * s, w) * 1.3;
+		}
 		col *= wood_light * tint.rgb * (0.8 + 0.4 * vnoise(vec2(wp.x + wp.z, wp.y * 0.4) * 0.8));
 		// moss: thick at the foot, on the tops of roots, thinning up the trunk
 		float blot = vnoise(vec2(wp.x - wp.z, wp.y) * 1.1) * 0.6 + vnoise(vec2(wp.x + wp.z, wp.y) * 3.1) * 0.4;
 		float want = max(1.0 - wp.y / moss_height, 0.0) * 0.55 + max(nn.y, 0.0) * 0.45;
 		float mk = smoothstep(0.0, 0.18, want - blot * 0.95 + 0.12) * 0.9;
-		vec3 mc = texture(moss_tex, ux * 0.6).rgb * w.x + texture(moss_tex, uy * 0.6).rgb * w.y + texture(moss_tex, uz * 0.6).rgb * w.z;
-		col = mix(col, mc * 0.95, mk);
+		if (mk > 0.01) {
+			col = mix(col, tri(moss_tex, wp * 0.6, dx * 0.6, dy * 0.6, w) * vec3(0.72, 0.86, 0.8), mk);
+		}
 		col *= mix(0.55, 1.0, smoothstep(0.0, 0.8, wp.y));   // dark where it meets the ground
 	}
-	vec3 n = nn + (vec3(0.0, bx.y, bx.x) * w.x + vec3(by.x, 0.0, -by.y) * w.y + vec3(bz.x, bz.y, 0.0) * w.z) * (leaf > 0.5 ? 1.1 : 1.3);
+	vec3 n = nn + lean;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n), 0.0)).xyz);
 	ALBEDO = col;
 	BACKLIGHT = col * vec3(1.1, 1.15, 0.6) * through * leaf;
