@@ -9,12 +9,15 @@ const GunGame := preload("res://scripts/gun_game.gd")
 var player: Node
 var ammo_label: Label
 var crosshair: Control           # hud_reticle.gd
-var feed_box: VBoxContainer
-var score_label: Label
+var feed_box: Control             # hud_feed.gd
+var score_rows: Control           # hud_score.gd
+var score_panel: PanelContainer
+var board: Control                # hud_scoreboard.gd
+var medals: Control               # hud_medals.gd, kept just under the score panel
 var score_head: Label
 var score_clock: Label
 var center_label: Label
-var prompt_label: Label
+var prompt: Control               # hud_prompt.gd
 var pause_panel: PanelContainer
 var controls_overlay: Control
 var graphics_overlay: Control   # the Graphics screen, opened from the pause menu
@@ -40,6 +43,10 @@ func _ready() -> void:
 	scope_view = preload("res://scripts/hud_scope.gd").new()
 	scope_view.player = player
 	root.add_child(scope_view)
+	# Hit markers, damage arrows and the washes round the edges: under the panels, so those stay readable.
+	var combat := preload("res://scripts/hud_combat.gd").new()
+	combat.player = player
+	root.add_child(combat)
 
 	# Shield, health and stamina: one plate, top centre (hud_vitals.gd).
 	var vitals := preload("res://scripts/hud_vitals.gd").new()
@@ -59,16 +66,12 @@ func _ready() -> void:
 	ammo_counter.player = player
 	root.add_child(ammo_counter)
 
-	# Kill feed, top left: one plate per line, newest at the bottom.
-	feed_box = VBoxContainer.new()
-	feed_box.position = Vector2(22, 18)
-	feed_box.size = Vector2(520, 0)
-	feed_box.add_theme_constant_override("separation", 4)
-	feed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Kill feed, top left: newest at the bottom (hud_feed.gd).
+	feed_box = preload("res://scripts/hud_feed.gd").new()
 	root.add_child(feed_box)
 
 	# Score, top right: the goal and clock, then the standings.
-	var score_panel := PanelContainer.new()
+	score_panel = PanelContainer.new()
 	score_panel.add_theme_stylebox_override("panel", Style.plate_box(Style.EDGE))
 	score_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	score_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -83,18 +86,26 @@ func _ready() -> void:
 	score_head = Style.label(13, Style.GOLD, Style.title_font(), 2)
 	score_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	sv.add_child(score_head)
-	score_clock = Style.label(30, Style.TEXT, Style.num_font(), 3)
+	score_clock = Style.label(32, Style.TEXT, Style.num_font(), 3)
 	score_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	sv.add_child(score_clock)
-	score_label = Style.label(16, Style.TEXT, Style.num_font(), 2)
-	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	sv.add_child(score_label)
+	score_rows = preload("res://scripts/hud_score.gd").new()
+	sv.add_child(score_rows)
 
-	center_label = Style.label(32, Style.TEXT, Style.title_font(), 5)
+	center_label = Style.label(28, Style.TEXT, Style.title_font(), 5)
 	center_label.set_anchors_preset(Control.PRESET_CENTER)
 	center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	center_label.position = Vector2(-400, -120)
 	center_label.size = Vector2(800, 60)
+	var band := Control.new()   # a soft dark band behind the words
+	band.show_behind_parent = true
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	band.draw.connect(func() -> void:
+		if center_label.text != "":
+			Style.strip(band, Rect2(60, -8, band.size.x - 120, band.size.y + 16), Color(0.04, 0.03, 0.03, 0.6), 0.38, 0.38))
+	center_label.add_child(band)
+	center_label.draw.connect(band.queue_redraw)
 	root.add_child(center_label)
 
 	count_label = Style.label(110, Style.GOLD, Style.title_font(), 8)
@@ -105,17 +116,10 @@ func _ready() -> void:
 	count_label.size = Vector2(800, 130)
 	root.add_child(count_label)
 
-	prompt_label = Style.label(19, Style.TEXT, Style.num_font(), 4)
-	prompt_label.set_anchors_preset(Control.PRESET_CENTER)
-	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt_label.position = Vector2(-300, 60)
-	prompt_label.size = Vector2(600, 30)
-	root.add_child(prompt_label)
+	prompt = preload("res://scripts/hud_prompt.gd").new()
+	root.add_child(prompt)
 
-	# Combat feedback, medals, power timers, scoreboard (each in its own file).
-	var combat := preload("res://scripts/hud_combat.gd").new()
-	combat.player = player
-	root.add_child(combat)
+	# Medals, power timers, scoreboard (each in its own file).
 	var tracker := preload("res://scripts/hud_tracker.gd").new()
 	tracker.player = player
 	root.add_child(tracker)
@@ -123,9 +127,11 @@ func _ready() -> void:
 	nade_warn.player = player
 	root.add_child(nade_warn)
 	root.add_child(preload("res://scripts/hud_timers.gd").new())
-	root.add_child(preload("res://scripts/hud_medals.gd").new())
+	medals = preload("res://scripts/hud_medals.gd").new()
+	root.add_child(medals)
 	root.add_child(preload("res://scripts/hud_postmatch.gd").new())
-	root.add_child(preload("res://scripts/hud_scoreboard.gd").new())
+	board = preload("res://scripts/hud_scoreboard.gd").new()
+	root.add_child(board)
 	root.add_child(preload("res://scripts/hud_confirm.gd").new())  # "KILLED ..." under the crosshair
 	root.add_child(preload("res://scripts/hud_voice.gd").new())    # who's talking, mic on / off
 
@@ -187,13 +193,16 @@ func _process(delta: float) -> void:
 	# The crosshair grows with your current spread.
 	var grow := clampf(player.spread_mult(wid), 0.4, 2.2)
 	crosshair.spread = lerpf(0.85, 1.35, (grow - 0.4) / 1.8)
-	crosshair.visible = not scope_view.visible  # the scope has its own reticle
+	# The scope has its own reticle; the scoreboard covers this one and the short standings.
+	crosshair.visible = player.alive and not scope_view.visible and not board.visible
+	score_panel.visible = not board.visible
+	medals.visible = not board.visible
 
 	_feed_timer -= delta
 	if _feed_timer <= 0.0 and not _feed.is_empty():
 		_feed.pop_front()
 		_feed_timer = 4.0
-		_draw_feed()
+		feed_box.show_lines(_feed, false)
 
 	var ids := Net.kills.keys()
 	ids.sort_custom(func(a, b) -> bool: return int(Net.kills[a]) > int(Net.kills[b]))
@@ -211,34 +220,40 @@ func _process(delta: float) -> void:
 	score_head.text = head.to_upper()
 	score_clock.text = "%d:%02d" % [int(Net.time_left) / 60, int(Net.time_left) % 60] if Net.time_left > 0.0 else ""
 	score_clock.visible = Net.time_left > 0.0
-	var lines: Array[String] = []
+	var rows: Array = []    # see hud_score.gd
+	var my_id := multiplayer.get_unique_id()
+	var dim := Color(Style.TEXT, 0.72)
 	if Net.is_team_mode():
-		var mine := Net.team_of(multiplayer.get_unique_id())
+		var mine := Net.team_of(my_id)
 		for t in 2:
-			lines.append("%s%s  %d" % [Net.TEAM_NAMES[t], " (you)" if t == mine else "", int(Net.team_scores[t])])
+			rows.append({"l": Net.TEAM_NAMES[t].to_upper() + ("  (YOU)" if t == mine else ""), "r": str(int(Net.team_scores[t])),
+				"col": Net.TEAM_COLORS[t], "big": true, "me": t == mine})
 		for c in get_tree().get_nodes_in_group("ctf"):
 			for t in 2:
-				lines.append(c.status_text(t))
+				rows.append({"l": str(c.status_text(t)), "r": "", "col": Net.TEAM_COLORS[t].lerp(Color.WHITE, 0.55)})
 	for c in get_tree().get_nodes_in_group("objective"):
-		lines.append(c.status_text())
-	if Net.is_team_mode() or Net.is_points_mode():
-		lines.append("")
+		rows.append({"l": str(c.status_text()), "r": "", "col": dim})
+	if not rows.is_empty():
+		rows.append({})
 	var ffa_points := Net.is_points_mode() and not Net.is_team_mode()
 	if Net.is_gun_game():
-		var me := multiplayer.get_unique_id()
-		var lvl := Net.gg_level_of(me)
-		lines.append("You: %s (%d/%d)" % [Weapons.def(Net.gg_weapon(me))["name"], lvl + 1, GunGame.steps()])
+		var lvl := Net.gg_level_of(my_id)
+		rows.append({"l": str(Weapons.def(Net.gg_weapon(my_id))["name"]).to_upper(), "r": "%d/%d" % [lvl + 1, GunGame.steps()], "col": Style.GOLD})
 		if lvl + 1 < GunGame.steps():
-			lines.append("Next: %s" % Weapons.def(GunGame.weapon_at(lvl + 1))["name"])
-		lines.append("")
-		for id in ids:
-			lines.append("%s  %d/%d" % [Net.name_of(id), Net.gg_level_of(id) + 1, GunGame.steps()])
-		ids = []  # listed above
+			rows.append({"l": "NEXT: " + str(Weapons.def(GunGame.weapon_at(lvl + 1))["name"]).to_upper(), "r": "", "col": dim})
+		rows.append({})
 	for id in ids:
-		lines.append("%s%s  %d%s" % ["[%s] " % Net.TEAM_NAMES[Net.team_of(id)] if Net.team_of(id) >= 0 else "",
-			Net.name_of(id), int(Net.points.get(id, 0)) if ffa_points else int(Net.kills[id]),
-			" pts" if ffa_points else ""])
-	score_label.text = "\n".join(lines)
+		var row := {"l": Net.name_of(id), "r": str(int(Net.kills[id])), "me": int(id) == my_id}
+		if Net.is_gun_game():
+			row["r"] = "%d/%d" % [Net.gg_level_of(id) + 1, GunGame.steps()]
+		elif ffa_points:
+			row["r"] = "%d PTS" % int(Net.points.get(id, 0))
+		if Net.team_of(id) >= 0:
+			row["dot"] = Net.team_color(id)
+		rows.append(row)
+	score_rows.set_rows(rows)
+	medals.offset_top = score_panel.offset_top + score_panel.size.y + 12.0
+	medals.offset_bottom = medals.offset_top + 200.0
 
 	_center_timer -= delta
 	if not player.alive:
@@ -255,11 +270,12 @@ func _process(delta: float) -> void:
 		center_label.text = ""
 
 	var p: Node3D = player.nearby_pickup() if player.alive else null
-	prompt_label.text = ""
+	var say: Array = []
 	if p:
-		prompt_label.text = "%s pick up %s" % [Keybinds.hint("interact"), Weapons.def(p.weapon_id)["name"]]
+		say.append([Keybinds.hint("interact"), "PICK UP " + str(Weapons.def(p.weapon_id)["name"]).to_upper()])
 		if player.can_dual(p.weapon_id):
-			prompt_label.text += "   ·   hold %s to dual-wield" % Keybinds.hint("interact")
+			say.append(["HOLD " + Keybinds.hint("interact").trim_prefix("[").trim_suffix("]"), "DUAL-WIELD"])
+	prompt.parts = say
 
 	var paused := Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Net.bot
 	if not paused:
@@ -341,24 +357,7 @@ func _on_feed(text: String) -> void:
 	while _feed.size() > 5:
 		_feed.pop_front()
 	_feed_timer = 4.0
-	_draw_feed()
-
-
-## One plate per kill-feed line; lines about you get an ember edge.
-func _draw_feed() -> void:
-	for c in feed_box.get_children():
-		c.queue_free()
-	var me := Net.local_name
-	for line in _feed:
-		var row := PanelContainer.new()
-		var mine := me != "" and line.contains(me)
-		row.add_theme_stylebox_override("panel", Style.plate_box(Style.EMBER if mine else Style.EDGE_DIM, 4, -0.15))
-		row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var l := Style.label(16, Style.TEXT, Style.num_font(), 2)
-		l.text = line.to_upper()
-		row.add_child(l)
-		feed_box.add_child(row)
+	feed_box.show_lines(_feed, true)
 
 
 func _show_center(text: String, seconds: float) -> void:
@@ -369,12 +368,18 @@ func _show_center(text: String, seconds: float) -> void:
 func _build_pause(root: Control) -> void:
 	pause_panel = PanelContainer.new()
 	pause_panel.set_anchors_preset(Control.PRESET_CENTER)
-	pause_panel.position = Vector2(-150, -70)
-	pause_panel.size = Vector2(300, 140)
+	# The same iron buttons and card as the menus.
+	pause_panel.theme = Style.Look.make_theme()
+	pause_panel.theme_type_variation = "Card"
+	pause_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	pause_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	pause_panel.custom_minimum_size = Vector2(380, 0)
 	root.add_child(pause_panel)
 	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 7)
 	pause_panel.add_child(box)
-	box.add_child(_label("Paused (click or press Start to resume)", 16))
+	box.add_child(Style.Look.heading("PAUSED", 34))
+	box.add_child(Style.Look.caption("CLICK OR PRESS START TO RESUME", 12, 3, Style.Look.DUST))
 	var resume := Button.new()
 	resume.text = "Resume"
 	resume.pressed.connect(func() -> void: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
@@ -387,17 +392,14 @@ func _build_pause(root: Control) -> void:
 		lobby.text = "End match: everyone back to lobby"
 		lobby.pressed.connect(func() -> void: get_tree().current_scene.back_to_lobby())
 		box.add_child(lobby)
-		pause_panel.size.y += 36
 	var controls := Button.new()
 	controls.text = "Controls"
 	controls.pressed.connect(func() -> void: controls_overlay.visible = true)
 	box.add_child(controls)
-	pause_panel.size.y += 36
 	var graphics := Button.new()
 	graphics.text = "Graphics"
 	graphics.pressed.connect(func() -> void: graphics_overlay.visible = true)
 	box.add_child(graphics)
-	pause_panel.size.y += 36
 	var music := Button.new()   # one click: music off, sound effects and voice chat stay on
 	var music_text := func() -> String:
 		return "Music: %s  (click, or press %s)" % ["ON" if Audio.music_on else "OFF", Keybinds.hint("music_toggle")]
@@ -408,17 +410,14 @@ func _build_pause(root: Control) -> void:
 		if is_instance_valid(music):
 			music.text = music_text.call())
 	box.add_child(music)
-	pause_panel.size.y += 36
 	var sound := Button.new()
 	sound.text = "Sound volumes"
 	sound.pressed.connect(func() -> void: sound_overlay.visible = true)
 	box.add_child(sound)
-	pause_panel.size.y += 36
 	var voice := Button.new()
 	voice.text = "Voice chat"
 	voice.pressed.connect(func() -> void: voice_overlay.visible = true)
 	box.add_child(voice)
-	pause_panel.size.y += 36
 	box.add_child(leave)
 	pause_panel.visible = false
 	# The Controls screen, over a dark backdrop.
