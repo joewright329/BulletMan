@@ -71,7 +71,7 @@ var look_views := [
 	[Vector3(14, 1.7, -6), Vector3(-10, 1.2, 4)],            # ground floor cubicles
 	[Vector3(17, 1.7, 3.5), Vector3(30, 1.2, -2)],           # through the door into the mail room
 	[Vector3(21, UP + 1.7, 5.5), Vector3(31, UP + 0.6, -5)],  # east wing archive, stair down
-	[Vector3(-18, 1.7, -27), Vector3(10, 2, -17)],           # expansion: the loading yard
+	[Vector3(-19, 1.7, -24.6), Vector3(10, 2, -17)],         # expansion: the loading yard
 	[Vector3(-16, ROOF + 1.7, -12), Vector3(10, ROOF, 8)],    # expansion: across the roof
 	[Vector3(-3, ROOF + 1.7, -7), Vector3(0, 0, 2)],          # expansion: down the skylight
 ]
@@ -79,11 +79,19 @@ var look_views := [
 var carpet: Material
 var carpet2: Material
 var wall_m: Material
+var slab_m: Material     # walls and slabs whose underside is a tiled ceiling
+var accent_m: Material   # core walls
+var sill_m: Material     # solid part under the partition glass
 var desk: Material
 var partition: Material
 var frame: Material
 var blind_m: Material
 var glass: StandardMaterial3D
+# What scripts/art/detail/office.gd dresses: windows [centre, inward, size], partition runs
+# [middle at floor level, direction, length], desks [corner of each cubicle].
+var windows: Array = []
+var glass_runs: Array = []
+var desks: Array = []
 var blinds: Array = []   # [CSGBox3D, top_y, full height]
 var light_k := 1.0   # round 4: REAL look boosts the tubes (ambient is lower)
 var lights: Array[Light3D] = []
@@ -99,12 +107,29 @@ func _ready() -> void:
 	frame = PT.material(PT.metal([Color("9aa0a8"), Color("a4aab2"), Color("aeb4bc")], Color("6a7078"), 146), 1.0)
 	blind_m = PT.material(PT.planks([Color("e8e4d8"), Color("dedad0"), Color("f0ece0")], Color("b8b4a8"), 147), 0.4)
 	if REAL:
-		carpet = RM.surface("office", "carpet", 3.0, {"grime": 0.5, "macro": 0.6, "under": "ceiling", "tint": Color(0.82, 0.82, 0.82)})   # colour fix: no green cast
-		carpet2 = RM.surface("office", "carpet2", 3.0, {"grime": 0.0, "macro": 0.3, "under": "ceiling"})
-		wall_m = RM.surface("office", "wall", 3.0, {"grime": 0.95, "macro": 0.6, "under": "ceiling", "tint": Color(0.76, 0.76, 0.75)})   # round 2: dingy (colour fix: grey, not olive)
-		desk = RM.surface("office", "desk", 1.6, {"grime": 0.2, "roughness": 0.6})
-		partition = RM.surface("office", "partition", 1.5, {"grime": 0.3})
-		frame = RM.surface("office", "wall", 2.0, {"grime": 0.4, "roughness": 0.5, "tint": Color(0.72, 0.74, 0.78)})   # painted metal
+		# Graphics swarm (2026-12-22): own clean textures (tools/office_textures.py). White walls,
+		# deep teal core walls, walnut under the glass, blue and grey carpet tiles: the wear now
+		# comes from what was left lying about, not from dirt on every surface.
+		carpet = RM.surface("office", "carpet", 2.0, {"grime": 0.3, "macro": 0.35})
+		carpet2 = RM.surface("office", "carpet2", 2.0, {"grime": 0.1, "macro": 0.35})
+		wall_m = RM.surface("office", "wall", 3.0, {"grime": 0.3, "macro": 0.25, "tint": Color(0.88, 0.88, 0.87)})
+		slab_m = RM.surface("office", "wall", 3.0, {"grime": 0.3, "macro": 0.25, "under": "ceiling", "tint": Color(0.88, 0.88, 0.87)})
+		accent_m = RM.surface("office", "wall", 3.0, {"grime": 0.25, "macro": 0.3, "roughness": 0.5, "tint": Color(0.10, 0.215, 0.25)})
+		desk = RM.surface("office", "veneer", 1.6, {"grime": 0.15, "roughness": 0.55, "tint": Color(0.86, 0.8, 0.74)})
+		sill_m = RM.surface("office", "veneer", 1.6, {"grime": 0.15, "roughness": 0.45, "tint": Color(0.42, 0.29, 0.2)})
+		partition = RM.surface("office", "partition", 1.2, {"grime": 0.2})
+		frame = RM.surface("office", "paintsteel", 2.0, {"grime": 0.3, "tint": Color(0.85, 0.87, 0.9)})
+		var bm := StandardMaterial3D.new()   # slatted blinds, mapped in the world so they don't stretch as they drop
+		bm.albedo_texture = RM.tex("office", "blind.jpg")
+		bm.uv1_triplanar = true
+		bm.uv1_world_triplanar = true
+		bm.uv1_scale = Vector3.ONE / 0.8
+		bm.roughness = 0.7
+		blind_m = bm
+	else:
+		slab_m = wall_m
+		accent_m = wall_m
+		sill_m = frame
 	glass = glass_mat(Color(0.7, 0.85, 0.95, 0.08))
 	_environment()
 	_shell()
@@ -176,11 +201,14 @@ func _environment() -> void:
 		# daylight is now neutral overcast and the tubes cool white, like Halo 3 / Reach offices.
 		sm.sky_top_color = Color("8c9298")
 		sm.sky_horizon_color = Color("c6c8ca")
-		sun.light_color = Color(0.97, 0.96, 0.93)
-		sun.light_energy = 0.9
+		# Graphics swarm: the storm is clearing. A low warm sun from the south-west comes in
+		# through the windows (detail/office.gd) and the skylight, against cool ceiling panels.
+		sun.rotation_degrees = Vector3(-27, -50, 0)
+		sun.light_color = Color(1.0, 0.86, 0.66)
+		sun.light_energy = 2.2
 		env.ambient_light_color = Color(0.82, 0.84, 0.88)
 		env.ambient_light_energy = 0.15   # round 4: less flat fill, lamps do more
-		light_k = 1.35
+		light_k = 1.5
 		env.tonemap_exposure = 0.82
 		Atmos.air(env, {"density": 0.025, "albedo": Color(0.85, 0.85, 0.86), "anisotropy": 0.55, "length": 48.0, "ambient": 0.2})
 		Atmos.grade(env, 0.8, 1.08)
@@ -210,6 +238,15 @@ func _ceiling_light(pos: Vector3) -> void:
 	lights.append(l)
 
 
+## A strip of window on the inside of an outer wall (looks only; never throws a shadow, so
+## the sun can come in where the detail script opens the wall for it).
+func _window(at: Vector3, size: Vector3) -> void:
+	var b := box(self, at, size, _view_mat(), false)
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var inward := Vector3(0, 0, -signf(at.z)) if size.z < 0.1 else Vector3(-1 if at.x > 0.0 else 1, 0, 0)
+	windows.append([at, inward, size])
+
+
 ## A see-through partition from a to b (along x or z): solid sill and head rail,
 ## open between them, with a blind that drops into the gap. door_at < 0 = no door.
 func _glass_wall(a: Vector3, b: Vector3, door_at := -1.0, door_w := 1.6) -> void:
@@ -229,9 +266,10 @@ func _glass_wall(a: Vector3, b: Vector3, door_at := -1.0, door_w := 1.6) -> void
 		var mid := a + dir * ((l0 + l1) / 2.0)
 		var len_v := _len(dir, l1 - l0)
 		var th := _thick(dir, 0.12)
-		box(self, mid + Vector3(0, SILL / 2.0, 0), len_v + th + Vector3(0, SILL, 0), frame)
+		box(self, mid + Vector3(0, SILL / 2.0, 0), len_v + th + Vector3(0, SILL, 0), sill_m)
 		box(self, mid + Vector3(0, (HEAD + h) / 2.0, 0), len_v + th + Vector3(0, h - HEAD, 0), wall_m)
 		box(self, mid + Vector3(0, (SILL + HEAD) / 2.0, 0), len_v + _thick(dir, 0.02) + Vector3(0, HEAD - SILL, 0), glass, false)
+		glass_runs.append([mid, dir, l1 - l0])
 		var bl := box(self, mid + Vector3(0, HEAD - 0.1, 0), len_v + _thick(dir, 0.05) + Vector3(0, 0.2, 0), blind_m, false)
 		blinds.append([bl, mid.y + HEAD, HEAD - SILL])
 	# lintel over the door
@@ -245,21 +283,20 @@ func _shell() -> void:
 	box(self, Vector3(0, 0.05, 0), Vector3(BX * 2, 0.1, BZ * 2), carpet)
 	_roof_slab()   # expansion: walkable roof with a skylight over the atrium
 	# outer walls with ribbon windows (glow strips outside are the view)
-	var view_m := _view_mat()
 	box(self, Vector3(0, TOP / 2.0, BZ), Vector3(BX * 2 + 0.6, TOP, 0.5), wall_m)
 	for y in [2.2, UP + 2.2]:
-		box(self, Vector3(0, y, BZ - 0.27), Vector3(BX * 2 - 1, 1.6, 0.04), view_m, false)
+		_window(Vector3(0, y, BZ - 0.27), Vector3(BX * 2 - 1, 1.6, 0.04))
 	# Expansion (2026-12-20): the north wall opens onto the loading yard: a wide dock
 	# door in the middle and the break room's back door in the corner.
 	wall(self, Vector3(-BX - 0.3, 0, -BZ), Vector3(DOCK_SPLIT, 0, -BZ), UP, 0.5, wall_m, DOCK_W, 3.6, (BX + 0.3) / (BX + 0.3 + DOCK_SPLIT))
 	wall(self, Vector3(DOCK_SPLIT, 0, -BZ), Vector3(BX + 0.3, 0, -BZ), UP, 0.5, wall_m, 1.8, 2.7, (BACK_DOOR_X - DOCK_SPLIT) / (BX + 0.3 - DOCK_SPLIT))
 	box(self, Vector3(0, (UP + TOP) / 2.0, -BZ), Vector3(BX * 2 + 0.6, TOP - UP, 0.5), wall_m)
-	box(self, Vector3(0, UP + 2.2, -(BZ - 0.27)), Vector3(BX * 2 - 1, 1.6, 0.04), view_m, false)
+	_window(Vector3(0, UP + 2.2, -(BZ - 0.27)), Vector3(BX * 2 - 1, 1.6, 0.04))
 	for seg in [[-BX + 0.5, -DOCK_W / 2.0 - 0.4], [DOCK_W / 2.0 + 0.4, BACK_DOOR_X - 1.3], [BACK_DOOR_X + 1.3, BX - 0.5]]:
-		box(self, Vector3((seg[0] + seg[1]) / 2.0, 2.2, -(BZ - 0.27)), Vector3(seg[1] - seg[0], 1.6, 0.04), view_m, false)
+		_window(Vector3((seg[0] + seg[1]) / 2.0, 2.2, -(BZ - 0.27)), Vector3(seg[1] - seg[0], 1.6, 0.04))
 	box(self, Vector3(-BX, TOP / 2.0, 0), Vector3(0.5, TOP, BZ * 2 + 0.6), wall_m)
 	for y in [2.2, UP + 2.2]:
-		box(self, Vector3(-(BX - 0.27), y, 0), Vector3(0.04, 1.6, BZ * 2 - 1), view_m, false)
+		_window(Vector3(-(BX - 0.27), y, 0), Vector3(0.04, 1.6, BZ * 2 - 1))
 	# east wall: doors through to the east wing (one downstairs, two upstairs)
 	# Layout pass 2: a second ground-floor door into the east wing at z = -3.5, so
 	# the wing (and the east flag) is no longer held from one doorway (round 3).
@@ -267,9 +304,9 @@ func _shell() -> void:
 	wall(self, Vector3(BX, 0, -1.0), Vector3(BX, 0, BZ + 0.3), UP, 0.5, wall_m, 2.2, 2.7, (1.0 + WING_DOOR_Z) / (BZ + 1.3))
 	wall(self, Vector3(BX, UP, -BZ - 0.3), Vector3(BX, UP, 1.0), TOP - UP, 0.5, wall_m, 1.8, 2.5, (BZ + 0.3 - 2.0) / (BZ + 1.3))
 	wall(self, Vector3(BX, UP, 1.0), Vector3(BX, UP, BZ + 0.3), TOP - UP, 0.5, wall_m, 1.8, 2.5, 3.0 / (BZ - 0.7))
-	for seg in [[2.2, -BZ + 0.5, -4.6], [2.2, -2.4, WING_DOOR_Z - 1.3], [2.2, WING_DOOR_Z + 1.3, BZ - 0.5],
-			[UP + 2.2, -BZ + 0.5, -3.1], [UP + 2.2, -0.9, 2.9], [UP + 2.2, 5.1, BZ - 0.5]]:
-		box(self, Vector3(BX - 0.27, seg[0], (seg[1] + seg[2]) / 2.0), Vector3(0.04, 1.6, seg[2] - seg[1]), _view_mat(), false)
+	# only where it is really an outside wall (behind the middle part is the east wing)
+	for seg in [[2.2, -BZ + 0.5, -WZ - 0.4], [2.2, WZ + 0.4, BZ - 0.5], [UP + 2.2, -BZ + 0.5, -WZ - 0.4], [UP + 2.2, WZ + 0.4, BZ - 0.5]]:
+		_window(Vector3(BX - 0.27, seg[0], (seg[1] + seg[2]) / 2.0), Vector3(0.04, 1.6, seg[2] - seg[1]))
 	# upstairs floor slab with the atrium hole and the fire-stair hole
 	var y := UP - 0.15
 	var slabs := [[Vector3(0, y, -(AZ + BZ) / 2.0), Vector3(BX * 2, 0.3, BZ - AZ)],
@@ -277,17 +314,17 @@ func _shell() -> void:
 			[Vector3((AX + BX) / 2.0, y, 0), Vector3(BX - AX, 0.3, AZ * 2)],
 			[Vector3(-(AX + BX) / 2.0 + 1.25, y, 0), Vector3(BX - AX - 2.5, 0.3, AZ * 2)]]
 	for sl in slabs:
-		box(self, sl[0], sl[1], wall_m)
+		box(self, sl[0], sl[1], slab_m)
 		box(self, sl[0] + Vector3(0, 0.155, 0), sl[1] * Vector3(1, 0, 1) + Vector3(0, 0.01, 0), carpet2, false)
 	# fire stair in the west, boxed in on the ground floor, open at the top
 	if REAL:   # round 2: real steps over the same slope
 		stairs(self, Vector3(-BX + 1.25, 0, 5.0), Vector3(-BX + 1.25, UP, -4.9), 2.2, frame, frame)
 	else:
 		wedge(self, Vector3(-BX + 1.25, 0, 5.0), Vector3(-BX + 1.25, UP, -4.9), 2.2, frame)
-	wall(self, Vector3(-BX + 2.5, 0, -BZ), Vector3(-BX + 2.5, 0, 6.5), UP - 0.3, 0.2, wall_m, 1.6, 2.5, 0.92)
+	wall(self, Vector3(-BX + 2.5, 0, -BZ), Vector3(-BX + 2.5, 0, 6.5), UP - 0.3, 0.2, accent_m, 1.6, 2.5, 0.92)
 	box(self, Vector3(-BX + 1.25, UP - 0.15, -7.5), Vector3(2.5, 0.3, 5.0), frame)  # top landing
 	box(self, Vector3(-BX + 2.55, UP + 0.5, 0), Vector3(0.1, 1.0, 9.8), frame)  # railing at the top
-	box(self, Vector3(-BX + 1.25, 0.9, -12.5), Vector3(2.0, 1.8, 1.0), PT.material(PT.hazard(), 1.0), false)  # exit sign wall
+	box(self, Vector3(-BX + 1.25, 0.9, -12.5), Vector3(2.0, 1.8, 1.0), frame, false)  # exit sign wall
 	box(self, Vector3(-BX + 1.25, 2.6, 6.4), Vector3(0.8, 0.3, 0.05), glow(Color(0.2, 1.0, 0.4), 2.5), false)  # exit sign
 
 
@@ -340,6 +377,7 @@ func _cubicles(x0: float, x1: float, z0: float, z1: float, y: float) -> void:
 		while z + 3.2 <= z1:
 			box(self, Vector3(x + 1.5, y + 0.65, z + 1.6), Vector3(3.0, 1.3, 0.1), partition)
 			box(self, Vector3(x + 0.05, y + 0.65, z + 1.6), Vector3(0.1, 1.3, 3.0), partition)
+			desks.append(Vector3(x, y, z))
 			var dk := box(self, Vector3(x + 1.5, y + 0.38, z + 0.6), Vector3(2.6, 0.76, 0.8), desk)
 			if REAL:   # a Meshy desk with its clutter over the same solid block
 				dk.visible = false
@@ -366,8 +404,8 @@ func _ground_floor() -> void:
 	_cubicles(-16.5, -7.0, -9.0, 4.5, 0.0)
 	_cubicles(7.5, 18.5, -9.0, 4.5, 0.0)
 	# north: server closet (west) and break room (east) with solid walls
-	wall(self, Vector3(-16.5, 0, -10.5), Vector3(-5.0, 0, -10.5), UP - 0.3, 0.2, wall_m, 1.6, 2.5, 0.7)
-	wall(self, Vector3(-5.0, 0, -10.5), Vector3(-5.0, 0, -BZ), UP - 0.3, 0.2, wall_m)
+	wall(self, Vector3(-16.5, 0, -10.5), Vector3(-5.0, 0, -10.5), UP - 0.3, 0.2, accent_m, 1.6, 2.5, 0.7)
+	wall(self, Vector3(-5.0, 0, -10.5), Vector3(-5.0, 0, -BZ), UP - 0.3, 0.2, accent_m)
 	for x in [-14.5, -11.5, -8.5]:
 		var rk := box(self, Vector3(x, 1.1, -13.4), Vector3(1.0, 2.2, 1.2), frame)
 		if REAL:
@@ -375,8 +413,8 @@ func _ground_floor() -> void:
 			Props.place(self, "office", "rack", Vector3(x, 0, -13.4), {"fit": Vector3(1.0, 2.2, 1.2)})
 			continue
 		box(self, Vector3(x, 1.1, -12.78), Vector3(0.8, 1.8, 0.02), glow(Color(0.3, 1.0, 0.5), 1.5), false)
-	wall(self, Vector3(5.0, 0, -10.5), Vector3(BX, 0, -10.5), UP - 0.3, 0.2, wall_m, 1.6, 2.5, 0.25)
-	wall(self, Vector3(5.0, 0, -10.5), Vector3(5.0, 0, -BZ), UP - 0.3, 0.2, wall_m)
+	wall(self, Vector3(5.0, 0, -10.5), Vector3(BX, 0, -10.5), UP - 0.3, 0.2, accent_m, 1.6, 2.5, 0.25)
+	wall(self, Vector3(5.0, 0, -10.5), Vector3(5.0, 0, -BZ), UP - 0.3, 0.2, accent_m)
 	box(self, Vector3(12.5, 0.5, -13.8), Vector3(9.0, 1.0, 1.2), desk)          # kitchen counter
 	box(self, Vector3(11.0, 0.4, -12.0), Vector3(2.4, 0.8, 1.2), desk)          # table
 	box(self, Vector3(6.0, 1.0, -14.2), Vector3(1.0, 2.0, 1.0), wall_m)        # fridge (moved off the back door)
@@ -427,18 +465,18 @@ func _east_wing() -> void:
 	var cx := (BX + WX) / 2.0
 	var lx := WX - BX
 	box(self, Vector3(cx, 0.05, 0), Vector3(lx, 0.1, WZ * 2), carpet2)
-	box(self, Vector3(cx, TOP + 0.25, 0), Vector3(lx + 0.5, 0.5, WZ * 2 + 0.5), wall_m)
+	box(self, Vector3(cx, TOP + 0.25, 0), Vector3(lx + 0.5, 0.5, WZ * 2 + 0.5), slab_m)
 	box(self, Vector3(cx, TOP / 2.0, WZ), Vector3(lx, TOP, 0.5), wall_m)
 	box(self, Vector3(cx, UP / 2.0, -WZ), Vector3(lx, UP, 0.5), wall_m)
 	# expansion: an upstairs door from the archive stair's landing out to the roof stair
 	wall(self, Vector3(BX, UP, -WZ), Vector3(WX, UP, -WZ), TOP - UP, 0.5, wall_m, 1.8, 2.5, (30.75 - BX) / lx)
 	box(self, Vector3(WX, TOP / 2.0, 0), Vector3(0.5, TOP, WZ * 2 + 0.5), wall_m)
 	for y in [2.2, UP + 2.2]:
-		box(self, Vector3(WX - 0.27, y, 0), Vector3(0.04, 1.6, WZ * 2 - 1), _view_mat(), false)
-		box(self, Vector3(cx + 1.0, y, WZ - 0.27), Vector3(lx - 4.0, 1.6, 0.04), _view_mat(), false)
+		_window(Vector3(WX - 0.27, y, 0), Vector3(0.04, 1.6, WZ * 2 - 1))
+		_window(Vector3(cx + 1.0, y, WZ - 0.27), Vector3(lx - 4.0, 1.6, 0.04))
 	# upstairs floor with the stairwell cut out along the north wall
 	var y := UP - 0.15
-	box(self, Vector3(cx, y, (WZ - 4.6) / 2.0), Vector3(lx, 0.3, WZ + 4.6), wall_m)
+	box(self, Vector3(cx, y, (WZ - 4.6) / 2.0), Vector3(lx, 0.3, WZ + 4.6), slab_m)
 	box(self, Vector3(cx, y + 0.155, (WZ - 4.6) / 2.0), Vector3(lx, 0.01, WZ + 4.6), carpet, false)
 	box(self, Vector3(WX - 1.25, y, -5.8), Vector3(2.5, 0.3, 2.4), frame)   # top landing
 	if REAL:   # round 2: real steps over the same slope
@@ -472,10 +510,10 @@ func _roof_slab() -> void:
 	var t := 0.5
 	var y := TOP + t / 2.0
 	var w := BX * 2 + 1
-	box(self, Vector3(0, y, -(AZ + BZ + 0.5) / 2.0), Vector3(w, t, BZ + 0.5 - AZ), wall_m)
-	box(self, Vector3(0, y, (AZ + BZ + 0.5) / 2.0), Vector3(w, t, BZ + 0.5 - AZ), wall_m)
-	box(self, Vector3(-(AX + BX + 0.5) / 2.0, y, 0), Vector3(BX + 0.5 - AX, t, AZ * 2), wall_m)
-	box(self, Vector3((AX + BX + 0.5) / 2.0, y, 0), Vector3(BX + 0.5 - AX, t, AZ * 2), wall_m)
+	box(self, Vector3(0, y, -(AZ + BZ + 0.5) / 2.0), Vector3(w, t, BZ + 0.5 - AZ), slab_m)
+	box(self, Vector3(0, y, (AZ + BZ + 0.5) / 2.0), Vector3(w, t, BZ + 0.5 - AZ), slab_m)
+	box(self, Vector3(-(AX + BX + 0.5) / 2.0, y, 0), Vector3(BX + 0.5 - AX, t, AZ * 2), slab_m)
+	box(self, Vector3((AX + BX + 0.5) / 2.0, y, 0), Vector3(BX + 0.5 - AX, t, AZ * 2), slab_m)
 
 
 func _mat(kit: String, name: String, metres: float, opts: Dictionary, fallback: Material) -> Material:
@@ -486,10 +524,11 @@ func _mat(kit: String, name: String, metres: float, opts: Dictionary, fallback: 
 ## by the dock door, the break room's back door and the roof stairs. A shipping
 ## container to climb, a box truck at the dock, pallets, dumpsters and a guard booth.
 func _yard() -> void:
-	var asphalt := _mat("steel_mill", "concrete", 4.0, {"grime": 0.9, "macro": 0.7, "tint": Color(0.62, 0.62, 0.64)}, carpet2)
-	var brick := _mat("steel_mill", "brick", 3.0, {"grime": 0.8, "macro": 0.5}, wall_m)
-	var steel := _mat("steel_mill", "rust", 2.0, {"grime": 0.5, "tint": Color(0.55, 0.62, 0.7)}, frame)
-	var green := _mat("steel_mill", "rust", 1.5, {"grime": 0.6, "tint": Color(0.35, 0.5, 0.36)}, partition)
+	var asphalt := _mat("office", "asphalt", 4.0, {"grime": 0.5, "macro": 0.6}, carpet2)
+	var kerb := _mat("office", "concrete", 3.0, {"grime": 0.7, "macro": 0.5, "tint": Color(0.86, 0.86, 0.85)}, wall_m)
+	var brick := _mat("office", "brick", 3.0, {"grime": 0.5, "macro": 0.4}, wall_m)
+	var steel := _mat("office", "paintsteel", 2.0, {"grime": 0.4, "macro": 0.3, "tint": Color(0.62, 0.66, 0.7)}, frame)
+	var green := _mat("office", "container", 2.0, {"grime": 0.4, "tint": Color(0.3, 0.5, 0.46)}, partition)
 	var cx := (YARD_X0 + YARD_X1) / 2.0
 	var lx := YARD_X1 - YARD_X0
 	box(self, Vector3(cx, 0.02, (YARD_Z - BZ) / 2.0), Vector3(lx, 0.04, -BZ - YARD_Z), asphalt, false)
@@ -506,8 +545,8 @@ func _yard() -> void:
 	barrier(Vector3(YARD_X1 + 0.6, 20.0, (YARD_Z - WZ) / 2.0), Vector3(0.6, 40, -WZ - YARD_Z + 2))
 	barrier(Vector3((YARD_X0 - BX) / 2.0 - 0.5, 20.0, -BZ + 0.1), Vector3(-BX - YARD_X0 + 1.5, 40, 0.4))
 	# dock: a raised loading platform east of the door (cover, and 1.2 m of height)
-	box(self, Vector3(6.5, 0.6, -16.6), Vector3(6.0, 1.2, 3.2), asphalt)
-	stairs(self, Vector3(12.8, 0, -16.6), Vector3(9.5, 1.2, -16.6), 2.0, asphalt, steel)
+	box(self, Vector3(6.5, 0.6, -16.6), Vector3(6.0, 1.2, 3.2), kerb)
+	stairs(self, Vector3(12.8, 0, -16.6), Vector3(9.5, 1.2, -16.6), 2.0, kerb, steel)
 	for x in [3.8, 9.2]:
 		box(self, Vector3(x, 0.6, -18.25), Vector3(0.5, 0.9, 0.1), PT.material(PT.hazard(), 1.0), false)
 	# box truck backed up to the dock
@@ -534,12 +573,12 @@ func _yard() -> void:
 		box(self, p, Vector3(2.2, 1.6, 1.5), green)
 		box(self, p + Vector3(0, 0.85, 0), Vector3(2.3, 0.1, 1.6), steel, false)
 	for b in [[Vector3(1.0, 0.45, -24.5), 3.0, true], [Vector3(14.5, 0.45, -20.0), 3.0, false], [Vector3(22.0, 0.45, -24.0), 3.0, true], [Vector3(-18.0, 0.45, -20.0), 3.0, false]]:
-		box(self, b[0], Vector3(b[1], 0.9, 0.6) if b[2] else Vector3(0.6, 0.9, b[1]), asphalt)
+		box(self, b[0], Vector3(b[1], 0.9, 0.6) if b[2] else Vector3(0.6, 0.9, b[1]), kerb)
 	# guard booth by the (shut) gate
 	box(self, Vector3(29.5, 1.4, -26.0), Vector3(3.0, 2.8, 3.0), brick)
 	box(self, Vector3(29.5, 2.9, -26.0), Vector3(3.6, 0.2, 3.6), steel, false)
 	box(self, Vector3(29.5, 1.6, -24.48), Vector3(2.2, 0.9, 0.04), glass, false)
-	box(self, Vector3(20.0, 1.6, YARD_Z + 0.05), Vector3(7.0, 3.2, 0.1), PT.material(PT.hazard(), 2.0), false)  # shut gate
+	box(self, Vector3(20.0, 1.6, YARD_Z + 0.05), Vector3(7.0, 3.2, 0.1), _mat("office", "container", 2.0, {"grime": 0.5, "tint": Color(0.5, 0.52, 0.54)}, steel), false)  # shut gate
 	# yard lights on the walls
 	for p in [Vector3(-12, 3.0, YARD_Z + 0.4), Vector3(6, 3.0, YARD_Z + 0.4), Vector3(22, 3.0, YARD_Z + 0.4), Vector3(26, UP - 0.4, -WZ - 0.4)]:
 		box(self, p, Vector3(0.6, 0.2, 0.3), glow(Color(1.0, 0.85, 0.6), 1.5), false)
@@ -564,8 +603,8 @@ func _yard() -> void:
 ## room, AC units, a water tank, planters and solar panels for cover, and the skylight
 ## over the atrium: jump the curb and drop to the bridge or the lobby floor.
 func _roof() -> void:
-	var deck := _mat("office", "concrete", 3.0, {"grime": 0.9, "macro": 0.8, "tint": Color(0.7, 0.7, 0.7)}, wall_m)
-	var steel := _mat("steel_mill", "rust", 2.0, {"grime": 0.5, "tint": Color(0.55, 0.62, 0.7)}, frame)
+	var deck := _mat("office", "concrete", 3.0, {"grime": 0.9, "macro": 0.8, "tint": Color(0.8, 0.8, 0.79)}, wall_m)
+	var steel := _mat("office", "paintsteel", 2.0, {"grime": 0.4, "macro": 0.3, "tint": Color(0.62, 0.66, 0.7)}, frame)
 	var y := ROOF
 	box(self, Vector3(0, y + 0.01, 0), Vector3(BX * 2 + 1, 0.02, BZ * 2 + 1), deck, false)
 	box(self, Vector3((BX + WX) / 2.0 + 0.25, y + 0.01, 0), Vector3(WX - BX - 0.5, 0.02, WZ * 2 + 0.5), deck, false)
@@ -639,9 +678,9 @@ func _view_mat() -> Material:
 		if REAL:
 			var vm := ShaderMaterial.new()
 			vm.shader = preload("res://shaders/window_view.gdshader")
-			vm.set_shader_parameter("view_tex", preload("res://assets/textures/backdrop/city.jpg"))
+			vm.set_shader_parameter("view_tex", preload("res://assets/textures/sky/office.jpg"))
 			vm.set_shader_parameter("level_h", UP)
-			vm.set_shader_parameter("energy", 1.25)
+			vm.set_shader_parameter("energy", 1.6)
 			_view = vm
 	return _view
 
@@ -650,13 +689,14 @@ func _view_mat() -> Material:
 func _skyline() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 404
-	var tower := RM.surface("office", "tower", 12.0, {"grime": 0.0, "roughness": 0.3}) if REAL else PT.material(PT.grate([Color("5a6a7a"), Color("627282"), Color("6a7a8a")], Color("aac0d8"), 150), 3.0)
+	var tower := RM.surface("office", "tower", 16.0, {"grime": 0.0, "roughness": 0.35, "macro": 0.2}) if REAL else PT.material(PT.grate([Color("5a6a7a"), Color("627282"), Color("6a7a8a")], Color("aac0d8"), 150), 3.0)
 	for i in 18:
 		var ang := i * TAU / 18.0 + rng.randf_range(-0.1, 0.1)
 		var d := rng.randf_range(45, 70)
 		var h := rng.randf_range(20, 60)
 		var w := rng.randf_range(8, 16)
-		box(self, Vector3(cos(ang) * d, h / 2.0, sin(ang) * d), Vector3(w, h, w), tower, false)
+		var t := box(self, Vector3(cos(ang) * d, h / 2.0, sin(ang) * d), Vector3(w, h, w), tower, false)
+		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # the low sun must reach the windows
 
 
 # ---------------------------------------------------------------- blinds twist
@@ -743,11 +783,10 @@ func _clutter() -> void:
 	]
 	c.decals = [
 		["papers", 70, 0.8, 1.6, {"alpha": 0.95}],
-		["grime", 24, 1.2, 2.6, {"alpha": 0.5}],
 		["water", 14, 1.0, 2.2, {"alpha": 0.45}],
 		["leaves", 8, 1.0, 1.8, {"alpha": 0.6}],
 	]
-	c.wall_decals = [["mould", 16, 1.0, 2.2, {"alpha": 0.5, "height": 0.6}], ["water", 14, 1.4, 2.4, {"alpha": 0.4, "height": 2.6}]]
+	c.wall_decals = [["water", 8, 1.4, 2.4, {"alpha": 0.25, "height": 2.6}]]
 	add_child(c)
 	c.done.connect(_leaks.bind(c))
 
