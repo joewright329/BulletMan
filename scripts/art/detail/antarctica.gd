@@ -175,6 +175,13 @@ func _ground() -> void:
 			b.material_override = lake if b.global_position.z > 0.0 and b.use_collision else _snow_mat
 		elif mat is StandardMaterial3D and b is CSGBox3D and (b as CSGBox3D).size.is_equal_approx(Vector3(54, 0.04, 20)):
 			b.visible = false   # the old flat lake sheet
+	# free-standing ice blocks: the same layered blue ice as the crevasse, snow on top
+	var blocks := _ground_mat(true, false)
+	blocks.set_shader_parameter("block", true)
+	for n in map.find_children("*", "Node3D", true, false):
+		if n.has_meta("prop") and str(n.get_meta("prop")).get_file() in ["ice", "ap_iceblock"]:
+			for mi in n.find_children("*", "MeshInstance3D", true, false):
+				(mi as MeshInstance3D).material_override = blocks
 	var far := map.get_node_or_null("Mountains") as MeshInstance3D
 	if far != null:
 		var m := _ground_mat(false, false)

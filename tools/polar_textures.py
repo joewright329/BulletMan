@@ -290,7 +290,7 @@ def windows():
         day = mix(np.ones((h, w, 3)) * col("6f9cc8"), np.ones((h, w, 3)) * col("cfe2f4"), np.clip(1.2 - v * 1.1, 0, 1))
         day = mix(day, col("eaf3fb"), frost * 0.8)
         day[mull] *= 0.12
-        im[h:, k * w:(k + 1) * w] = day ** 1.6 * 0.42
+        im[h:, k * w:(k + 1) * w] = day ** 1.6 * 0.55
     save(im, "windows.png")
 
 

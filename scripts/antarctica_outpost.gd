@@ -32,11 +32,11 @@ const HUT_X := 22.0
 const COLD_DPS := 0.0   # looks only (2026-12-20: Joe found the cold damage a surprise); was 6
 const HEAT_R := 3.5
 ## Light on a clear evening (graphics swarm wave 2). The whiteout's own values are in _on_phase.
-const SUN := 2.6
-const AMBIENT := 0.78
+const SUN := 1.75
+const AMBIENT := 0.52
 const AMBIENT_COL := Color(0.64, 0.77, 1.0)
 const HAZE := Color(0.62, 0.72, 0.88)
-const CLEAR_FOG := 0.0022
+const CLEAR_FOG := 0.0028
 
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(-34, 0.2, 30), Vector3(36, 0.2, -36)]
@@ -91,10 +91,10 @@ func _ready() -> void:
 	if REAL:
 		snow = RM.surface("antarctica", "snow", 5.0, {"two_scale": 0.7, "grime": 0.0, "macro": 0.25})
 		ice = RM.surface("antarctica", "ice", 4.0, {"grime": 0.0, "roughness": 0.35})
-		hut = RM.surface("antarctica", "hut", 2.4, {"under": "liner", "grime": 0.45, "macro": 0.3, "cover": 0.8, "cover_name": "snow"})
+		hut = RM.surface("antarctica", "hut", 2.4, {"tint": Color(0.88, 0.88, 0.90), "under": "liner", "grime": 0.45, "macro": 0.3, "cover": 0.8, "cover_name": "snow"})
 		hut_dark = RM.surface("antarctica", "hutdark", 2.4, {"under": "liner", "grime": 0.45, "macro": 0.3, "cover": 0.8, "cover_name": "snow"})
 		floor_m = RM.surface("antarctica", "floor", 1.6, {"grime": 0.5, "tint": Color(0.78, 0.76, 0.74)})
-	deck_m = RM.surface("antarctica", "deck", 2.4, {"grime": 0.25, "macro": 0.15, "metal": 0.1, "cover": 0.8, "cover_name": "snow"}) if REAL else floor_m
+	deck_m = RM.surface("antarctica", "deck", 2.4, {"grime": 0.25, "macro": 0.15, "metal": 0.1, "tint": Color(1.18, 1.18, 1.18), "cover": 0.8, "cover_name": "snow"}) if REAL else floor_m
 	_environment()
 	_ground()
 	_lab()
@@ -380,7 +380,7 @@ func _north() -> void:
 	var r := holder("Radar", Vector3(24, 0, -34))
 	for px in [-2.6, 2.6]:
 		for pz in [-2.6, 2.6]:
-			box(r, Vector3(px, 2.5, pz), Vector3(0.4, 5, 0.4), hut_dark)
+			_leg(r, px, pz)
 	box(r, Vector3(0, 4.85, 0), Vector3(6.4, 0.3, 6.4), deck_m)
 	wedge(r, Vector3(0, 0, 9.5), Vector3(0, 5.0, 3.2), 2.2, deck_m)
 	var dome := CSGSphere3D.new()
@@ -454,6 +454,14 @@ func _west_roof_ramp() -> void:
 ## Layout fix (2026-12-21): a fuel-depot lookout on the west, the twin of the east radar
 ## tower, with a long gun on top. Gives the empty north-west a reason to go there and a
 ## high spot that looks over the crevasse and the garage.
+## A tower leg. The solid block reaches the deck's top and its end showed there as a white tile,
+## so what you see is a copy that stops under the deck.
+func _leg(r: Node3D, px: float, pz: float) -> void:
+	box(r, Vector3(px, 2.5, pz), Vector3(0.4, 5, 0.4), hut_dark).visible = false
+	box(r, Vector3(px, 2.36, pz), Vector3(0.4, 4.72, 0.4), hut_dark, false)
+	box(r, Vector3(px, 0.12, pz), Vector3(0.62, 0.24, 0.62), hut_dark, false)   # footing
+
+
 const WEST_TOWER := Vector3(-28, 0, -33)
 
 
@@ -461,7 +469,7 @@ func _west_tower() -> void:
 	var r := holder("WestTower", WEST_TOWER)
 	for px in [-2.6, 2.6]:
 		for pz in [-2.6, 2.6]:
-			box(r, Vector3(px, 2.5, pz), Vector3(0.4, 5, 0.4), hut_dark)
+			_leg(r, px, pz)
 	box(r, Vector3(0, 4.85, 0), Vector3(6.4, 0.3, 6.4), deck_m)
 	wedge(r, Vector3(0, 0, 9.0), Vector3(0, 5.0, 3.2), 2.2, deck_m)
 	box(r, Vector3(2.2, 5.5, 3.1), Vector3(1.8, 1.0, 0.15), hut_dark)   # low wall at the ramp top
