@@ -24,7 +24,7 @@ void fragment() {
 	vec2 f = fract(g) - 0.5 - vec2((h2(id) - 0.5) * 0.5, 0.0);
 	float r = length(f * vec2(1.0, 1.4));
 	float near = 1.0 - smoothstep(6.0, 14.0, distance(wp, CAMERA_POSITION_WORLD));
-	float bub = step(0.55, h2(id + 9.0)) * smoothstep(0.2, 0.15, r) * (0.35 + smoothstep(0.08, 0.17, r)) * near;
+	float bub = step(0.55, h2(id + 9.0)) * smoothstep(0.13, 0.07, r) * (0.3 + 0.5 * smoothstep(0.03, 0.1, r)) * near;
 	ALBEDO = col + vec3(0.35, 0.6, 0.55) * (pow(edge, 3.0) * 0.6 + bub * 0.6);
 	ALPHA = clamp(0.38 + 0.45 * pow(edge, 2.0) + bub * 0.4, 0.0, 0.92);
 }

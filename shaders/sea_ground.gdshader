@@ -20,7 +20,7 @@ void fragment() {
 	vec3 rock = texture(rock_tex, wp.zy / 3.4).rgb * b.x + texture(rock_tex, wp.xz / 3.4).rgb * b.y + texture(rock_tex, wp.xy / 3.4).rgb * b.z;
 	vec3 sand = texture(sand_tex, wp.xz / 3.2).rgb;
 	sand = mix(sand, texture(sand_tex, wp.zx / 7.7).rgb, 0.4) * vec3(1.9, 1.75, 1.5);
-	float k = clamp(smoothstep(0.86, 0.7, n.y) + all_rock * smoothstep(0.98, 0.8, n.y), 0.0, 1.0);
+	float k = clamp(smoothstep(0.86, 0.7, n.y) + all_rock * smoothstep(1.03, 0.84, n.y), 0.0, 1.0);
 	vec3 col = mix(sand, rock * vec3(2.3, 2.2, 2.1), k);
 	float sun = max(dot(n, normalize(vec3(0.25, 0.95, 0.15))), 0.0);
 	vec3 to = wp - CAMERA_POSITION_WORLD;

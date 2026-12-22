@@ -17,15 +17,15 @@ void fragment() {
 		float ca = sea_caustic(caustic_tex, p * 0.8, TIME * 1.4);
 		c = vec3(0.3, 0.75, 0.82) * 0.75 + vec3(0.75, 1.0, 1.0) * ca * 1.6;
 	} else {
-		dir.y = dir.y * 0.8 + 0.06;
-		c = sea_color(dir) * 2.3;
+		dir.y = dir.y * 0.5 + 0.05;
+		c = sea_color(dir) * 2.1;
 		float a = atan(dir.x, dir.z) * 9.0 + (wp.x - wp.z) * 0.25;
 		float far = 0.03 + 0.13 * n1(a * 0.8) + 0.04 * n1(a * 3.1);
 		c = mix(c, vec3(0.016, 0.1, 0.15), smoothstep(far + 0.012, far - 0.012, dir.y));
 		float close = -0.1 + 0.16 * n1(a * 1.1 + 7.0) + 0.05 * n1(a * 5.0);
 		float leaf = abs(fract(a * 1.3 + sin(dir.y * 9.0 + TIME * 0.5) * 0.09) - 0.5);
-		float strand = step(0.62, h1(floor(a * 1.3))) * smoothstep(0.075, 0.05, leaf + 0.03 * sin(dir.y * 120.0));
-		c = mix(c, vec3(0.012, 0.055, 0.06), max(smoothstep(close + 0.012, close - 0.012, dir.y), strand * smoothstep(0.55, 0.3, dir.y)));
+		float strand = step(0.62, h1(floor(a * 1.3))) * smoothstep(0.05, 0.03, leaf + 0.025 * sin(dir.y * 150.0 + a));
+		c = mix(c, vec3(0.012, 0.055, 0.06), max(smoothstep(close + 0.012, close - 0.012, dir.y), strand * smoothstep(0.34, 0.2, dir.y)));
 	}
 	ALBEDO = c;
 }

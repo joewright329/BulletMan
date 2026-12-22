@@ -22,7 +22,7 @@ void fragment() {
 	float g = along * 0.75 + wp.y * 0.55 + dot(v.xz, vec2(1.0)) * 0.8;
 	float glint = wall * smoothstep(0.8, 1.0, sin(g * 1.7) * 0.6 + sin(g * 0.63 + 1.0) * 0.5) * (0.4 + 0.6 * d);
 	vec3 col = mix(vec3(0.05, 0.2, 0.26), vec3(0.2, 0.34, 0.38), wall);
-	float a = 0.03 + fres * mix(0.16, 0.34, wall) + glint * 0.07;
+	float a = 0.03 + fres * mix(0.16, 0.24, wall) + glint * 0.07;
 	col = mix(col, vec3(0.07, 0.11, 0.05), clamp(algae * 1.4, 0.0, 1.0));
 	a = max(a, algae * 0.62);
 	ALBEDO = col;

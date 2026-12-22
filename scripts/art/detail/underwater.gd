@@ -258,7 +258,7 @@ func _rock_mesh() -> ArrayMesh:
 	for j in h:
 		for i in w:
 			var k := j * (w + 1) + i
-			idx.append_array([k, k + 1, k + w + 1, k + 1, k + w + 2, k + w + 1])
+			idx.append_array([k, k + w + 1, k + 1, k + 1, k + w + 1, k + w + 2])
 	return _mesh(verts, cols, idx, null)
 
 

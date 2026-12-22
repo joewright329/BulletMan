@@ -102,7 +102,7 @@ func _ready() -> void:
 		# graphics swarm: painted plates and calm deck plating (tools/make_sunken_base_textures.py)
 		# in place of the black-green hull and the striped grille
 		hullm = RM.surface("underwater", "bulkhead", 3.5, {"grime": 0.85, "macro": 0.6, "tint": Color(0.7, 0.72, 0.7)})
-		floorm = RM.surface("underwater", "floor", 1.5, {"grime": 0.4})
+		floorm = RM.surface("underwater", "floor", 1.5, {"grime": 0.45, "bump": 0.7, "tint": Color(0.82, 0.8, 0.78)})
 		grate = RM.surface("underwater", "deck", 4.0, {"grime": 0.4, "macro": 0.5, "tint": Color(0.88, 0.86, 0.84)})
 		trim = RM.surface("underwater", "trim", 1.5, {"grime": 0.45, "tint": Color(0.98, 0.93, 1.1)})
 		deckm = RM.surface("underwater", "deck", 4.0, {"grime": 0.5, "macro": 0.55, "tint": Color(0.8, 0.77, 0.73)})
