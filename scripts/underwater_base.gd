@@ -392,6 +392,7 @@ func _tunnel(parent: Node3D, a: Vector3, b: Vector3, w: float, gaps: Array = [])
 	var side := Vector3(absf(dir.z), 0, absf(dir.x))
 	var lenv := _len(dir, length)
 	box(parent, mid + Vector3(0, -0.25, 0), lenv + side * w + Vector3(0, 0.5, 0), floorm)
+	sill(parent, mid + Vector3(0, -0.25, 0), lenv + side * w + Vector3(0, 0.5, 0), dir, floorm)
 	for s in [-1.0, 1.0]:
 		var cuts: Array = []
 		for g in gaps:
@@ -522,7 +523,8 @@ func _corner(center: Vector3) -> void:
 
 ## The hub roof with the two stair hatches to the observation deck cut out.
 func _roof_with_hatches(c: Node3D, h: float) -> void:
-	var holes := [[-STAIR_X - 1.1, -4.1, -STAIR_X + 1.1, 1.1], [STAIR_X - 1.1, -1.1, STAIR_X + 1.1, 4.1]]
+	# each hatch ends exactly where its stair does, so there is no gap at the top step
+	var holes := [[-STAIR_X - 1.1, -3.8, -STAIR_X + 1.1, 1.1], [STAIR_X - 1.1, -1.1, STAIR_X + 1.1, 3.8]]
 	var xs: Array = [-10.5, 10.5]
 	var zs: Array = [-10.5, 10.5]
 	for hh in holes:

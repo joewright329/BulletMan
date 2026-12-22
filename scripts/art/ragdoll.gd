@@ -15,14 +15,17 @@ const BONES := [
 	["LeftUpLeg", "LeftLeg", 0.08], ["LeftLeg", "LeftFoot", 0.065],
 	["RightUpLeg", "RightLeg", 0.08], ["RightLeg", "RightFoot", 0.065],
 ]
+const BACK_BEND := 35.0   # degrees each spine joint and the neck can bend
 const FOLD_MOST := 135.0  # degrees an elbow or knee can close
 const HIP_ROOM := 0.2   # metres kept between the middle of the hips and a wall
 const RAGDOLL_LAYER := 1 << 8
 
 
 # The guard: what keeps a body in one piece when a limb starts inside a wall or
-# gets wedged. Nothing on a body ever needs to go faster than this.
-const TOP_SPEED := 9.0      # metres a second
+# gets wedged. The speed limit on limbs is measured against the hips, so a body
+# falling off a ledge falls as one piece.
+const TOP_SPEED := 9.0      # metres a second, a limb against the hips
+const TOP_FALL := 25.0      # metres a second, the hips themselves
 const TOP_SPIN := 14.0      # radians a second
 const PULLED := 0.12        # metres off its joint before a limb lets go of the world
 const BACK := 0.05
@@ -36,10 +39,12 @@ var _hips: PhysicalBone3D = null
 ## Every physics step: cap runaway speeds, and let a limb that is being pulled off
 ## the body pass through the world until it is back where it belongs.
 func _physics_process(_delta: float) -> void:
+	_hips.linear_velocity = _hips.linear_velocity.limit_length(TOP_FALL)
+	var fall := _hips.linear_velocity
 	for link in _links:
 		var pb: PhysicalBone3D = link[0]
-		if pb.linear_velocity.length() > TOP_SPEED:
-			pb.linear_velocity = pb.linear_velocity.limit_length(TOP_SPEED)
+		if (pb.linear_velocity - fall).length() > TOP_SPEED:
+			pb.linear_velocity = fall + (pb.linear_velocity - fall).limit_length(TOP_SPEED)
 		if pb.angular_velocity.length() > TOP_SPIN:
 			pb.angular_velocity = pb.angular_velocity.limit_length(TOP_SPIN)
 		if sinking or link[1] == null:
@@ -135,15 +140,17 @@ static func _out_of_walls(sk: Skeleton3D, safe: Vector3) -> void:
 		body.global_position += hit.position - room - hips
 
 
-## Neck and spine bend a little any way, shoulders and hips swing freely (a cone
-## limit there shakes itself apart), elbows and knees fold one way only.
+## Neck and spine bend a little any way, shoulders and hips swing freely,
+## elbows and knees fold one way only. No cone joints: on a hard landing a cone's
+## limit shakes itself apart and fires the body across the map.
 static func _joint(sk: Skeleton3D, pb: PhysicalBone3D, b: int) -> void:
 	match str(pb.bone_name):
 		"Spine02", "Spine", "Head":
-			pb.joint_offset.basis = Basis(Vector3.BACK, PI * 0.5)   # a cone opens along its X
-			pb.joint_type = PhysicalBone3D.JOINT_TYPE_CONE
-			pb.set("joint_constraints/swing_span", 40.0)
-			pb.set("joint_constraints/twist_span", 30.0)
+			pb.joint_type = PhysicalBone3D.JOINT_TYPE_6DOF
+			for ax in ["x", "y", "z"]:
+				pb.set("joint_constraints/%s/angular_limit_enabled" % ax, true)
+				pb.set("joint_constraints/%s/angular_limit_lower" % ax, -BACK_BEND)
+				pb.set("joint_constraints/%s/angular_limit_upper" % ax, BACK_BEND)
 		"LeftForeArm", "RightForeArm", "LeftLeg", "RightLeg":
 			var up := sk.get_bone_parent(b)
 			var fold := _fold(sk.get_bone_global_pose(up).basis, sk.get_bone_global_pose(b).basis)

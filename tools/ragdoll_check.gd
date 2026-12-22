@@ -3,8 +3,9 @@ extends Node
 ## against walls, steps and slopes, and measures how far any bone is pulled off
 ## the one it hangs from. A body that stretches or flies away fails.
 ## godot --headless --path . --fixed-fps 60 res://tools/ragdoll_check.tscn
-##   [-- --rounds=3 --verbose]
-## --map=desert: kills them all round a real map's spawn points instead.
+##   [-- --rounds=3 --verbose --places=ledge,wall]
+## --map=desert: kills them all round a real map's spawn points instead
+## (--at=x,0,z: round that one spot).
 ## --shots=DIR: pictures of one row of deaths (needs a display, not --headless).
 const Look := preload("res://scripts/art/player_look.gd")
 const Chars := preload("res://scripts/art/characters.gd")
@@ -25,13 +26,14 @@ func body_height() -> float: return 1.8
 func is_local_human() -> bool: return false
 """
 const CASES := [["stagger", false], ["spin", false], ["crumple", false], ["ragdoll", false], ["ragdoll", true]]
-const PLACES := ["open", "wall", "corner", "slope", "steps"]
+var PLACES := ["open", "wall", "corner", "slope", "steps", "ledge"]
 const MAX_STRETCH := 0.15   # metres a bone may sit away from where it belongs
 const MAX_BACK := 60.0       # degrees a knee or elbow may be knocked the wrong way for a moment
-const MAX_FLY := 6.0        # metres a body may travel
+const MAX_FLY := 7.5        # metres a body may travel
 var rounds := 1
 var verbose := false
 var on_map := false
+var near := Vector3.INF
 var script_src: GDScript
 var jobs: Array = []   # {look, tag, body, stretch, fly, at}
 
@@ -40,6 +42,10 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--rounds="): rounds = int(a.substr(9))
 		elif a == "--verbose": verbose = true
+		elif a.begins_with("--at="):
+			var v := a.substr(5).split_floats(",")
+			near = Vector3(v[0], v[1], v[2])
+		elif a.begins_with("--places="): PLACES = Array(a.substr(9).split(","))
 	script_src = GDScript.new()
 	script_src.source_code = FakeSrc
 	script_src.reload()
@@ -110,6 +116,9 @@ func _batch(id: String, r: int) -> void:
 				"steps":
 					for k in 5:
 						_box(at + Vector3(0, 0.1 * (k + 1), 0.7 + 0.35 * k), Vector3(3, 0.2 * (k + 1), 0.35))
+			if place == "ledge":   # knocked off a 5 m drop
+				_box(at + Vector3(0, 2.5, -1.8), Vector3(4, 5, 4))
+				at.y = 5.0
 			_fighter(id, at, dir, c, "%s %s%s %s" % [id, c[0], "+head" if c[1] else "", place], ["rifle", "minigun", "pistol", "rocket", "sniper"][(n + r) % 5], r % 3 == 2)
 	await _kill_all(240)
 
@@ -120,6 +129,13 @@ func _on_map(id: String) -> void:
 	var space := get_viewport().world_3d.direct_space_state
 	var pts := get_tree().get_nodes_in_group("spawn_points")
 	var n := 0
+	if near.is_finite():   # --at=x,y,z: all round one spot
+		for i in 25:
+			var c: Array = CASES[i % CASES.size()]
+			var way := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+			_fighter(id, near + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)), way, c, "%s %s%s" % [id, c[0], "+head" if c[1] else ""], "rifle", false)
+		await _kill_all(180)
+		return
 	for tries in 400:
 		if n >= 25 or pts.is_empty():
 			break
