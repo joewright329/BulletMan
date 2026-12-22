@@ -25,7 +25,7 @@ const STYLE := {
 		"pipe": ["trim", "tr_galv", 0.5], "pipes": 0.3},
 	"wet_market": {"pil_w": 0.3, "pil_d": 0.08, "pil_every": 4.0, "trim": ["trim", "tr_lacquer", 0.6], "skirt": 0.15, "crown": 0.0, "cap": 0.08, "posts": true,
 		"pipe": ["trim", "tr_galv", 0.5], "pipes": 0.25},
-	"space": {"pil_w": 0.3, "pil_d": 0.08, "pil_every": 3.0, "trim": ["trim", "tr_alu", 0.6], "skirt": 0.18, "crown": 0.14, "cap": 0.08, "posts": true,
+	"space": {"pil_w": 0.3, "pil_d": 0.08, "pil_every": 3.0, "trim": ["space", "dark", 2.0], "tint": Color(1.3, 1.31, 1.34), "skirt": 0.18, "crown": 0.14, "cap": 0.08, "posts": true,
 		"pipe": ["trim", "tr_alu", 0.5], "pipes": 0.4},
 	"data_centre": {"pil_w": 0.3, "pil_d": 0.06, "pil_every": 5.0, "trim": ["trim", "tr_alu", 0.6], "skirt": 0.1, "crown": 0.08, "cap": 0.06, "posts": true,
 		"pipe": ["trim", "tr_galv", 0.5], "pipes": 0.45, "tray": true},

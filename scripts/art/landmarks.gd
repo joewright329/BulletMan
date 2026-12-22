@@ -11,7 +11,7 @@ const SPOTS := {
 	"desert": [["lm_desert_tower", Vector3(14, -0.6, -56), {"height": 30.0, "yaw": 20.0, "metal": false}, null]],
 	"underwater": [["lm_sub_dome", Vector3(0, -2.0, -42), {"height": 16.0}, null],
 		["lm_sub_dome", Vector3(46, -3.0, 22), {"height": 11.0, "yaw": 60.0}, null]],
-	"space": [["lm_space_dish", Vector3(4, -9, -36), {"height": 34.0, "yaw": 200.0}, null]],
+	"space": [["lm_space_dish", Vector3(-12, -9, -82), {"height": 34.0, "yaw": 200.0}, null]],
 	"rainforest": [["lm_jungle_pyramid", Vector3(-6, -1.5, -64), {"height": 38.0, "metal": false}, null]],
 	"antarctica": [["lm_polar_radome", Vector3(-14, -1.0, -62), {"height": 18.0, "yaw": 30.0}, null]],
 	"steel_mill": [["lm_foundry_crane", Vector3(0, -0.2, 46), {"height": 24.0}, null],
