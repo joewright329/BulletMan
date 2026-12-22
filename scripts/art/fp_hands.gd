@@ -71,21 +71,14 @@ static func build(side: String) -> Node3D:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.extra_cull_margin = 1.0
 		mi.material_override = glove_material()
-	# A closed cuff over the wrist, so the hand model's open end never shows
-	# where the sleeve doesn't quite meet it.
+	# A gauntlet cuff over the wrist: the sleeve runs into its wide end, so the hand
+	# model's open end and the sleeve's narrow tip never show.
 	var cuff := MeshInstance3D.new()
 	cuff.name = "Cuff"
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.032
-	cm.bottom_radius = 0.036
-	cm.height = 0.05
-	cm.radial_segments = 16
-	cuff.mesh = cm
+	cuff.mesh = _gauntlet()
 	cuff.material_override = cuff_material()
 	cuff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	cuff.rotation = Vector3(PI / 2, 0, 0)   # along the forearm (+Z)
-	cuff.position = Vector3(0, 0.0, 0.022)
-	cuff.scale = Vector3(1.0, 1.0, 0.75)    # a little flat, like a wrist
+	cuff.scale = Vector3(1.0, 0.84, 1.0)    # a little flat, like a wrist
 	root.add_child(cuff)
 	# No pose() here: a skeleton posed before it is in the tree never updates
 	# (its update is queued while outside the tree, then lost).
@@ -135,15 +128,52 @@ static func glove_material(look := "") -> StandardMaterial3D:
 	return m
 
 
-## The cuff has no UVs of its own worth painting: plain dark leather.
-static func cuff_material() -> StandardMaterial3D:
+## Colours are painted on the gauntlet's own points (alpha = metal).
+static func cuff_material() -> Material:
 	if _glove_mat.has("cuff"):
 		return _glove_mat["cuff"]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.07, 0.07, 0.07)
-	m.roughness = 0.6
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/viewmodel.gdshader")
+	m.set_shader_parameter("point_paint", true)
 	_glove_mat["cuff"] = m
 	return m
+
+
+static var _gauntlet_mesh: ArrayMesh = null
+
+
+## A round profile along the forearm (+Z): [z, radius, colour]. Leather with a rolled
+## hem at each end and a buckled steel strap.
+static func _gauntlet() -> ArrayMesh:
+	if _gauntlet_mesh:
+		return _gauntlet_mesh
+	var hide := Color(0.05, 0.043, 0.036, 0.0)
+	var hem := Color(0.095, 0.078, 0.06, 0.0)
+	var strap := Color(0.035, 0.035, 0.037, 1.0)
+	var rows := [
+		[-0.012, 0.020, hide], [-0.012, 0.031, hem], [-0.008, 0.035, hem], [-0.003, 0.034, hem], [-0.001, 0.0315, hide],
+		[0.018, 0.0335, hide], [0.020, 0.0375, strap], [0.022, 0.0385, strap], [0.034, 0.0395, strap], [0.036, 0.0385, strap], [0.038, 0.036, hide],
+		[0.075, 0.0445, hide], [0.077, 0.048, hem], [0.082, 0.0505, hem], [0.088, 0.0505, hem], [0.092, 0.048, hem], [0.090, 0.043, hide], [0.060, 0.036, hide],
+	]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sides := 28
+	for i in rows.size() - 1:
+		for k in sides:
+			var q := []
+			for c in [[i, k], [i, k + 1], [i + 1, k + 1], [i + 1, k]]:
+				var a := TAU * float(c[1]) / sides
+				var row: Array = rows[c[0]]
+				q.append([Vector3(sin(a) * float(row[1]), cos(a) * float(row[1]), float(row[0])), rows[i + 1][2] if i > 0 else row[2], Vector2(float(c[1]) / sides * 4.0, float(row[0]) * 16.0)])
+			var fn := (q[2][0] - q[0][0] as Vector3).cross(q[1][0] - q[0][0] as Vector3).normalized()
+			for t in [0, 1, 2, 0, 2, 3]:
+				st.set_color(q[t][1])
+				st.set_uv(q[t][2])
+				st.set_normal(fn)
+				st.add_vertex(q[t][0])
+	st.generate_tangents()
+	_gauntlet_mesh = st.commit()
+	return _gauntlet_mesh
 
 
 # Bone chains, joint names without the "-finger" part.
