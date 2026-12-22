@@ -279,11 +279,11 @@ void fragment() {
 				float z = abs(fract(q.x * 0.9 + 0.25) - 0.5) * 2.0;
 				d2 = abs(q.x) < ax - 0.32 ? min(abs(q.y - (z - 0.5) * 0.6) * 0.55, abs(abs(q.y) - 0.52)) : 1.0;
 			}
-			vec3 t2 = mix(tint.gbr, tint, 0.25);
+			vec3 t2 = mix(tint.gbr, tint, 0.45);
 			t2 *= peak / max(max(t2.r, t2.g), max(t2.b, 0.001));
 			float core1 = ln(d1, 0.035, pw);
 			float core2 = ln(d2, 0.045, pw);
-			e = tint * (0.09 * exp(-d1 * 5.0)) + t2 * (0.13 * exp(-d2 * 5.0)) + tint * 0.012;
+			e = tint * (0.09 * exp(-d1 * 5.0)) + t2 * (0.13 * exp(-d2 * 5.0)) + tint * 0.05;
 			e += mix(tint, vec3(peak), 0.3) * core1 * 0.7 + mix(t2, vec3(peak), 0.35) * core2 * 0.8;
 			ALBEDO = vec3(0.025);
 			ROUGHNESS = 0.4;

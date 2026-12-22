@@ -283,8 +283,8 @@ func _box(m: StandardMaterial3D, xf: Transform3D, size: Vector3, kit: bool) -> b
 					w = 0.11
 				else:         # a sign band or fascia: two tubes, seen from both sides if it stands free
 					for k: float in [-0.28, 0.28]:
-						_block(at + across * s.y * k, along, across, out, Vector3(s.x, 0.09, s.z), _lit, info, -1.0, free)
-					_card(at + out * (s.z * 0.5 - 0.022), along, across, out, s.x, s.y * 0.56, s.y * 0.35, 0.16, info[2], true, gap)
+						_block(at + across * s.y * k, along, across, out, Vector3(s.x, 0.14, s.z), _lit, info, -1.0, free)
+					_card(at + out * (s.z * 0.5 - 0.022), along, across, out, s.x, s.y * 0.56, s.y * 0.35, 0.4, info[2], true, gap)
 					return true
 			var channel := w >= 0.058 and s.x > 0.25
 			_block(at, along, across, out, Vector3(s.x, w, s.z), _lit, info, 0.0 if channel else -1.0)
@@ -528,6 +528,8 @@ func _motes() -> void:
 		if g != null and not seen.has(g) and g.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and g.roughness < 0.2:
 			seen[g] = true
 			g.roughness = 0.2
+			var k := 1.0 - g.metallic   # part metal is darker: keep it as clear as it was
+			g.albedo_color = Color(g.albedo_color.r * k, g.albedo_color.g * k, g.albedo_color.b * k, g.albedo_color.a)
 			g.metallic = 0.0
 			g.metallic_specular = minf(g.metallic_specular, 0.5)
 	if dumping():
