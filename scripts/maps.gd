@@ -41,6 +41,8 @@ const StoryProps := preload("res://scripts/art/story_props.gd")
 const SetPieces := preload("res://scripts/art/set_pieces.gd")
 const StaticBatch := preload("res://scripts/art/static_batch.gd")
 const SetDressing := preload("res://scripts/art/set_dressing.gd")
+const RampKit := preload("res://scripts/art/ramp_kit.gd")
+const Screens := preload("res://scripts/art/screens.gd")
 
 
 static func chosen() -> String:
@@ -68,6 +70,11 @@ static func build(id: String) -> Node3D:
 	StoryProps.attach(m, id if MAPS.has(id) else DEFAULT)  # tracks, wrecks and left-behind things that tell a story
 	SetPieces.attach(m, id if MAPS.has(id) else DEFAULT)   # moving things beyond the walls: supply ship, submarine, gulls
 	SetDressing.attach(m, id if MAPS.has(id) else DEFAULT) # second Meshy prop layer on the weakest maps
+	RampKit.attach(m, id if MAPS.has(id) else DEFAULT)     # side beams, lips and treads on ramps and ledges
+	Screens.attach(m, id if MAPS.has(id) else DEFAULT)     # pictures on blank monitors, housings on bare glow strips
+	var detail := "res://scripts/art/detail/%s.gd" % (id if MAPS.has(id) else DEFAULT)
+	if ResourceLoader.exists(detail):
+		load(detail).attach(m)                             # small fixes that belong to one map only
 	StepFx.attach(m, id if MAPS.has(id) else DEFAULT)      # dust puffs underfoot, water splashes
 	EquipmentSpots.attach(m, id if MAPS.has(id) else DEFAULT)  # Halo 3 style equipment pickups
 	GrenadeSpots.attach(m, id if MAPS.has(id) else DEFAULT)    # Frag + one second kind, fixed spots
