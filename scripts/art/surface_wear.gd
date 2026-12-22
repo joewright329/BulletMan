@@ -12,12 +12,12 @@ const RealShader := preload("res://shaders/real_world.gdshader")
 const WEAR := {
 	"desert": 0.6, "underwater": 0.35, "space": 0.2, "rainforest": 0.6, "antarctica": 0.45,
 	"steel_mill": 0.8, "data_centre": 0.25, "mine": 0.75, "wet_market": 0.55,
-	"haunted_house": 0.6, "office": 0.15, "beach": 0.5, "casino": 0.15,
+	"haunted_house": 0.6, "office": 0.15, "beach": 0.5, "casino": 0.05,
 }
 ## texture file (kit/name.jpg) -> {param: value}
 const TUNE := {
-	"mine/rock.jpg": {"rocky": 0.9},
-	"mine/rockdark.jpg": {"rocky": 0.6},
+	"mine/rock.jpg": {"rocky": 0.0},
+	"mine/rockdark.jpg": {"rocky": 0.0},
 	"rainforest/stone.jpg": {"rocky": 0.35, "box_vary": 0.5},
 	"rainforest/moss.jpg": {"rocky": 0.3},
 	"beach/rock.jpg": {"rocky": 0.8},
@@ -26,12 +26,14 @@ const TUNE := {
 	"desert/slabs.jpg": {"box_vary": 0.5},
 	"steel_mill/brick.jpg": {"box_vary": 0.8},
 	"steel_mill/rust.jpg": {"box_vary": 0.5},
+	"steel_mill/brick_soot.jpg": {"box_vary": 0.3},
 	"haunted_house/stone.jpg": {"box_vary": 0.5},
 	"haunted_house/siding.jpg": {"box_vary": 0.35},
 	"wet_market/plaster.jpg": {"box_vary": 0.5},
 	"wet_market/plaster2.jpg": {"box_vary": 0.5},
 	"antarctica/hut.jpg": {"box_vary": 0.4},
 	"underwater/hull.jpg": {"box_vary": 0.3},
+	"underwater/bulkhead.jpg": {"box_vary": 0.25},
 }
 
 

@@ -10,6 +10,7 @@ assets/audio/**/*.wav !filter !diff !merge binary
 # Weapon models and characters are stored directly in git (LFS is not reachable from every machine)
 assets/weapons/** !filter !diff !merge binary
 assets/characters/**/*.glb !filter !diff !merge binary
+assets/characters/**/*.png !filter !diff !merge binary
 assets/props/**/*.glb !filter !diff !merge binary
 assets/props/*.glb !filter !diff !merge binary
 # Map art (small, Meshy-made) is stored directly in git too

@@ -44,6 +44,16 @@ func _ready() -> void:
 		"powerups": [AT + Vector3(4.7, 1.7, -1.6), AT + Vector3(4.7, 0.6, 2.5)],
 		"pads": [AT + Vector3(10.5, 2.6, -2.5), AT + Vector3(11, 0.3, 4.5)],
 	}
+	# an empty stand, and each mode's marker at its own spot
+	row.get_child(1).server_take()
+	for m in ["koth", "oddball", "ctf"]:
+		if "--" + m in OS.get_cmdline_user_args():
+			var o: Node3D = load("res://scripts/%s.gd" % m).new()
+			map.add_child(o)
+			for i in 4:
+				await get_tree().physics_frame
+			var c: Vector3 = o.spots[0] if m == "koth" else (o.home if m == "oddball" else o.bases[0])
+			shots[m] = [c + Vector3(5, 2.6, 5), c + Vector3(0, 0.8, 0)]
 	for i in 30:
 		await get_tree().process_frame
 	for n in shots:

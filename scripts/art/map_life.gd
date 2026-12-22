@@ -8,11 +8,12 @@ extends Node3D
 ##     fireflies in the jungle, bubbles in the sunken base, ice glints at the pole)
 ##   - steam and mist from vents along the walls
 ##   - a few of the map's own lights flicker, some with a spit of sparks
-##   - grass and scrub sway in the wind; leaves fall in the jungle and at the manor
+##   - grass, scrub and jungle leaves catch the light and sway in the wind; leaves fall in the jungle and at the manor
 ## Nothing here collides or changes the game. Skipped on a headless server and with --no-life.
 
 const LifeFx := preload("res://scripts/art/life_fx.gd")
-const WIND_SHADER := preload("res://shaders/foliage_wind.gdshader")
+const GroundCover := preload("res://scripts/art/ground_cover.gd")
+const Water := preload("res://scripts/art/water.gd")
 
 # perch: bird kind that sits on roofs and scatters ("" = none). circle: a flock always in
 # the air. bats: bats flitting about inside. motes: kind of floating specks. vents: how many
@@ -87,7 +88,9 @@ func _ready() -> void:
 	_fx = LifeFx.new()
 	_fx.name = "LifeFx2"
 	add_child(_fx)
-	for i in 10:   # let the map, its trim and ground cover finish building first
+	await get_tree().physics_frame
+	Water.dress_flat(get_parent(), map_id)   # the jungle river and the mine's sump
+	for i in 9:   # let the map, its trim and ground cover finish building first
 		await get_tree().physics_frame
 	_bounds = _map_bounds()
 	var lights := _lights()
@@ -624,40 +627,45 @@ func _leaves(kind: String) -> void:
 		p.global_position = Vector3(c.x, _bounds.end.y - 2.0, c.z)
 
 
-## Grass, scrub and weeds from ground_cover.gd sway in the wind.
+# Rainforest-kit plants that get leaf light, shaded undersides and colour variety. foot_dark
+# is the brightness on a leaf clump's underside; sway in metres at the top of the plant.
+const LEAFY := {
+	"tree1": {"leaves_only": true, "sway": 0.0, "up_mix": 0.15, "through": 0.75, "foot_dark": 0.3, "variety": 0.5},
+	"tree2": {"leaves_only": true, "sway": 0.0, "up_mix": 0.15, "through": 0.75, "foot_dark": 0.3, "variety": 0.5},
+	"palm": {"leaves_only": true, "sway": 0.12, "up_mix": 0.1, "through": 0.7, "foot_dark": 0.4, "variety": 0.35, "roughness": 0.5},
+	"bush": {"sway": 0.05, "up_mix": 0.3, "through": 0.5, "foot_dark": 0.35, "variety": 0.25},
+	"vines": {"leaves_only": true, "sway": 0.0, "up_mix": 0.0, "through": 0.4, "foot_dark": 0.6, "variety": 0.2},
+}
+
+
+## Jungle trees, palms, bushes and vines get the plant shader; loose MultiMesh plants sway.
 func _wind(strength: float) -> void:
-	var mmis := get_parent().find_children("*", "MultiMeshInstance3D", false, false)
-	var cover := get_parent().get_node_or_null("GroundCoverPatches")
-	if cover:   # ground cover in patches (ground_cover.gd)
-		mmis.append_array(cover.find_children("*", "MultiMeshInstance3D", false, false))
-	var made := {}   # one wind material per source material, shared by every patch
-	for n in mmis:
+	var made := {}   # one material per plant kind (and tint), shared by all of them
+	for h in get_parent().find_children("*", "Node3D", true, false):
+		var kind := str(h.get_meta("prop", ""))
+		if not LEAFY.has(kind):
+			continue
+		for m in h.find_children("*", "MeshInstance3D", true, false):
+			var mi := m as MeshInstance3D
+			var src := mi.get_active_material(0)
+			if mi.mesh == null or mi.mesh.get_surface_count() != 1 or not (src is BaseMaterial3D):
+				continue
+			var b := src as BaseMaterial3D
+			if b.albedo_texture == null or b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				continue
+			var key := [kind, b.albedo_texture, b.albedo_color]
+			if not made.has(key):
+				made[key] = GroundCover.plant_material(b, mi.mesh.get_aabb(), LEAFY[kind])
+			mi.set_surface_override_material(0, made[key])
+	for n in get_parent().find_children("*", "MultiMeshInstance3D", false, false):
 		var mmi := n as MultiMeshInstance3D
-		if not (str(mmi.name).contains("GroundCover") or str(mmi.name).contains("MultiMeshInstance3D")) or mmi.multimesh == null:
+		if not (str(mmi.name).contains("GroundCover") or str(mmi.name).contains("MultiMeshInstance3D")) or mmi.multimesh == null or mmi.multimesh.mesh == null:
 			continue
 		var src: Material = mmi.material_override
-		if src == null and mmi.multimesh and mmi.multimesh.mesh:
+		if src == null:
 			src = mmi.multimesh.mesh.surface_get_material(0)
-		if made.has(src):
-			mmi.material_override = made[src]
-			continue
 		if not (src is BaseMaterial3D):
 			continue
-		var b := src as BaseMaterial3D
-		var sm := ShaderMaterial.new()
-		sm.shader = WIND_SHADER
-		sm.set_shader_parameter("tint", b.albedo_color)
-		if b.albedo_texture:
-			sm.set_shader_parameter("albedo_tex", b.albedo_texture)
-			sm.set_shader_parameter("use_tex", true)
-		sm.set_shader_parameter("use_vcol", b.vertex_color_use_as_albedo)
-		sm.set_shader_parameter("vcol_srgb", b.vertex_color_is_srgb)
-		sm.set_shader_parameter("roughness", b.roughness)
-		if b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
-			sm.set_shader_parameter("alpha_cut", b.alpha_scissor_threshold)
-		var aabb := mmi.multimesh.mesh.get_aabb()
-		var h := maxf(aabb.size.y, 0.2)
-		# the tip of a plant sways about 10 cm whatever its height (sway grows with height squared)
-		sm.set_shader_parameter("strength", 0.1 * strength / maxf(h * h, 0.09))
-		made[src] = sm
-		mmi.material_override = sm
+		if not made.has(src):
+			made[src] = GroundCover.plant_material(src, mmi.multimesh.mesh.get_aabb(), {"sway": 0.1 * strength})
+		mmi.material_override = made[src]

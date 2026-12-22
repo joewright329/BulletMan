@@ -20,25 +20,26 @@ const BakedGI := preload("res://scripts/art/baked_gi.gd")
 ## Per map: exposure (multiplier), aces (switch to ACES with this white), fog (volumetric
 ## fog density multiplier), probe [centre, size, interior], fill (gun fill light energy).
 const TUNE := {
-	"desert": {"probe": [Vector3(0, 9, 0), Vector3(110, 20, 110), false], "fill": 0.25},
-	"underwater": {"exposure": 1.3, "fog": 0.55, "probe": [Vector3(0, 4.5, 0), Vector3(80, 15, 80), true], "fill": 0.7},
-	"space": {"exposure": 0.8, "contrast": 1.02, "white": 8.0, "sun": 0.7, "aces": 6.0, "probe": [Vector3(0, 6, 0), Vector3(84, 14, 54), true], "fill": 0.35},
+	"desert": {"fog": 0.55, "probe": [Vector3(0, 9, 0), Vector3(110, 20, 110), false], "fill": 0.25},
+	"underwater": {"exposure": 1.12, "probe": [Vector3(0, 4.5, 0), Vector3(80, 15, 80), true], "fill": 0.7},
+	"space": {"exposure": 1.1, "contrast": 1.02, "white": 8.0, "sun": 0.7, "aces": 6.0, "probe": [Vector3(0, 6, 0), Vector3(84, 14, 54), true], "fill": 0.35},
 	"rainforest": {"probe": [Vector3(0, 8, 0), Vector3(80, 18, 80), false], "fill": 0.35},
-	"antarctica": {"exposure": 0.54, "contrast": 1.2, "saturation": 1.03, "ambient": 0.78, "ambient_tint": Color(0.9, 0.96, 1.06), "fog": 0.75, "sun": 0.9, "probe": [Vector3(0, 8, 0), Vector3(90, 18, 90), false], "fill": 0.25},
+	"antarctica": {"exposure": 0.58, "contrast": 1.2, "saturation": 1.03, "ambient": 0.78, "ambient_tint": Color(0.9, 0.96, 1.06), "fog": 0.75, "sun": 0.9, "probe": [Vector3(0, 8, 0), Vector3(90, 18, 90), false], "fill": 0.25},
 	"steel_mill": {"probe": [Vector3(0, 6, 0), Vector3(80, 14, 80), true], "fill": 0.5},
 	"data_centre": {"exposure": 0.9, "neutral": 0.6, "probe": [Vector3(0, 5, 0), Vector3(70, 12, 70), true], "fill": 0.4},
-	"mine": {"exposure": 1.45, "fog": 0.5, "ambient": 1.6, "neutral": 0.7, "cool_fill": [[Vector3(0, 8.5, 0), 2.6, 18.0], [Vector3(-19, 3.5, 19), 1.2, 10.0], [Vector3(19, 3.5, -19), 1.2, 10.0], [Vector3(0, 2.5, -15), 1.0, 9.0], [Vector3(0, 2.5, 15), 1.0, 9.0]], "probe": [Vector3(0, 5, 0), Vector3(80, 16, 80), true], "fill": 0.6},
-	"wet_market": {"exposure": 0.84, "neutral": 0.55, "fog": 0.7, "white": 3.0, "probe": [Vector3(5, 6, -4), Vector3(82, 13, 56), true], "fill": 0.35},
+	"mine": {"exposure": 1.45, "fog": 0.5, "ambient": 1.15, "neutral": 0.7, "ambient_tint": Color(0.86, 0.96, 1.12), "cool_fill": [[Vector3(0, 8.0, 0), 2.0, 17.0], [Vector3(-19, 3.0, 19), 0.6, 9.0], [Vector3(19, 3.0, -19), 0.6, 9.0]], "probe": [Vector3(0, 5, 0), Vector3(80, 16, 80), true], "fill": 0.6},
+	"wet_market": {"exposure": 0.95, "ambient": 1.55, "neutral": 0.55, "fog": 0.7, "white": 3.0, "probe": [Vector3(5, 6, -4), Vector3(82, 13, 56), true], "fill": 0.35},
 	"haunted_house": {"probe": [Vector3(0, 3.5, 0), Vector3(60, 15, 60), true], "fill": 0.6},
 	"office": {"exposure": 1.22, "ambient": 1.25, "gi": 0.55, "probe": [Vector3(6, 4.5, 0), Vector3(66, 9.5, 31), true], "fill": 0.45},
 	"beach": {"probe": [Vector3(0, 8, 0), Vector3(90, 18, 90), false], "fill": 0.2},
-	"casino": {"exposure": 1.15, "fog": 0.75, "probe": [Vector3(4, 5, -4), Vector3(66, 10, 52), true], "fill": 0.75},
+	"casino": {"exposure": 1.05, "fog": 0.75, "probe": [Vector3(4, 5, -4), Vector3(66, 10, 52), true], "fill": 0.75},
 }
 
 ## Photo skies (next round, 2026-12-19): [texture in assets/textures/sky, horizon_v, energy].
 const SKY := {
-	"desert": [0.49, 1.0], "rainforest": [0.5, 0.95], "beach": [0.77, 1.0],
-	"antarctica": [0.47, 0.9], "haunted_house": [0.46, 1.1], "steel_mill": [0.49, 0.9],
+	"desert": [0.49, 1.0], "rainforest": [0.5, 0.95], "beach": [0.806, 1.0],
+	"antarctica": [0.86, 1.0], "haunted_house": [0.46, 1.1], "steel_mill": [0.49, 1.3],
+	"office": [0.5, 1.1],
 }
 
 var map_id := ""

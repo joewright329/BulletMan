@@ -3,6 +3,7 @@ extends Node3D
 const Weapons := preload("res://scripts/weapons.gd")
 const Guns := preload("res://scripts/art/weapon_models.gd")
 const Props := preload("res://scripts/art/prop_models.gd")
+const PadKit := preload("res://scripts/art/pad_kit.gd")
 ## A power-up on a fixed spot. Walk through it to take it (no key needed).
 ## The host decides who gets it; it comes back RESPAWN seconds later.
 ##   overshield: shield doubled until it is shot off (it does not recharge past normal)
@@ -30,6 +31,7 @@ var ready_at := 0.0
 var _gen := 0
 var _waiting := false   # host: taken, back when seconds_left() runs out (same clock as the HUD)
 var _orb: Node3D
+var _pad: Node3D        # the stand and its light (scripts/art/pad_kit.gd)
 var _label: Label3D
 ## Floating name over the pickup. Off: Joe wants no words on the maps (2026-12-18);
 ## the HUD still shows the pick-up prompt and power weapon countdowns.
@@ -44,24 +46,11 @@ func setup(id: String, k: String, respawn_time: float) -> void:
 	respawn = respawn_time
 	add_to_group("powerups")
 	var c: Color = KINDS[k]["color"]
-	var stand := Props.fitted("pad_weapon", 1.3, false, true, 0.35)
-	var top := 0.1
-	if stand:
-		add_child(stand)
-		top = Props.height(stand)
-	else:
-		var pad := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.7
-		cyl.bottom_radius = 0.8
-		cyl.height = 0.1
-		cyl.radial_segments = 8
-		pad.mesh = cyl
-		pad.position.y = 0.05
-		var pm := StandardMaterial3D.new()
-		pm.albedo_color = c.darkened(0.6)
-		pad.material_override = pm
-		add_child(pad)
+	var top := 0.35
+	_pad = PadKit.new()
+	add_child(_pad)
+	_pad.setup(0.65, top, 0.5)
+	_pad.set_tint(c, 0.5 if k.begins_with("nade_") else 0.8)
 	_orb = Node3D.new()
 	_orb.position.y = top + 0.5
 	_base_y = _orb.position.y
@@ -94,11 +83,14 @@ func setup(id: String, k: String, respawn_time: float) -> void:
 		m.emission_energy_multiplier = 1.2
 		orb.material_override = m
 		_orb.add_child(orb)
-	# Coloured glow so each power-up reads from across the map.
+	_pad.light_item(_orb, c.lerp(Color.WHITE, 0.3), 0.4 if k.begins_with("nade_") else 0.6)
+	# Coloured glow so each power-up reads from across the map. Over the item, so it lights
+	# the item and the stand rather than a disc of floor.
 	var light := OmniLight3D.new()
-	light.light_color = c
+	light.light_color = c.lerp(Color.WHITE, 0.35)
+	light.position.y = 0.45
 	light.omni_range = 2.5 if not k.begins_with("nade_") else 1.5
-	light.light_energy = 1.4 if not k.begins_with("nade_") else 0.6
+	light.light_energy = 1.2 if not k.begins_with("nade_") else 0.6
 	_orb.add_child(light)
 	_label = Label3D.new()
 	_label.text = display_name()
@@ -175,4 +167,5 @@ func set_available(v: bool, wait: float) -> void:
 	available = v
 	ready_at = Time.get_ticks_msec() / 1000.0 + wait
 	_orb.visible = v
+	_pad.set_live(v)
 	_label.visible = v and SHOW_NAME

@@ -8,6 +8,7 @@ extends Control
 const WARN_KINDS := ["frag", "sticky", "bouncer"]
 const RANGE_MULT := 1.5      # warn out to 1.5x the blast radius
 const ARROW_RING := 120.0    # px from screen centre
+const Style := preload("res://scripts/hud_style.gd")
 const RED := Color(1.0, 0.22, 0.15)
 
 var player: Node
@@ -56,15 +57,16 @@ func _draw_one(cam: Camera3D, at: Vector3, d: float, col: Color, near: float) ->
 	var centre := size / 2.0
 	var p := cam.unproject_position(at)
 	var on_screen := not cam.is_position_behind(at) and Rect2(Vector2(40, 40), size - Vector2(80, 80)).has_point(p)
-	var font := get_theme_default_font()
-	var txt := "%d m" % roundi(d)
+	var txt := "%dM" % roundi(d)
+	var ink := Color(0, 0, 0, 0.5 * col.a)
 	if on_screen:
 		var r := lerpf(14.0, 26.0, near)
-		draw_arc(p, r, 0.0, TAU, 32, col, 3.0, true)
-		draw_arc(p, r + 6.0, -2.2, -0.9, 12, col, 2.0, true)
-		draw_arc(p, r + 6.0, 0.9, 2.2, 12, col, 2.0, true)
+		for pass_ in [[2.0, ink], [0.0, col]]:
+			Style.arc(self, p, r, 0.0, TAU, 2.6 + pass_[0], pass_[1])
+			for a in [0.0, PI]:
+				Style.arc(self, p, r + 6.0, a - 0.65, a + 0.65, 2.0 + pass_[0], pass_[1])
 		_glyph(p + Vector2(0, -r - 18.0), col)
-		draw_string(font, p + Vector2(-14, r + 18.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, col)
+		Style.text(self, p + Vector2(0, r + 21.0), txt, 16, col, HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	# Off screen: arrow on a ring round the crosshair, pointing the way to turn.
 	var rel: Vector3 = cam.global_transform.basis.inverse() * (at - cam.global_position)
@@ -77,14 +79,12 @@ func _draw_one(cam: Camera3D, at: Vector3, d: float, col: Color, near: float) ->
 	var tip := centre + dir * (ARROW_RING + 24.0)
 	var base := centre + dir * ARROW_RING
 	var side := Vector2(-dir.y, dir.x) * 14.0
-	draw_colored_polygon(PackedVector2Array([tip, base + side, base - side]), col)
+	Style.fill(self, PackedVector2Array([tip, base + side, base - side]), ink, ink, 3.0)
+	Style.fill(self, PackedVector2Array([tip, base + side, base - side]), col)
 	_glyph(centre + dir * (ARROW_RING - 22.0), col)
-	draw_string(font, centre + dir * (ARROW_RING + 44.0) - Vector2(14, -6), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, col)
+	Style.text(self, centre + dir * (ARROW_RING + 44.0) + Vector2(0, 6), txt, 16, col, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-## A small grenade shape: round body, lever and pin ring.
 func _glyph(c: Vector2, col: Color) -> void:
-	draw_circle(c, 6.0, col)
-	draw_rect(Rect2(c + Vector2(-2.5, -10.0), Vector2(5.0, 4.0)), col)
-	draw_line(c + Vector2(2.5, -9.0), c + Vector2(7.0, -2.0), col, 2.0, true)
-	draw_arc(c + Vector2(-5.0, -10.0), 2.5, 0.0, TAU, 10, col, 1.5, true)
+	Style.disc(self, c, 7.0, Color(0, 0, 0, 0.4 * col.a), 4.0)
+	Style.grenade(self, c, "frag", col, 1.1)

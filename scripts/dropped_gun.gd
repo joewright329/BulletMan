@@ -7,6 +7,7 @@ extends Node3D
 
 const Weapons := preload("res://scripts/weapons.gd")
 const Guns := preload("res://scripts/art/weapon_models.gd")
+const PadKit := preload("res://scripts/art/pad_kit.gd")
 const LIFETIME := 25.0
 const WALK_OVER := 1.3      # metres: walking this close takes the ammo
 
@@ -36,8 +37,9 @@ func _ready() -> void:
 		_model.position = Vector3(0, 0.25, 0)
 		_model.rotation_degrees = Vector3(0, randf() * 360.0, 90)
 		add_child(_model)
+		PadKit.highlight(_model, PadKit.TIER_POWER if is_power() else PadKit.TIER_NORMAL, 0.45)
 	var glow := OmniLight3D.new()
-	glow.light_color = Weapons.def(weapon_id).get("color", Color(1, 0.9, 0.6))
+	glow.light_color = (PadKit.TIER_POWER if is_power() else PadKit.TIER_NORMAL).lerp(Color.WHITE, 0.5)
 	glow.light_energy = 0.6
 	glow.omni_range = 1.6
 	glow.position.y = 0.4

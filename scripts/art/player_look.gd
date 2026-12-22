@@ -18,6 +18,7 @@ const SurfaceFx := preload("res://scripts/art/surface_fx.gd")
 const Hats := preload("res://scripts/art/hats.gd")
 const FpHands := preload("res://scripts/art/fp_hands.gd")
 const GunGrip := preload("res://scripts/art/gun_grip.gd")
+const FpView := preload("res://scripts/art/fp_view.gd")
 const GRIME := preload("res://shaders/battle_grime.gdshader")
 const SHIMMER := preload("res://shaders/shield_shimmer.gdshader")
 const Profile := preload("res://scripts/profile.gd")
@@ -141,6 +142,7 @@ func _rebuild_model() -> void:
 	_meshes.clear()
 	_collect(model)
 	_wear_grime(model)
+	_dimmed = false
 
 
 func _collect(n: Node) -> void:
@@ -200,6 +202,7 @@ func _process(delta: float) -> void:
 	_animate(delta)
 	_track_life()
 	_update_grime(delta)
+	_update_ground(delta, t)
 	_update_fp_arms()
 
 
@@ -573,8 +576,7 @@ func _place_gun(sk: Skeleton3D) -> bool:
 	var body: MeshInstance3D = p.get("body_mesh")
 	var rh := sk.find_bone("RightHand")
 	if body == null or not body.is_visible_in_tree() or rh < 0:
-		gun.position = Vector3(0, -0.02, 0.0)
-		gun.rotation = Vector3.ZERO
+		gun.transform = _fp_hold() if _fp_wanted() else Transform3D(Basis.IDENTITY, FpView.BASE)
 		return false
 	var hand := sk.global_transform * sk.get_bone_global_pose(rh)
 	var head: Node3D = p.get("head")
@@ -789,6 +791,94 @@ func _wear_grime(root: Node, mat: ShaderMaterial = null) -> void:
 				var own: Material = base.duplicate()
 				own.next_pass = mat
 				mi.set_surface_override_material(si, own)
+	Chars.set_look(root, "air", _air_light())
+
+
+## The map's ambient light, for the fighters' edge light and fill (shaders/fighter.gdshader):
+## kept within limits so dark maps still show an outline and bright ones don't wash out.
+func _air_light() -> Vector3:
+	var c := Color(0.75, 0.78, 0.85)
+	var k := 0.35
+	var w := p.get_world_3d() if p.is_inside_tree() else null
+	if w and w.environment:
+		k = w.environment.ambient_light_energy
+		if w.environment.ambient_light_source == Environment.AMBIENT_SOURCE_COLOR:
+			c = w.environment.ambient_light_color.lerp(Color.WHITE, 0.25)
+		elif w.environment.ambient_light_source == Environment.AMBIENT_SOURCE_SKY:
+			c = Color(0.95, 0.88, 0.8)   # outdoors: sunlight bounced up off the ground
+			k = maxf(k, 0.85)
+	c = c.srgb_to_linear()
+	k = clampf(k, 0.3, 0.85)
+	return Vector3(c.r, c.g, c.b) * k
+
+
+# ---------------------------------------------------------------- grounding
+# A soft dark patch under each foot and the body, so a fighter stands on the floor instead
+# of floating over it (most lamps on Medium cast no shadows). Projected (Decal), so it bends
+# over steps and never flickers against the floor. Gone in the air, in camo and first person.
+static var _ground_tex: ImageTexture = null
+var _ground: Array[Decal] = []
+var _ground_k := 0.0
+var _dimmed := false
+
+
+func _update_ground(delta: float, camo: float) -> void:
+	var body: Node3D = p.get("body_mesh")
+	var sk: Skeleton3D = model.get_meta("skeleton") if model and model.has_meta("skeleton") else null
+	if sk == null or body == null:
+		return
+	if _ground.is_empty():
+		for i in 3:
+			_ground.append(_ground_patch(1.3 if i == 0 else 0.46))
+	var show := body.is_visible_in_tree() and camo < 0.01
+	_ground_k = move_toward(_ground_k, 1.0 if _air_t < 0.12 else 0.0, delta * 7.0) if show else 0.0
+	var feet := model.global_position
+	var at := [feet, feet, feet]
+	for i in 2:
+		var b := sk.find_bone("LeftFoot" if i == 0 else "RightFoot")
+		var toe := sk.find_bone("LeftToeBase" if i == 0 else "RightToeBase")
+		if b >= 0:
+			var q := (sk.global_transform * sk.get_bone_global_pose(b)).origin
+			if toe >= 0:
+				q = q.lerp((sk.global_transform * sk.get_bone_global_pose(toe)).origin, 0.35)
+			at[i + 1] = q
+	at[0] = (at[1] as Vector3).lerp(at[2], 0.5)
+	if show == _dimmed:   # camo: no edge light and no armband, so nothing outlines them
+		_dimmed = not show
+		Chars.set_look(model, "air", Vector3.ZERO if camo >= 0.01 else _air_light())
+		Chars.set_look(model, "band_on", 0.0 if camo >= 0.01 else 1.0)
+	for i in 3:
+		var d := _ground[i]
+		var lift := 0.0 if i == 0 else maxf((at[i] as Vector3).y - feet.y - 0.06, 0.0)   # a raised foot leaves its patch
+		var a := _ground_k * (0.5 if i == 0 else 0.95 * clampf(1.0 - lift / 0.16, 0.0, 1.0))
+		d.visible = a > 0.02
+		if d.visible:
+			d.modulate.a = a
+			d.global_transform = Transform3D(Basis.IDENTITY, Vector3(at[i].x, feet.y, at[i].z))
+
+
+func _ground_patch(size: float) -> Decal:
+	if _ground_tex == null:
+		var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var r := Vector2(x - 31.5, y - 31.5).length() / 31.5
+				var k := clampf((1.0 - r) / 0.75, 0.0, 1.0)
+				img.set_pixel(x, y, Color(0, 0, 0, k * k * (3.0 - 2.0 * k)))
+		img.generate_mipmaps()
+		_ground_tex = ImageTexture.create_from_image(img)
+	var d := Decal.new()
+	d.texture_albedo = _ground_tex
+	d.size = Vector3(size, 0.5, size)
+	d.upper_fade = 0.6
+	d.lower_fade = 0.6
+	d.normal_fade = 0.6   # floors and the tops of feet, not shins or walls
+	d.distance_fade_enabled = true
+	d.distance_fade_begin = 22.0
+	d.distance_fade_length = 8.0
+	d.top_level = true
+	add_child(d)
+	return d
 
 
 func _update_grime(delta: float) -> void:
@@ -1034,6 +1124,8 @@ func _build_fp_arms() -> void:
 	_fp = Chars.build(_char_id, _color)
 	_fp.name = "FirstPersonArms"
 	_wear_grime(_fp)   # your own sleeves get just as dirty
+	FpView.dress_sleeves(_fp, _char_id, p.get_world_3d())
+	Chars.set_look(_fp, "band_on", 0.0)   # no team armband in your own view
 	var head: Node3D = p.get("head")
 	head.add_child(_fp)
 	var sk: Skeleton3D = _fp.get_meta("skeleton")
@@ -1051,11 +1143,13 @@ func _build_fp_arms() -> void:
 		var i := sk.find_bone(b)
 		if i >= 0:
 			sk.set_bone_pose_scale(i, Vector3.ONE * (0.001 if _fp_gloves.size() == 2 else 0.8))
-	# Slimmer sleeves so they don't hide half the gun.
-	for b in ["LeftArm", "RightArm", "LeftForeArm", "RightForeArm"]:
+	# Slimmer sleeves so they don't hide half the gun. Forearms only: a squashed upper
+	# arm shears the bent forearm, which left the sleeve ending short of the glove.
+	for b in ["LeftForeArm", "RightForeArm"]:
 		var i := sk.find_bone(b)
 		if i >= 0:
-			sk.set_bone_pose_scale(i, Vector3(FP_SLEEVE, 1.0, FP_SLEEVE))
+			var k := float(FP_SLEEVE_OF.get(_char_id, FP_SLEEVE))
+			sk.set_bone_pose_scale(i, Vector3(k, 1.0, k))
 	for b in FP_HIDE:
 		var i := sk.find_bone(b)
 		if i >= 0:
@@ -1064,9 +1158,6 @@ func _build_fp_arms() -> void:
 		var g := n as GeometryInstance3D
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.extra_cull_margin = 2.0
-	# The team armband and the third-person head marker aren't wanted here.
-	for n in _fp.find_children("TeamBand*", "", true, false):
-		n.queue_free()
 	# Fit the arms to the view, whatever the character's size: scale the copy so
 	# an arm is about 0.85 m long, then put the middle of the shoulders just
 	# below and level with the camera.
@@ -1086,7 +1177,11 @@ func _build_fp_arms() -> void:
 
 const FP_REACH := 1.12
 const FP_SHOULDERS := Vector3(-0.03, -0.56, -0.06)
-const FP_SLEEVE := 0.66   # forearm thickness in first person
+# Which way each forearm points in the view (from lower left / lower right, behind the eye).
+const FP_FROM_L := Vector3(0.36, 0.47, -0.8)
+const FP_FROM_R := Vector3(-0.2, 0.34, -0.9)
+const FP_SLEEVE_OF := {"chef": 0.29, "ape": 0.28, "chicken": 0.29}   # wide arms, so the gauntlet still goes over them
+const FP_SLEEVE := 0.37   # forearm thickness in first person
 var _fp_gloves := {}
 
 # Finger-rigged hands (fp_hands.gd): where each wrist sits on the gun, in the
@@ -1094,7 +1189,7 @@ var _fp_gloves := {}
 # tip * HAND_L_REACH (tip = muzzle z), so it sits further out on longer guns.
 # Tuned with tools/hand_fit.gd.
 const HAND_R := [Vector3(0, 0, -90), Vector3(0.035, -0.075, 0.075)]
-const HAND_L := [Vector3(0, 0, 135), Vector3(-0.012, -0.015, 0.08)]
+const HAND_L := [Vector3(0, -45, 135), Vector3(-0.012, -0.015, 0.08)]   # fingers cross under the barrel and up its far side
 const HAND_L_REACH := 0.65
 
 
@@ -1126,6 +1221,47 @@ func _glove_on_gun(side: String, gt: Transform3D, fp: Dictionary) -> Vector3:
 	return gt.origin
 
 
+## Lays an arm out along `dir` (world) so its wrist lands exactly on `wrist`: the elbow is
+## a little bent and the shoulder goes wherever that needs (it is behind the camera).
+## Works the same for every fighter's build. The gauntlet turns to follow the forearm.
+func _fp_reach(sk: Skeleton3D, side: String, u: int, f: int, h: int, wrist: Vector3, dir: Vector3, to_sk: Transform3D) -> void:
+	if u < 0 or f < 0 or h < 0:
+		return
+	var w := to_sk * wrist
+	var d := (to_sk.basis * dir).normalized()
+	var up := (to_sk.basis * (p.get("head") as Node3D).global_basis.y).normalized()
+	var elbow := w - d * sk.get_bone_rest(h).origin.length()
+	var ud := (d + up * 0.25).normalized()
+	var pu := sk.get_bone_parent(u)
+	var pg := sk.get_bone_global_pose(pu) if pu >= 0 else Transform3D.IDENTITY
+	sk.set_bone_pose_position(u, pg.affine_inverse() * (elbow - ud * sk.get_bone_rest(f).origin.length()))
+	_fp_point(sk, u, f, ud)
+	_fp_point(sk, f, h, d)
+	var g: Node3D = _fp_gloves.get(side)
+	var cuff := g.get_node_or_null("Cuff") as Node3D if g and is_instance_valid(g) else null
+	if cuff:   # its length runs back along +Z
+		var back := (g.global_basis.orthonormalized().inverse() * -dir).normalized()
+		cuff.basis = Basis(Quaternion(Vector3(0, 0, 1), back)) * Basis.from_scale(Vector3(1.14, 1.04, 1.0))
+
+
+## Turns bone b so its child joint really lies along dir (skeleton space). (_point_bone
+## uses the bone's Y axis, which on these rigs is a few degrees off the next joint.)
+static func _fp_point(sk: Skeleton3D, b: int, child: int, dir: Vector3) -> void:
+	var parent := sk.get_bone_parent(b)
+	var pb := sk.get_bone_global_pose(parent).basis.orthonormalized() if parent >= 0 else Basis.IDENTITY
+	var rot := pb * Basis(sk.get_bone_pose_rotation(b))
+	var cur := (rot * (sk.get_bone_pose_scale(b) * sk.get_bone_rest(child).origin)).normalized()
+	if cur.dot(dir) > 0.99999:
+		return
+	sk.set_bone_pose_rotation(b, (pb.inverse() * Basis(Quaternion(cur, dir)) * rot).get_rotation_quaternion())
+
+
+## The gun inside gun_mesh, as the player sees it (fp_view.gd).
+func _fp_hold() -> Transform3D:
+	var ads = p.get("ads")
+	return FpView.hold(_gun_id, float(ads) if ads != null else 0.0)
+
+
 func _pose_fp_arms() -> void:
 	if _fp == null or not _fp.visible or gun == null or not is_instance_valid(gun):
 		return
@@ -1134,6 +1270,7 @@ func _pose_fp_arms() -> void:
 	var la: int = _fp_ids.get("LeftArm", -1)
 	if ra < 0 or la < 0:
 		return
+	gun.transform = _fp_hold()
 	# Arms start from their rest pose each frame, then reach for the gun.
 	for b in ["RightArm", "RightForeArm", "RightHand", "LeftArm", "LeftForeArm", "LeftHand"]:
 		var i: int = _fp_ids.get(b, -1)
@@ -1146,7 +1283,8 @@ func _pose_fp_arms() -> void:
 	var grip := gun.global_position - grip_dir * 0.06 - gbw.y * 0.02 + gbw.z * 0.02
 	var fg := _foregrip_world() - palm_dir * 0.06 + gbw.y * 0.015
 	var m := gun.get_node_or_null("Muzzle") as Node3D
-	if m and m.position.z > -0.3:
+	var one_hand := (m != null and m.position.z > -0.3) or _gun_id in FpView.ONE_HAND
+	if one_hand:
 		# Short gun (pistol): held one-handed, the left arm drops out of view.
 		var hb: Basis = (p.get("head") as Node3D).global_basis.orthonormalized()
 		palm_dir = (-hb.z * 0.3 - hb.y).normalized()
@@ -1159,7 +1297,7 @@ func _pose_fp_arms() -> void:
 	var prop_kind := ""
 	var prop_xf := Transform3D()
 	if mv != null and not dual and float(mv.hand_w) > 0.0:
-		var gmw := (p.get("gun_mesh") as Node3D).global_transform
+		var gmw := gun.global_transform * Transform3D(Basis.IDENTITY, -FpView.BASE)
 		var at: Vector3 = gmw * (mv.hand_pos as Vector3)
 		var w := float(mv.hand_w)
 		# Fingers point forward and a little in, the palm just under what it holds.
@@ -1184,24 +1322,38 @@ func _pose_fp_arms() -> void:
 		# fitted to this gun's own grip and barrel (gun_grip.gd), once per gun
 		var fit := GunGrip.fit(gun, _gun_id, _fp_gloves.r, _fp_gloves.l, tip, hand_on_gun("r", tip), hand_on_gun("l", tip))
 		grip = _glove_on_gun("r", gt * (fit.r as Transform3D), fit.r_pose)
+		var world := gun.get_world_3d()
+		FpView.dress(gun, _gun_id, fit, world, not one_hand and not dual)
+		if not _fp_gloves.r.has_meta("dressed"):
+			for side in ["r", "l"]:
+				_fp_gloves[side].set_meta("dressed", true)
+				FpView.dress_hand(_fp_gloves[side], side, FpHands.glove_material(), world)
+		FpView.hand_shadow("r", fit, tip, 1.0)
+		FpView.hand_shadow("l", fit, tip, 0.0 if dual or one_hand else 1.0 - (clampf(float(mv.hand_w), 0.0, 1.0) if mv != null else 0.0))
 		var lh_on := gt * (fit.l as Transform3D)
 		if dual:
 			# the left hand holds the second gun as the right holds the first
 			var mir := Basis.from_scale(Vector3(-1, 1, 1))
-			var lt := lgm.global_transform.orthonormalized()
 			var r: Transform3D = fit.r
+			var lm := lgm.get_node_or_null("Model") as Node3D
+			if lm:
+				var hold := gun.transform
+				lm.transform = Transform3D(mir * hold.basis * mir, mir * hold.origin)
+				FpView.dress(lm, str(p.get("left_wid")), fit, world, false)
+			var lt := (lm if lm else lgm).global_transform.orthonormalized()
 			fg = _glove_on_gun("l", lt * Transform3D(mir * r.basis * mir, mir * r.origin), fit.r_pose)
-		elif prop_kind == "" and not (m and m.position.z > -0.3) and (mv == null or float(mv.hand_w) <= 0.0):
+		elif prop_kind == "" and not one_hand and (mv == null or float(mv.hand_w) <= 0.0):
 			fg = _glove_on_gun("l", lh_on, fit.l_pose)
 		else:
 			# off the gun: reaching for (or holding) a magazine, shell, rocket...
 			var w := 0.0 if mv == null else clampf(float(mv.hand_w), 0.0, 1.0)
 			var hold := FpHands.blend(fit.l_pose, FpHands.HOLD, w) if prop_kind != "" else FpHands.blend(fit.l_pose, FpHands.OPEN, w * 0.6)
 			# palm turns from under the gun to facing it, thumb up, to take hold
-			var reach_b := gt.basis * Basis.from_euler(Vector3(0, 0, deg_to_rad(lerpf(135.0, 100.0, w))))
+			var reach_b := gt.basis * Basis.from_euler(Vector3(0, deg_to_rad(lerpf(-45.0, 0.0, w)), deg_to_rad(lerpf(135.0, 100.0, w))))
 			_glove_at_wrist("l", reach_b, fg, hold)
-	_two_bone(sk, ra, _fp_ids.get("RightForeArm", -1), to_sk * grip, to_sk.basis * (gbw.x * 0.6 - gbw.y))
-	_two_bone(sk, la, _fp_ids.get("LeftForeArm", -1), to_sk * fg, to_sk.basis * (-gbw.x * 0.6 - gbw.y))
+	var eyes: Basis = (p.get("head") as Node3D).global_basis.orthonormalized()
+	_fp_reach(sk, "r", ra, _fp_ids.get("RightForeArm", -1), _fp_ids.get("RightHand", -1), grip, eyes * FP_FROM_R.normalized(), to_sk)
+	_fp_reach(sk, "l", la, _fp_ids.get("LeftForeArm", -1), _fp_ids.get("LeftHand", -1), fg, eyes * FP_FROM_L.normalized(), to_sk)
 	var gb := (to_sk.basis * gbw).orthonormalized()
 	var rh: int = _fp_ids.get("RightHand", -1)
 	var lh: int = _fp_ids.get("LeftHand", -1)

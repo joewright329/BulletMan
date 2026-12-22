@@ -23,7 +23,7 @@ func _ready() -> void:
 		var l := DirectionalLight3D.new(); l.rotation_degrees = d; l.light_energy = 0.8; add_child(l)
 	var m := Chars.build(id, Color(0.6, 0.6, 0.6))
 	add_child(m)
-	for n in m.find_children("TeamBand", "", true, false): n.queue_free()
+	Chars.set_look(m, "band_on", 0.0)
 	var h := 1.8
 	var head := m.get_node_or_null("Head") as Node3D
 	if head:

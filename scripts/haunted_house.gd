@@ -89,6 +89,11 @@ var _fences: Array = []   # fence boxes: drawn as wrought-iron bars (_iron_fence
 var dirt: Material
 var stone: Material
 var dark_wood: Material
+var floor_up: Material    # upstairs floors: coffered ceiling on the underside
+var deck: Material        # weathered boards outdoors (porch, terrace)
+var top_ceiling: Material
+var hedge_m: Material
+var styled := {}          # name -> block the detail script (scripts/art/detail/haunted_house.gd) redraws
 var moving: Array = []   # [CSGBox3D, rest_y, gone_y, kind] kind "door" closes on haunt, "secret" opens
 var flicker: Array[OmniLight3D] = []
 var _flicker_base := {}
@@ -120,6 +125,23 @@ func _ready() -> void:
 		dirt = RM.surface("haunted_house", "dirt", 4.0, {"two_scale": 0.6, "grime": 0.3, "macro": 0.5})
 		stone = RM.surface("haunted_house", "stone", 2.0, {"grime": 0.6})
 		dark_wood = RM.surface("haunted_house", "darkwood", 1.8, {"grime": 0.5})
+		floor_up = RM.surface("haunted_house", "floor", 1.8, {"grime": 0.5, "under": "coffer", "under_tile": 2.4})
+		deck = RM.surface("haunted_house", "floor", 1.8, {"grime": 0.6, "tint": Color(0.72, 0.8, 0.86), "roughness": 0.75})
+		top_ceiling = RM.surface("haunted_house", "darkwood", 1.8, {"under": "coffer", "under_tile": 2.4})
+	else:
+		floor_up = floor_m
+		deck = floor_m
+		top_ceiling = dark_wood
+	var hm := StandardMaterial3D.new()
+	hm.albedo_texture = preload("res://assets/textures/haunted_house/hedge.jpg")
+	hm.normal_enabled = true
+	hm.normal_texture = preload("res://assets/textures/haunted_house/hedge_n.png")
+	hm.uv1_triplanar = true
+	hm.uv1_world_triplanar = true
+	hm.uv1_scale = Vector3.ONE / 1.3
+	hm.roughness = 0.85
+	hm.metallic_specular = 0.25
+	hedge_m = hm
 	_environment()
 	_garden()
 	_conservatory()
@@ -153,8 +175,8 @@ func _environment() -> void:
 	sky.sky_material = sm
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.6, 0.7, 0.85)
-	env.ambient_light_energy = 0.4
+	env.ambient_light_color = Color(0.56, 0.68, 0.9)
+	env.ambient_light_energy = 0.47
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.25, 0.3, 0.32)
@@ -176,19 +198,22 @@ func _environment() -> void:
 	])   # echo and music by area
 	add_child(we)
 	moon = DirectionalLight3D.new()
-	moon.rotation_degrees = Vector3(-40, 150, 0)
-	moon.light_color = Color(0.65, 0.75, 1.0)
-	moon.light_energy = 0.6
+	# graphics swarm: the moon stands over the front garden, a little to one side, so it rakes
+	# across the front of the house and falls in through the front windows
+	moon.rotation_degrees = Vector3(-40, 25, 0)
+	moon.light_color = Color(0.58, 0.72, 1.0)
+	moon.light_energy = 0.95
 	moon.shadow_enabled = true
 	add_child(moon)
 	ghost = lamp(self, Vector3(0, 2.5, 0), Color(0.4, 1.0, 0.6), 0.0, 30.0)
 
 
 func _light(pos: Vector3, energy := 1.2, range_ := 8.0) -> void:
-	var l := lamp(self, pos, Color(1.0, 0.75, 0.45), energy, range_)
+	# a warm pool that falls off before the corners; the fittings are in detail/haunted_house.gd
+	var l := lamp(self, pos, Color(1.0, 0.66, 0.36), energy * 2.0, range_)
+	l.omni_attenuation = 1.25
 	flicker.append(l)
-	_flicker_base[l] = energy
-	box(self, pos + Vector3(0, -0.15, 0), Vector3(0.15, 0.25, 0.15), glow(Color(1.0, 0.8, 0.5), 2.0), false)
+	_flicker_base[l] = energy * 2.0
 
 
 func _garden() -> void:
@@ -224,7 +249,7 @@ func _garden() -> void:
 			dress(gs, "haunted_house", "graves", {"metal": false, "grow": 1.3})
 	# hedges (hide you, don't stop bullets) and the old well
 	for h in [[Vector3(-17, 0, 10), Vector3(1.4, 1.6, 5)], [Vector3(17, 0, -1), Vector3(1.4, 1.6, 5)], [Vector3(6, 0, -17), Vector3(7, 1.6, 1.4)]]:
-		box(self, h[0] + Vector3(0, h[1].y / 2.0, 0), h[1], PT.material(PT.sand([Color("1e2a1a"), Color("26321e"), Color("2e3a24")], 131), 1.0), false)
+		box(self, h[0] + Vector3(0, h[1].y / 2.0, 0), h[1], hedge_m, false)
 	var well := CSGCylinder3D.new()
 	well.radius = 1.2
 	well.height = 1.0
@@ -234,11 +259,11 @@ func _garden() -> void:
 	add_child(well)
 	# garden shed in the back
 	var s := holder("Shed", Vector3(17, 0, -16))
-	wall(s, Vector3(-3, 0, -2.5), Vector3(3, 0, -2.5), 2.8, 0.25, dark_wood)
-	wall(s, Vector3(-3, 0, 2.5), Vector3(3, 0, 2.5), 2.8, 0.25, dark_wood, 1.6, 2.2, 0.3)
-	wall(s, Vector3(-3, 0, -2.5), Vector3(-3, 0, 2.5), 2.8, 0.25, dark_wood, 1.6, 2.2, 0.5)
-	wall(s, Vector3(3, 0, -2.5), Vector3(3, 0, 2.5), 2.8, 0.25, dark_wood)
-	box(s, Vector3(0, 2.95, 0), Vector3(6.6, 0.3, 5.6), roof_m)
+	wall(s, Vector3(-3, 0, -2.5), Vector3(3, 0, -2.5), 2.8, 0.25, stone)
+	wall(s, Vector3(-3, 0, 2.5), Vector3(3, 0, 2.5), 2.8, 0.25, stone, 1.6, 2.2, 0.3)
+	wall(s, Vector3(-3, 0, -2.5), Vector3(-3, 0, 2.5), 2.8, 0.25, stone, 1.6, 2.2, 0.5)
+	wall(s, Vector3(3, 0, -2.5), Vector3(3, 0, 2.5), 2.8, 0.25, stone)
+	box(s, Vector3(0, 2.95, 0), Vector3(6.6, 0.3, 5.6), stone)
 	var sc := box(s, Vector3(1.5, 0.5, -1.4), Vector3(2, 1.0, 0.8), floor_m)
 	if REAL:
 		dress(sc, "haunted_house", "chest", {"metal": false})
@@ -288,12 +313,12 @@ func _conservatory() -> void:
 				continue
 			box(self, a + dir * at + Vector3(0, (sill + head) / 2.0, 0), Vector3(0.12, head - sill, 0.12), trim)
 	# roof terrace (walkable) with a low railing, open where the stair arrives
-	box(self, Vector3(cx, UP - 0.15, cz), Vector3(lx + 0.3, 0.3, lz + 0.3), floor_m)
+	box(self, Vector3(cx, UP - 0.15, cz), Vector3(lx + 0.3, 0.3, lz + 0.3), deck)
 	_fences.append(box(self, Vector3(CX0, UP + 0.5, cz), Vector3(0.12, 1.0, lz), fence))
 	_fences.append(box(self, Vector3(cx, UP + 0.5, CZ1), Vector3(lx, 1.0, 0.12), fence))
 	_fences.append(box(self, Vector3(CX0 + (lx - 3.4) / 2.0, UP + 0.5, CZ0), Vector3(lx - 3.4, 1.0, 0.12), fence))
 	# outside stair along the north side up to a little landing by the house
-	wedge(self, Vector3(CX0 + 0.5, 0, CZ0 - 1.2), Vector3(x1 - 1.0, UP, CZ0 - 1.2), 2.2, dark_wood)
+	stairs(self, Vector3(CX0 + 0.5, 0, CZ0 - 1.2), Vector3(x1 - 1.0, UP, CZ0 - 1.2), 2.2, dark_wood)
 	box(self, Vector3(x1 - 0.5, UP - 0.15, CZ0 - 1.15), Vector3(1.0, 0.3, 2.3), dark_wood)
 	box(self, Vector3((CX0 + x1) / 2.0 + 0.25, UP + 0.5, CZ0 - 2.3), Vector3(lx - 0.5, 1.0, 0.1), dark_wood)
 	# inside: a dry fountain, dead potted palms, and tea for two that's still warm
@@ -311,6 +336,8 @@ func _conservatory() -> void:
 		box(self, p + Vector3(0, 0.4, 0), Vector3(0.8, 0.8, 0.8), pot)
 		var fr := box(self, p + Vector3(0, 1.6, 0), Vector3(1.4, 1.6, 0.15), dead, false)
 		fr.rotation = Vector3(0.3, p.x, 0.25)
+		if REAL:
+			fr.visible = false   # drawn as dead palm fronds
 	box(self, Vector3(-14.2, 0.4, 1.4), Vector3(1.2, 0.8, 1.2), dark_wood)   # tea table
 	for x in [-14.5, -13.9]:
 		var cup := box(self, Vector3(x, 0.86, 1.4), Vector3(0.12, 0.12, 0.12), glow(Color(0.95, 0.93, 0.88), 0.2), false)
@@ -365,43 +392,28 @@ func _house_shell() -> void:
 	wall(self, Vector3(HX, 0, -HZ) + up, Vector3(HX, 0, HZ) + up, TOP - UP, 0.4, siding, 1.8, 2.5, 0.19)
 	# glowing windows on the outside walls (looks only)
 	var win := glow(Color(1.0, 0.75, 0.35), 1.2)
-	# audit 2 (2026-12-19): a lit room with curtains behind grimy glass, not flat yellow squares
-	var view: StandardMaterial3D = null
-	if REAL:
-		view = StandardMaterial3D.new()
-		view.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # a lit room: ignores the dusk light outside
-		view.albedo_texture = preload("res://assets/textures/haunted_house/window_view.jpg")
-		view.disable_fog = true
 	for x in [-8.0, -4.5, 4.5, 8.0]:
 		for z in [HZ + 0.22, -HZ - 0.22]:
 			for y in [1.8, UP + 1.7]:
-				if view == null:
+				if not REAL:   # the photo-look windows themselves: detail/haunted_house.gd
 					box(self, Vector3(x, y, z), Vector3(1.0, 1.4, 0.05), win, false)
 					continue
-				var q := MeshInstance3D.new()
-				var qm := QuadMesh.new()
-				qm.size = Vector2(1.0, 1.4)
-				q.mesh = qm
-				q.material_override = view
-				q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				q.position = Vector3(x, y, z + (0.03 if z > 0 else -0.03))
-				q.rotation_degrees.y = 0.0 if z > 0 else 180.0
-				add_child(q)
 				if y > 2.0:
 					continue
 				var lamp := OmniLight3D.new()   # the glow spills out onto the ground
 				lamp.light_color = Color(1.0, 0.72, 0.4)
-				lamp.light_energy = 0.35
-				lamp.omni_range = 3.5
-				lamp.position = q.position + Vector3(0, -0.2, 0.6 if z > 0 else -0.6)
+				lamp.light_energy = 0.8
+				lamp.omni_range = 4.5
+				lamp.light_specular = 0.0   # or it shows as a ball in the glass
+				lamp.position = Vector3(x, y - 0.2, z + (0.6 if z > 0 else -0.6))
 				add_child(lamp)
 	# front porch with posts and a little roof
-	box(self, Vector3(0, 0.15, HZ + 1.8), Vector3(8, 0.3, 3.6), floor_m)
+	box(self, Vector3(0, 0.15, HZ + 1.8), Vector3(8, 0.3, 3.6), deck)
 	for x in [-3.6, 3.6]:
 		box(self, Vector3(x, 1.6, HZ + 3.4), Vector3(0.25, 3.2, 0.25), trim)
 	box(self, Vector3(0, 3.3, HZ + 1.8), Vector3(8.4, 0.2, 3.8), roof_m)
 	# back stair outside the east wall up to a balcony and the upstairs door
-	wedge(self, Vector3(HX + 1.3, 0, 7.0), Vector3(HX + 1.3, UP, -3.0), 2.2, dark_wood)
+	stairs(self, Vector3(HX + 1.3, 0, 7.0), Vector3(HX + 1.3, UP, -3.0), 2.2, dark_wood)
 	box(self, Vector3(HX + 1.3, UP - 0.15, -5.0), Vector3(2.2, 0.3, 4.0), dark_wood)
 	box(self, Vector3(HX + 2.45, UP + 0.5, -5.0), Vector3(0.1, 1.0, 4.0), dark_wood)
 	box(self, Vector3(HX + 1.3, UP + 0.5, -7.0), Vector3(2.2, 1.0, 0.1), dark_wood)
@@ -510,7 +522,7 @@ func _cellar() -> void:
 		Props.place(self, "haunted_house", "candles", Vector3(-3.0, y + 1.4, -4.8), {"height": 0.5, "metal": false})
 		Props.place(self, "haunted_house", "chest", Vector3(-8.5, y, -5.0), {"height": 0.8, "metal": false})
 	for p in [Vector3(-6, y + 2.5, 0), Vector3(3, y + 2.5, 0), Vector3(NORTH_X, y + 2.5, -7.5), Vector3(9.0, y + 2.4, -3.5)]:
-		_light(p, 0.8, 7.0)
+		_light(p, 1.1, 7.5)
 
 
 func _door(pos: Vector3, size: Vector3, kind: String) -> void:
@@ -525,7 +537,7 @@ func _door(pos: Vector3, size: Vector3, kind: String) -> void:
 
 func _ground_floor() -> void:
 	# expansion: a thicker floor over the cellar, with the kitchen stairwell cut out
-	_ground([-HX - 0.2, -HZ - 0.2, HX + 0.2, HZ + 0.2], [[KITCHEN_X0, KITCHEN_Z - 1.0, KITCHEN_X1 + 0.2, KITCHEN_Z + 1.0]], 0.1, 0.4, floor_m)
+	_ground([-HX - 0.2, -HZ - 0.2, HX + 0.2, HZ + 0.2], [[KITCHEN_X0, KITCHEN_Z - 1.0, KITCHEN_X1 + 0.2, KITCHEN_Z + 1.0]], 0.1, 0.4, RM.surface("haunted_house", "floor", 1.8, {"grime": 0.5, "under": "darkwood", "under_tile": 1.8}) if REAL else floor_m)
 	var h := 3.5
 	# hall walls (x = ±3): parlour door slams, kitchen door slams, the others stay open
 	for x in [-3.0, 3.0]:
@@ -543,21 +555,22 @@ func _ground_floor() -> void:
 		var bk := box(self, Vector3(x, 1.4, 0.45), Vector3(2.4, 2.8, 0.5), dark_wood)
 		if REAL:
 			dress(bk, "haunted_house", "bookcase", {"metal": false, "yaw": 0.0})
-	box(self, Vector3(7.5, 1.6, -0.45), Vector3(3.2, 3.2, 0.5), stone, false)
-	box(self, Vector3(7.5, 0.5, -0.75), Vector3(1.6, 1.0, 0.1), glow(Color(1.0, 0.45, 0.15), 2.0), false)
+	if not REAL:   # else a real hearth: detail/haunted_house.gd
+		box(self, Vector3(7.5, 1.6, -0.45), Vector3(3.2, 3.2, 0.5), stone, false)
+		box(self, Vector3(7.5, 0.5, -0.75), Vector3(1.6, 1.0, 0.1), glow(Color(1.0, 0.45, 0.15), 2.0), false)
 	# furniture (cover)
-	box(self, Vector3(-8.5, 0.45, -5.5), Vector3(3.0, 0.9, 1.0), wallpaper)       # parlour sofa
+	styled.sofa = box(self, Vector3(-8.5, 0.45, -5.5), Vector3(3.0, 0.9, 1.0), wallpaper)       # parlour sofa
 	var pn := box(self, Vector3(-9.5, 0.6, -2.0), Vector3(1.6, 1.2, 0.8), dark_wood)        # piano
 	var ld := box(self, Vector3(-7.5, 0.4, 5.0), Vector3(1.2, 0.8, 1.2), dark_wood)         # library desk
 	if REAL:
 		dress(pn, "haunted_house", "piano", {"metal": false, "grow": 1.15})
 		dress(ld, "haunted_house", "chest", {"metal": false})
-	box(self, Vector3(7.5, 0.45, -4.5), Vector3(4.0, 0.9, 1.6), dark_wood)        # dining table
-	box(self, Vector3(9.8, 0.5, 6.6), Vector3(4.0, 1.0, 1.0), trim)               # kitchen counter
-	box(self, Vector3(5.0, 0.9, 7.3), Vector3(1.2, 1.8, 0.7), trim)               # old fridge
+	styled.table = box(self, Vector3(7.5, 0.45, -4.5), Vector3(4.0, 0.9, 1.6), dark_wood)        # dining table
+	styled.counter = box(self, Vector3(9.8, 0.5, 6.6), Vector3(4.0, 1.0, 1.0), trim)               # kitchen counter
+	styled.larder = box(self, Vector3(5.0, 0.9, 7.3), Vector3(1.2, 1.8, 0.7), trim)               # old fridge
 	# grand stair up to the landing
-	wedge(self, Vector3(0, 0, 5.0), Vector3(0, UP, -3.0), 2.4, dark_wood)
-	_light(Vector3(0, 3.1, 2.0), 1.4, 10.0)
+	stairs(self, Vector3(0, 0, 5.0), Vector3(0, UP, -3.0), 2.4, dark_wood)
+	_light(Vector3(0, 5.5, 2.0), 1.5, 11.0)   # the great chandelier
 	_light(Vector3(-7.5, 2.9, -4.0))
 	_light(Vector3(-7.5, 2.9, 4.0))
 	_light(Vector3(7.5, 2.9, -4.0))
@@ -566,9 +579,9 @@ func _ground_floor() -> void:
 
 func _upstairs() -> void:
 	# floors: west and east wings full depth, the landing at the back of the hall
-	box(self, Vector3(-7.5, UP - 0.15, 0), Vector3(9.0, 0.3, HZ * 2), floor_m)
-	box(self, Vector3(7.5, UP - 0.15, 0), Vector3(9.0, 0.3, HZ * 2), floor_m)
-	box(self, Vector3(0, UP - 0.15, -5.5), Vector3(6.0, 0.3, 5.0), floor_m)
+	box(self, Vector3(-7.5, UP - 0.15, 0), Vector3(9.0, 0.3, HZ * 2), floor_up)
+	box(self, Vector3(7.5, UP - 0.15, 0), Vector3(9.0, 0.3, HZ * 2), floor_up)
+	box(self, Vector3(0, UP - 0.15, -5.5), Vector3(6.0, 0.3, 5.0), floor_up)
 	# walls between the landing and the wings, with bedroom doors
 	for s in [-1.0, 1.0]:
 		wall(self, Vector3(s * 3, UP, -HZ), Vector3(s * 3, UP, -3), TOP - UP, 0.3, wallpaper, 1.6, 2.4, 0.5)
@@ -590,7 +603,7 @@ func _upstairs() -> void:
 		dress(w1, "haunted_house", "bookcase", {"metal": false, "yaw": 90.0})
 		dress(w2, "haunted_house", "bookcase", {"metal": false})
 		dress(rc, "haunted_house", "armchair", {"metal": false, "h": 1.3})
-	box(self, Vector3(0, TOP - 0.1, 0), Vector3(HX * 2, 0.2, HZ * 2), dark_wood)  # ceiling
+	box(self, Vector3(0, TOP - 0.1, 0), Vector3(HX * 2, 0.2, HZ * 2), top_ceiling)  # ceiling
 	_light(Vector3(-7.5, TOP - 0.6, -4.0))
 	_light(Vector3(7.5, TOP - 0.6, 4.0))
 	_light(Vector3(0, TOP - 0.6, -5.5), 1.0, 8.0)

@@ -78,6 +78,12 @@ var lantern_mats: Array[StandardMaterial3D] = []
 var lantern_nodes: Array[Node3D] = []   # round 3: they sway
 var warn_lights: Array[OmniLight3D] = []
 var env: Environment
+## For scripts/art/detail/wet_market.gd, which draws these as cloth, water and glass (swarm, 2026-12-22):
+var old_look: Array = []      # plain boxes it draws over: they stay solid, but are not drawn
+var stall_spots: Array = []   # [floor point, long side along x?, blue?]
+var awning_spots: Array = []  # [middle of the box, size, side it slopes to (+-1 on x), blue?]
+var tank_spots: Array = []    # [middle of the tank's floor, size]
+var neon_spots: Array = []    # [middle, colour]
 
 
 func _ready() -> void:
@@ -90,9 +96,10 @@ func _ready() -> void:
 	steel = PT.material(PT.metal([Color("6a6e72"), Color("74787c")], Color("3a3c3e"), 117), 1.5)
 	shutter_m = PT.material(PT.planks([Color("8a8e90"), Color("94989a"), Color("7e8284")], Color("4a4e50"), 118), 0.6)
 	if REAL:
-		tiles = RM.surface("wet_market", "tiles", 2.4, {"grime": 0.4, "roughness": 0.35, "two_scale": 0.5})
-		plaster = RM.surface("wet_market", "plaster", 3.0, {"grime": 0.8})
-		plaster2 = RM.surface("wet_market", "plaster2", 3.0, {"grime": 0.8})
+		tiles = RM.surface("wet_market", "tiles", 2.4, {"grime": 0.4, "roughness": 0.35})
+		tiles.set_shader_parameter("tile_shift", Vector2(0.25, 0.5))   # whole tiles, so the joints still line up
+		plaster = RM.surface("wet_market", "plaster", 3.0, {"grime": 0.9, "tint": Color(0.72, 0.60, 0.44)})
+		plaster2 = RM.surface("wet_market", "plaster2", 3.0, {"grime": 0.8, "tint": Color(0.8, 0.86, 0.8)})
 		wood = RM.surface("wet_market", "wood", 1.6, {"grime": 0.5, "roughness": 0.6})
 		tarp_r = RM.surface("wet_market", "tarp_r", 2.5, {"grime": 0.2})
 		tarp_b = RM.surface("wet_market", "tarp_b", 2.5, {"grime": 0.2})
@@ -207,7 +214,7 @@ func _ground() -> void:
 	wet.metallic_specular = 1.0
 	for p in [Vector3(-6, 0, -14), Vector3(8, 0, 17), Vector3(-20, 0, 4), Vector3(21, 0, -6), Vector3(3, 0, 11),
 			Vector3(-3, 0, 3), Vector3(5, 0, -2), Vector3(-14, 0, -19), Vector3(15, 0, 21), Vector3(-23, 0, -9), Vector3(23, 0, 8), Vector3(0, 0, -11)]:
-		box(self, p + Vector3(0, 0.01, 0), Vector3(3.0, 0.02, 2.0), wet, false)
+		old_look.append(box(self, p + Vector3(0, 0.01, 0), Vector3(3.0, 0.02, 2.0), wet, false))
 	# tall building facades all round the edge, with neon signs
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1188
@@ -231,9 +238,10 @@ func _ground() -> void:
 		var m := glow(col, 3.0)
 		var along := rng.randf_range(-24, 24)
 		var side := i % 4
-		var y := rng.randf_range(5.0, 8.0)
+		var y := rng.randf_range(6.7, 8.7)   # above the row of lit windows
 		var w := rng.randf_range(1.2, 3.0)
 		var h := rng.randf_range(0.5, 1.4)
+		neon_spots.append([[Vector3(along, y, -MZ), Vector3(along, y, MZ), Vector3(-MX, y, along * 0.9), Vector3(MX, y, along * 0.9)][side], col])
 		match side:
 			0: box(self, Vector3(along, y, -MZ + 0.05), Vector3(w, h, 0.1), m, false)
 			1: box(self, Vector3(along, y, MZ - 0.05), Vector3(w, h, 0.1), m, false)
@@ -252,12 +260,23 @@ func _hall() -> void:
 	for s in [-1.0, 1.0]:
 		wall(h, Vector3(-HALL_X, 0, s * HALL_Z), Vector3(HALL_X, 0, s * HALL_Z), HALL_H, 0.4, plaster, 6.0, SHUT_H)
 		wall(h, Vector3(s * HALL_X, 0, -HALL_Z), Vector3(s * HALL_X, 0, HALL_Z), HALL_H, 0.4, plaster, 6.0, SHUT_H)
-	box(h, Vector3(0, HALL_H + 0.2, 0), Vector3(HALL_X * 2 + 1.5, 0.4, HALL_Z * 2 + 1.5), tarp_r)
-	box(h, Vector3(0, HALL_H + 0.9, 0), Vector3(HALL_X * 2 - 2, 1.0, HALL_Z * 2 - 6), tarp_r)
+	var tin := tarp_r
+	if REAL:   # red painted tin outside, dark boards overhead inside
+		tin = RM.surface("wet_market", "shutter", 1.6, {"grime": 0.7, "tint": Color(2.3, 0.62, 0.42), "under": "wood", "under_tile": 3.2})
+	box(h, Vector3(0, HALL_H + 0.2, 0), Vector3(HALL_X * 2 + 1.5, 0.4, HALL_Z * 2 + 1.5), tin)
+	box(h, Vector3(0, HALL_H + 0.9, 0), Vector3(HALL_X * 2 - 2, 1.0, HALL_Z * 2 - 6), tin)
 	# shutters: group a = north and south doors, group b = east and west doors
 	for s in [-1.0, 1.0]:
 		_shutter("a", Vector3(0, 0, s * HALL_Z), Vector3(6.0, SHUT_H, 0.25))
 		_shutter("b", Vector3(s * HALL_X, 0, 0), Vector3(0.25, SHUT_H, 6.0))
+	# a neon sign over each of the hall's doors
+	for s in [-1.0, 1.0]:
+		var warm := glow(Color(1.0, 0.16, 0.22), 3.0)
+		var cool := glow(Color(0.1, 0.9, 0.8), 3.0)
+		box(h, Vector3(0, 4.85, s * (HALL_Z + 0.26)), Vector3(3.4, 1.1, 0.1), warm, false)
+		box(h, Vector3(s * (HALL_X + 0.26), 4.85, 0), Vector3(0.1, 1.1, 3.4), cool, false)
+		neon_spots.push_front([Vector3(0, 4.85, s * (HALL_Z + 0.3)), Color(1.0, 0.16, 0.22)])
+		neon_spots.push_front([Vector3(s * (HALL_X + 0.3), 4.85, 0), Color(0.1, 0.9, 0.8)])
 	# live fish tanks on steel counters (glass blocks bullets here) in two rows
 	for x in [-6.0, 6.0]:
 		for z in [-4.5, 4.5]:
@@ -272,20 +291,34 @@ func _hall() -> void:
 	var tub := glow(Color(0.15, 0.4, 0.85), 0.05)
 	var foam := glow(Color(0.92, 0.94, 0.95), 0.05)
 	for p in [Vector3(-8.5, 0, -1.5), Vector3(8.5, 0, 1.5), Vector3(-2.5, 0, -6.5), Vector3(2.5, 0, 6.5)]:
-		box(h, p + Vector3(0, 0.35, 0), Vector3(1.1, 0.7, 0.8), tub)
+		var tb := box(h, p + Vector3(0, 0.35, 0), Vector3(1.1, 0.7, 0.8), tub)
+		if REAL:   # a crate of fish on ice over the same solid block
+			tb.visible = false
+			Props.place(h, "wet_market", "fishcrate", p, {"fit": Vector3(0.8, 0.74, 1.1), "yaw": 90.0, "metal": false, "shadow": false})
+			continue
 		box(h, p + Vector3(0, 0.72, 0), Vector3(1.0, 0.06, 0.7), ice, false)
 	for p in [Vector3(-8.6, 0, 3.0), Vector3(8.6, 0, -3.0)]:
 		for k in 3:
-			box(h, p + Vector3(0, 0.25 + k * 0.5, 0), Vector3(1.0, 0.48, 0.7), foam)
+			var fm := box(h, p + Vector3(0, 0.25 + k * 0.5, 0), Vector3(1.0, 0.48, 0.7), foam)
+			if REAL:
+				fm.visible = false
+		if REAL:
+			Props.place(h, "wet_market", "foam", p, {"fit": Vector3(1.0, 1.5, 0.75), "metal": false, "shadow": false})
 	for x in [-6.0, 0.0, 6.0]:
-		lamp(h, Vector3(x, HALL_H - 0.8, 0), Color(0.9, 1.0, 0.95), 1.3, 10.0, x == 0.0)
-		box(h, Vector3(x, HALL_H - 0.6, 0), Vector3(1.6, 0.1, 0.3), glow(Color(0.9, 1.0, 0.95), 2.0), false)
+		lamp(h, Vector3(x, HALL_H - 0.8, 0), Color(1.0, 0.76, 0.48), 1.8, 11.0, x == 0.0)
+		box(h, Vector3(x, HALL_H - 0.6, 0), Vector3(1.6, 0.1, 0.3), glow(Color(1.0, 0.8, 0.52), 2.0), false)
 	# dried fish and squid hanging from the beams on hooks (looks only)
+	var hung: Array = []
 	for z in [-6.5, 6.5]:
 		for x in range(-8, 9, 1):
+			if REAL:
+				hung.append([Vector3(x, HALL_H - 1.4, z), 0.62 if x % 2 else 0.5, Color(0.75, 0.42, 0.2) if x % 2 else Color(0.9, 0.62, 0.36), x * 0.7])
 			box(h, Vector3(x, HALL_H - 0.9, z), Vector3(0.02, 0.5, 0.02), steel, false)
+			if REAL:
+				continue
 			var dry := _fish(Vector3(x, HALL_H - 1.5, z), 0.5, Color("a86a3a") if x % 2 else Color("c89a6a"), 0.0, h, true)
 			dry.rotation.z = PI / 2.0
+	_hang_fish(h, hung)
 
 
 ## A corner shop: a single room you can run through (two shuttered doors) with
@@ -325,7 +358,8 @@ func _shop(sx: float, sz: float) -> void:
 	box(self, Vector3(cx - sx * 3.0, 0.6, cz + sz * 3.2), Vector3(1.2, 1.2, 1.2), wood)
 	lamp(self, Vector3(cx, SHOP_H - 0.6, cz), Color(1.0, 0.85, 0.6), 1.0, 8.0)
 	# awning over the square-side door and a neon shop sign
-	box(self, Vector3(x0 + sx * -0.9, 3.4, cz), Vector3(1.8, 0.1, 4.0), tarp_b if sx > 0 else tarp_r, false)
+	old_look.append(box(self, Vector3(x0 + sx * -0.9, 3.4, cz), Vector3(1.8, 0.1, 4.0), tarp_b if sx > 0 else tarp_r, false))
+	awning_spots.append([Vector3(x0 + sx * -0.9, 3.4, cz), Vector3(1.8, 0.1, 4.0), -sx, sx > 0])
 	box(self, Vector3(x0 - sx * 0.25, 3.7, cz + sz * 3.0), Vector3(0.1, 0.6, 2.0), glow([Color(1.0, 0.25, 0.35), Color(0.3, 1.0, 0.6)][int(sx > 0)], 3.0), false)
 
 
@@ -336,7 +370,7 @@ func _west_dock() -> void:
 	var d := box(self, Vector3(-23, 1.1, 3), Vector3(4, 2.2, 4), wood)
 	if REAL and Props.scene("wet_market", "pallets") != null:
 		d.visible = false
-		Props.place(self, "wet_market", "pallets", Vector3(-23, 0, 3), {"fit": Vector3(4, 2.2, 4), "metal": false})
+		Props.place(self, "wet_market", "pallets", Vector3(-23, 0, 3), {"fit": Vector3(4, 2.2, 4), "metal": false, "tint": Color(1.6, 1.4, 1.2)})
 	wedge(self, Vector3(-17.5, 0, 4), Vector3(-21, 2.2, 4), 1.8, wood)
 	box(self, Vector3(-24.6, 2.6, 3), Vector3(0.8, 0.8, 1.6), wood)   # a crate on top for cover
 
@@ -368,16 +402,25 @@ func _cold_store() -> void:
 		wedge(self, Vector3(32.4, 0, z), Vector3(dx0, DOCK, z), 2.4, steel)
 	# ice blocks and fish crates on the dock and floor (cover)
 	for p in [Vector3(38.0, DOCK, -7.0), Vector3(38.5, DOCK, 1.5), Vector3(37.5, DOCK, -13.0)]:
-		box(self, p + Vector3(0, 0.6, 0), Vector3(1.6, 1.2, 1.2), ice)
+		old_look.append(box(self, p + Vector3(0, 0.6, 0), Vector3(1.6, 1.2, 1.2), ice))
 	for p in [Vector3(33.0, 0, -6.5), Vector3(32.5, 0, 4.0), Vector3(34.0, 0, -9.5)]:
 		for k in 2:
-			box(self, p + Vector3(0, 0.25 + k * 0.5, 0), Vector3(1.0, 0.48, 0.7), steel)
+			var fb := box(self, p + Vector3(0, 0.25 + k * 0.5, 0), Vector3(1.0, 0.48, 0.7), steel)
+			if REAL:
+				fb.visible = false
+		if REAL:
+			Props.place(self, "wet_market", "foam", p, {"fit": Vector3(1.0, 1.0, 0.75), "metal": false})
 	# a row of whole tuna hanging from the roof rail, all looking the same way
 	box(self, Vector3(34.0, h - 0.3, cz), Vector3(0.15, 0.15, lz - 1.0), steel, false)
+	var hung: Array = []
 	for z in range(int(CS_Z0) + 3, int(CS_Z1) - 1, 2):
 		box(self, Vector3(34.0, h - 0.8, z), Vector3(0.03, 0.9, 0.03), steel, false)
+		if REAL:
+			hung.append([Vector3(34.0, h - 1.75, z), 1.15, Color(0.36, 0.45, 0.6), PI / 2.0 + z * 0.13])
+			continue
 		var f := _fish(Vector3(34.0, h - 1.8, z), 1.0, Color("4a5a78"), 0.0, null, true)
 		f.rotation.z = PI / 2.0
+	_hang_fish(self, hung)
 	for z in [-9.0, 2.0]:
 		lamp(self, Vector3(cx, h - 0.8, z), Color(0.75, 0.9, 1.0), 1.4, 12.0)
 		box(self, Vector3(cx, h - 0.1, z), Vector3(2.0, 0.08, 0.3), glow(Color(0.8, 0.92, 1.0), 2.0), false)
@@ -385,11 +428,12 @@ func _cold_store() -> void:
 
 func _stall(p: Vector3, along_x: bool, tarp: Material) -> void:
 	var size := Vector3(3.0, 0.9, 1.4) if along_x else Vector3(1.4, 0.9, 3.0)
+	stall_spots.append([p, along_x, tarp == tarp_b])
 	var counter := box(self, p + Vector3(0, 0.45, 0), size, wood)
 	if REAL:   # a Meshy fish counter over the same solid block, under the same tarp
 		counter.visible = false
-		Props.place(self, "wet_market", "stall", p, {"fit": Vector3(3.0, 1.1, 1.4), "yaw": 0.0 if along_x else 90.0})
-		box(self, p + Vector3(0, 2.6, 0), size + Vector3(0.6, -0.8, 0.6), tarp)
+		Props.place(self, "wet_market", "stall", p, {"fit": Vector3(3.0, 1.1, 1.4), "yaw": 0.0 if along_x else 90.0, "metal": false, "tint": Color(1.35, 1.3, 1.2)})
+		old_look.append(box(self, p + Vector3(0, 2.6, 0), size + Vector3(0.6, -0.8, 0.6), tarp))
 		for c in [Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(-1, 0, -1), Vector3(1, 0, -1)]:
 			box(self, p + Vector3(c.x * size.x / 2.0, 1.3, c.z * size.z / 2.0), Vector3(0.08, 2.6, 0.08), steel, false)
 		return
@@ -421,6 +465,16 @@ func _fish(at: Vector3, length: float, col: Color, yaw: float, parent: Node3D = 
 	if upright:
 		f.rotation.z = 0.0
 	(parent if parent else self).add_child(f)
+	if REAL:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _fish_mesh()
+		mi.scale = Vector3(length, length, length) if upright else Vector3(length, length * 0.8, length)
+		if not upright:
+			mi.rotation.x = PI / 2.0   # lying on its side
+		mi.material_override = _fish_mat(col)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		f.add_child(mi)
+		return f
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.metallic = 0.15
@@ -448,9 +502,99 @@ func _fish(at: Vector3, length: float, col: Color, yaw: float, parent: Node3D = 
 	return f
 
 
+static var _fish_shape: ArrayMesh
+static var _fish_mats := {}
+
+
+func _fish_mat(col: Color) -> StandardMaterial3D:
+	if not _fish_mats.has(col):
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.albedo_color = col
+		m.metallic = 0.25
+		m.roughness = 0.32
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED   # the fins are single sheets
+		m.emission_enabled = true   # so the live ones read through the water
+		m.emission = col
+		m.emission_energy_multiplier = 0.4
+		_fish_mats[col] = m
+	return _fish_mats[col]
+
+
+## A fish 1 m long, nose to +x, belly down: a lofted body with dark back and pale belly,
+## fins, a forked tail and eyes. Tinted by its material.
+static func _fish_mesh() -> ArrayMesh:
+	if _fish_shape != null:
+		return _fish_shape
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# [x, half height, half width, middle height]
+	var ribs := [[0.5, 0.012, 0.01, -0.01], [0.46, 0.05, 0.032, -0.005], [0.38, 0.095, 0.058, 0.0], [0.24, 0.14, 0.075, 0.0], [0.08, 0.15, 0.075, 0.0],
+		[-0.1, 0.115, 0.058, 0.0], [-0.24, 0.065, 0.033, 0.005], [-0.34, 0.032, 0.015, 0.01], [-0.38, 0.035, 0.008, 0.01]]
+	const N := 12
+	for i in ribs.size() - 1:
+		for k in N:
+			for q in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+				var r: Array = ribs[i + q[0]]
+				var a := TAU * float(k + q[1]) / N
+				var up := sin(a)
+				st.set_smooth_group(0)
+				var shade := lerpf(0.95, 1.3, clampf(-up, 0.0, 1.0)) if up < 0.25 else lerpf(0.95, 0.3, clampf((up - 0.25) * 2.0, 0.0, 1.0))
+				if i == 1 and absf(up) < 0.8:
+					shade *= 0.8   # gill
+				st.set_color(Color(shade, shade, shade))
+				st.add_vertex(Vector3(r[0], r[3] + up * r[1], cos(a) * r[2]))
+	st.set_smooth_group(-1)
+	var fin := Color(0.6, 0.55, 0.55)
+	for t in [[Vector3(-0.36, 0.03, 0), Vector3(-0.56, 0.17, 0), Vector3(-0.47, 0.01, 0)], [Vector3(-0.36, -0.01, 0), Vector3(-0.47, 0.01, 0), Vector3(-0.56, -0.15, 0)],
+			[Vector3(0.2, 0.13, 0), Vector3(0.04, 0.24, 0), Vector3(-0.12, 0.1, 0)], [Vector3(0.0, -0.13, 0), Vector3(-0.1, -0.21, 0), Vector3(-0.16, -0.09, 0)],
+			[Vector3(0.22, -0.03, 0.07), Vector3(0.08, -0.12, 0.13), Vector3(0.1, -0.03, 0.075)], [Vector3(0.22, -0.03, -0.07), Vector3(0.1, -0.03, -0.075), Vector3(0.08, -0.12, -0.13)]]:
+		for v in t:
+			st.set_color(fin)
+			st.add_vertex(v)
+	for s in [-1.0, 1.0]:   # eyes: a pale ring and a dark middle
+		for e in [[0.026, 0.05, Color(1.5, 1.4, 1.1)], [0.016, 0.054, Color(0.02, 0.02, 0.02)]]:
+			for k in 8:
+				var a0 := TAU * k / 8.0
+				var a1 := TAU * (k + 1) / 8.0
+				for c in [Vector2.ZERO, Vector2(cos(a0), sin(a0)), Vector2(cos(a1), sin(a1))] if s < 0.0 else [Vector2.ZERO, Vector2(cos(a1), sin(a1)), Vector2(cos(a0), sin(a0))]:
+					st.set_color(e[2])
+					st.add_vertex(Vector3(0.39 + c.x * e[0], 0.03 + c.y * e[0], s * e[1]))
+	st.generate_normals()
+	_fish_shape = st.commit()
+	return _fish_shape
+
+
+## Rows of whole fish hung nose up, drawn together. rows: [middle, length, colour, turn].
+func _hang_fish(parent: Node3D, rows: Array) -> void:
+	if rows.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = _fish_mesh()
+	mm.instance_count = rows.size()
+	for i in rows.size():
+		var r: Array = rows[i]
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r[3]) * Basis(Vector3.BACK, PI / 2.0) * Basis.from_scale(Vector3.ONE * r[1]), r[0]))
+		mm.set_instance_color(i, r[2])
+	var mi := MultiMeshInstance3D.new()
+	mi.name = "HungFish"
+	mi.multimesh = mm
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.metallic = 0.2
+	m.roughness = 0.4
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+
 ## A glass tank of live fish that swim in slow loops.
 func _tank(c: Vector3, size: Vector3, n := 4) -> void:
-	box(self, c + Vector3(0, size.y / 2.0, 0), size, water)
+	old_look.append(box(self, c + Vector3(0, size.y / 2.0, 0), size, water))
+	tank_spots.append([c, size])
 	box(self, c + Vector3(0, -0.05, 0), Vector3(size.x + 0.1, 0.1, size.z + 0.1), steel, false)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(c.x * 31.0 + c.z * 17.0)
@@ -492,7 +636,7 @@ func _stalls() -> void:
 		if REAL:
 			cart.visible = false
 			if sx < 0.0:   # round 3: a noodle cart with its steaming pot, over the same solid cart
-				Props.place(self, "wet_market", "noodlecart", Vector3(sx * 22.0, 0, sx * 3.0), {"fit": Vector3(2.2, 2.3, 1.4), "yaw": 90.0})
+				Props.place(self, "wet_market", "noodlecart", Vector3(sx * 22.0, 0, sx * 3.0), {"fit": Vector3(2.2, 2.3, 1.4), "yaw": 90.0, "metal": false, "tint": Color(1.5, 1.35, 1.2)})
 			else:
 				Props.place(self, "wet_market", "cart", Vector3(sx * 22.0, 0, sx * 3.0), {"fit": Vector3(2.2, 1.15, 1.4), "yaw": 90.0 * sx})
 		for p in [Vector3(sx * 24.0, 0, -10.0), Vector3(sx * 20.5, 0, 10.5)]:
@@ -675,7 +819,7 @@ func _clutter() -> void:
 		["wet_market", "pallets", 6, {"height": 1.1, "metal": false, "tint": Color(1.6, 1.4, 1.2)}, "wall"],
 		["wet_market", "stools", 8, {"height": 0.55}, "floor"],
 		["wet_market", "fishcrate", 8, {"height": 0.45}, "wall"],
-		["wet_market", "fishrack", 4, {"height": 2.0, "metal": false}, "wall"],
+		["wet_market", "fishrack", 4, {"height": 2.0, "metal": false, "tint": Color(1.35, 1.4, 1.5)}, "wall"],
 	]
 	c.decals = [
 		["puddle", 26, 1.5, 3.0, {"alpha": 0.55}],

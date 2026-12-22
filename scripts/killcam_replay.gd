@@ -34,7 +34,6 @@ var t := 0.0               # where the replay is now
 var done := false
 var cam: Camera3D
 var puppets := {}          # peer id -> killcam_puppet.gd
-var _tracers: Array = []
 var _played_to := 0.0     # shots, moves and blasts up to this recording time are played
 var _things := {}          # instance id -> stand-in grenade or rocket
 var _hidden := {}          # live node -> was visible (put back at the end)
@@ -241,7 +240,6 @@ func _process(delta: float) -> void:
 	_play_shots()
 	_played_to = t
 	_play_things()
-	_update_tracers(delta)
 	_place_camera(delta)
 	_banner.modulate.a = 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.006)
 	_check_view()
@@ -390,34 +388,7 @@ func _rocket(wid: String) -> Node3D:
 
 ## A tracer like the live game's (player.gd _draw_tracer): a thin glowing streak.
 func _tracer(a: Vector3, b: Vector3) -> void:
-	var length := a.distance_to(b)
-	if length < 0.1:
-		return
-	var m := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.025, 0.025, length)
-	m.mesh = bm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(1.0, 0.85, 0.4, 0.9)
-	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.85, 0.4)
-	mat.emission_energy_multiplier = 3.0
-	m.material_override = mat
-	add_child(m)
-	m.global_transform = Transform3D(Basis.looking_at((b - a).normalized(), Vector3.UP), (a + b) * 0.5)
-	_tracers.append([m, 0.12])
-
-
-func _update_tracers(delta: float) -> void:
-	for tr in _tracers:
-		tr[1] -= delta
-		var m: MeshInstance3D = tr[0]
-		(m.material_override as StandardMaterial3D).albedo_color.a = clampf(float(tr[1]) / 0.12, 0.0, 1.0) * 0.9
-		if float(tr[1]) <= 0.0:
-			m.queue_free()
-	_tracers = _tracers.filter(func(tr) -> bool: return float(tr[1]) > 0.0)
+	GunFx.tracer(self, a, b)
 
 
 ## Just behind and above the killer's shoulder, turned so that both the killer

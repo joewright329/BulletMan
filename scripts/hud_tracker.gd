@@ -12,22 +12,51 @@ const Equipment := preload("res://scripts/equipment.gd")
 const RANGE := 25.0
 const RADIUS := 72.0
 const MOVE_SHOWS := 4.0      # m/s: walking and sprinting show, crouch-walking doesn't
+const PULSE := 2.6           # seconds between pulses
 const MARGIN := Vector2(24, 24)
 
 var player: Node
+
+
+# Everything on the dial is drawn once and then only moved, scaled or tinted, so it costs next to nothing.
+var _dial: Control        # the still part
+var _pulse: Control       # the ring that runs outwards
+var _dots: Array[Control] = []
+var _used := 0            # how many dots show this frame
 
 
 func _ready() -> void:
 	anchor_right = 1.0
 	anchor_bottom = 1.0
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dial = Control.new()
+	_dial.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dial.show_behind_parent = true
+	_dial.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_dial.position = Vector2(MARGIN.x + RADIUS, -MARGIN.y - RADIUS - 40.0)
+	_dial.draw.connect(_draw_dial)
+	add_child(_dial)
+	_pulse = Control.new()
+	_pulse.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pulse.draw.connect(func() -> void:
+		Style.arc(_pulse, Vector2.ZERO, RADIUS - 6.0, 0.0, TAU, 9.0, Color(Style.GOLD, 0.2))
+		Style.arc(_pulse, Vector2.ZERO, RADIUS - 3.0, 0.0, TAU, 1.6, Style.GOLD))
+	_dial.add_child(_pulse)
 
 
 func _process(_delta: float) -> void:
+	_dial.visible = player != null and is_instance_valid(player) and player.alive and bool(Net.settings.get("motion_tracker", true))
 	queue_redraw()
 
 
 func _draw() -> void:
+	_used = 0
+	_draw_all()
+	for i in range(_used, _dots.size()):
+		_dots[i].visible = false
+
+
+func _draw_all() -> void:
 	if player == null or not is_instance_valid(player) or not player.is_inside_tree():
 		return
 	if player.blind_left > 0.0:   # a flare went off in your face: white out, fading
@@ -41,24 +70,11 @@ func _draw() -> void:
 
 
 func _draw_tracker() -> void:
-	var c := Vector2(MARGIN.x + RADIUS, size.y - MARGIN.y - RADIUS - 40.0)
-	# A gunmetal dial with a brass rim, range rings, tick marks and a slow sweep.
-	draw_circle(c, RADIUS + 6.0, Color(0, 0, 0, 0.35))
-	draw_circle(c, RADIUS, Style.PLATE)
-	var sweep := fmod(Time.get_ticks_msec() / 1000.0 * 1.6, TAU)
-	for i in 14:
-		draw_arc(c, RADIUS * (0.15 + 0.06 * i), sweep - 0.55, sweep, 10, Color(Style.GOLD, 0.05), RADIUS * 0.06)
-	draw_arc(c, RADIUS, 0.0, TAU, 64, Style.EDGE, 2.0, true)
-	draw_arc(c, RADIUS + 4.0, 0.0, TAU, 64, Style.EDGE_DIM, 1.0, true)
-	draw_arc(c, RADIUS * 0.5, 0.0, TAU, 40, Color(Style.GOLD, 0.18), 1.0, true)
-	for i in 16:
-		var a := i * TAU / 16.0
-		var inner := RADIUS - (9.0 if i % 4 == 0 else 5.0)
-		draw_line(c + Vector2.from_angle(a) * inner, c + Vector2.from_angle(a) * RADIUS, Color(Style.GOLD, 0.5 if i % 4 == 0 else 0.25), 1.5)
-	var font := Style.num_font()
-	draw_string(font, c + Vector2(-RADIUS, RADIUS + 18.0), "%dM" % int(RANGE), HORIZONTAL_ALIGNMENT_CENTER, RADIUS * 2.0, 11, Color(Style.GOLD, 0.7))
-	# You, at the centre, facing up.
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -8), c + Vector2(5, 5), c + Vector2(0, 2), c + Vector2(-5, 5)]), Style.TEXT)
+	# A slow pulse runs out from you and fades at the rim (the dial itself: _draw_dial).
+	var t0 := fmod(Time.get_ticks_msec() / 1000.0 / PULSE, 1.0)
+	var k := minf(t0 / 0.75, 1.0)
+	_pulse.scale = Vector2.ONE * lerpf(0.12, 1.0, 1.0 - (1.0 - k) * (1.0 - k))
+	_pulse.modulate.a = 0.55 * (1.0 - k)
 	var me: Vector3 = player.global_position
 	var fwd: Vector3 = -player.global_transform.basis.z
 	var right: Vector3 = player.global_transform.basis.x
@@ -78,9 +94,8 @@ func _draw_tracker() -> void:
 		if absf(to.y) > 3.0:  # another floor
 			r = 3.5
 			col.a = 0.55
-		var dot := c + flat / RANGE * RADIUS
-		draw_circle(dot, r + 3.0, Color(col, col.a * 0.25))
-		draw_circle(dot, r, col)
+		var dot := flat / RANGE * RADIUS
+		_blip(dot, r, col)
 	# An enemy radar jammer near you: fake enemies swarm the dial.
 	var jam: Node3D = Equipment.jammer_near(get_tree(), me, my_id)
 	if jam:
@@ -91,10 +106,61 @@ func _draw_tracker() -> void:
 			var wander := Vector2(sin(t * (0.7 + i * 0.13) + ph), cos(t * (0.5 + i * 0.11) + ph * 1.3)) * RANGE * 0.75
 			var off := Vector2((jam.global_position - me).dot(right), -(jam.global_position - me).dot(fwd)) * 0.4
 			var fake := (wander + off).limit_length(RANGE * 0.95)
-			var dot2 := c + fake / RANGE * RADIUS
+			var dot2 := fake / RANGE * RADIUS
 			var blink := 0.6 + 0.4 * sin(t * 9.0 + i)
-			draw_circle(dot2, 8.0, Color(Style.DANGER, 0.25 * blink))
-			draw_circle(dot2, 5.0, Color(Style.DANGER, blink))
+			_blip(dot2, 5.0, Color(Style.DANGER, blink))
+
+
+## A dot at this spot on the dial: soft glow, dark edge, bright middle.
+func _blip(at: Vector2, r: float, col: Color) -> void:
+	if _used >= _dots.size():
+		var d := Control.new()
+		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		d.draw.connect(func() -> void:   # in greys: the tint gives it its colour
+			Style.disc(d, Vector2.ZERO, 4.0, Color(0.9, 0.9, 0.9, 0.55), 8.0)
+			Style.disc(d, Vector2.ZERO, 6.0, Color(0, 0, 0, 0.5))
+			Style.disc(d, Vector2.ZERO, 5.1, Color(0.9, 0.9, 0.9))
+			Style.disc(d, Vector2.ZERO, 1.6, Color.WHITE, 1.4))
+		_dial.add_child(d)
+		_dots.append(d)
+	var dot := _dots[_used]
+	_used += 1
+	dot.visible = true
+	dot.position = at
+	dot.scale = Vector2.ONE * r / 5.0
+	dot.modulate = Color(col.lightened(0.1), col.a)
+
+
+## Smoked glass with a brass rim, a middle ring, four ticks and the wedge you can see.
+func _draw_dial() -> void:
+	var d := _dial
+	var o := Vector2.ZERO
+	Style.disc(d, o, RADIUS + 1.0, Color(0, 0, 0, 0.26), 11.0)
+	Style.disc(d, o, RADIUS, Style.GLASS_MID)
+	for i in 6:   # darker towards the rim, so the dots stand out in the middle
+		Style.arc(d, o, RADIUS - 2.0 - i * 4.0, 0.0, TAU, 4.0, Color(0, 0, 0, 0.26 - i * 0.043))
+	# What's in front of you: a faint wedge, brightest near you.
+	var pts := PackedVector2Array([o])
+	var cols := PackedColorArray([Color(Style.GOLD, 0.20)])
+	for i in 13:
+		pts.append(o + Vector2.from_angle(-PI / 2.0 + lerpf(-0.7, 0.7, i / 12.0)) * (RADIUS - 2.0))
+		cols.append(Color(Style.GOLD, 0.03))
+	d.draw_polygon(pts, cols)
+	for a in [-0.7, 0.7]:
+		var v := Vector2.from_angle(-PI / 2.0 + a)
+		Style.bar(d, v * 11.0, v * (RADIUS - 2.0), 1.0, Color(Style.GOLD, 0.22))
+	Style.arc(d, o, RADIUS * 0.5, 0.0, TAU, 1.0, Color(Style.GOLD, 0.26))
+	Style.arc(d, o, RADIUS, 0.0, TAU, 1.0, Color(Style.EDGE, 0.5))
+	for i in 4:   # heavier brass on the diagonals, ticks at front, back and sides
+		var a := i * TAU / 4.0
+		Style.arc(d, o, RADIUS, a + 0.35, a + TAU / 4.0 - 0.35, 2.2, Color(Style.GOLD, 0.9))
+		var v := Vector2.from_angle(a)
+		Style.bar(d, v * (RADIUS - 6.0), v * (RADIUS + 1.5), 1.8, Color(Style.GOLD, 0.9))
+	# You, at the centre, facing up.
+	for s in [-1.0, 1.0]:
+		var half := PackedVector2Array([Vector2(0, -8.5), Vector2(5.5 * s, 5.5), Vector2(0, 2.5)])
+		Style.fill(d, half, Color(1.0, 0.97, 0.9) if s > 0.0 else Style.TEXT.darkened(0.15))
+	Style.text(d, Vector2(0, RADIUS + 19.0), "%dM" % int(RANGE), 12, Color(Style.GOLD, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_flags(ctf: Node) -> void:
@@ -119,10 +185,8 @@ func _draw_flags(ctf: Node) -> void:
 	# Banner when you carry the enemy flag.
 	for t in 2:
 		if str(ctf.state[t]) == "carried" and int(ctf.carrier[t]) == player.peer_id:
-			var font := get_theme_default_font()
-			var text := "YOU HAVE THE FLAG: TAKE IT HOME"
-			var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-			draw_string(font, Vector2((size.x - w) / 2.0, 110), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1, 0.9, 0.3))
+			Style.strip(self, Rect2(size.x / 2.0 - 230.0, 134, 460, 32), Color(0.04, 0.03, 0.03, 0.6))
+			Style.text(self, Vector2(size.x / 2.0, 158), "YOU HAVE THE FLAG: TAKE IT HOME", 22, Color(1, 0.88, 0.4), HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## A diamond over a world spot, held at the screen edge when it's off screen.
@@ -137,10 +201,9 @@ func _marker(cam: Camera3D, at: Vector3, col: Color, label: String, r: float) ->
 	var lo := Vector2(30, 60)
 	var hi := size - Vector2(30, 260)  # stay clear of the tracker and ammo counter
 	var clamped := p.clamp(lo, hi)
-	draw_colored_polygon(PackedVector2Array([clamped + Vector2(0, -r), clamped + Vector2(r * 0.75, 0),
-		clamped + Vector2(0, r), clamped + Vector2(-r * 0.75, 0)]), col)
+	var gem := func(k: float) -> PackedVector2Array:
+		return PackedVector2Array([clamped + Vector2(0, -k), clamped + Vector2(k * 0.75, 0), clamped + Vector2(0, k), clamped + Vector2(-k * 0.75, 0)])
+	Style.fill(self, gem.call(r + 3.0), Color(0, 0, 0, 0.5), Color(0, 0, 0, 0.5), 3.0)
+	Style.fill(self, gem.call(r), col.lightened(0.35), col.darkened(0.15))
 	var dist := int(round(player.global_position.distance_to(at)))
-	var font := get_theme_default_font()
-	var text := "%s %dm" % [label, dist]
-	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	draw_string(font, clamped + Vector2(-w / 2.0, -r - 4.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(col.r, col.g, col.b, 0.95))
+	Style.text(self, clamped + Vector2(0, -r - 6.0), "%s %dM" % [label, dist], 14, col.lightened(0.3), HORIZONTAL_ALIGNMENT_CENTER)

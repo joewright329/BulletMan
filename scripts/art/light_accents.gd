@@ -16,12 +16,20 @@ const STYLE := {
 	"steel_mill": {
 		"props": [["furnace", Color(1.0, 0.42, 0.12), 4.0, 12.0, true], ["lm_foundry_ladle", Color(1.0, 0.45, 0.1), 5.0, 16.0, true],
 			["mould", Color(1.0, 0.5, 0.15), 1.2, 5.0, true]],
-		"fills": [[Vector3(-20, 11, -20), Color(0.72, 0.8, 0.9), 1.6, 22.0], [Vector3(20, 11, 20), Color(0.72, 0.8, 0.9), 1.6, 22.0],
-			[Vector3(20, 11, -20), Color(0.72, 0.8, 0.9), 1.2, 18.0], [Vector3(-20, 11, 20), Color(0.72, 0.8, 0.9), 1.2, 18.0]],
+		# daylight from the end-wall windows and the roof light (graphics swarm: they sat outside the walls)
+		"fills": [[Vector3(-22.5, 9.2, 4), Color(0.68, 0.80, 1.0), 2.0, 20.0], [Vector3(22.5, 9.2, -3), Color(0.68, 0.80, 1.0), 2.0, 20.0],
+			[Vector3(-8, 10.4, 9), Color(0.72, 0.83, 1.0), 1.3, 18.0], [Vector3(8, 10.4, -9), Color(0.72, 0.83, 1.0), 1.3, 18.0]],
 	},
-	"data_centre": {
-		"props": [["rack", Color(1.0, 0.62, 0.2), 0.7, 3.5, false, 2], ["rack", Color(0.35, 1.0, 0.45), 0.5, 3.0, false, 3],
-			["ups", Color(1.0, 0.55, 0.15), 0.8, 4.0, false], ["console", Color(1.0, 0.75, 0.35), 0.6, 3.5, false]],
+	"data_centre": {   # warm service light in the wings, cool pools at the rack aisle mouths (same 16 lamps as before)
+		"fills": [[Vector3(28.6, 3.0, 4.5), Color(1.0, 0.66, 0.32), 1.5, 7.5], [Vector3(28.6, 3.0, 15.6), Color(1.0, 0.66, 0.32), 1.5, 7.5],
+			[Vector3(21.2, 3.0, 11.5), Color(1.0, 0.68, 0.36), 1.2, 7.0], [Vector3(24.5, 2.8, -13.0), Color(1.0, 0.66, 0.32), 1.6, 8.0],
+			[Vector3(-28.8, 3.2, -9.0), Color(1.0, 0.68, 0.36), 1.3, 7.5], [Vector3(-28.8, 3.2, 11.5), Color(1.0, 0.68, 0.36), 1.3, 7.5],
+			[Vector3(-21.2, 3.2, -7.5), Color(1.0, 0.68, 0.36), 1.1, 7.0], [Vector3(-21.2, 3.2, 8.0), Color(1.0, 0.68, 0.36), 1.1, 7.0],
+			[Vector3(28.4, 5.6, -13.0), Color(0.35, 0.75, 1.0), 1.3, 7.0],
+			[Vector3(-5.25, 1.8, -7.0), Color(0.3, 0.8, 1.0), 0.9, 5.5], [Vector3(5.25, 1.8, -7.0), Color(0.3, 0.8, 1.0), 0.9, 5.5],
+			[Vector3(-5.25, 1.8, 7.0), Color(0.3, 0.8, 1.0), 0.9, 5.5], [Vector3(5.25, 1.8, 7.0), Color(0.3, 0.8, 1.0), 0.9, 5.5],
+			[Vector3(-12.0, 2.6, 17.5), Color(0.75, 0.88, 1.0), 1.0, 8.0], [Vector3(12.0, 2.6, 17.5), Color(0.75, 0.88, 1.0), 1.0, 8.0],
+			[Vector3(0.0, 2.6, -17.5), Color(0.75, 0.88, 1.0), 1.0, 9.0]],
 	},
 	"rainforest": {
 		"fills": [[Vector3(31, 1.6, -18), Color(0.85, 0.95, 0.7), 0.9, 11.0], [Vector3(31, 1.6, 0), Color(0.85, 0.95, 0.7), 0.9, 11.0],
@@ -99,7 +107,7 @@ func _light(map: Node3D, at: Vector3, col: Color, energy: float, range_: float, 
 	l.omni_range = range_
 	l.omni_attenuation = 1.4
 	l.shadow_enabled = false
-	l.light_specular = 0.3
+	l.light_specular = 0.1   # colour on what is near it, not a bright dot on the floor
 	map.add_child(l)
 	l.global_position = at
 	if breathe:

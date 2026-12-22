@@ -81,6 +81,10 @@ var gold: Material
 var wall_m: Material
 var dark: Material
 var felt: Material
+var vault_m: Material
+var rail_m: Material
+var bar_m: Material
+var cage_m: Material
 var neon: Array[StandardMaterial3D] = []
 var neon_k := 0.4 if REAL else 1.0   # round 2: dimmer, dusty neon like the loading art
 var amb_base := 0.35
@@ -108,12 +112,22 @@ func _ready() -> void:
 	wall_m = PT.material(PT.plaster([Color("2a1a3a"), Color("321e44"), Color("2e1c40")], Color("1a1028"), 173), 2.0)
 	dark = PT.material(PT.metal([Color("1e1a24"), Color("26222c"), Color("2e2a34")], Color("100c14"), 174), 1.5)
 	felt = PT.material(PT.sand([Color("1a6a3a"), Color("1e7442"), Color("166034")], 175), 1.0)
+	vault_m = dark
+	rail_m = gold
+	bar_m = gold
+	cage_m = gold
 	if REAL:
-		carpet = RM.surface("casino", "carpet", 3.0, {"grime": 0.2, "macro": 0.3, "tint": Color(1.35, 1.25, 1.15)})   # round 4: sharper carpet is darker; lift it
-		gold = RM.surface("casino", "gold", 1.5, {"grime": 0.7, "roughness": 0.5, "tint": Color(0.62, 0.52, 0.42)})   # round 2: tarnished
-		wall_m = RM.surface("casino", "wall", 2.5, {"grime": 0.5})
-		dark = RM.surface("casino", "dark", 2.0, {"grime": 0.3, "roughness": 0.5})
-		felt = RM.surface("casino", "felt", 1.5, {"grime": 0.1})
+		# graphics swarm (2026-12-22): a clean, rich casino instead of a scorched one. Textures
+		# from tools/gen_casino_tex.py: deco carpet, plum silk, polished brass, lacquer panels.
+		carpet = _deco("floor_deco", 1.8, 0.95, 0.0, 0.040, {"grime": 0.1, "macro": 0.2, "under": "coffer", "under_tile": 3.5})
+		gold = _deco("brass", 1.5, 0.36, 0.3, 0.27, {"grime": 0.2})
+		wall_m = _deco("wall_silk", 2.5, 0.6, 0.0, 0.051, {"grime": 0.15})
+		dark = _deco("lacquer_black", 1.2, 0.3, 0.0, 0.063, {"grime": 0.15})
+		felt = RM.surface("casino", "felt", 1.5, {"grime": 0.0})
+		vault_m = _deco("vault_steel", 2.0, 0.36, 0.3, 0.177, {"grime": 0.25})
+		rail_m = _deco("lacquer_rail", 1.0, 0.3, 0.0, 0.081, {"grime": 0.0})
+		bar_m = _deco("lacquer_red", 1.1, 0.3, 0.0, 0.081, {"grime": 0.1})
+		cage_m = _deco("lacquer_red", 1.75, 0.3, 0.0, 0.081, {"grime": 0.1})
 	_environment()
 	_shell()
 	_roulette()
@@ -133,6 +147,15 @@ func _ready() -> void:
 	train_stop(Vector3(-23, 0, 8), 0)  # Hitari-san's Line 9
 	phases = [["floor1", 25.0], ["jackpot", 15.0], ["floor2", 25.0], ["security", 15.0], ["floor3", 25.0], ["blackout", 12.0]]
 	start_phases()
+
+
+func _deco(tex: String, metres: float, rough: float, metal: float, mean: float, opts := {}) -> ShaderMaterial:
+	var o := {"macro": 0.12, "roughness": rough, "metal": metal, "rough_var": 0.15}
+	o.merge(opts, true)
+	var m := RM.surface("casino", tex, metres, o)
+	m.set_shader_parameter("tex_mean", mean)
+	m.set_shader_parameter("detail", 0.15)
+	return m
 
 
 # ---------------------------------------------------------------- look
@@ -158,15 +181,15 @@ func _environment() -> void:
 		env.ambient_light_color = Color(1.0, 0.82, 0.7)
 		env.ambient_light_energy = 0.28
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.22, 0.14, 0.1)
-		env.fog_density = 0.012
+		env.fog_light_color = Color(0.24, 0.12, 0.17)
+		env.fog_density = 0.004
 		env.glow_intensity = 0.8
 		# round 2 (loading art): dim, smoky, warm; light hangs in the air round the chandeliers
 		env.tonemap_exposure = 1.05
-		amb_base = 0.24   # round 4: less flat fill (colour fix: 0.18 left the far side black)
+		amb_base = 0.36   # round 4: less flat fill (colour fix: 0.18 left the far side black)
 		env.ambient_light_energy = amb_base
-		Atmos.air(env, {"density": 0.035, "albedo": Color(0.85, 0.7, 0.58), "anisotropy": 0.65, "length": 48.0, "ambient": 0.15})
-		Atmos.grade(env, 0.82, 1.06)
+		Atmos.air(env, {"density": 0.014, "albedo": Color(0.85, 0.66, 0.66), "anisotropy": 0.65, "length": 48.0, "ambient": 0.15})
+		Atmos.grade(env, 0.98, 1.08)   # graphics swarm: colour back in; the air cleared
 	var we := WorldEnvironment.new()
 	we.environment = env
 	Atmos.gi(env)   # round 4: bounce light
@@ -188,6 +211,7 @@ func _neon(col: Color, energy := 3.0) -> StandardMaterial3D:
 
 func _main_light(pos: Vector3, col: Color, energy: float, range_: float, shadows := false) -> void:
 	var l := lamp(self, pos, col, energy, range_, shadows)
+	l.light_specular = 0.3   # no white-hot spots on the brass
 	main_lights.append(l)
 	_main_base[l] = energy
 
@@ -215,14 +239,14 @@ func _shell() -> void:
 	# main lights and disco lights
 	for x in [-14.0, 0.0, 14.0]:
 		for z in [-10.0, 10.0]:
-			_main_light(Vector3(x, CH - 1.0, z), Color(1.0, 0.9, 0.75), 1.4, 14.0, x == 0.0)
+			_main_light(Vector3(x, CH - 1.0, z), Color(1.0, 0.84, 0.62), 1.9 if REAL else 1.4, 14.0, x == 0.0)
 	if REAL:   # colour fix (audit 2, 2026-12-20): the north half (show stage, back slots) sat in
 		# murk past the reach of the main lights, so a row of warm wall washes lights it
 		for x in [-15.0, 0.0, 15.0]:
-			_main_light(Vector3(x, CH - 2.0, -CZ + 3.5), Color(1.0, 0.86, 0.7), 1.8, 12.0)
+			_main_light(Vector3(x, CH - 2.0, -CZ + 3.5), Color(1.0, 0.8, 0.6) if x == 0.0 else Color(1.0, 0.5, 0.72), 1.9, 12.0)
 		for z in [-12.0, 12.0]:   # and the far east and west walls past the slot rows
 			for xs in [-1.0, 1.0]:
-				_main_light(Vector3(xs * (CX - 3.5), CH - 2.0, z), Color(1.0, 0.86, 0.7), 1.0, 10.0)
+				_main_light(Vector3(xs * (CX - 3.5), CH - 2.0, z), Color(0.8, 0.5, 1.0) if xs < 0.0 else Color(0.45, 0.8, 1.0), 2.0, 10.0)
 	for k in 6:
 		var d := lamp(self, Vector3(-15 + k * 6, CH - 2.0, (k % 2) * 10.0 - 5.0), NEON_COLS[k % 5], 0.0, 14.0)
 		disco.append(d)
@@ -308,8 +332,7 @@ func _roulette() -> void:
 		spindle.visible = false
 	# chandelier above
 	if REAL:
-		var ch := Props.place(self, "casino", "chandelier", Vector3(0, CH - 4.6, 0), {"height": 4.4, "shadow": false})
-		Props.glow(ch, Color(1.0, 0.85, 0.55), 0.6)
+		Props.place(self, "casino", "chandelier", Vector3(0, CH - 4.6, 0), {"height": 4.4, "shadow": false})
 		for c in [Vector3(-14, 0, -10), Vector3(14, 0, -10), Vector3(-14, 0, 10), Vector3(14, 0, 10)]:
 			Props.place(self, "casino", "chandelier", c + Vector3(0, CH - 2.8, 0), {"height": 2.6, "shadow": false})
 	else:
@@ -328,11 +351,33 @@ func _slot_machine(p: Vector3, facing: float) -> void:
 	if REAL:   # a Meshy cabinet over the same solid block; the light above still flashes
 		body.visible = false
 		Props.place(h, "casino", "slot", Vector3.ZERO, {"fit": Vector3(1.0, 2.15, 0.9), "yaw": 180.0})
-		box(h, Vector3(0, 2.1, -0.36), Vector3(0.5, 0.05, 0.05), sc, false)
+		_slot_paint(h)   # its lit glass is one mesh for all of them, in scripts/art/detail/casino.gd
 		return
 	box(h, Vector3(0, 2.0, 0.05), Vector3(1.0, 0.4, 0.8), _neon(NEON_COLS[int(absf(p.x + p.z)) % 5], 2.5), false)
 	box(h, Vector3(0, 1.2, -0.46), Vector3(0.7, 0.5, 0.02), sc, false)
 	box(h, Vector3(0.55, 1.1, -0.2), Vector3(0.08, 0.5, 0.08), gold, false)  # lever
+
+
+## Cabinets in five colours, in blocks of three or so along a row (graphics swarm, 2026-12-22).
+const SLOT_PAINT := ["red", "blue", "violet", "teal", "black"]
+var _slot_mats := {}
+
+func _slot_paint(h: Node3D) -> void:
+	h.set_meta("slot", true)
+	var at := h.position
+	var nm: String = SLOT_PAINT[posmod(floori(at.z / 3.75) * 2 + roundi(at.x * 2.0), 5)]
+	for n in h.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if not _slot_mats.has(nm):
+			var m := mi.get_active_material(0).duplicate() as BaseMaterial3D
+			m.albedo_texture = load("res://assets/textures/casino/slot_%s.jpg" % nm)
+			m.metallic = 0.0
+			m.metallic_texture = null
+			m.metallic_specular = 0.5
+			m.roughness_texture = null
+			m.roughness = 0.35
+			_slot_mats[nm] = m
+		mi.set_surface_override_material(0, _slot_mats[nm])
 
 
 func _slots() -> void:
@@ -368,7 +413,7 @@ func _tables() -> void:
 		if REAL:   # Meshy card table over the same solid drum
 			t.visible = false
 			Props.place(self, "casino", "table", p, {"fit": Vector3(2.9, 1.0, 2.9), "yaw": p.x * 13.0, "metal": false})
-			lamp(self, p + Vector3(0, 3.0, 0), Color(1.0, 0.85, 0.6), 0.8, 5.0)
+			lamp(self, p + Vector3(0, 3.0, 0), Color(1.0, 0.85, 0.6), 2.2, 5.5)   # a pool of light on each table
 			continue
 		box(self, p + Vector3(0, 0.98, 0), Vector3(0.5, 0.08, 0.3), _neon(NEON_COLS[int(absf(p.x)) % 5], 1.5), false)  # chips
 		lamp(self, p + Vector3(0, 3.0, 0), Color(1.0, 0.85, 0.6), 0.8, 5.0)
@@ -376,7 +421,7 @@ func _tables() -> void:
 
 func _bar_and_vip() -> void:
 	# bar under the balcony: counter, glowing bottle shelves
-	box(self, Vector3(-20.5, 0.55, 0), Vector3(1.0, 1.1, 18.0), gold)
+	box(self, Vector3(-20.5, 0.55, 0), Vector3(1.0, 1.1, 18.0), bar_m)
 	for z in [-6.0, 0.0, 6.0]:
 		if not REAL:
 			box(self, Vector3(-CX + 0.6, 1.8, z), Vector3(0.6, 1.6, 4.0), _neon(NEON_COLS[int(absf(z)) % 5], 1.2), false)
@@ -390,7 +435,7 @@ func _bar_and_vip() -> void:
 			stairs(self, Vector3(-16.6, 0, s * 12.0), Vector3(-16.6, VIP, s * 1.0), 2.2, carpet, gold)
 		else:
 			wedge(self, Vector3(-16.6, 0, s * 12.0), Vector3(-16.6, VIP, s * 1.0), 2.2, gold)
-		box(self, Vector3(-18.0, VIP + 0.5, s * 11.5), Vector3(0.12, 1.0, 17.0), gold)
+		box(self, Vector3(-18.0, VIP + 0.5, s * 11.5), Vector3(0.12, 1.0, 17.0), rail_m)
 	box(self, Vector3(-18.05, VIP - 0.4, 0), Vector3(0.15, 0.5, CZ * 2), _neon(Color(1.0, 0.2, 0.6), 2.5), false)
 	# VIP sofas and a private card table
 	for sz in [-12.0, 12.0]:
@@ -405,13 +450,13 @@ func _bar_and_vip() -> void:
 	t.material = felt
 	t.use_collision = true
 	add_child(t)
-	_main_light(Vector3(-21.5, CH - 1.0, 0), Color(1.0, 0.7, 0.85), 1.2, 12.0)
+	_main_light(Vector3(-21.5, CH - 1.0, 0), Color(1.0, 0.6, 0.8), 2.0, 12.0)
 
 
 func _cashier_and_vault() -> void:
 	# cashier's cage on the east wall (bars you can see and shoot through the gaps of)
-	var bars := PT.material(PT.grate([Color("c8a040"), Color("d4ac4a")], Color("1a1410"), 176), 0.5)
-	box(self, Vector3(18.0, 0.55, 0), Vector3(0.8, 1.1, 10.0), gold)                   # counter
+	var bars := cage_m if REAL else PT.material(PT.grate([Color("c8a040"), Color("d4ac4a")], Color("1a1410"), 176), 0.5)
+	box(self, Vector3(18.0, 0.55, 0), Vector3(0.8, 1.1, 10.0), bar_m)                   # counter
 	for k in 17:
 		box(self, Vector3(18.0, 2.2, -4.0 + k * 0.5), Vector3(0.08, 2.2, 0.08), gold)    # bars
 	box(self, Vector3(18.0, 3.4, 0), Vector3(0.3, 0.3, 10.0), gold)
@@ -422,14 +467,15 @@ func _cashier_and_vault() -> void:
 	# vault in the north-east corner, door on its south face
 	var vx0 := 15.0
 	var vz1 := -12.0
-	wall(self, Vector3(vx0, 0, -CZ), Vector3(vx0, 0, vz1), 4.0, 0.8, dark)
-	box(self, Vector3((vx0 + CX) / 2.0, 4.2, (vz1 - CZ) / 2.0), Vector3(CX - vx0 + 0.8, 0.4, CZ + vz1 + 0.8), dark)
-	box(self, Vector3(16.5, 2.0, vz1), Vector3(3.8, 4.0, 0.8), dark)   # wall west of the door
-	box(self, Vector3(23.5, 2.0, vz1), Vector3(3.8, 4.0, 0.8), dark)   # wall east of the door
-	box(self, Vector3(20.0, 3.6, vz1), Vector3(3.2, 0.8, 0.8), dark)   # lintel
+	wall(self, Vector3(vx0, 0, -CZ), Vector3(vx0, 0, vz1), 4.0, 0.8, vault_m)
+	box(self, Vector3((vx0 + CX) / 2.0, 4.2, (vz1 - CZ) / 2.0), Vector3(CX - vx0 + 0.8, 0.4, CZ + vz1 + 0.8), vault_m)
+	box(self, Vector3(16.5, 2.0, vz1), Vector3(3.8, 4.0, 0.8), vault_m)   # wall west of the door
+	box(self, Vector3(23.5, 2.0, vz1), Vector3(3.8, 4.0, 0.8), vault_m)   # wall east of the door
+	box(self, Vector3(20.0, 3.6, vz1), Vector3(3.2, 0.8, 0.8), vault_m)   # lintel
 	vault_door = box(self, Vector3(20.0, 1.6, vz1), Vector3(3.2, 3.2, 0.7), gold)
 	vault_closed_x = 20.0
-	box(self, Vector3(20.0, 1.6, vz1 + 0.4), Vector3(1.4, 1.4, 0.1), PT.material(PT.metal([Color("8a8a8a"), Color("9a9a9a")], Color("4a4a4a"), 177), 0.5), false)
+	if not REAL:   # the door's wheel and bolts are in scripts/art/detail/casino.gd (they move with it)
+		box(self, Vector3(20.0, 1.6, vz1 + 0.4), Vector3(1.4, 1.4, 0.1), PT.material(PT.metal([Color("8a8a8a"), Color("9a9a9a")], Color("4a4a4a"), 177), 0.5), false)
 	# gold bars inside
 	for p in [Vector3(17.5, 0, -18.5), Vector3(22.5, 0, -18.5), Vector3(23.5, 0, -14)]:
 		var gb := box(self, p + Vector3(0, 0.4, 0), Vector3(1.6, 0.8, 1.0), _neon(Color(1.0, 0.8, 0.2), 1.2))
@@ -453,6 +499,11 @@ func _show_stage() -> void:
 		# Immersion round: the reels show symbols and spin now and then (they were blank white).
 		m.albedo_texture = REEL_TEX
 		m.emission_texture = REEL_TEX
+		if REAL:   # graphics swarm: the white was ADDED to the picture, which blew it out
+			m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			m.emission_energy_multiplier = 1.5
+			m.albedo_color = Color(0.25, 0.25, 0.25)
+			m.roughness = 0.25
 		m.uv1_triplanar = true
 		m.uv1_scale = Vector3(1.0 / 2.2, 0.15, 1.0)
 		m.uv1_offset = Vector3(0.5, 0.1 * k, 0.0)
@@ -489,8 +540,8 @@ func _door_walls() -> void:
 ## to the east gallery. Plain, bright, scruffy: the side guests never see.
 func _back_of_house() -> void:
 	var tile := RM.surface("data_centre", "tile", 2.0, {"grime": 0.9, "macro": 0.6, "tint": Color(0.9, 0.86, 0.8)}) if REAL else carpet
-	var plain := RM.surface("data_centre", "wall", 3.0, {"grime": 0.9, "macro": 0.5, "tint": Color(0.85, 0.8, 0.72)}) if REAL else wall_m
-	var steel := RM.surface("data_centre", "rack", 1.5, {"grime": 0.4, "roughness": 0.4}) if REAL else dark
+	var plain := _deco("staff_plaster", 3.0, 0.75, 0.0, 0.416, {"grime": 0.45, "macro": 0.35}) if REAL else wall_m
+	var steel := _deco("stainless", 1.5, 0.38, 0.35, 0.337, {"grime": 0.25}) if REAL else dark
 	var n := -CZ
 	# floor, roof, outer walls
 	box(self, Vector3((-CX - 1 + BX) / 2.0, 0.02, (BZ + n) / 2.0), Vector3(BX + CX + 1, 0.04, n - BZ), tile, false)
@@ -527,14 +578,14 @@ func _back_of_house() -> void:
 	# counting room: tables of cash (cover), a cash cage, a strong light
 	for t in [Vector3(14.5, 0.45, -24.0), Vector3(19.5, 0.45, -24.0)]:
 		box(self, t, Vector3(3.0, 0.9, 1.6), felt)
-		box(self, t + Vector3(0, 0.5, 0), Vector3(2.2, 0.1, 1.0), _neon(Color(0.4, 0.9, 0.4), 0.5), false)
-	wall(self, Vector3(22.0, 0, BZ), Vector3(22.0, 0, -25.5), 2.8, 0.1, PT.material(PT.grate([Color("c8a040"), Color("d4ac4a")], Color("1a1410"), 178), 0.5))
-	box(self, Vector3(23.6, 0.5, -27.0), Vector3(2.4, 1.0, 1.4), _neon(Color(0.4, 0.9, 0.4), 0.4))
+		box(self, t + Vector3(0, 0.5, 0), Vector3(2.2, 0.1, 1.0), _cash(0.5), false)
+	wall(self, Vector3(22.0, 0, BZ), Vector3(22.0, 0, -25.5), 2.8, 0.1, vault_m if REAL else PT.material(PT.grate([Color("c8a040"), Color("d4ac4a")], Color("1a1410"), 178), 0.5))
+	box(self, Vector3(23.6, 0.5, -27.0), Vector3(2.4, 1.0, 1.4), _cash(0.4))
 	lamp(self, Vector3(17.0, 3.6, -24.0), Color(1.0, 0.95, 0.8), 1.2, 10.0)
 	# staff corridor: lockers (cover), a security desk with screens
 	for z in [12.0, -13.0, -18.5]:
 		box(self, Vector3(BX - 0.6, 1.0, z), Vector3(0.9, 2.0, 3.0), steel)
-	box(self, Vector3(27.5, 0.55, 15.5), Vector3(1.0, 1.1, 4.0), dark)
+	box(self, Vector3(27.5, 0.55, 15.5), Vector3(1.0, 1.1, 4.0), steel)
 	for k in 3:
 		box(self, Vector3(BX - 0.3, 2.4, 14.0 + k * 1.2), Vector3(0.05, 0.7, 1.0), glow(Color(0.5, 0.8, 1.0), 0.8), false)
 	for z in [16.0, 6.0, -2.0, -12.0, -22.0]:
@@ -546,6 +597,10 @@ func _back_of_house() -> void:
 	box(self, Vector3(27.15, VIP + 0.5, -3.8), Vector3(4.3, 1.0, 0.1), steel)    # landing rail
 
 
+func _cash(energy: float) -> Material:
+	return _deco("cash", 1.0, 0.8, 0.0, 0.2, {"grime": 0.0}) if REAL else _neon(Color(0.4, 0.9, 0.4), energy)
+
+
 ## East gallery (expansion 2026-12-20): a second balcony over the cashier and the
 ## vault, facing the VIP balcony across the floor. Reached by the staff stair and a
 ## jump pad by the cashier. Hop the rail to drop back to the floor.
@@ -554,11 +609,11 @@ func _east_gallery() -> void:
 	box(self, Vector3((gx + CX) / 2.0, VIP - 0.15, 0.0), Vector3(CX - gx, 0.3, 24.0), carpet)
 	box(self, Vector3((15.0 + CX) / 2.0, VIP - 0.15, -16.0), Vector3(CX - 15.0, 0.3, 8.0), carpet)
 	# rails: along the gallery edge (gap for the pad landing) and round the vault deck
-	box(self, Vector3(gx, VIP + 0.5, -2.0), Vector3(0.12, 1.0, 20.0), gold)
-	box(self, Vector3(gx, VIP + 0.5, 11.0), Vector3(0.12, 1.0, 2.0), gold)
-	box(self, Vector3((gx + CX) / 2.0, VIP + 0.5, 12.0), Vector3(CX - gx, 1.0, 0.12), gold)
-	box(self, Vector3(16.75, VIP + 0.5, -12.0), Vector3(3.5, 1.0, 0.12), gold)
-	box(self, Vector3(15.0, VIP + 0.5, -16.0), Vector3(0.12, 1.0, 8.0), gold)
+	box(self, Vector3(gx, VIP + 0.5, -2.0), Vector3(0.12, 1.0, 20.0), rail_m)
+	box(self, Vector3(gx, VIP + 0.5, 11.0), Vector3(0.12, 1.0, 2.0), rail_m)
+	box(self, Vector3((gx + CX) / 2.0, VIP + 0.5, 12.0), Vector3(CX - gx, 1.0, 0.12), rail_m)
+	box(self, Vector3(16.75, VIP + 0.5, -12.0), Vector3(3.5, 1.0, 0.12), rail_m)
+	box(self, Vector3(15.0, VIP + 0.5, -16.0), Vector3(0.12, 1.0, 8.0), rail_m)
 	box(self, Vector3(gx + 0.05, VIP - 0.4, 0.0), Vector3(0.15, 0.5, 24.0), _neon(Color(0.2, 0.8, 1.0), 2.5), false)
 	# high-roller tables and sofas (cover)
 	for sz in [-9.0, 3.0]:
@@ -574,9 +629,9 @@ func _east_gallery() -> void:
 		t.material = felt
 		t.use_collision = true
 		add_child(t)
-	box(self, Vector3(23.0, VIP + 0.6, -14.0), Vector3(2.4, 1.2, 1.0), dark)   # a safe on the vault deck
-	_main_light(Vector3(21.5, CH - 1.0, 0), Color(0.75, 0.9, 1.0), 1.0, 11.0)
-	_main_light(Vector3(20.0, CH - 1.0, -16.0), Color(1.0, 0.85, 0.6), 0.9, 10.0)
+	box(self, Vector3(23.0, VIP + 0.6, -14.0), Vector3(2.4, 1.2, 1.0), vault_m)   # a safe on the vault deck
+	_main_light(Vector3(21.5, CH - 1.0, 0), Color(0.65, 0.88, 1.0), 1.7, 11.0)
+	_main_light(Vector3(20.0, CH - 1.0, -16.0), Color(1.0, 0.85, 0.6), 1.5, 10.0)
 
 
 # ---------------------------------------------------------------- chaos events
@@ -777,13 +832,11 @@ func _clutter() -> void:
 	c.area = Rect2(-CX + 1, -CZ + 1, CX * 2 - 2, CZ * 2 - 2)
 	c.levels = [0.0, VIP]
 	c.props = [["casino", "chair", 7, {"height": 1.0, "metal": false}, "floor"]]
-	c.decals = [
-		["grime", 26, 1.2, 2.6, {"alpha": 0.45}],
-		["water", 12, 0.8, 1.6, {"alpha": 0.4}],
-		["chips", 14, 0.7, 1.1, {"alpha": 1.0}],
-		["papers", 8, 0.8, 1.4, {"alpha": 0.8}],
+	c.decals = [   # graphics swarm: a kept carpet, not a derelict one
+		["grime", 8, 1.2, 2.6, {"alpha": 0.25}],
+		["chips", 14, 0.7, 1.1, {"modulate": Color(0.75, 0.42, 0.26, 0.95)}],
+		["papers", 3, 0.8, 1.4, {"modulate": Color(0.7, 0.66, 0.6, 0.6)}],
 	]
-	c.wall_decals = [["water", 10, 1.4, 2.4, {"alpha": 0.35, "height": 3.0}], ["mould", 6, 1.0, 1.8, {"alpha": 0.35, "height": 0.6}]]
 	add_child(c)
 	# round 3: slot jingles along the rows, cigarette smoke over the card tables, ceiling fans
 	# turning in the smoke, a leak over the fountain, two dying neon tubes
@@ -792,8 +845,8 @@ func _clutter() -> void:
 	for p in [Vector3(-12.5, 1.5, -10), Vector3(12.5, 1.5, 10), Vector3(-12.5, 1.5, 10), Vector3(12.5, 1.5, -10)]:
 		fx.sound("slots", p, -4.0, 12.0)
 	for p in [Vector3(-6, 1.0, 10), Vector3(6, 1.0, -10), Vector3(19, 1.0, 15)]:
-		fx.steam(p, 0.5, Color(0.75, 0.72, 0.7, 0.16), false)
-	var fan_m := RM.surface("casino", "gold", 1.0, {"grime": 0.8, "tint": Color(0.45, 0.38, 0.3)})
+		fx.steam(p, 0.45, Color(0.8, 0.7, 0.72, 0.035), false)   # graphics swarm: a wisp, it was a white blob
+	var fan_m := gold
 	for p in [Vector3(-8, CH - 0.5, -3), Vector3(8, CH - 0.5, 3), Vector3(-8, CH - 0.5, 14), Vector3(8, CH - 0.5, -14)]:
 		fx.fan(p - Vector3(0, 0.5, 0), fan_m, 1.8, 2.2)
 	fx.drips(Vector3(1.4, CH - 0.05, 14.0), CH - 0.75)

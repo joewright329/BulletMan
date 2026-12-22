@@ -180,7 +180,7 @@ static func build(id: String, accent: Color) -> Node3D:
 # assets/characters/anims/<id>_<move>.glb (see MOVES / LOOPS).
 # Root faces -Z like the blocky models; feet at the origin. The model's
 # AnimationPlayer gets library "m" with every move found; the skeleton is meta "skeleton".
-# The player's colour is a band on the left upper arm.
+# The player's colour is a cloth band round each upper arm, drawn by shaders/fighter.gdshader.
 
 const MESHY_DIR := "res://assets/characters/"
 const MOVES := ["idle", "walk", "back", "strafe", "run", "sprint", "crouch", "crouchgun", "jump",
@@ -189,6 +189,10 @@ const MOVES := ["idle", "walk", "back", "strafe", "run", "sprint", "crouch", "cr
 const LOOPS := ["idle", "walk", "back", "strafe", "run", "sprint", "crouch", "crouchgun", "laugh", "dance",
 	"runfl", "runfr", "runbl", "runbr"]
 static var _anims := {}
+## The plain materials the clip files carry. Nothing draws them, but letting go of the last
+## one throws its shader away, and the next clip then has to build it again: about a second
+## each, for every clip. Holding one of each kind keeps loading quick.
+static var _clip_mats := {}
 
 
 static func _clip(id: String, kind: String) -> Animation:
@@ -211,9 +215,20 @@ static func _clip(id: String, kind: String) -> Animation:
 					for k in a.track_get_key_count(t):
 						var v: Vector3 = a.track_get_key_value(t, k)
 						a.track_set_key_value(t, k, Vector3(first.x, v.y, first.z))
+		_keep_mats(inst)
 		inst.free()
 	_anims[key] = a
 	return a
+
+
+static func _keep_mats(inst: Node) -> void:
+	for n in inst.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (n as MeshInstance3D).mesh
+		for i in mesh.get_surface_count() if mesh else 0:
+			var mat := mesh.surface_get_material(i) as BaseMaterial3D
+			if mat:
+				_clip_mats[[mat.cull_mode, mat.transparency, mat.albedo_texture != null, mat.normal_texture != null,
+						mat.metallic_texture != null, mat.roughness_texture != null, mat.emission_enabled]] = mat
 
 
 ## The left-strafe clip mirrored into a right strafe: left and right bone
@@ -252,7 +267,7 @@ static func build_meshy(id: String, accent: Color) -> Node3D:
 	var sk: Skeleton3D = m.find_child("Skeleton3D", true, false)
 	root.set_meta("skeleton", sk)
 	root.set_meta("meshy", true)
-	_tone_materials(id, m)
+	_surface(id, m, accent)
 	# A plain "Head" marker at head height, for menus that frame the face.
 	if sk and sk.find_bone("Head") >= 0:
 		var mark := Node3D.new()
@@ -278,46 +293,46 @@ static func build_meshy(id: String, accent: Color) -> Node3D:
 			lib.add_animation("strafe_r", _anims[key])
 		ap.add_animation_library("m", lib)
 		root.set_meta("anim", ap)
-	if sk and sk.find_bone("LeftArm") >= 0:
-		var band := BoneAttachment3D.new()
-		band.bone_name = "LeftArm"
-		sk.add_child(band)
-		var mi := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.065
-		cyl.bottom_radius = 0.065
-		cyl.height = 0.07
-		cyl.radial_segments = 12
-		mi.mesh = cyl
-		mi.position = Vector3(0, 0.12, 0)
-		mi.material_override = _mat("accent", accent)
-		mi.name = "TeamBand"
-		band.add_child(mi)
 	return root
 
 
-## Meshy bakes near-pure white into cloth (chef whites, lab coat), which glows
-## under the maps' brighter lighting. Real cloth reflects about 80-85%, so the
-## albedo is toned down a little; the texture detail stays.
-static var _toned := {}
-const ALBEDO_TONE := 0.86
+## The fighters' surface: shaders/fighter.gdshader with the model's own textures and a
+## baked map of what each part is made of (tools/fighter_masks.py). One material per
+## fighter and team colour, shared; player_look.gd gives each player their own copy.
+const FIGHTER := preload("res://shaders/fighter.gdshader")
+static var _surfaces := {}
 
 
-static func _tone_materials(id: String, m: Node) -> void:
+static func _surface(id: String, m: Node, accent: Color) -> void:
+	var mask_path := MESHY_DIR + "masks/%s_mask.png" % id
+	if not ResourceLoader.exists(mask_path):
+		return
 	for n in m.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		for i in mi.mesh.get_surface_count() if mi.mesh else 0:
-			var key := "%s/%s/%d" % [id, mi.name, i]
-			if not _toned.has(key):
-				var src := mi.get_active_material(i) as BaseMaterial3D
+			var key := "%s/%s/%d/%s" % [id, mi.name, i, accent.to_html()]
+			if not _surfaces.has(key):
+				var src := mi.mesh.surface_get_material(i) as BaseMaterial3D
 				if src == null:
-					_toned[key] = null
 					continue
-				var mat := src.duplicate() as BaseMaterial3D
-				mat.albedo_color = Color(mat.albedo_color.r * ALBEDO_TONE, mat.albedo_color.g * ALBEDO_TONE, mat.albedo_color.b * ALBEDO_TONE, mat.albedo_color.a)
-				_toned[key] = mat
-			if _toned[key]:
-				mi.set_surface_override_material(i, _toned[key])
+				var mat := ShaderMaterial.new()
+				mat.shader = FIGHTER
+				mat.set_shader_parameter("albedo_tex", src.albedo_texture)
+				mat.set_shader_parameter("normal_tex", src.normal_texture)
+				mat.set_shader_parameter("mask_tex", load(mask_path))
+				mat.set_shader_parameter("team", accent)
+				_surfaces[key] = mat
+			mi.set_surface_override_material(i, _surfaces[key])
+
+
+## Sets one of the fighter shader's values on a model that has its own material copies.
+static func set_look(root: Node, param: StringName, value: Variant) -> void:
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for i in mi.get_surface_override_material_count():
+			var mat := mi.get_surface_override_material(i) as ShaderMaterial
+			if mat and mat.shader == FIGHTER:
+				mat.set_shader_parameter(param, value)
 
 
 static func build_blocky(id: String, accent: Color) -> Node3D:
