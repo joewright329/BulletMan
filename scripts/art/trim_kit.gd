@@ -21,7 +21,7 @@ const STYLE := {
 	"rainforest": {"pil_w": 0.5, "pil_d": 0.12, "pil_every": 4.5, "trim": ["trim", "tr_temple", 0.9], "skirt": 0.3, "crown": 0.0, "cap": 0.14, "posts": true, "pipes": 0.0},
 	"casino": {"pil_w": 0.12, "pil_d": 0.05, "pil_every": 3.5, "trim": ["trim", "tr_brass", 0.5], "skirt": 0.12, "crown": 0.1, "cap": 0.06, "posts": true, "rail": 1.05, "pipes": 0.0},
 	"haunted_house": {"pil_w": 0.1, "pil_d": 0.04, "pil_every": 1.8, "trim": ["trim", "tr_darkwood", 0.6], "skirt": 0.22, "crown": 0.16, "cap": 0.08, "posts": true, "rail": 2.1, "pipes": 0.0},
-	"office": {"pil_w": 0.4, "pil_d": 0.08, "pil_every": 6.0, "trim": ["trim", "tr_paintwood", 0.6], "skirt": 0.12, "crown": 0.06, "cap": 0.05, "posts": true,
+	"office": {"pil_w": 0.4, "pil_d": 0.08, "pil_every": 6.0, "trim": ["office", "wall", 1.5], "tint": Color(0.62, 0.64, 0.66), "skirt": 0.12, "crown": 0.06, "cap": 0.05, "posts": true,
 		"pipe": ["trim", "tr_galv", 0.5], "pipes": 0.3},
 	"wet_market": {"pil_w": 0.3, "pil_d": 0.08, "pil_every": 4.0, "trim": ["trim", "tr_lacquer", 0.6], "skirt": 0.15, "crown": 0.0, "cap": 0.08, "posts": true,
 		"pipe": ["trim", "tr_galv", 0.5], "pipes": 0.25},

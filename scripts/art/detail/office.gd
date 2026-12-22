@@ -376,11 +376,14 @@ func _cubicles() -> void:
 			if i % 4 == 0 and lamps < 7:
 				lamps += 1
 				glows.sheet(head + Vector3.DOWN * 0.055, Vector3.RIGHT, Vector3.DOWN, 0.12, 0.12, Color.WHITE)
-				var l := OmniLight3D.new()
+				var l := SpotLight3D.new()   # shines down only: no orange patch on the ceiling
 				l.light_color = Color(1.0, 0.66, 0.34)
-				l.light_energy = 1.5
-				l.omni_range = 4.2
-				l.omni_attenuation = 1.1
+				l.light_energy = 3.0
+				l.spot_range = 4.0
+				l.spot_angle = 68.0
+				l.spot_angle_attenuation = 0.8
+				l.spot_attenuation = 1.0
+				l.rotation_degrees.x = -90.0
 				l.light_specular = 0.2
 				l.light_volumetric_fog_energy = 0.3
 				l.position = head + Vector3(0.1, -0.12, 0.05)
@@ -439,14 +442,14 @@ func _by_light(c: Vector3) -> bool:
 	return false
 
 
-## An air vent: four sloping rings in a square frame.
+## An air vent: sloping slats in a square frame.
 func _vent(c: Vector3) -> void:
 	matte.sheet(c + Vector3.DOWN * 0.012, Vector3.RIGHT, Vector3.DOWN, 0.56, 0.56, Color(0.05, 0.05, 0.055))
-	for k in 4:
-		var h := 0.265 - k * 0.065
-		for s: float in [-1.0, 1.0]:
-			metal.box(c + Vector3(0, -0.02, s * h), Vector3(h * 2 + 0.03, 0.016, 0.032), Color(0.60, 0.61, 0.60))
-			metal.box(c + Vector3(s * h, -0.02, 0), Vector3(0.032, 0.016, h * 2 + 0.03), Color(0.60, 0.61, 0.60))
+	for k in 5:
+		metal.box(c + Vector3(0, -0.026, -0.2 + k * 0.1), Vector3(0.5, 0.012, 0.062), Color(0.52, 0.53, 0.53), Basis(Vector3.RIGHT, 0.35))
+	for s: float in [-1.0, 1.0]:
+		metal.box(c + Vector3(0, -0.02, s * 0.27), Vector3(0.6, 0.03, 0.06), Color(0.60, 0.61, 0.60))
+		metal.box(c + Vector3(s * 0.27, -0.02, 0), Vector3(0.06, 0.03, 0.6), Color(0.60, 0.61, 0.60))
 
 
 ## A missing tile: the dark void above, its metal edge, now and then a cable or the tile itself hanging.
@@ -477,7 +480,7 @@ func _pictures() -> void:
 		[Vector3(-14.6, 1.95, -10.4), Vector3(0, 0, 1), 1.7, 1.2, 2], [Vector3(-12.2, 1.95, -10.4), Vector3(0, 0, 1), 1.2, 1.2, 0],
 		[Vector3(12.0, 1.95, -10.4), Vector3(0, 0, 1), 1.2, 1.2, 3], [Vector3(14.6, 1.95, -10.4), Vector3(0, 0, 1), 1.7, 1.2, 1], [Vector3(17.2, 1.95, -10.4), Vector3(0, 0, 1), 1.2, 1.2, 2],
 		[Vector3(-17.4, 1.95, -6.0), Vector3(1, 0, 0), 1.2, 1.2, 1], [Vector3(-17.4, 1.95, -2.0), Vector3(1, 0, 0), 1.7, 1.2, 3], [Vector3(-17.4, 1.95, 2.0), Vector3(1, 0, 0), 1.2, 1.2, 0],
-		[Vector3(19.75, 1.95, -1.0), Vector3(-1, 0, 0), 1.7, 1.2, 0], [Vector3(19.75, 1.95, 5.2), Vector3(-1, 0, 0), 1.4, 1.2, 3],
+		[Vector3(19.75, 1.95, 0.1), Vector3(-1, 0, 0), 1.2, 1.2, 0], [Vector3(19.75, 1.95, 5.2), Vector3(-1, 0, 0), 1.4, 1.2, 3],
 		[Vector3(19.75, UP + 1.9, 1.0), Vector3(-1, 0, 0), 1.7, 1.2, 2], [Vector3(19.75, UP + 1.9, -5.0), Vector3(-1, 0, 0), 1.4, 1.2, 1],
 		[Vector3(20.25, UP + 1.9, 1.0), Vector3(1, 0, 0), 1.7, 1.2, 3], [Vector3(20.25, 1.9, 5.0), Vector3(1, 0, 0), 1.4, 1.2, 0],
 	]
@@ -501,6 +504,11 @@ func _pictures() -> void:
 
 ## Drawer fronts, doors and shelves on what were plain blocks. off: how far they stand out.
 func _furniture() -> void:
+	# meeting rooms: the housing and arm that hold the wall screens clear of the window frames
+	for x in [-10.5, 10.5]:
+		for s: float in [-1.0, 1.0]:
+			metal.box(Vector3(x, UP + 1.6, s * (BZ - 0.45)), Vector3(2.36, 1.26, 0.05), DARK)
+			metal.box(Vector3(x, UP + 1.6, s * (BZ - 0.35)), Vector3(0.5, 0.4, 0.2), DARK)
 	# archive: filing cabinets, four side by side, both faces
 	for p in [Vector3(24.5, UP, 2.5), Vector3(28.0, UP, 0.0), Vector3(28.0, UP, 5.0)]:
 		metal.box(p + Vector3.UP * 1.41, Vector3(2.66, 0.04, 0.76), Color(0.12, 0.13, 0.14))
@@ -564,14 +572,13 @@ func _roof() -> void:
 		var bas := Basis(along, Vector3.UP, along.cross(Vector3.UP))
 		for side: float in [-1.0, 1.0]:
 			for k: float in [-0.78, 0.78]:
-				var c := at + along * k + n * side * 1.0 + Vector3.UP * 0.98
-				matte.sheet(c + n * side * 0.012, along, n * side, 1.36, 1.24, Color(0.025, 0.028, 0.03))
+				var c := at + along * k + n * side * 1.0 + Vector3.UP * 0.84
+				matte.sheet(c + n * side * 0.012, along, n * side, 1.36, 1.10, Color(0.025, 0.028, 0.03))
 				for j in 9:
-					metal.box(c + n * side * 0.028 + Vector3.UP * (-0.56 + j * 0.14), Vector3(1.36, 0.075, 0.02), Color(0.40, 0.43, 0.45), bas * Basis(Vector3.RIGHT, 0.6 * (1.0 if (bas.z.dot(n * side) > 0.0) else -1.0)))
+					metal.box(c + n * side * 0.028 + Vector3.UP * (-0.50 + j * 0.125), Vector3(1.36, 0.075, 0.02), Color(0.40, 0.43, 0.45), bas * Basis(Vector3.RIGHT, 0.6 * (1.0 if (bas.z.dot(n * side) > 0.0) else -1.0)))
 				for e: float in [-0.7, 0.7]:
-					metal.box(c + along * e + n * side * 0.02, Vector3(0.05, 1.32, 0.05), Color(0.30, 0.33, 0.35), bas)
+					metal.box(c + along * e + n * side * 0.02, Vector3(0.05, 1.16, 0.05), Color(0.30, 0.33, 0.35), bas)
 		metal.box(at + Vector3.UP * 0.07, s * Vector3(1, 0, 1) + Vector3(0.1, 0.14, 0.1), Color(0.10, 0.105, 0.11))
-		metal.box(at + Vector3.UP * 1.79, s * Vector3(1, 0, 1) + Vector3(0.08, 0.06, 0.08), Color(0.32, 0.35, 0.37))
 		for k: float in [-0.78, 0.78]:
 			var f := at + along * k + Vector3.UP * 1.82
 			metal.cone(f, Vector3.UP, 0.62, 0.60, 0.16, Color(0.26, 0.29, 0.31), 16)
@@ -589,7 +596,7 @@ func _roof() -> void:
 		if c is CSGBox3D and not (c as CSGBox3D).use_collision and (c as CSGBox3D).size.y > 18.0 and Vector2((c as CSGBox3D).position.x, (c as CSGBox3D).position.z).length() > 40.0:
 			var b := c as CSGBox3D
 			var top := b.position + Vector3.UP * b.size.y * 0.5
-			var g := Color(0.36, 0.41, 0.45)
+			var g := Color(0.20, 0.25, 0.31)
 			matte.box(top + Vector3.UP * 0.4, Vector3(b.size.x + 0.5, 0.8, b.size.z + 0.5), g)
 			matte.box(top + Vector3(b.size.x * rng.randf_range(-0.15, 0.15), 1.9, 0), Vector3(b.size.x * 0.55, 3.0, b.size.z * 0.55), g * 0.85)
 			if b.size.y > 38.0:

@@ -4,7 +4,7 @@
 shader_type spatial;
 render_mode unshaded, blend_mul, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
-uniform vec3 gain = vec3(1.5, 1.6, 1.75);
+uniform vec3 gain = vec3(2.3, 2.4, 2.55);
 
 void fragment() {
 	float k = pow(1.0 - clamp(UV2.x, 0.0, 1.0), 1.7) * smoothstep(-0.6, 1.2, UV2.y) * COLOR.r;

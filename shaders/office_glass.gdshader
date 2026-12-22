@@ -1,6 +1,6 @@
 // Clear partition glass for Head Office (graphics swarm, 2026-12-22): nearly invisible face on,
 // picking up the sky and windows at a slant, with fine joints between the sheets and two thin
-// etched lines so you can tell a pane is there. Never tints or hides a fighter behind it.
+// etched lines close up, so you can tell a pane is there. Never tints or hides a fighter behind it.
 shader_type spatial;
 render_mode unshaded, cull_back, blend_mix, depth_draw_never, shadows_disabled;
 
@@ -40,13 +40,13 @@ void fragment() {
 	float j = abs(fract(along / sheet_w) - 0.5) * sheet_w - 0.5 * sheet_w;
 	float joint = hair(j, 0.008, px);
 	float etched = hair(h - line_a, 0.012, px) + hair(h - line_b, 0.012, px);
-	float fade = 1.0 - smoothstep(8.0, 22.0, distance(wp, CAMERA_POSITION_WORLD));
+	float fade = 1.0 - smoothstep(4.0, 11.0, distance(wp, CAMERA_POSITION_WORLD));
 	vec3 c = sky * vec3(0.55, 0.60, 0.60);
 	float a = min(fres + sheen, 0.5);
 	c = mix(c, vec3(0.62, 0.68, 0.68), etched * 0.8 * fade);
-	a = mix(a, 0.40, etched * fade);
+	a = mix(a, 0.15, etched * fade);
 	c = mix(c, vec3(0.12, 0.20, 0.19), joint * fade);
-	a = mix(a, 0.6, joint * fade);
+	a = mix(a, 0.4, joint * fade);
 	ALBEDO = c;
 	ALPHA = a;
 }

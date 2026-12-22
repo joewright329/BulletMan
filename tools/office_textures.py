@@ -68,9 +68,9 @@ def ceiling():
     c = flat((222, 221, 215), shade + 0.008 * noise(20) - 0.13 * gaussian_filter(pits, 0.7, mode="wrap"))
     bar = np.clip((6.0 - e) / 1.5, 0, 1)
     dark = np.exp(-((e - 9.0) / 3.0) ** 2)
-    c *= (1 - 0.30 * dark - 0.10 * np.exp(-e / 26.0))[..., None]
+    c *= (1 - 0.14 * dark - 0.06 * np.exp(-e / 26.0))[..., None]
     c = c * (1 - bar[..., None]) + np.array([205, 207, 208.0]) * bar[..., None]
-    h = np.where(e < 7, 6.0, 0.0) + 3.0 * np.clip((e - 10) / 8.0, 0, 1) - 1.2 * pits
+    h = np.where(e < 7, 2.5, 0.0) + 1.5 * np.clip((e - 10) / 10.0, 0, 1) - 1.2 * pits
     save("ceiling", c, gaussian_filter(h, 1.2, mode="wrap"), 0.35)
 
 
@@ -158,7 +158,7 @@ def asphalt():
 def paintsteel():
     big = fbm(70, 4)
     drip = noise(2.0, 60)
-    rust = np.clip((fbm(30, 6) - 2.1) * 2.5, 0, 0.75)[..., None]
+    rust = np.clip((fbm(30, 6) - 2.7) * 2.5, 0, 0.5)[..., None]
     c = flat((132, 142, 150), 0.03 * big + 0.03 * drip + 0.012 * noise(1.0))
     r = flat((112, 74, 50), 0.16 * noise(3))
     c = c * (1 - rust) + r * rust
@@ -169,7 +169,7 @@ def container():
     P = 128
     t = (xx % P) / P
     h = np.clip((np.abs(t - 0.5) - 0.17) / 0.10, 0, 1)
-    rust = np.clip((fbm(30, 6) - 1.9) * 2.5, 0, 0.7)
+    rust = np.clip((fbm(30, 6) - 2.4) * 2.5, 0, 0.5)
     streak = np.clip(noise(3.0, 90) - 1.2, 0, 1)
     c = flat((158, 162, 164), 0.02 * fbm(90, 3) - 0.10 * (1 - h) - 0.12 * streak + 0.01 * noise(1))
     r = flat((120, 82, 58), 0.15 * noise(3))

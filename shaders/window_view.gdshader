@@ -40,7 +40,7 @@ void fragment() {
 		// atan jumps once round the back: take the mip level by hand so no seam line shows
 		float px = length(fwidth(d));
 		vec3 c = textureLod(view_tex, dir_uv(d), clamp(log2(max(px * 4096.0 / TAU, 1.0)), 0.0, 6.0)).rgb;
-		float dust = smoothstep(0.30, 0.0, local) * 0.18 + 0.05;
+		float dust = smoothstep(0.30, 0.0, local) * 0.14 + 0.02;
 		c = mix(c, vec3(0.62, 0.63, 0.62), dust);
 		ALBEDO = c * energy * mix(0.72, 1.0, smoothstep(0.02, 0.35, facing));
 	}

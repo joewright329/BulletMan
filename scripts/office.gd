@@ -110,13 +110,13 @@ func _ready() -> void:
 		# Graphics swarm (2026-12-22): own clean textures (tools/office_textures.py). White walls,
 		# deep teal core walls, walnut under the glass, blue and grey carpet tiles: the wear now
 		# comes from what was left lying about, not from dirt on every surface.
-		carpet = RM.surface("office", "carpet", 2.0, {"grime": 0.3, "macro": 0.35})
-		carpet2 = RM.surface("office", "carpet2", 2.0, {"grime": 0.1, "macro": 0.35})
-		wall_m = RM.surface("office", "wall", 3.0, {"grime": 0.3, "macro": 0.25, "tint": Color(0.88, 0.88, 0.87)})
-		slab_m = RM.surface("office", "wall", 3.0, {"grime": 0.3, "macro": 0.25, "under": "ceiling", "tint": Color(0.88, 0.88, 0.87)})
-		accent_m = RM.surface("office", "wall", 3.0, {"grime": 0.25, "macro": 0.3, "roughness": 0.5, "tint": Color(0.10, 0.215, 0.25)})
+		carpet = RM.surface("office", "carpet", 2.0, {"grime": 0.3, "macro": 0.35, "tint": Color(1.4, 1.3, 1.2)})
+		carpet2 = RM.surface("office", "carpet2", 2.0, {"grime": 0.1, "macro": 0.35, "tint": Color(1.15, 1.13, 1.1)})
+		wall_m = RM.surface("office", "wall", 3.0, {"grime": 0.12, "macro": 0.14, "tint": Color(0.94, 0.94, 0.92)})
+		slab_m = RM.surface("office", "wall", 3.0, {"grime": 0.12, "macro": 0.14, "under": "ceiling", "tint": Color(0.94, 0.94, 0.92)})
+		accent_m = RM.surface("office", "wall", 3.0, {"grime": 0.25, "macro": 0.3, "roughness": 0.5, "tint": Color(0.20, 0.40, 0.45)})
 		desk = RM.surface("office", "veneer", 1.6, {"grime": 0.15, "roughness": 0.55, "tint": Color(0.86, 0.8, 0.74)})
-		sill_m = RM.surface("office", "veneer", 1.6, {"grime": 0.15, "roughness": 0.45, "tint": Color(0.42, 0.29, 0.2)})
+		sill_m = RM.surface("office", "veneer", 1.6, {"grime": 0.15, "roughness": 0.45, "tint": Color(0.60, 0.43, 0.30)})
 		partition = RM.surface("office", "partition", 1.2, {"grime": 0.2})
 		frame = RM.surface("office", "paintsteel", 2.0, {"grime": 0.3, "tint": Color(0.85, 0.87, 0.9)})
 		var bm := StandardMaterial3D.new()   # slatted blinds, mapped in the world so they don't stretch as they drop
@@ -126,6 +126,8 @@ func _ready() -> void:
 		bm.uv1_scale = Vector3.ONE / 0.8
 		bm.roughness = 0.7
 		blind_m = bm
+		for m in [slab_m, carpet, carpet2]:   # the fine grain layer would draw their tile lines again, small and slanted
+			(m as ShaderMaterial).set_shader_parameter("detail", 0.0)
 	else:
 		slab_m = wall_m
 		accent_m = wall_m
@@ -204,10 +206,11 @@ func _environment() -> void:
 		# Graphics swarm: the storm is clearing. A low warm sun from the south-west comes in
 		# through the windows (detail/office.gd) and the skylight, against cool ceiling panels.
 		sun.rotation_degrees = Vector3(-27, -50, 0)
-		sun.light_color = Color(1.0, 0.86, 0.66)
-		sun.light_energy = 2.2
+		sun.light_color = Color(1.0, 0.91, 0.78)
+		sun.light_energy = 1.9
+		sun.light_volumetric_fog_energy = 0.45
 		env.ambient_light_color = Color(0.82, 0.84, 0.88)
-		env.ambient_light_energy = 0.15   # round 4: less flat fill, lamps do more
+		env.ambient_light_energy = 0.27   # round 4: less flat fill, lamps do more
 		light_k = 1.5
 		env.tonemap_exposure = 0.82
 		Atmos.air(env, {"density": 0.025, "albedo": Color(0.85, 0.85, 0.86), "anisotropy": 0.55, "length": 48.0, "ambient": 0.2})
@@ -352,9 +355,9 @@ func _atrium() -> void:
 	orb.material = glow(Color(0.95, 0.75, 0.3), 0.6)
 	if REAL:   # round 3: a tarnished bronze sculpture, not a glowing ball
 		var bronze := StandardMaterial3D.new()
-		bronze.albedo_color = Color(0.32, 0.25, 0.16)
-		bronze.metallic = 0.85
-		bronze.roughness = 0.55
+		bronze.albedo_color = Color(0.62, 0.44, 0.22)
+		bronze.metallic = 0.6
+		bronze.roughness = 0.38
 		orb.material = bronze
 	orb.use_collision = true
 	add_child(orb)
@@ -440,7 +443,7 @@ func _upstairs() -> void:
 			if REAL:
 				mt.visible = false
 				Props.place(self, "office", "meeting", Vector3(cx, y, cz), {"fit": Vector3(5.4, 1.05, 2.6), "metal": false})
-			box(self, Vector3(cx, y + 1.6, s * (BZ - 0.3)), Vector3(2.4, 1.3, 0.05), glow(Color(0.4, 0.6, 1.0), 0.8), false)  # screen
+			box(self, Vector3(cx, y + 1.6, s * (BZ - 0.5)), Vector3(2.4, 1.3, 0.05), glow(Color(0.4, 0.6, 1.0), 0.8), false)  # screen
 	# the corner office gets a leather sofa and a big desk
 	var cs := box(self, Vector3(18.0, y + 0.45, 12.0), Vector3(1.0, 0.9, 3.0), carpet2)
 	if REAL:
@@ -526,9 +529,13 @@ func _mat(kit: String, name: String, metres: float, opts: Dictionary, fallback: 
 func _yard() -> void:
 	var asphalt := _mat("office", "asphalt", 4.0, {"grime": 0.5, "macro": 0.6}, carpet2)
 	var kerb := _mat("office", "concrete", 3.0, {"grime": 0.7, "macro": 0.5, "tint": Color(0.86, 0.86, 0.85)}, wall_m)
-	var brick := _mat("office", "brick", 3.0, {"grime": 0.5, "macro": 0.4}, wall_m)
+	var brick := _mat("office", "brick", 3.0, {"grime": 0.5, "macro": 0.4, "tint": Color(0.82, 0.80, 0.80)}, wall_m)
 	var steel := _mat("office", "paintsteel", 2.0, {"grime": 0.4, "macro": 0.3, "tint": Color(0.62, 0.66, 0.7)}, frame)
-	var green := _mat("office", "container", 2.0, {"grime": 0.4, "tint": Color(0.3, 0.5, 0.46)}, partition)
+	var green := _mat("office", "container", 2.0, {"grime": 0.4, "tint": Color(0.32, 0.46, 0.42)}, partition)
+	var oxide := _mat("office", "container", 2.0, {"grime": 0.35, "tint": Color(0.72, 0.30, 0.20)}, partition)
+	if REAL:
+		for m in [green, oxide]:
+			(m as ShaderMaterial).set_shader_parameter("detail", 0.0)
 	var cx := (YARD_X0 + YARD_X1) / 2.0
 	var lx := YARD_X1 - YARD_X0
 	box(self, Vector3(cx, 0.02, (YARD_Z - BZ) / 2.0), Vector3(lx, 0.04, -BZ - YARD_Z), asphalt, false)
@@ -555,7 +562,7 @@ func _yard() -> void:
 		truck.visible = false
 		Props.place(self, "desert", "truck", Vector3(6.5, 0, -22.0), {"fit": Vector3(2.6, 3.1, 7.0), "yaw": 90.0})
 	# shipping container (climb it from the crates) and pallets
-	box(self, Vector3(-12.0, 1.3, -22.5), Vector3(6.1, 2.6, 2.5), green)
+	box(self, Vector3(-12.0, 1.3, -22.5), Vector3(6.1, 2.6, 2.5), oxide)
 	for k in 5:
 		box(self, Vector3(-15.0 + k * 1.5, 2.62, -21.24), Vector3(0.08, 0.04, 0.02), steel, false)
 	for c in [[Vector3(-8.2, 0.6, -22.0), Vector3(1.2, 1.2, 1.2)], [Vector3(-8.0, 0.6, -23.3), Vector3(1.2, 1.2, 1.2)], [Vector3(-8.1, 1.8, -22.6), Vector3(1.1, 1.2, 1.1)]]:
@@ -680,7 +687,7 @@ func _view_mat() -> Material:
 			vm.shader = preload("res://shaders/window_view.gdshader")
 			vm.set_shader_parameter("view_tex", preload("res://assets/textures/sky/office.jpg"))
 			vm.set_shader_parameter("level_h", UP)
-			vm.set_shader_parameter("energy", 1.6)
+			vm.set_shader_parameter("energy", 1.15)
 			_view = vm
 	return _view
 
@@ -689,7 +696,7 @@ func _view_mat() -> Material:
 func _skyline() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 404
-	var tower := RM.surface("office", "tower", 16.0, {"grime": 0.0, "roughness": 0.35, "macro": 0.2}) if REAL else PT.material(PT.grate([Color("5a6a7a"), Color("627282"), Color("6a7a8a")], Color("aac0d8"), 150), 3.0)
+	var tower := RM.surface("office", "tower", 16.0, {"grime": 0.0, "roughness": 0.35, "macro": 0.2, "tint": Color(0.60, 0.70, 0.84)}) if REAL else PT.material(PT.grate([Color("5a6a7a"), Color("627282"), Color("6a7a8a")], Color("aac0d8"), 150), 3.0)
 	for i in 18:
 		var ang := i * TAU / 18.0 + rng.randf_range(-0.1, 0.1)
 		var d := rng.randf_range(45, 70)
