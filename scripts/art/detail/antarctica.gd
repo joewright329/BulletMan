@@ -351,8 +351,8 @@ func _foot_face(buf: Buf, b: CSGShape3D, a: Vector3, z: Vector3, out: Vector3, t
 ## Snow blown up against a face, thicker on the lee side and in the middle of long walls.
 func _bank(buf: Buf, a: Vector3, z: Vector3, out: Vector3, top: float, ln: float) -> void:
 	var lee := Vector2(out.x, out.z).dot(WIND)
-	var h := minf(remap(lee, -1.0, 1.0, 0.26, 0.46), top * 0.5)
-	var w := remap(lee, -1.0, 1.0, 0.65, 1.05) * minf(1.0, 0.55 + ln * 0.08)
+	var h := minf(remap(lee, -1.0, 1.0, 0.32, 0.56), top * 0.5)
+	var w := remap(lee, -1.0, 1.0, 0.75, 1.25) * minf(1.0, 0.55 + ln * 0.08)
 	var n := maxi(3, int(ln / 0.3))
 	var rows: Array = []
 	var share := [0.0, 0.12, 0.30, 0.55, 0.8, 1.0]
@@ -505,7 +505,8 @@ func _liners() -> void:
 			var face := Vector3(g.x, 0, g.z) + o * (thin / 2.0 + 0.011) - x * ln / 2.0
 			var y0 := maxf(g.y - s.y / 2.0, 0.1)
 			var y1 := g.y + s.y / 2.0
-			for band in [[0.1, 1.2, low], [1.2, 3.5, Color.WHITE], [3.5, 4.7, low], [4.7, 7.0, Color.WHITE]]:
+			var two_floors := absf(g.x) < 7.5   # the lab; huts and corridors are one storey
+			for band in ([[0.1, 1.2, low], [1.2, 3.5, Color.WHITE], [3.5, 4.7, low], [4.7, 7.0, Color.WHITE]] if two_floors else [[0.1, 1.2, low], [1.2, 7.0, Color.WHITE]]):
 				var a := maxf(y0, band[0])
 				var z := minf(y1, band[1])
 				if z - a > 0.01:
@@ -744,6 +745,6 @@ func _warm_fills() -> void:
 			l.light_color = Color(1.0, 0.74, 0.46)
 	# the sun's shadows: a small sun disc, so grazing snow isn't dotted with shadow noise
 	map.sun.light_angular_distance = 0.0
-	map.sun.shadow_blur = 1.0
+	map.sun.shadow_blur = 0.6
 	map.sun.shadow_normal_bias = 2.6
 	map.sun.shadow_bias = 0.06

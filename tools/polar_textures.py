@@ -336,7 +336,7 @@ def sky():
         bk = ss(0.35, 0.75, bank) * np.exp(-((up - 0.15) / 0.07) ** 2)
         c = mix(c, mix(one * col("9fb0ce"), one * col("ffe3c0"), ss(0.6, 1.0, toward)), bk * 0.6)
         # the sun, its glow, a faint 22 degree ring and soft sun dogs
-        c = c + np.exp(-ang / 10.0)[..., None] * col("ffc988") * 0.40 + np.exp(-ang / 2.4)[..., None] * col("fff0cf") * 0.6
+        c = c + np.exp(-ang / 10.0)[..., None] * col("ffc988") * 0.30 + np.exp(-ang / 2.4)[..., None] * col("fff0cf") * 0.45
         ring = np.exp(-((ang - 22) / 1.3) ** 2) + 0.5 * np.exp(-np.clip(ang - 22, 0, 99) / 4.0) * (ang > 22)
         c = c + ring[..., None] * col("ffe9d0") * 0.04
         side = np.abs(np.degrees((A - az + np.pi) % (2 * np.pi) - np.pi))

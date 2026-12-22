@@ -85,7 +85,7 @@ void fragment() {
 		float clear = w2.b;
 		vec2 in_lake = (wp.xz - lake_rect.xy) / lake_rect.zw;
 		if (all_ice) {
-			lie = smoothstep(0.60, 0.86, w1.b * 0.55 + w2.b * 0.55);
+			lie = block ? 1.0 : smoothstep(0.60, 0.86, w1.b * 0.55 + w2.b * 0.55);
 			ice = 1.0;
 		} else if (has_lake && wp.y < 0.02 && all(greaterThan(in_lake, vec2(0.0))) && all(lessThan(in_lake, vec2(1.0)))) {
 			vec3 l = texture(lake_tex, in_lake).rgb;
@@ -99,12 +99,13 @@ void fragment() {
 		if (ice > 0.0) {
 			float frost;
 			vec3 ic = ice_at(wp.xz, v, crack, deep, clear, frost);
+			if (all_ice) ic = mix(ic, vec3(0.24, 0.38, 0.48), 0.45);   // trodden and scuffed: fighters stand out on it
 			float k = smoothstep(0.22, 0.72, lie + (w1.b - 0.45) * 0.45 + (s1.r - 0.84) * 1.6 + (frost - 0.3) * 0.12);
 			// a thin rim of wet blue where the snow stops
 			col = mix(ic, snow, k);
 			bent = normalize(mix(normalize(n - vec3(slope.x, 0.0, slope.y) * 0.05 + vec3(0.0, 0.0, crack * 0.05)), bent, k));
-			rough = mix(mix(all_ice ? 0.32 : 0.17, 0.5, max(frost, crack * 0.6)), rough, k);
-			spec = mix(all_ice ? 0.3 : 0.45, spec, k);
+			rough = mix(mix(all_ice ? 0.45 : 0.17, 0.5, max(frost, crack * 0.6)), rough, k);
+			spec = mix(all_ice ? 0.12 : 0.45, spec, k);   // the crevasse floor must not mirror the warm horizon: it went brown
 		}
 	} else if (wp.y < 0.0 || block) {
 		// crevasse wall: snow at the lip, then layers of old ice, darker and bluer going down
@@ -112,7 +113,7 @@ void fragment() {
 		float k = smoothstep(0.12, 0.75, d);
 		vec3 band = texture(wind_tex, vec2(suv.x / 15.0, suv.y / 3.1)).rgb;
 		vec3 grain = texture(ice_tex, suv / 3.6).rgb;
-		vec3 ic = mix(vec3(0.115, 0.33, 0.46), vec3(0.50, 0.71, 0.82), smoothstep(0.2, 0.75, band.b));
+		vec3 ic = mix(vec3(0.115, 0.33, 0.46), vec3(0.50, 0.71, 0.82), smoothstep(0.2, 0.75, block ? mix(0.42, band.b, 0.35) : band.b));
 		ic = ic * (0.72 + 1.6 * grain.g) * mix(1.0, 0.62, smoothstep(0.6, 2.6, -wp.y));
 		col = mix(snow, ic, k * 0.92);
 		bent = normalize(mix(bent, normalize(bent + vec3(0.0, (band.g - 0.5) * 0.9, 0.0)), k));

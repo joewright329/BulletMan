@@ -355,7 +355,7 @@ func _north() -> void:
 	for x in [-10.0, 10.0]:
 		box(self, Vector3(x, -0.25, CREV_Z), Vector3(3.2, 0.5, CREV_W + 1.0), ice)
 	var g := holder("Garage", Vector3(-6, 0, -33))
-	box(g, Vector3(0, 0.05, 0), Vector3(14, 0.1, 8), floor_m)
+	box(g, Vector3(0, 0.05, 0), Vector3(14, 0.1, 8), RM.surface("antarctica", "deck", 2.4, {"grime": 0.5, "metal": 0.1, "tint": Color(0.85, 0.85, 0.85)}) if REAL else floor_m)
 	wall(g, Vector3(-7, 0, -4), Vector3(7, 0, -4), 5.0, 0.4, hut_dark)
 	wall(g, Vector3(-7, 0, -4), Vector3(-7, 0, 4), 5.0, 0.4, hut_dark)
 	wall(g, Vector3(7, 0, -4), Vector3(7, 0, 4), 5.0, 0.4, hut_dark, 2.4, 3.0, 0.5)
@@ -501,7 +501,7 @@ func _heaters() -> void:
 		c.use_collision = true
 		add_child(c)
 		box(self, p + Vector3(0, 1.1, 0), Vector3(0.5, 0.35, 0.5), fire, false)
-		lamp(self, p + Vector3(0, 1.6, 0), Color(1.0, 0.55, 0.2), 1.6, 7.0)
+		lamp(self, p + Vector3(0, 1.6, 0), Color(1.0, 0.55, 0.2), 1.6, 7.0).light_specular = 0.1   # no white spot on the barrel
 		heaters.append(p)
 
 
