@@ -16,6 +16,7 @@ extends Node3D
 ## --no-dress turns it off (before pictures).
 
 const RM := preload("res://scripts/art/real_mat.gd")
+const Screens := preload("res://scripts/art/screens.gd")
 
 const MAPS := {
 	"space": "res://scripts/art/dress_space.gd",
@@ -36,6 +37,8 @@ var _box := BoxMesh.new()
 var _cyl := CylinderMesh.new()
 var rng := RandomNumberGenerator.new()
 var glow_mats: Array[StandardMaterial3D] = []   # every emissive material made here
+var glow_boxes: Array = []     # [material, transform] of each glowing box, drawn by screens.gd
+var _hand_over := false
 
 
 static func attach(m: Node3D, id: String) -> void:
@@ -68,6 +71,7 @@ func _ready() -> void:
 		var mi := n as MeshInstance3D
 		if mi.owner != null and mi.mesh != null and mi.is_visible_in_tree():   # a Meshy prop
 			_props.append(mi.global_transform * mi.mesh.get_aabb())
+	_hand_over = Screens.wanted()
 	dress()
 	_finish()
 	if args.has("--dress"):
@@ -194,6 +198,10 @@ func icolumn(mat: Material, base: Vector3, top: float, n: Vector3, u: Vector3, w
 
 
 func _append(mat: Material, mesh: Mesh, xf: Transform3D) -> void:
+	if _hand_over and mesh == _box and mat is StandardMaterial3D and (mat as StandardMaterial3D).emission_enabled:
+		glow_boxes.append([mat, xf])   # screens, strips, lamps and buttons: screens.gd draws them properly
+		count += 1
+		return
 	if not _st.has(mat):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)

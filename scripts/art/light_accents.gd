@@ -99,7 +99,7 @@ func _light(map: Node3D, at: Vector3, col: Color, energy: float, range_: float, 
 	l.omni_range = range_
 	l.omni_attenuation = 1.4
 	l.shadow_enabled = false
-	l.light_specular = 0.3
+	l.light_specular = 0.1   # colour on what is near it, not a bright dot on the floor
 	map.add_child(l)
 	l.global_position = at
 	if breathe:
