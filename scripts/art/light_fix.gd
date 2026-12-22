@@ -17,7 +17,7 @@ extends Node
 ## fog, 1 = Godot's default), shafts (daylight spot lamps from above: position, energy).
 ## Fill spots from tools/dark_spots.gd + tools/dark_fills.py, checked by eye.
 const STYLE := {
-	"underwater": {"color": Color(0.62, 0.86, 1.0), "fog": 0.18, "spec": 0.0, "sun_spec": 0.0, "glass_rough": 0.3,
+	"underwater": {"color": Color(0.85, 0.92, 1.0), "fog": 0.18, "spec": 0.0, "sun_spec": 0.0, "glass_rough": 0.3,
 		"fills": [[Vector3(-19.8, 3.4, 19.4), 0.92, 8.0], [Vector3(19.4, 3.4, 19.8), 0.94, 8.0], [Vector3(22.0, 2.8, -32.9), 0.69, 8.0], [Vector3(0.9, -0.8, 0.6), 0.95, 8.0], [Vector3(-24.9, 2.8, -31.7), 0.64, 8.0], [Vector3(-23.4, 2.8, 31.8), 0.79, 8.0], [Vector3(32.7, 2.8, -20.7), 0.58, 8.0], [Vector3(19.7, 3.4, -19.4), 0.94, 8.0],
 			[Vector3(32.8, 2.8, 21.7), 0.74, 8.0], [Vector3(-19.4, 3.4, -22.0), 0.97, 8.0], [Vector3(-32.7, 2.8, 21.6), 0.74, 8.0]]},
 	"space": {"color": Color(0.66, 0.8, 1.0), "fog": 0.5, "glass_rough": 0.3, "spec": 0.15, "sun_spec": 0.0,

@@ -70,7 +70,14 @@ var look_views := [
 	[Vector3(-60, 18, 55), Vector3(0, 0, 0)],             # the base from outside
 ]
 
+## Every glass tunnel, for the looks-only trim on it (scripts/art/detail/underwater.gd):
+## {a, b, w, panes: [[from, to, outward side]], ribs: [[floor middle, -side open, +side open]]}
+var tunnel_log: Array = []
+
 var hullm: Material
+var rampm: Material
+var deckm: Material
+var port_mat: Material
 var floorm: Material
 var grate: Material
 var trim: Material
@@ -92,10 +99,21 @@ func _ready() -> void:
 	trim = PT.material(PT.metal([Color("6b5a3a"), Color("7d6a45"), Color("8e7a52")], Color("3a2f1c"), 34), 1.0)
 	hazard = PT.material(PT.hazard(), 1.0)
 	if REAL:
-		hullm = RM.surface("underwater", "hull", 3.0, {"grime": 0.8})
-		floorm = RM.surface("underwater", "floor", 1.5, {"grime": 0.4})
-		grate = RM.surface("underwater", "grate", 1.5, {"grime": 0.3})
-		trim = RM.surface("underwater", "trim", 1.5, {"grime": 0.5})
+		# graphics swarm: painted plates and calm deck plating (tools/make_sunken_base_textures.py)
+		# in place of the black-green hull and the striped grille
+		hullm = RM.surface("underwater", "bulkhead", 3.5, {"grime": 0.85, "macro": 0.6, "tint": Color(0.7, 0.72, 0.7)})
+		floorm = RM.surface("underwater", "floor", 1.5, {"grime": 0.45, "bump": 0.7, "tint": Color(0.82, 0.8, 0.78)})
+		grate = RM.surface("underwater", "deck", 4.0, {"grime": 0.4, "macro": 0.5, "tint": Color(0.88, 0.86, 0.84)})
+		trim = RM.surface("underwater", "trim", 1.5, {"grime": 0.45, "tint": Color(0.98, 0.93, 1.1)})
+		deckm = RM.surface("underwater", "deck", 4.0, {"grime": 0.5, "macro": 0.55, "tint": Color(0.8, 0.77, 0.73)})
+		rampm = RM.surface("underwater", "deck", 2.0, {"grime": 0.15, "tint": Color(1.05, 1.0, 0.92)})
+		var pv := ShaderMaterial.new()
+		pv.shader = preload("res://shaders/sea_window.gdshader")
+		port_mat = pv
+	else:
+		deckm = floorm
+		rampm = trim
+		port_mat = _glow(Color(0.1, 0.4, 0.55))
 	glass = StandardMaterial3D.new()
 	glass.albedo_color = Color(0.55, 0.8, 0.9, 0.18)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -170,10 +188,20 @@ func _environment() -> void:
 	env.adjustment_saturation = 0.9
 	var we := WorldEnvironment.new()
 	# map upgrade round 2 (loading art): murky teal water with light shafts from above
-	env.ambient_light_color = Color(0.32, 0.6, 0.55)
-	env.fog_light_color = Color(0.04, 0.24, 0.24)
-	Atmos.air(env, {"density": 0.06, "albedo": Color(0.3, 0.65, 0.6), "emission": Color(0.0, 0.07, 0.07), "anisotropy": 0.8, "length": 48.0, "ambient": 0.4})
-	Atmos.grade(env, 0.8, 1.08)
+	# graphics swarm: the murk belongs outside. Rooms are clear with near-neutral air, so warm
+	# lamps read warm; haze only starts past a room's length and is the sea's own blue
+	# (shaders/sea_common.gdshaderinc draws the water itself).
+	env.background_color = Color(0.016, 0.125, 0.2)
+	env.ambient_light_color = Color(0.62, 0.76, 0.82)
+	env.ambient_light_energy = 0.27
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color(0.03, 0.17, 0.25)
+	env.fog_depth_begin = 14.0
+	env.fog_depth_end = 80.0
+	env.fog_depth_curve = 1.0
+	env.fog_density = 0.9
+	Atmos.air(env, {"density": 0.01, "albedo": Color(0.6, 0.8, 0.85), "emission": Color(0.0, 0.01, 0.015), "anisotropy": 0.7, "length": 48.0, "ambient": 0.3})
+	Atmos.grade(env, 0.9, 1.1)
 	we.environment = env
 	Atmos.gi(env)   # round 4 standard: bounce light
 	Atmos.soften.call_deferred(self)   # soft shadows
@@ -186,8 +214,8 @@ func _environment() -> void:
 	# Sunlight filtering down through the sea.
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-75, 20, 0)
-	sun.light_color = Color(0.55, 0.85, 0.9)
-	sun.light_energy = 0.6
+	sun.light_color = Color(0.72, 0.92, 0.96)
+	sun.light_energy = 0.95
 	sun.shadow_enabled = true
 	add_child(sun)
 
@@ -197,7 +225,7 @@ func _ocean() -> void:
 	var sand := PT.material(PT.sand([Color("3d4a44"), Color("4a5a50"), Color("56685c"), Color("617468")], 41), 3.0)
 	if REAL:
 		sand = RM.surface("underwater", "sand", 4.0, {"two_scale": 0.7, "grime": 0.0})
-	box(self, Vector3(0, -9, 0), Vector3(260, 2, 260), sand, false)
+	box(self, Vector3(0, -9, 0), Vector3(260, 2, 260), sand, false).name = "SeaFloor"   # detail/underwater.gd draws a reef over it
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var rock := PT.material(PT.plaster([Color("2c3436"), Color("394346"), Color("465154")], Color("1c2224"), 42), 3.0)
@@ -214,8 +242,9 @@ func _ocean() -> void:
 			if i % 3 == 0:
 				var rr := rng.randf_range(2, 6)
 				Props.place(self, "underwater", "coral", p, {"fit": Vector3(rr * 2.0, rr * 1.1, rr * 2.0), "yaw": rng.randf() * 360.0, "metal": false})
-			else:
-				Props.place(self, "underwater", "kelp", p, {"height": rng.randf_range(6, 14), "yaw": rng.randf() * 360.0, "metal": false, "shadow": false})
+			else:   # kelp: groves in detail/underwater.gd (one draw for all of it)
+				rng.randf_range(6, 14)
+				rng.randf()
 			continue
 		if i % 3 == 0:
 			var r := CSGSphere3D.new()
@@ -260,6 +289,8 @@ func _ocean() -> void:
 		q.position = Vector3(cos(ang) * dist, 15, sin(ang) * dist)
 		q.rotation_degrees = Vector3(0, rng.randf_range(0, 180), rng.randf_range(-12, 12))
 		add_child(q)
+	if REAL:   # fish: detail/underwater.gd (these circled straight through the corner labs)
+		return
 	# Schools of little fish circling the base.
 	for s in 6:
 		var school := Node3D.new()
@@ -300,7 +331,7 @@ func _centre() -> void:
 	for spec in [[Vector3(0, 0, -8), Vector3(20, ring_h, 4)], [Vector3(0, 0, 8), Vector3(20, ring_h, 4)],
 			[Vector3(-8, 0, 0), Vector3(4, ring_h, 12)], [Vector3(8, 0, 0), Vector3(4, ring_h, 12)]]:
 		box(c, spec[0] + Vector3(0, -ring_h / 2.0, 0), spec[1], grate)
-	box(c, Vector3(0, PIT_FLOOR - 0.25, 0), Vector3(PIT * 2, 0.5, PIT * 2), floorm)  # pit floor
+	box(c, Vector3(0, PIT_FLOOR - 0.25, 0), Vector3(PIT * 2, 0.5, PIT * 2), deckm)  # pit floor
 	box(c, Vector3(0, -0.2, 0), Vector3(PIT * 2, 0.4, 2.0), grate)                   # bridge
 	# Hazard stripes along the pit edge.
 	for z in [-PIT, PIT]:
@@ -313,8 +344,8 @@ func _centre() -> void:
 		for x in [-4.5, -1.5, 1.5, 4.5]:
 			box(c, Vector3(x, 0.3, z), Vector3(0.08, 0.6, 0.08), trim, false)
 	# Ramps down into each half of the pit.
-	wedge(c, Vector3(0, PIT_FLOOR, -3.6), Vector3(-PIT, 0, -3.6), 2.6, floorm)
-	wedge(c, Vector3(0, PIT_FLOOR, 3.6), Vector3(PIT, 0, 3.6), 2.6, floorm)
+	wedge(c, Vector3(0, PIT_FLOOR, -3.6), Vector3(-PIT, 0, -3.6), 2.6, rampm)
+	wedge(c, Vector3(0, PIT_FLOOR, 3.6), Vector3(PIT, 0, 3.6), 2.6, rampm)
 	# Layout pass 2: catwalks along the north and south hub walls, 3.6 m up, over
 	# the doorways. Height with a cost: one stair and one jump pad each, and the
 	# whole pit can see you up there (round 3: the hub was all ground fighting).
@@ -336,7 +367,9 @@ func _centre() -> void:
 	_roof_with_hatches(c, h)
 	# Big glass dome over the pit.
 	box(c, Vector3(0, h + 0.3, 0), Vector3(8, 0.4, 8), glass)
-	lamp(c, Vector3(0, 7.5, 0), Color(0.75, 0.9, 1.0), 2.2, 18.0, true)
+	lamp(c, Vector3(0, 7.5, 0), Color(0.72, 0.93, 1.0), 3.4, 19.0, true)   # daylight from the skylight
+	for wp in [Vector3(0, 2.9, -8.2), Vector3(8.6, 3.6, 0), Vector3(0, 2.9, 8.2), Vector3(-8.6, 3.6, 0)]:
+		lamp(c, wp, Color(1.0, 0.72, 0.42), 2.2, 8.5)   # warm pools at the four doors
 	for p in [Vector3(-8, 4.2, -8), Vector3(8, 4.2, -8), Vector3(8, 4.2, 8), Vector3(-8, 4.2, 8)]:
 		var al := lamp(c, p, Color(1.0, 0.15, 0.1), 0.0, 12.0)
 		alarm_lights.append(al)
@@ -391,6 +424,10 @@ func _tunnel(parent: Node3D, a: Vector3, b: Vector3, w: float, gaps: Array = [])
 	var mid := (a + b) / 2.0
 	var side := Vector3(absf(dir.z), 0, absf(dir.x))
 	var lenv := _len(dir, length)
+	var panes: Array = []
+	var ribs: Array = []
+	var gt := parent.global_transform
+	var gs := gt.basis * dir.cross(Vector3.UP)   # the side detail/underwater.gd calls +1
 	box(parent, mid + Vector3(0, -0.25, 0), lenv + side * w + Vector3(0, 0.5, 0), floorm)
 	sill(parent, mid + Vector3(0, -0.25, 0), lenv + side * w + Vector3(0, 0.5, 0), dir, floorm)
 	for s in [-1.0, 1.0]:
@@ -405,6 +442,7 @@ func _tunnel(parent: Node3D, a: Vector3, b: Vector3, w: float, gaps: Array = [])
 			var seg: float = float(cut[0]) - t0
 			if seg > 0.05:
 				var sm := a + dir * (t0 + seg / 2.0)
+				panes.append([gt * (a + dir * t0), gt * (a + dir * (t0 + seg)), gt.basis * (side * s)])
 				box(parent, sm + side * s * (w / 2.0 + 0.1) + Vector3(0, 1.7, 0), _len(dir, seg) + side * 0.2 + Vector3(0, 3.4, 0), glass)
 			t0 = maxf(t0, float(cut[1]))
 	box(parent, mid + Vector3(0, 3.55, 0), lenv + side * (w + 0.4) + Vector3(0, 0.3, 0), glass)
@@ -413,22 +451,28 @@ func _tunnel(parent: Node3D, a: Vector3, b: Vector3, w: float, gaps: Array = [])
 	for i in range(n + 1):
 		var p := a + dir * (length * i / maxf(n, 1))
 		var tt := length * i / maxf(n, 1)
+		var opened := [false, false]
 		for s in [-1.0, 1.0]:
 			var open := false
 			for g in gaps:
 				if float(g[0]) == s and absf(tt - float(g[1])) < float(g[2]) / 2.0 + 0.2:
 					open = true
+			if open:
+				opened[1 if (gt.basis * (side * s)).dot(gs) > 0.0 else 0] = true
 			if not open:
 				box(parent, p + side * s * (w / 2.0 + 0.15) + Vector3(0, 1.75, 0), side * 0.3 + _len(dir, 0.25) + Vector3(0, 3.5, 0), trim, false)
+		ribs.append([gt * p, opened[0], opened[1]])
 		box(parent, p + Vector3(0, 3.75, 0), side * (w + 0.6) + _len(dir, 0.25) + Vector3(0, 0.25, 0), trim, false)
-	lamp(parent, mid + Vector3(0, 3.0, 0), Color(0.6, 0.85, 1.0), 0.8, 7.0)
+	var x := parent.global_transform
+	tunnel_log.append({"a": x * a, "b": x * b, "w": w, "panes": panes, "ribs": ribs})
+	lamp(parent, mid + Vector3(0, 2.9, 0), Color(1.0, 0.8, 0.56), 1.15, 8.0)   # warm inside, blue outside
 
 
 ## A pod: 12x12 room, front (+Z local) faces the centre. Mezzanine along the back
 ## wall at 3.5 m, reached by a solid ramp in the middle. Side doors near the front.
 func _pod(h: Node3D) -> void:
 	var hh := 7.0
-	box(h, Vector3(0, -0.25, 0), Vector3(12, 0.5, 12), floorm)
+	box(h, Vector3(0, -0.25, 0), Vector3(12, 0.5, 12), deckm)
 	box(h, Vector3(0, hh + 0.25, 0), Vector3(12.6, 0.5, 12.6), hullm)
 	wall(h, Vector3(-6, 0, 6), Vector3(6, 0, 6), hh, 0.6, hullm, 4.0, 3.4)          # front, to the centre
 	wall(h, Vector3(-6, 0, -6), Vector3(6, 0, -6), hh, 0.6, hullm)                  # back
@@ -441,7 +485,7 @@ func _pod(h: Node3D) -> void:
 	box(h, Vector3(0, 4.05, -1.95), Vector3(11.4, 0.1, 0.1), trim, false)  # rail
 	for x in [-5.0, -2.5, 2.5, 5.0]:
 		box(h, Vector3(x, 3.75, -1.95), Vector3(0.1, 0.9, 0.1), trim, false)
-	wedge(h, Vector3(5.0, 0, -0.8), Vector3(-1.0, 3.5, -0.8), 2.4, trim)  # runs sideways, leaves the doors clear
+	wedge(h, Vector3(5.0, 0, -0.8), Vector3(-1.0, 3.5, -0.8), 2.4, rampm)  # runs sideways, leaves the doors clear
 	# Portholes on the back wall, looking out to sea.
 	for x in [-3.5, 0.0, 3.5]:
 		_porthole(h, Vector3(x, 5.2, -5.68))
@@ -453,8 +497,8 @@ func _pod(h: Node3D) -> void:
 		c2.visible = false
 		Props.place(h, "underwater", "crates", Vector3(-3.8, 0, 1.5), {"fit": Vector3(1.25, 1.25, 1.25)})
 		Props.place(h, "underwater", "barrels", Vector3(3.8, 0, 2.9), {"fit": Vector3(1.25, 1.25, 1.65)})
-	lamp(h, Vector3(0, 6.2, 0), Color(0.85, 0.95, 1.0), 1.2, 11.0)
-	lamp(h, Vector3(0, 2.6, -4.5), Color(1.0, 0.8, 0.5), 0.6, 6.0)
+	lamp(h, Vector3(-0.5, 5.7, 3.4), Color(1.0, 0.86, 0.66), 3.2, 13.0)   # in front of the ramp, so its side is lit
+	lamp(h, Vector3(0, 2.6, -4.2), Color(1.0, 0.66, 0.36), 1.9, 7.5)
 
 
 func _porthole(parent: Node3D, pos: Vector3) -> void:
@@ -471,7 +515,7 @@ func _porthole(parent: Node3D, pos: Vector3) -> void:
 	disc.radius = 0.46
 	disc.height = 0.05
 	disc.sides = 10
-	disc.material = _glow(Color(0.1, 0.4, 0.55))
+	disc.material = port_mat
 	disc.position = pos
 	disc.rotation_degrees.x = 90
 	parent.add_child(disc)
@@ -486,7 +530,7 @@ func _corner(center: Vector3) -> void:
 	var h := holder("Corner", cc)
 	var hh := 7.5
 	var r := 5.0 + CORNER_GROW   # half size
-	box(h, Vector3(0, -0.25, 0), Vector3(r * 2, 0.5, r * 2), floorm)
+	box(h, Vector3(0, -0.25, 0), Vector3(r * 2, 0.5, r * 2), deckm)
 	box(h, Vector3(0, hh + 0.25, 0), Vector3(r * 2 + 0.6, 0.5, r * 2 + 0.6), hullm)
 	var sx := -signf(center.x)  # side facing the north/south pod (towards x = 0)
 	var sz := -signf(center.z)  # side facing the east/west pod (towards z = 0)
@@ -502,7 +546,7 @@ func _corner(center: Vector3) -> void:
 	box(h, Vector3(0, mz - 0.2, -sz * (r - md / 2.0)), Vector3(r * 2, 0.4, md), grate)
 	box(h, Vector3(-sx * (r - md), mz + 0.45, sz * 1.0), Vector3(0.1, 0.9, r * 2 - 2.0 - md), trim, false)   # rails (looks only)
 	box(h, Vector3(sx * 1.0, mz + 0.45, -sz * (r - md)), Vector3(r * 2 - 2.0 - md, 0.9, 0.1), trim, false)
-	wedge(h, Vector3(sx * 1.0, 0, sz * 3.0), Vector3(sx * 1.0, mz, -sz * (r - md)), 2.4, trim)
+	wedge(h, Vector3(sx * 1.0, 0, sz * 3.0), Vector3(sx * 1.0, mz, -sz * (r - md)), 2.4, rampm)
 	# cover: crates on the floor, lab benches on the mezzanine
 	for cv in [[Vector3(sx * 4.5, 0, -sz * 0.5), Vector3(2.4, 1.1, 1.0)], [Vector3(-sx * 3.0, 0, sz * 4.0), Vector3(1.2, 1.2, 1.2)], [Vector3(sx * 4.0, 0, sz * 4.5), Vector3(1.2, 1.2, 1.6)]]:
 		var cb := box(h, cv[0] + Vector3(0, cv[1].y / 2.0, 0), cv[1], trim)
@@ -517,8 +561,8 @@ func _corner(center: Vector3) -> void:
 	_porthole(h, Vector3(-sx * 3.0, 2.0, -sz * (r - 0.32)))
 	_porthole(h, Vector3(-sx * (r - 0.32), 5.6, sz * 2.0))
 	_porthole(h, Vector3(sx * 2.0, 5.6, -sz * (r - 0.32)))
-	lamp(h, Vector3(0, 6.6, 0), Color(1.0, 0.85, 0.6), 1.1, 12.0)
-	lamp(h, Vector3(-sx * 5.0, 3.0, -sz * 5.0), Color(0.7, 0.9, 1.0), 0.6, 6.0)
+	lamp(h, Vector3(sx * 4.0, 6.2, sz * 2.0), Color(1.0, 0.84, 0.62), 3.0, 15.0)
+	lamp(h, Vector3(-sx * 4.2, 2.9, sz * 1.0), Color(1.0, 0.68, 0.38), 1.7, 9.0)
 
 
 ## The hub roof with the two stair hatches to the observation deck cut out.
@@ -560,7 +604,7 @@ func _obs_deck() -> void:
 		stairs(c, Vector3(-sd * STAIR_X, 3.6, sd * 8.0), Vector3(-sd * STAIR_X, y, -sd * 3.8), 1.8, grate, trim)
 	# deck floor (the roof, with the two stair hatches cut out)
 	var gl := glass_mat(Color(0.6, 0.85, 0.95, 0.12))
-	box(c, Vector3(0, y + 0.02, 0), Vector3(16.0, 0.04, 16.0), floorm, false)
+	box(c, Vector3(0, y + 0.02, 0), Vector3(16.0, 0.04, 16.0), deckm, false)
 	# glass dome: low glass walls with frames round the deck, and a glass roof
 	var dh := 3.6
 	for s: float in [-1.0, 1.0]:
@@ -587,8 +631,9 @@ func _obs_deck() -> void:
 		tk.material = glass_mat(Color(0.3, 0.7, 0.6, 0.4))
 		tk.use_collision = true
 		c.add_child(tk)
-	lamp(c, Vector3(0, y + 3.0, 0), Color(0.7, 0.9, 1.0), 1.2, 14.0)
-	lamp(c, Vector3(0, y + 1.0, -8.0), Color(1.0, 0.85, 0.6), 0.6, 7.0)
+	lamp(c, Vector3(0, y + 2.6, 0), Color(0.6, 0.88, 1.0), 1.1, 13.0)
+	lamp(c, Vector3(0, y + 1.6, -8.0), Color(1.0, 0.74, 0.45), 2.4, 9.0)
+	lamp(c, Vector3(0, y + 1.6, 8.0), Color(1.0, 0.74, 0.45), 2.4, 9.0)
 
 
 ## Outer ring: glass tunnels from each pod's side doors to the corner rooms.

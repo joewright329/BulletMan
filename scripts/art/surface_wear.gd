@@ -32,6 +32,7 @@ const TUNE := {
 	"wet_market/plaster2.jpg": {"box_vary": 0.5},
 	"antarctica/hut.jpg": {"box_vary": 0.4},
 	"underwater/hull.jpg": {"box_vary": 0.3},
+	"underwater/bulkhead.jpg": {"box_vary": 0.25},
 }
 
 

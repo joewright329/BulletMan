@@ -24,7 +24,7 @@ const KINDS := {
 	"gold": "metal", "shutter": "metal", "steel": "metal", "frame": "metal", "tower": "metal",
 	# kit/name where a name means different things on different maps
 	"underwater/hull": "metal", "underwater/grate": "metal", "underwater/trim": "metal", "underwater/floor": "metal",
-	"underwater/sand": "sand",
+	"underwater/sand": "sand", "underwater/deck": "metal", "underwater/bulkhead": "metal",
 	"space/hull": "metal", "space/panel": "metal", "space/floor": "metal", "space/dark": "metal",
 	"rainforest/bark": "wood", "rainforest/plank": "wood", "rainforest/mud": "sand", "rainforest/leaf": "cloth",
 	"antarctica/snow": "sand", "antarctica/hut": "metal", "antarctica/hutdark": "metal", "antarctica/floor": "wood",
@@ -54,6 +54,7 @@ const COLOURS := {
 	"steel_mill/rust": "9d552b", "trim/tr_alu": "b5b4b1", "trim/tr_brass": "946e3d", "trim/tr_darkwood": "3e322a", "trim/tr_driftwood": "adaba9",
 	"trim/tr_galv": "adb2b2", "trim/tr_lacquer": "954a43", "trim/tr_paintwood": "cdcdc7", "trim/tr_ruststeel": "544d3d", "trim/tr_sandstone": "dbbc93",
 	"trim/tr_temple": "606449", "underwater/floor": "5c5b5a", "underwater/grate": "443f3c", "underwater/hull": "5f6657", "underwater/rock": "42453b",
+	"underwater/deck": "6f7679", "underwater/bulkhead": "98a29e",
 	"underwater/sand": "525c4d", "underwater/trim": "675d3a", "wet_market/plaster": "dcceb4", "wet_market/plaster2": "6d9181", "wet_market/shutter": "625d56",
 	"wet_market/steel": "8c8a86", "wet_market/tarp_b": "5f87b1", "wet_market/tarp_r": "b25f54", "wet_market/tiles": "8b8b89", "wet_market/wood": "4d453d"
 }

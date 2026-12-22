@@ -12,22 +12,24 @@ const PIT_FLOOR := -3.0
 
 
 func dress() -> void:
-	var steel := surf("trim", "tr_ruststeel", 0.7, {"grime": 0.55})
-	var trim := surf("underwater", "trim", 1.5, {"grime": 0.5})
-	var plate := surf("underwater", "floor", 1.2, {"grime": 0.4, "tint": Color(0.8, 0.82, 0.84)})
-	var paint := surf("underwater", "hull", 1.6, {"grime": 0.6, "tint": Color(0.7, 0.85, 0.85)})
+	var steel := surf("trim", "tr_ruststeel", 0.7, {"grime": 0.35, "tint": Color(0.85, 0.88, 0.92)})
+	var trim := surf("underwater", "trim", 1.5, {"grime": 0.45, "tint": Color(0.98, 0.93, 1.1)})
+	var plate := surf("underwater", "floor", 1.2, {"grime": 0.3})
+	var paint := surf("underwater", "bulkhead", 3.5, {"grime": 0.3, "tint": Color(0.25, 0.34, 0.39)})   # dark blue dado
+	var line := surf("underwater", "bulkhead", 3.5, {"grime": 0.0, "tint": Color(0.9, 0.44, 0.17)})     # under an orange line
 	var warm := lit(Color(1.0, 0.78, 0.45), 2.2)
 	var teal := lit(Color(0.3, 0.9, 0.85), 1.4)
 	var red := lit(Color(1.0, 0.18, 0.1), 2.0)
+	var amber := lit(Color(1.0, 0.6, 0.24), 2.2)
 	var green := lit(Color(0.35, 1.0, 0.45), 1.8)
 	var screen := lit(Color(0.3, 0.85, 0.75), 1.1)
 	var rubber := flat(Color(0.06, 0.07, 0.07), 0.7, 0.0)
 	var hazard := surf("trim", "tr_ruststeel", 0.5, {"grime": 0.2, "tint": Color(1.6, 1.25, 0.35)})
 	var st := {
-		"bands": [[0.0, 1.05, 0.06, paint]],
+		"bands": [[0.0, 1.05, 0.06, paint], [1.05, 1.17, 0.066, line]],
 		"rib": {"every": 2.5, "w": 0.34, "d": 0.28, "mat": trim, "fn": "rib_hull", "rivet": steel, "lamp": warm},
 		"cables": {"count": 3, "r": 0.07, "mat": trim, "clamp": steel, "below": 0.5},
-		"frame": {"w": 0.5, "d": 0.32, "mat": trim, "glow": red, "chamfer": true, "head": 0.5, "sill": hazard},
+		"frame": {"w": 0.5, "d": 0.32, "mat": trim, "glow": amber, "chamfer": true, "head": 0.5, "sill": hazard},
 		"items": [
 			{"fn": "valve", "chance": 0.45, "w": 0.6, "h": 0.5, "d": 0.32, "y": 1.35, "mat": trim, "wheel": hazard, "r": 0.22},
 			{"fn": "junction", "chance": 0.4, "w": 0.6, "h": 0.8, "d": 0.22, "y": 1.2, "mat": steel, "dark": rubber, "lamp": green, "conduit": 1.3},
