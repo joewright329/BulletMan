@@ -85,12 +85,12 @@ func _ready() -> void:
 	if REAL:
 		sand = RM.surface("beach", "sand", 4.0, {"two_scale": 0.7, "grime": 0.0, "macro": 0.4, "tint": Color(0.95, 0.9, 0.85)})
 		wet_sand = RM.surface("beach", "wetsand", 4.0, {"two_scale": 0.6, "grime": 0.0})
-		rock = RM.surface("beach", "rock", 3.0, {"grime": 0.3, "macro": 0.5})
-		wood = RM.surface("beach", "wood", 1.6, {"grime": 0.4})
+		rock = RM.surface("beach", "slabs", 2.6, {"grime": 0.25, "macro": 0.4, "tint": Color(1.12, 1.06, 0.98)})   # sea wall of cut blocks
+		wood = RM.surface("beach", "deck", 1.5, {"grime": 0.3})
 		thatch = RM.surface("beach", "thatch", 1.5, {"grime": 0.3})
 		hut_mats.clear()
-		for c in [Color(0.95, 0.62, 0.55), Color(0.62, 0.78, 0.95), Color(0.95, 0.85, 0.55), Color(0.65, 0.9, 0.7)]:
-			hut_mats.append(RM.surface("beach", "wood", 1.4, {"grime": 0.5, "tint": c}))   # faded paint on bleached planks
+		for c in [Color(0.92, 0.42, 0.34), Color(0.4, 0.68, 0.88), Color(0.98, 0.78, 0.36), Color(0.45, 0.8, 0.68)]:
+			hut_mats.append(RM.surface("beach", "paintboard", 1.5, {"grime": 0.25, "macro": 0.15, "tint": c}))   # cheerful paint on lapped boards
 	water = StandardMaterial3D.new()
 	water.albedo_color = Color(0.05, 0.6, 0.72, 0.75)
 	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -224,7 +224,7 @@ func _land() -> void:
 		_palm(p, rng.randf_range(-0.25, 0.25), rng.randf_range(6.0, 9.0))
 	for i in 7:  # hills far inland
 		far_shape(Vector3(rng.randf_range(-140, 140), 0, rng.randf_range(110, 160)), rng.randf_range(25, 40), rng.randf_range(18, 35), grass)
-	water_box = box(self, Vector3(0, LOW, -40), Vector3(200, 0.05, 90), water, false)
+	water_box = box(self, Vector3(0, LOW, -197.5), Vector3(700, 0.05, 405), water, false)   # looks only: out to the horizon, so the sea has no edge
 	if REAL:   # next round: ripples, depth, refraction and shore foam
 		water_box.material = preload("res://scripts/art/water.gd").material("lagoon")
 	var sea := StandardMaterial3D.new()

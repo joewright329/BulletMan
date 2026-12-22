@@ -23,7 +23,7 @@ const NEAR := 0.15        # a wall closer than this to a side leaves no room for
 const STYLE := {
 	"desert": {"kind": "stone", "stone": ["desert", "adobe", 2.6, Color(1.08, 0.98, 0.86)], "wood": ["desert", "planks", 1.2, Color(0.75, 0.6, 0.48)], "vigas": true},
 	"rainforest": {"kind": "timber", "stone": ["rainforest", "stone", 2.1, Color(1.1, 1.08, 1.0)], "wood": ["rainforest", "bark", 1.2, Color(1.5, 1.3, 1.05)], "rope": ["trim", "tr_driftwood", 0.4, Color(0.85, 0.7, 0.45)]},
-	"beach": {"kind": "timber", "stone": ["beach", "rock", 1.6, Color(1.1, 1.05, 1.0)], "wood": ["trim", "tr_driftwood", 0.9, Color(1, 1, 1)], "rope": ["trim", "tr_driftwood", 0.4, Color(0.95, 0.84, 0.62)]},
+	"beach": {"kind": "timber", "stone": ["beach", "boulder", 1.6, Color(1.15, 1.08, 1.0)], "wood": ["beach", "deck", 1.5, Color(1, 1, 1)], "rope": ["trim", "tr_driftwood", 0.4, Color(0.95, 0.84, 0.62)]},
 	"mine": {"kind": "timber", "wood": ["mine", "timber", 1.2, Color(1.2, 1.15, 1.05)]},
 	"haunted_house": {"kind": "timber", "wood": ["haunted_house", "darkwood", 1.2, Color(1.3, 1.25, 1.2)], "stone": ["haunted_house", "stone", 1.4, Color(1, 1, 1)]},
 	"wet_market": {"kind": "steel", "wood": ["wet_market", "wood", 1.2, Color(1.15, 1.1, 1.05)], "metal": ["trim", "tr_galv", 0.7, Color(0.8, 0.82, 0.85)], "accent": Color(0.95, 0.6, 0.12)},
