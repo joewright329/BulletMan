@@ -85,10 +85,10 @@ func _ready() -> void:
 		sand = RM.surface("desert", "sand", 7.0, {"tint": Color(0.9, 0.76, 0.66), "two_scale": 0.8, "macro": 0.5, "grime": 0.0, "bump": 0.8,
 			"patch": "gravel", "patch_amount": 0.45, "patch_tile": 4.5})
 		# round 2: crumbling plastered adobe like the loading art's ruins, not clean brick
-		stone = RM.surface("desert", "adobe", 3.2, {"tint": Color(0.92, 0.85, 0.8), "cover": 0.7, "grime": 0.8, "macro": 0.6,
-			"patch": "sandstone", "patch_amount": 0.42, "patch_tile": 2.8})
-		block = RM.surface("desert", "slabs", 2.7, {"tint": Color(1.0, 0.9, 0.78), "cover": 0.6, "grime": 0.7, "macro": 0.55, "bump": 1.2})
-		brick = RM.surface("desert", "sandstone", 3.4, {"tint": Color(0.94, 0.88, 0.86), "cover": 0.6, "grime": 0.75, "macro": 0.7, "bump": 1.2,
+		stone = RM.surface("desert", "adobe", 3.2, {"tint": Color(0.9, 0.84, 0.86), "cover": 0.7, "grime": 0.8, "macro": 0.6,
+			"patch": "sandstone", "patch_amount": 0.34, "patch_tile": 2.8})
+		block = RM.surface("desert", "slabs", 2.7, {"tint": Color(0.93, 0.87, 0.88), "cover": 0.6, "grime": 0.7, "macro": 0.55, "bump": 1.2})
+		brick = RM.surface("desert", "sandstone", 3.4, {"tint": Color(0.88, 0.86, 1.02), "cover": 0.6, "grime": 0.75, "macro": 0.7, "bump": 1.2,
 			"patch": "adobe", "patch_amount": 0.4, "patch_tile": 3.2})
 		dark = RM.surface("desert", "adobe", 3.0, {"cover": 0.6, "grime": 0.7})
 		accent = RM.surface("desert", "slabs", 2.2, {"tint": Color(0.82, 0.8, 0.78), "cover": 0.5, "grime": 0.6})
@@ -308,13 +308,14 @@ func _dressing() -> void:
 		add_child(pivot)
 		var flag := MeshInstance3D.new()   # hanging cloth with folds, a hem and a torn foot
 		flag.mesh = _banner_mesh(Vector2(1.6, 3.6))
+		flag.position.z = 0.27 * float(b[1])   # clear of the wall
 		var fm := StandardMaterial3D.new()
 		fm.albedo_texture = RM.tex("desert", "canvas.jpg")
 		fm.normal_enabled = true
 		fm.normal_texture = RM.tex("desert", "canvas_n.png")
 		fm.vertex_color_use_as_albedo = true
 		fm.vertex_color_is_srgb = true
-		fm.albedo_color = Color(1.9, 1.9, 1.9)
+		fm.albedo_color = Color(1.7, 1.7, 1.7)
 		fm.uv1_scale = Vector3(1.2, 2.7, 1.0)
 		fm.roughness = 0.95
 		fm.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -355,8 +356,8 @@ func _banner_mesh(size: Vector2) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var nx := 24
 	var ny := 14
-	var red := Color(0.46, 0.13, 0.09)
-	var pale := Color(0.72, 0.58, 0.36)
+	var red := Color(0.4, 0.17, 0.13)
+	var pale := Color(0.62, 0.53, 0.38)
 	for j in ny + 1:
 		for i in nx + 1:
 			var u := float(i) / nx
@@ -364,7 +365,7 @@ func _banner_mesh(size: Vector2) -> ArrayMesh:
 			var tear := 0.0
 			if j == ny:   # ragged foot
 				tear = 0.32 * absf(sin(u * 23.0) * sin(u * 9.0 + 1.0)) + 0.12 * sin(u * 51.0)
-			var fold := sin(u * 15.0 + v * 1.3) * 0.055 * (0.35 + v) + sin(u * 6.0 - v * 2.0) * 0.05 * v
+			var fold := sin(u * 15.0 + v * 1.3) * 0.045 * (0.35 + v) + sin(u * 6.0 - v * 2.0) * 0.035 * v
 			var edge := minf(u, 1.0 - u)
 			var c := pale if (edge > 0.07 and edge < 0.13) or (v > 0.72 and v < 0.76) else red
 			c = c.darkened(0.25 * v * v).lerp(Color(0.62, 0.42, 0.28), 0.35 * v * absf(sin(u * 5.0 + 2.0)))   # dust and fading

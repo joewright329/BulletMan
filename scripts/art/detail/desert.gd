@@ -62,6 +62,8 @@ func _ready() -> void:
 		_foot(b)
 	_colonnade()
 	_platform()
+	_false_door(Vector3(-24.9, 0, 11.2), Vector3(0, 0, -1))   # blank back wall of the west room
+	_false_door(Vector3(19.2, 0, -16.6), Vector3(-1, 0, 0))   # and its twin on the east room
 	_finish()
 	if OS.has_environment("DETAIL_DEBUG"):
 		print("DETAIL desert ms=%d" % (Time.get_ticks_msec() - t0))
@@ -173,8 +175,13 @@ func _block(g: Transform3D, s: Vector3, mat: Material, opts: Dictionary) -> void
 					rim.append(pts[(nv - 2) * nu + i])
 				for j in range(nv - 3, 1, -1):
 					rim.append(pts[j * nu + 1])
+				# off the exact middle: the shader works out which way the box is turned from each
+				# corner's place against its normal, and the very middle can't tell it
+				var hub := face * h[axis]
+				hub[ua] = us[1] * 0.37
+				hub[va] = vs[1] * 0.41
 				for i in rim.size():
-					_tri_box(buf, g, h, face * h[axis], rim[i], rim[(i + 1) % rim.size()], face)
+					_tri_box(buf, g, h, hub, rim[i], rim[(i + 1) % rim.size()], face)
 			for j in nv - 1:
 				for i in nu - 1:
 					if flat and i > 0 and i < nu - 2 and j > 0 and j < nv - 2:
@@ -196,7 +203,7 @@ func _cuts(half: float, w: float, step: float) -> PackedFloat32Array:
 	var inner := (half - w) * 2.0
 	var n := maxi(1, int(round(inner / step)))
 	for i in range(1, n):
-		out.append(-half + w + inner * i / n)
+		out.append(-half + w + inner * i / n + 0.017)
 	out.append(half - w)
 	out.append(half)
 	return out
@@ -462,13 +469,38 @@ func _drum(g: Transform3D, r: float, h: float, ragged: float, mat: Material) -> 
 			_tri(buf, mid, a, b, nn, nn, nn)
 
 
+## A walled-up doorway carved on a blank wall: jambs, lintel and cornice in cut stone, never
+## more than 11 cm proud, round a panel of the same stone
+## (light enough that nobody takes it for a way in).
+func _false_door(at: Vector3, out: Vector3) -> void:
+	var mat: Material = _map.get("block")
+	var b := Basis(out.cross(Vector3.UP), Vector3.UP, -out)   # x along the wall, -z out of it
+	var put := func(x: float, y: float, w: float, h: float, proud: float, m: Material) -> void:
+		var d := proud + 0.1
+		_block(Transform3D(b, at + b.x * x + Vector3.UP * y + out * (proud - d / 2.0)), Vector3(w, h, d), m, {"chip": 0.035})
+	var panel := RM.surface("desert", "slabs", 2.0, {"tint": Color(0.74, 0.68, 0.66), "grime": 0.7, "macro": 0.6})
+	put.call(0.0, 1.15, 1.2, 2.3, 0.02, panel)
+	put.call(0.0, 1.15, 0.5, 2.2, 0.045, panel)
+	for side: float in [-1.0, 1.0]:
+		var y := 0.0
+		while y < 2.25:
+			var h := minf(_rng.randf_range(0.42, 0.62), 2.3 - y)
+			if 2.3 - y - h < 0.25:
+				h = 2.3 - y
+			put.call(side * 0.8, y + h / 2.0, _rng.randf_range(0.42, 0.52), h - 0.015, _rng.randf_range(0.07, 0.09), mat)
+			y += h
+	put.call(-0.42, 2.5, 1.36, 0.38, 0.1, mat)   # lintel, cracked in two
+	put.call(0.7, 2.49, 0.84, 0.36, 0.085, mat)
+	put.call(0.0, 2.77, 2.4, 0.15, 0.11, mat)
+
+
 ## Worn paving along the platform edge, so the painted lines lie on stone, not on sand.
 func _platform() -> void:
 	var stop := _map.find_child("TrainStopLine9", true, false) as Node3D
 	if stop == null:
 		return
 	var g := stop.global_transform
-	var mat := RM.surface("desert", "slabs", 1.8, {"tint": Color(0.66, 0.55, 0.46), "cover": 0.85, "grime": 0.6, "macro": 0.6})
+	var mat := RM.surface("desert", "slabs", 1.8, {"tint": Color(0.56, 0.5, 0.47), "cover": 0.85, "grime": 0.6, "macro": 0.6})
 	var z := -1.75
 	while z < 3.7:
 		var d := _rng.randf_range(0.75, 1.1)
