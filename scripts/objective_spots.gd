@@ -54,20 +54,37 @@ static func floor_below(node: Node3D, at: Vector3) -> Vector3:
 ## A tall see-through beam that shows where to go from anywhere on the map.
 static func beam(c: Color) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.18
-	cyl.bottom_radius = 0.18
-	cyl.height = 30.0
-	m.mesh = cyl
+	# A card that turns to face you, brightest down its middle and melting at the sides and
+	# the top, so it reads as light and not as a flat painted pole.
+	var card := QuadMesh.new()
+	card.size = Vector2(0.8, 30.0)
+	m.mesh = card
 	m.position.y = 15.0
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.no_depth_test = true
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	mat.albedo_texture = _beam_tex()
 	mat.albedo_color = Color(c.r, c.g, c.b, 0.35)
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return m
+
+
+static var _beam_img: ImageTexture
+
+
+static func _beam_tex() -> Texture2D:
+	if _beam_img == null:
+		var im := Image.create(32, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 32:
+				var d := absf((x + 0.5) / 16.0 - 1.0)
+				var a := 0.45 * pow(1.0 - d, 2.0) + 0.9 * exp(-pow(d / 0.16, 2.0))
+				im.set_pixel(x, y, Color(1, 1, 1, minf(1.0, a) * smoothstep(0.0, 0.5, (y + 0.5) / 64.0)))
+		_beam_img = ImageTexture.create_from_image(im)
+	return _beam_img
 
 
 ## Colour for a player (their slot colour) or team.

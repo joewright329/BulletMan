@@ -7,6 +7,9 @@ extends Node3D
 ## lands you on its target under normal gravity.
 
 const Props := preload("res://scripts/art/prop_models.gd")
+const FxTex := preload("res://scripts/art/fx_tex.gd")
+const PadKit := preload("res://scripts/art/pad_kit.gd")
+const DiscShader := preload("res://shaders/launch_disc.gdshader")
 const PAD_RADIUS := 1.0
 const TELE_RADIUS := 0.9
 const PAD_HEIGHT := 2.5      # extra height a pad's arc rises above the higher end
@@ -57,15 +60,6 @@ func _nav_link(a: Vector3, b: Vector3, both_ways: bool) -> void:
 	add_child(link)
 
 
-func _mat(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.emission_enabled = true
-	m.emission = c
-	m.emission_energy_multiplier = 2.0
-	return m
-
-
 func _metal() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(0.32, 0.34, 0.38)
@@ -74,48 +68,93 @@ func _metal() -> StandardMaterial3D:
 	return m
 
 
-func _sparks(at: Vector3, c: Color, r: float, speed: float) -> void:
+## Soft streaks of light rising off a pad.
+func _sparks(at: Vector3, c: Color, r: float, speed: float, height := 0.2) -> void:
 	var ps := CPUParticles3D.new()
-	ps.amount = 18
+	ps.amount = 14
 	ps.lifetime = 1.0
 	ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 	ps.emission_ring_axis = Vector3.UP
 	ps.emission_ring_radius = r
-	ps.emission_ring_inner_radius = r * 0.6
+	ps.emission_ring_inner_radius = r * 0.5
 	ps.emission_ring_height = 0.0
 	ps.direction = Vector3.UP
-	ps.spread = 5.0
+	ps.spread = 3.0
 	ps.gravity = Vector3.ZERO
-	ps.initial_velocity_min = speed * 0.7
+	ps.initial_velocity_min = speed * 0.6
 	ps.initial_velocity_max = speed
-	ps.scale_amount_min = 0.6
+	ps.scale_amount_min = 0.5
 	ps.scale_amount_max = 1.0
+	ps.color_ramp = FxTex.ramp([[0.0, Color(c, 0.0)], [0.15, Color(c, 0.9)], [1.0, Color(c, 0.0)]])
 	var q := QuadMesh.new()
-	q.size = Vector2(0.08, 0.08)
-	var m := _mat(c)
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	q.material = m
+	q.size = Vector2(0.035, height)
+	if _spark_mat == null:
+		_spark_mat = StandardMaterial3D.new()
+		_spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_spark_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_spark_mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		_spark_mat.billboard_keep_scale = true
+		_spark_mat.disable_fog = true
+		_spark_mat.vertex_color_use_as_albedo = true
+		var gt := GradientTexture2D.new()
+		gt.gradient = FxTex.ramp([[0.0, Color(1, 1, 1, 1)], [1.0, Color(1, 1, 1, 0)]])
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		gt.width = 32
+		gt.height = 32
+		_spark_mat.albedo_texture = gt
+	q.material = _spark_mat
 	ps.mesh = q
-	ps.position = at + Vector3.UP * 0.2
+	ps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ps.position = at + Vector3.UP * 0.25
 	add_child(ps)
 
 
-var _spin: Array = []    # nodes that turn slowly
-var _pulse: Array = []   # [material, base energy]
-var _t := 0.0
+var _spark_mat: StandardMaterial3D
 
 
-func _process(delta: float) -> void:
-	_t += delta
-	for n in _spin:
-		n.rotation.y += delta * 1.5
-	for p in _pulse:
-		(p[0] as StandardMaterial3D).emission_energy_multiplier = p[1] * (0.75 + 0.25 * sin(_t * 4.0))
+## The lit plate: a flat disc, UV -1..1, -V the way it throws you (launch_disc.gdshader).
+func _disc(at: Vector3, r: float, yaw: float, c: Color, portal: bool) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for i in 40:
+		for a in [-1.0, float(i), float(i + 1)]:
+			var o := Vector2.ZERO if a < 0.0 else Vector2(cos(a * TAU / 40.0), sin(a * TAU / 40.0))
+			st.set_uv(o)
+			st.add_vertex(Vector3(o.x, 0, o.y) * r)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := ShaderMaterial.new()
+	m.shader = DiscShader
+	m.set_shader_parameter("wear_noise", load(PadKit.NOISE))
+	m.set_shader_parameter("tint", c)
+	m.set_shader_parameter("portal", 1.0 if portal else 0.0)
+	mi.material_override = m
+	mi.layers = PadKit.LAYER
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = at
+	mi.rotation.y = yaw
+	add_child(mi)
+
+
+## Light standing over a pad: a soft column with rings climbing it. One mesh.
+func _energy(at: Vector3, mesh: ArrayMesh, c: Color, strength: float, opts: Dictionary) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = PadKit.energy_mat(opts)
+	mi.set_instance_shader_parameter("tint", c)
+	mi.set_instance_shader_parameter("strength", strength)
+	mi.layers = PadKit.LAYER
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = at
+	add_child(mi)
 
 
 func _build_pad(at: Vector3, to: Vector3) -> void:
-	# A squat metal housing with a glowing launch plate and chevrons pointing the way.
+	# A squat metal housing with a dark lit plate, chevrons running the way it throws you.
 	var base := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = PAD_RADIUS + 0.15
@@ -134,39 +173,22 @@ func _build_pad(at: Vector3, to: Vector3) -> void:
 		lift = PAD_MODEL_TOP * Props.height(model) - 0.17
 	else:
 		add_child(base)
-	var plate := MeshInstance3D.new()
-	var pc := CylinderMesh.new()
-	pc.top_radius = PAD_RADIUS - 0.05
-	pc.bottom_radius = PAD_RADIUS - 0.05
-	pc.height = 0.04
-	pc.radial_segments = 16
-	plate.mesh = pc
-	var pm_plate := _mat(Color(0.2, 1.0, 0.5))
-	plate.material_override = pm_plate
-	_pulse.append([pm_plate, 2.0])
-	plate.position = at + Vector3.UP * (0.19 + lift)
-	add_child(plate)
 	var flat := Vector3(to.x - at.x, 0, to.z - at.z)
 	var yaw := atan2(-flat.x, -flat.z) if flat.length() > 0.1 else 0.0
-	for i in 3:
-		var arrow := MeshInstance3D.new()
-		var pm := PrismMesh.new()
-		pm.size = Vector3(0.6, 0.3, 0.04)
-		arrow.mesh = pm
-		arrow.material_override = _mat(Color(1, 1, 0.85))
-		arrow.rotation = Vector3(-PI / 2.0, yaw, 0)
-		arrow.position = at + Vector3.UP * (0.23 + lift) + Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.35 - i * 0.35)
-		add_child(arrow)
-	_sparks(at, Color(0.5, 1.0, 0.7), PAD_RADIUS * 0.8, 2.5)
+	_disc(at + Vector3.UP * (0.21 + lift), PAD_RADIUS - 0.05, yaw, Color(0.2, 1.0, 0.5), false)
+	_energy(at + Vector3.UP * (0.2 + lift), PadKit.energy_mesh(PAD_RADIUS * 0.92, PAD_RADIUS * 0.98, 1.1, [PAD_RADIUS * 0.8], 3),
+		Color(0.25, 1.0, 0.55), 0.5, {"climb": 1.7, "speed": 0.8, "wrap": 4.0, "far_reach": 1.0, "soft_edge": 0.35})
+	_sparks(at, Color(0.5, 1.0, 0.7), PAD_RADIUS * 0.8, 2.5, 0.34)
 	var light := OmniLight3D.new()
-	light.light_color = Color(0.2, 1.0, 0.5)
+	light.light_color = Color(0.35, 1.0, 0.6)
+	light.light_energy = 0.8
 	light.omni_range = 3.0
-	light.position = at + Vector3.UP * 0.8
+	light.position = at + Vector3.UP * 0.9
 	add_child(light)
 
 
 func _build_tele(at: Vector3, c: Color) -> void:
-	# A metal plinth, a glowing ring that slowly turns, a soft light column and drifting motes.
+	# A metal plinth, a turning whirl of light, a soft light column and drifting motes.
 	var base := MeshInstance3D.new()
 	var cyl0 := CylinderMesh.new()
 	cyl0.top_radius = TELE_RADIUS + 0.25
@@ -185,46 +207,12 @@ func _build_tele(at: Vector3, c: Color) -> void:
 		lift = TELE_MODEL_FLOOR * Props.height(model) - 0.15
 	else:
 		add_child(base)
-	var spinner := Node3D.new()
-	spinner.position = at + Vector3.UP * (0.18 + lift)
-	add_child(spinner)
-	_spin.append(spinner)
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = TELE_RADIUS
-	torus.outer_radius = TELE_RADIUS + 0.12
-	ring.mesh = torus
-	var rm := _mat(c)
-	ring.material_override = rm
-	_pulse.append([rm, 2.0])
-	spinner.add_child(ring)
-	for i in 4:   # little studs on the ring so you can see it turn
-		var stud := MeshInstance3D.new()
-		var bx := BoxMesh.new()
-		bx.size = Vector3(0.12, 0.1, 0.25)
-		stud.mesh = bx
-		stud.material_override = _mat(Color(1, 0.9, 1))
-		var ang := i * PI / 2.0
-		stud.position = Vector3(sin(ang), 0.05, cos(ang)) * (TELE_RADIUS + 0.06)
-		stud.rotation.y = ang
-		spinner.add_child(stud)
-	var glow := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = TELE_RADIUS * 0.8
-	cyl.bottom_radius = TELE_RADIUS
-	cyl.height = 2.2
-	glow.mesh = cyl
-	var m := _mat(c)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(c, 0.14)
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	glow.material_override = m
-	glow.position = at + Vector3.UP * 1.25
-	add_child(glow)
-	_sparks(at, c.lightened(0.4), TELE_RADIUS * 0.9, 1.2)
+	_disc(at + Vector3.UP * (0.2 + lift), TELE_RADIUS + 0.1, 0.0, c, true)
+	_energy(at + Vector3.UP * (0.2 + lift), PadKit.energy_mesh(TELE_RADIUS * 0.96, TELE_RADIUS * 0.8, 2.3, [TELE_RADIUS * 0.93], 4),
+		c.lightened(0.15), 0.85, {"climb": 2.0, "speed": 0.22, "wrap": 3.0, "swirl": 1.0, "far_reach": 1.0, "soft_edge": 0.3})
+	_sparks(at, c.lightened(0.4), TELE_RADIUS * 0.8, 1.6, 0.26)
 	var light := OmniLight3D.new()
-	light.light_color = c
+	light.light_color = c.lightened(0.2)
 	light.omni_range = 3.5
 	light.position = at + Vector3.UP * 1.0
 	add_child(light)

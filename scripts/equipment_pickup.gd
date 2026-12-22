@@ -4,7 +4,7 @@ extends Node3D
 ## holds the same item (scripts/equipment_spots.gd says which, per map).
 
 const Equipment := preload("res://scripts/equipment.gd")
-const Props := preload("res://scripts/art/prop_models.gd")
+const PadKit := preload("res://scripts/art/pad_kit.gd")
 const TOUCH_RANGE := 1.3
 const RESPAWN := 40.0
 
@@ -13,6 +13,7 @@ var available := true
 var ready_at := 0.0
 var _waiting := false
 var _orb: Node3D
+var _pad: Node3D        # the stand and its light (scripts/art/pad_kit.gd)
 var _model: Node3D
 var _light: OmniLight3D
 var _t := 0.0
@@ -23,20 +24,10 @@ func setup(id: String, k: String) -> void:
 	name = id
 	kind = k if Equipment.KINDS.has(k) else "bubble"
 	add_to_group("equipment_pickups")
-	var stand := Props.fitted("pad_weapon", 1.0, false, true, 0.3)
-	var top := 0.08
-	if stand:
-		add_child(stand)
-		top = Props.height(stand)
-	else:
-		var pad := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.5
-		cyl.bottom_radius = 0.6
-		cyl.height = 0.08
-		pad.mesh = cyl
-		pad.position.y = 0.04
-		add_child(pad)
+	var top := 0.3
+	_pad = PadKit.new()
+	add_child(_pad)
+	_pad.setup(0.5, top, 0.35)
 	_orb = Node3D.new()
 	_orb.position.y = top + 0.35
 	_base_y = _orb.position.y
@@ -44,6 +35,7 @@ func setup(id: String, k: String) -> void:
 	_light = OmniLight3D.new()
 	_light.omni_range = 1.8
 	_light.light_energy = 0.9
+	_light.position.y = 0.4   # over the item: lights it, not a disc of floor
 	_orb.add_child(_light)
 	_show_kind()
 
@@ -55,7 +47,10 @@ func _show_kind() -> void:
 	_model.scale = Vector3.ONE * 1.5
 	_model.position.y = -0.3
 	_orb.add_child(_model)
-	_light.light_color = Equipment.KINDS[kind]["color"]
+	var c: Color = Equipment.KINDS[kind]["color"]
+	_light.light_color = c.lerp(Color.WHITE, 0.35)
+	_pad.set_tint(c, 0.6)
+	_pad.light_item(_model, c.lerp(Color.WHITE, 0.3), 0.45)
 
 
 func display_name() -> String:
@@ -112,3 +107,4 @@ func _set_state(v: bool, wait: float, k: String) -> void:
 		kind = k
 		_show_kind()
 	_orb.visible = v
+	_pad.set_live(v)

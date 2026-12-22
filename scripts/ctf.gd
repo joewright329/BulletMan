@@ -5,6 +5,7 @@ extends Node3D
 ## is home to score. A dropped flag goes home when a teammate touches it, or
 ## after RETURN_TIME. The host decides everything; peers just show it.
 
+const PadKit := preload("res://scripts/art/pad_kit.gd")
 const RETURN_TIME := 25.0
 const TOUCH := 1.6          # metres, flat distance to grab or return a flag
 const TOUCH_UP := 2.4       # metres up or down
@@ -75,15 +76,32 @@ func _mat(c: Color, glow := false) -> StandardMaterial3D:
 
 
 func _build_base(t: int) -> void:
+	# A low steel plate with the team's light set into it.
+	var c: Color = Net.TEAM_COLORS[t]
+	var k := preload("res://scripts/art/mesh_kit.gd").new()
+	var steel := Color(0.36, 0.38, 0.39)
+	var dark := Color(0.12, 0.13, 0.14)
+	k.lathe(Transform3D.IDENTITY, [[1.5, 0.0, dark, 0.0, 0.0], [1.5, 0.03, dark, 0.0, 0.0], [1.44, 0.08, steel, 0.0, 0.0],
+		[1.26, 0.08, steel, 0.0, 0.0], [1.25, 0.07, dark, 0.3, 0.0], [1.24, 0.065, dark, 1.0, 0.0], [1.14, 0.065, dark, 1.0, 0.0],
+		[1.13, 0.07, dark, 0.3, 0.0], [1.12, 0.08, steel, 0.0, 0.0], [0.42, 0.08, steel, 0.0, 0.0], [0.41, 0.07, dark, 0.3, 0.0],
+		[0.40, 0.065, dark, 0.9, 0.0], [0.32, 0.065, dark, 0.9, 0.0], [0.31, 0.08, dark, 0.0, 0.0], [0.0, 0.08, steel, 0.0, 0.0]], 48)
+	for i in 8:
+		k.bolt(Basis(Vector3.UP, TAU * i / 8.0) * Vector3(0.78, 0.08, 0), Vector3.UP, 0.03)
 	var pad := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 1.4
-	cyl.bottom_radius = 1.5
-	cyl.height = 0.08
-	pad.mesh = cyl
-	pad.material_override = _mat(Net.TEAM_COLORS[t], true)
-	pad.position = bases[t] + Vector3.UP * 0.04
+	pad.mesh = k.commit()
+	pad.material_override = PadKit.metal_mat({"lift": 0.08, "rust": 0.12})
+	pad.set_instance_shader_parameter("glow_color", c)
+	pad.layers = PadKit.LAYER
+	pad.position = bases[t]
 	add_child(pad)
+	var haze := MeshInstance3D.new()
+	haze.mesh = PadKit.energy_mesh(1.19, 1.19, 0.8, [1.19], 2)
+	haze.material_override = PadKit.energy_mat({"climb": 0.7, "speed": 0.2, "wrap": 4.0, "far_reach": 1.0, "soft_edge": 0.0})
+	haze.set_instance_shader_parameter("tint", c)
+	haze.set_instance_shader_parameter("strength", 0.6)
+	haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	haze.position = bases[t] + Vector3.UP * 0.07
+	add_child(haze)
 	var label := Label3D.new()
 	label.text = "%s BASE" % String(Net.TEAM_NAMES[t]).to_upper()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED

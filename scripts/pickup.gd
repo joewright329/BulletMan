@@ -2,7 +2,7 @@ extends Node3D
 
 const Weapons := preload("res://scripts/weapons.gd")
 const Guns := preload("res://scripts/art/weapon_models.gd")
-const Props := preload("res://scripts/art/prop_models.gd")
+const PadKit := preload("res://scripts/art/pad_kit.gd")
 ## A weapon on a fixed spot that comes back RESPAWN seconds after it is taken.
 ## Players press E nearby; the host decides who gets it.
 ## Power weapons (see weapons.gd) also show a respawn countdown on everyone's HUD.
@@ -23,6 +23,7 @@ var _gen := 0           # bumped on every respawn (and a new match)
 ## (bot test round 3: a game timer fell behind the wall clock and the HUD sat on 0:00).
 var _waiting := false
 var _mesh: Node3D        # holds the floating gun model
+var _pad: Node3D         # the stand and its light (scripts/art/pad_kit.gd)
 var _glow: OmniLight3D
 var _shown := ""
 var _label: Label3D
@@ -32,6 +33,7 @@ var rounds := -1
 ## Floating name over the pickup. Off: Joe wants no words on the maps (2026-12-18);
 ## the HUD still shows the pick-up prompt and power weapon countdowns.
 const SHOW_NAME := false
+const GLOW := 0.9
 
 
 func setup(id: String, weapon_or_pool: Variant, respawn_time: float) -> void:
@@ -41,31 +43,19 @@ func setup(id: String, weapon_or_pool: Variant, respawn_time: float) -> void:
 	weapon_id = str(pool[0])
 	respawn = respawn_time
 	add_to_group("pickups")
-	var stand := Props.fitted("pad_weapon", 1.3, false, true, 0.35)
-	var top := 0.1
-	if stand:
-		add_child(stand)
-		top = Props.height(stand)
-	else:
-		var pad := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.7
-		cyl.bottom_radius = 0.8
-		cyl.height = 0.1
-		cyl.radial_segments = 8
-		pad.mesh = cyl
-		pad.position.y = 0.05
-		var pm := StandardMaterial3D.new()
-		pm.albedo_color = Color(0.2, 0.2, 0.22)
-		pad.material_override = pm
-		add_child(pad)
+	var top := 0.35
+	_pad = PadKit.new()
+	add_child(_pad)
+	_pad.setup(0.65, top, 0.4)
 	_mesh = Node3D.new()
 	_mesh.position.y = top + 0.4
 	add_child(_mesh)
 	_glow = OmniLight3D.new()
-	_glow.omni_range = 1.8
-	_glow.light_energy = 0.8
-	_glow.position.y = top + 0.3
+	# Over the gun, so it lights the gun and the stand rather than a disc of floor.
+	_glow.omni_range = 2.2
+	_glow.light_energy = GLOW
+	_glow.light_specular = 0.6
+	_glow.position.y = top + 0.95
 	add_child(_glow)
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -85,7 +75,9 @@ func _ready() -> void:
 
 func _show_weapon() -> void:
 	_label.text = display_name()
-	_glow.light_color = Weapons.def(weapon_id)["color"]
+	var tier: Color = PadKit.TIER_POWER if is_power() else PadKit.TIER_NORMAL
+	_glow.light_color = tier.lerp(Color.WHITE, 0.5)
+	_pad.set_tint(tier, 0.8 if is_power() else 0.55)
 	if _shown == weapon_id:
 		return
 	_shown = weapon_id
@@ -104,6 +96,7 @@ func _show_weapon() -> void:
 	gun.scale = Vector3.ONE * 1.3   # a touch bigger than in hand, so it reads across the map
 	gun.position *= 1.3
 	_mesh.add_child(gun)
+	_pad.light_item(gun, tier.lerp(Color.WHITE, 0.4), 0.42)
 
 
 ## Host: the next weapon from the pool, not the same as the last one.
@@ -203,4 +196,6 @@ func set_available(v: bool, wait: float, wid: String) -> void:
 	available = v
 	ready_at = Time.get_ticks_msec() / 1000.0 + wait
 	_mesh.visible = v
+	_pad.set_live(v)
+	_glow.light_energy = GLOW if v else 0.0
 	_label.visible = v and SHOW_NAME
