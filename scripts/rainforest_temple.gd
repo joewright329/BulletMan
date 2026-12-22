@@ -17,6 +17,12 @@ const RM := preload("res://scripts/art/real_mat.gd")
 ## Photographic Meshy surfaces (map upgrade 2026-12-18); false = the old code-drawn look.
 const REAL := true
 
+## The clear-weather look (graphics swarm, 2026-12-22): strong warm sun, thin mist.
+const SUN := 2.1
+const AMBIENT := 0.42
+const MIST_CLEAR := 0.0045
+const MIST := Color(0.44, 0.54, 0.52)
+
 const T1 := 3.0      # temple first step height (tunnel runs underneath)
 const T2 := 5.5      # temple top height
 const TREE := 22.0   # giant trees sit at (±TREE, ±TREE)
@@ -26,6 +32,12 @@ const DECK := 6.0    # treehouse deck height
 const FLAG_BASES := [Vector3(-34, 0.2, -10), Vector3(36, 0.2, 14)]
 ## Jump pads and teleporters (scripts/launchers.gd). Picked with tools/launch_finder.
 const JUMP_PADS := [[Vector3(-12, 0, 14), Vector3(-20, 6, 20)], [Vector3(32, 0, -20), Vector3(22, 6, -20)]]
+
+## Undersides of the giant trees' crowns, read off the tree models: where vines can hang from.
+const CROWN_VINES := [Vector3(30.3, 16.7, 20.6), Vector3(20.3, 16.5, 29.4), Vector3(24.0, 17.5, 26.7), Vector3(14.8, 19.5, 27.4),
+	Vector3(25.6, 16.9, -27.7), Vector3(17.8, 17.4, -25.2), Vector3(17.5, 19.2, -15.3), Vector3(25.2, 18.0, -24.3),
+	Vector3(-28.0, 16.9, 26.6), Vector3(-21.2, 15.1, 14.5), Vector3(-25.9, 18.1, 17.1), Vector3(-15.3, 17.5, 16.9),
+	Vector3(-24.8, 18.7, -20.4), Vector3(-13.9, 18.8, -26.0), Vector3(-20.1, 17.5, -15.5), Vector3(-30.0, 17.6, -21.2)]
 
 const BOT_ROUTES := {
 	"north stairs": [Vector3(0, 0, -20), Vector3(0, T2, -3)],
@@ -69,8 +81,8 @@ func _ready() -> void:
 	leaf = PT.material(PT.sand([Color("1e4a1a"), Color("2a5a20"), Color("366a28"), Color("1a3a16")], 66), 1.5)
 	leaf_dark = PT.material(PT.sand([Color("12281a"), Color("1a3420"), Color("224026")], 67), 2.0)
 	if REAL:
-		stone = RM.surface("rainforest", "stone", 2.5, {"grime": 0.7})
-		moss = RM.surface("rainforest", "moss", 2.5, {"grime": 0.5})
+		stone = RM.surface("rainforest", "stone", 2.5, {"grime": 0.6, "cover": 0.85, "cover_name": "moss_carpet", "cover_tile": 1.8, "tint": Color(1.0, 0.95, 0.86)})
+		moss = RM.surface("rainforest", "moss", 2.5, {"grime": 0.4, "tint": Color(1.22, 1.2, 1.05)})
 		mud = RM.surface("rainforest", "mud", 4.0, {"two_scale": 0.7, "grime": 0.0, "macro": 0.5})
 		bark = RM.surface("rainforest", "bark", 2.0, {"grime": 0.4})
 		plank = RM.surface("rainforest", "plank", 1.6, {"grime": 0.5})
@@ -108,12 +120,13 @@ func _environment() -> void:
 	sky.sky_material = sm
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.6, 0.8, 0.55)
-	env.ambient_light_energy = 0.3
+	# 2026-12-22: cool sky light in the shade against a warm sun. It was all one green.
+	env.ambient_light_color = Color(0.62, 0.78, 0.86)
+	env.ambient_light_energy = AMBIENT
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.36, 0.48, 0.36)
-	env.fog_density = 0.012
+	env.fog_light_color = MIST
+	env.fog_density = MIST_CLEAR
 	env.fog_sky_affect = 0.4
 	env.glow_enabled = true
 	env.glow_intensity = 0.4
@@ -123,8 +136,8 @@ func _environment() -> void:
 	# 2026-12-21 (Joe: the level "greys out" as you move): the mist was 0.035 thick with a
 	# strong forward glow (0.75), so turning toward the sun or walking up to a tree washed the
 	# whole view beige-grey. Thinner and less sun-facing; the canopy shafts stay.
-	Atmos.air(env, {"density": 0.016, "albedo": Color(0.8, 0.86, 0.7), "anisotropy": 0.5, "length": 64.0, "sky": 0.5})
-	Atmos.grade(env, 0.78, 1.08)
+	Atmos.air(env, {"density": 0.006, "albedo": Color(0.94, 0.95, 0.84), "anisotropy": 0.55, "length": 64.0, "sky": 0.3})
+	Atmos.grade(env, 0.96, 1.08)
 	we.environment = env
 	Atmos.gi(env)   # round 4 standard: bounce light
 	Atmos.soften.call_deferred(self)   # soft shadows
@@ -134,8 +147,8 @@ func _environment() -> void:
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, 30, 0)
-	sun.light_color = Color(1.0, 0.95, 0.8)
-	sun.light_energy = 1.15
+	sun.light_color = Color(1.0, 0.91, 0.72)
+	sun.light_energy = SUN
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 90.0
 	add_child(sun)
@@ -370,14 +383,33 @@ func _cover() -> void:
 			Props.place(self, "rainforest", "tree2" if i % 3 else "tree1", p, {"height": rng.randf_range(18.0, 26.0), "yaw": rng.randf() * 360.0, "metal": false})
 			continue
 		add_child(t2)
-	# hanging vines from the canopy edges (looks only)
+	# hanging vines (looks only)
+	if REAL:   # 2026-12-22: they used to hang from nothing; each now starts inside a giant tree's crown
+		for i in CROWN_VINES.size():
+			var top: Vector3 = CROWN_VINES[i]
+			var l := rng.randf_range(5.0, 8.0)
+			Props.place(self, "rainforest", "vines", top + Vector3(0, 0.6 - l, 0), {"height": l, "yaw": rng.randf() * 360.0, "metal": false, "shadow": false})
+		_bridge_vines(rng)
+		return
 	for i in 20:
 		var p := Vector3(rng.randf_range(-30, 30), 0, rng.randf_range(-30, 30))
 		var l := rng.randf_range(4.0, 8.0)
-		if REAL:
-			Props.place(self, "rainforest", "vines", p + Vector3(0, 15.0 - l, 0), {"height": l, "yaw": rng.randf() * 360.0, "metal": false, "shadow": false})
-			continue
 		box(self, p + Vector3(0, 15 - l / 2.0, 0), Vector3(0.12, l, 0.12), leaf_dark, false)
+
+
+## Short vines trailing off the sides of the four rope bridges, well over head height.
+func _bridge_vines(rng: RandomNumberGenerator) -> void:
+	for sx: float in [1.0, -1.0]:
+		for sz: float in [1.0, -1.0]:
+			var a := Vector3(sx * (TREE - 5.3), DECK, sz * (TREE - 5.3))
+			var b := Vector3(sx * 4.2, T2, sz * 4.2)
+			var along := (b - a).normalized()
+			var out := along.cross(Vector3.UP).normalized()
+			for k in 5:
+				var side := 1.0 if k % 2 else -1.0
+				var l := rng.randf_range(1.2, 2.1)
+				var at := a.lerp(b, 0.12 + 0.17 * k + rng.randf_range(-0.05, 0.05)) + out * side * 1.0
+				Props.place(self, "rainforest", "vines", at + Vector3(0, -0.12 - l, 0), {"height": l, "yaw": rad_to_deg(atan2(-along.z, along.x)), "metal": false, "shadow": false})
 
 
 ## Batch 1 set pieces (looks only, at the edges): a crashed cargo plane in the jungle
@@ -427,10 +459,11 @@ func _on_phase(state: String, frac: float, delta: float) -> void:
 		"downpour": wet = 1.0
 		"easing": wet = 1.0 - frac
 	rain.emitting = wet > 0.3
-	env.fog_density = lerpf(0.012, 0.04, wet * wet)   # was 0.11: a grey wall a few metres away
-	env.fog_light_color = Color(0.36, 0.48, 0.36).lerp(Color(0.34, 0.4, 0.42), wet)
-	env.ambient_light_energy = lerpf(0.3, 0.2, wet)
-	var sun_e := lerpf(1.15, 0.15, wet)
+	env.fog_density = lerpf(MIST_CLEAR, 0.04, wet * wet)   # was 0.11: a grey wall a few metres away
+	env.fog_light_color = MIST.lerp(Color(0.34, 0.4, 0.42), wet)
+	env.ambient_light_energy = lerpf(AMBIENT, 0.2, wet)
+	env.fog_sky_affect = lerpf(0.3, 0.92, wet)   # the storm closes over the blue sky
+	var sun_e := lerpf(SUN, 0.15, wet)
 	# lightning: two flashes during the downpour, same moment for everyone
 	if state == "downpour" and (absf(frac - 0.3) < 0.004 or absf(frac - 0.72) < 0.004):
 		_flash = 1.0
