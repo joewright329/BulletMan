@@ -153,14 +153,25 @@ func mesh(tangents := false) -> ArrayMesh:
 	return st.commit()
 
 
-func put(parent: Node3D, mat: Material, name_: String, shadow := true, tangents := false) -> MeshInstance3D:
-	if v.is_empty():
-		return null
-	var mi := MeshInstance3D.new()
-	mi.name = name_
-	mi.mesh = mesh(tangents)
-	mi.material_override = mat
-	if not shadow:
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
-	return mi
+## Adds it all to the map in up to four pieces (quarters), so what's behind you isn't drawn.
+func put(parent: Node3D, mat: Material, name_: String, shadow := true, tangents := false, split := true) -> void:
+	var parts := {}
+	for i in range(0, v.size(), 3):
+		var mid := (v[i] + v[i + 1] + v[i + 2]) / 3.0
+		var key := (int(mid.x > 0.0) + 2 * int(mid.z > 4.0)) if split else 0
+		if not parts.has(key):
+			parts[key] = get_script().new()
+		var k: RefCounted = parts[key]
+		for q in 3:
+			k.v.append(v[i + q])
+			k.n.append(n[i + q])
+			k.u.append(u[i + q])
+			k.c.append(c[i + q])
+	for key in parts:
+		var mi := MeshInstance3D.new()
+		mi.name = name_
+		mi.mesh = parts[key].mesh(tangents)
+		mi.material_override = mat
+		if not shadow:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi, true)

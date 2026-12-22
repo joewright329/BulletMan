@@ -24,6 +24,7 @@ var _sand := Kit.new()      # everything made of sand
 var _wood := Kit.new()      # bare timber
 var _paint := Kit.new()     # painted timber
 var _cloth := Kit.new()     # plain coloured bits: cloth, rope, shells, weed
+var _bits := Kit.new()      # the same but tiny: no shadows
 var _straw := Kit.new()     # thatch
 var _rocks: Array = [[], [], [], [], [], []]   # transforms per boulder shape; the last two are small stones
 
@@ -152,30 +153,45 @@ func _finish() -> void:
 	sm.set_shader_parameter("albedo_tex", load(TEX + "sand.jpg"))
 	sm.set_shader_parameter("normal_tex", load(TEX + "sand_n.png"))
 	sm.set_shader_parameter("green_tex", load(TEX + "grass.jpg"))
-	_sand.put(self, sm, "Sand")
+	_sand.put(self, sm, "Sand", false)
 	_wood.put(self, _tex_mat("deck", 0.85), "Timber", true, true)
 	_paint.put(self, _tex_mat("paintboard", 0.6), "Paint", true, true)
 	_straw.put(self, _tex_mat("thatch", 0.95, true), "Thatch", true, true)
 	_cloth.put(self, _plain(0.8, true), "Cloth")
+	_bits.put(self, _plain(0.8, true), "Bits", false)
 	var rm := ShaderMaterial.new()
 	rm.shader = RockShader
 	rm.set_shader_parameter("albedo_tex", load(TEX + "boulder.jpg"))
 	rm.set_shader_parameter("normal_tex", load(TEX + "boulder_n.png"))
 	rm.set_shader_parameter("sand_tex", load(TEX + "sand.jpg"))
+	# one MultiMesh per shape and quarter of the map, so what's behind you isn't drawn;
+	# stones nobody gets near use fewer corners
+	var groups := {}
 	for i in _rocks.size():
+		for t: Transform3D in _rocks[i]:
+			var far := i < 4 and (absf(t.origin.x) > 44.0 or t.origin.z < -31.0)
+			var key := [i % 2 if i < 4 and not far else i, far, t.origin.x > 0.0, t.origin.z > 4.0]
+			if not groups.has(key):
+				groups[key] = []
+			groups[key].append(t)
+	var meshes := {}
+	for key: Array in groups:
+		var mk := [key[0], key[1]]
+		if not meshes.has(mk):
+			meshes[mk] = _boulder(key[0], key[1])
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = _boulder(i)
-		mm.instance_count = _rocks[i].size()
-		for k in _rocks[i].size():
-			mm.set_instance_transform(k, _rocks[i][k])
+		mm.mesh = meshes[mk]
+		mm.instance_count = groups[key].size()
+		for k in groups[key].size():
+			mm.set_instance_transform(k, groups[key][k])
 		var mmi := MultiMeshInstance3D.new()
-		mmi.name = "Boulders%d" % i
+		mmi.name = "Boulders"
 		mmi.multimesh = mm
 		mmi.material_override = rm
-		if i > 3:
+		if key[0] > 3 or key[1]:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mmi)
+		add_child(mmi, true)
 
 
 # ---------------------------------------------------------------- sand
@@ -379,14 +395,14 @@ func _bush(k: Kit, p: Vector3, r: float, dry := false) -> void:
 # ---------------------------------------------------------------- boulders
 
 ## A block of stone filling -1..1: a rounded cube with flat broken faces.
-func _boulder(kind: int) -> ArrayMesh:
+func _boulder(kind: int, far := false) -> ArrayMesh:
 	var r := RandomNumberGenerator.new()
 	r.seed = 900 + kind * 13
 	var sp := SphereMesh.new()
 	sp.radius = 1.0
 	sp.height = 2.0
-	sp.radial_segments = 24 if kind < 4 else 9
-	sp.rings = 13 if kind < 4 else 5
+	sp.radial_segments = 9 if kind > 3 else (15 if far else 24)
+	sp.rings = 5 if kind > 3 else (8 if far else 13)
 	var arr := sp.get_mesh_arrays()
 	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
@@ -615,7 +631,7 @@ func _planks(a: Vector3, b: Vector3, width: float, w := 0.2) -> void:
 		for s: float in [-0.42, 0.42]:   # nail heads
 			for o: float in [-0.05, 0.05]:
 				var q := c + side * (width * s) + x * o + up * (LIFT + 0.009)
-				_cloth.patch(q - side * 0.012 - x * 0.012, q + side * 0.012 - x * 0.012, q + side * 0.012 + x * 0.012, q - side * 0.012 + x * 0.012, up, Color(0.16, 0.13, 0.11))
+				_bits.patch(q - side * 0.012 - x * 0.012, q + side * 0.012 - x * 0.012, q + side * 0.012 + x * 0.012, q - side * 0.012 + x * 0.012, up, Color(0.16, 0.13, 0.11))
 	for s: float in [-0.36, 0.0, 0.36]:   # joists
 		_wood.beam(a + side * width * s - up * 0.16, b + side * width * s - up * 0.16, 0.12, 0.2, Vector3.UP, Color(0.55, 0.52, 0.47), _row())
 
@@ -951,7 +967,7 @@ func _hoop(at: Vector3, r: float) -> void:
 		ring.append(at + Vector3(cos(TAU * i / 24.0), 0, sin(TAU * i / 24.0)) * r)
 		rr.append(0.035)
 		rc.append(IRON)
-	_cloth.tube(ring, rr, rc, 5, false)
+	_bits.tube(ring, rr, rc, 5, false)
 
 
 ## The plain candy pole on the point becomes a lighthouse: bands, windows, gallery, lamp room.
@@ -1052,9 +1068,9 @@ func _shell(p: Vector3, r: float) -> void:
 		var top := hinge + Vector3(cos((a + b) / 2), 0, sin((a + b) / 2)) * r * 0.9 + Vector3(0, r * 0.45, 0)
 		var k := c * (1.0 if i % 2 else 0.84)
 		var nr := Vector3(cos(a), 1.3, sin(a)).normalized()
-		_cloth.leaf(hinge, pa, top, nr, k, k, k)
-		_cloth.leaf(hinge, pb, top, nr, k, k, k)
-		_cloth.leaf(pa, pb, top, nr, k, k, k)
+		_bits.leaf(hinge, pa, top, nr, k, k, k)
+		_bits.leaf(hinge, pb, top, nr, k, k, k)
+		_bits.leaf(pa, pb, top, nr, k, k, k)
 
 
 func _starfish(p: Vector3, r: float) -> void:
@@ -1065,7 +1081,7 @@ func _starfish(p: Vector3, r: float) -> void:
 		var b := a0 + TAU * (i + 1) / 10.0
 		var ra := r if i % 2 else r * 0.36
 		var rb := r * 0.36 if i % 2 else r
-		_cloth.leaf(p + Vector3(cos(a) * ra, 0.012, sin(a) * ra), p + Vector3(cos(b) * rb, 0.012, sin(b) * rb), p + Vector3(0, 0.04, 0), Vector3(cos(a), 1.8, sin(a)).normalized(), c * 0.9, c * 0.9, c * 1.1)
+		_bits.leaf(p + Vector3(cos(a) * ra, 0.012, sin(a) * ra), p + Vector3(cos(b) * rb, 0.012, sin(b) * rb), p + Vector3(0, 0.04, 0), Vector3(cos(a), 1.8, sin(a)).normalized(), c * 0.9, c * 0.9, c * 1.1)
 
 
 ## A line of floats across the mouth of the lagoon; they ride the tide with the water.
@@ -1085,5 +1101,7 @@ func _buoys() -> void:
 		if last != Vector3.INF:
 			k.tube([last, at], [0.015, 0.015], [twine, twine], 4, false)
 		last = at
-	var mi := k.put(water, _plain(0.45), "Floats", false)
-	mi.position = Vector3(-water.position.x, 0, -water.position.z)
+	var line := Node3D.new()
+	line.position = Vector3(-water.position.x, 0, -water.position.z)
+	water.add_child(line)
+	k.put(line, _plain(0.45), "Floats", false, false, false)
