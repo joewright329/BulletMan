@@ -85,7 +85,7 @@ func _ready() -> void:
 		sand = RM.surface("desert", "sand", 7.0, {"tint": Color(0.9, 0.76, 0.66), "two_scale": 0.8, "macro": 0.5, "grime": 0.0, "bump": 0.8,
 			"patch": "gravel", "patch_amount": 0.45, "patch_tile": 4.5})
 		# round 2: crumbling plastered adobe like the loading art's ruins, not clean brick
-		stone = RM.surface("desert", "adobe", 3.2, {"tint": Color(0.9, 0.84, 0.86), "cover": 0.7, "grime": 0.8, "macro": 0.6,
+		stone = RM.surface("desert", "adobe", 3.2, {"tint": Color(0.92, 0.85, 0.78), "cover": 0.7, "grime": 0.8, "macro": 0.6,
 			"patch": "sandstone", "patch_amount": 0.34, "patch_tile": 2.8})
 		block = RM.surface("desert", "slabs", 2.7, {"tint": Color(0.93, 0.87, 0.88), "cover": 0.6, "grime": 0.7, "macro": 0.55, "bump": 1.2})
 		brick = RM.surface("desert", "sandstone", 3.4, {"tint": Color(0.88, 0.86, 1.02), "cover": 0.6, "grime": 0.75, "macro": 0.7, "bump": 1.2,
@@ -305,6 +305,7 @@ func _dressing() -> void:
 		var pivot := Node3D.new()
 		pivot.position = b[0]
 		pivot.rotation.y = PI / 2.0
+		pivot.rotation.x = -0.055 * float(b[1])   # hangs a little off the wall, so it never swings into it
 		add_child(pivot)
 		var flag := MeshInstance3D.new()   # hanging cloth with folds, a hem and a torn foot
 		flag.mesh = _banner_mesh(Vector2(1.6, 3.6))
