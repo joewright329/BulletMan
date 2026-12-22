@@ -20,7 +20,7 @@ const BakedGI := preload("res://scripts/art/baked_gi.gd")
 ## Per map: exposure (multiplier), aces (switch to ACES with this white), fog (volumetric
 ## fog density multiplier), probe [centre, size, interior], fill (gun fill light energy).
 const TUNE := {
-	"desert": {"probe": [Vector3(0, 9, 0), Vector3(110, 20, 110), false], "fill": 0.25},
+	"desert": {"fog": 0.55, "probe": [Vector3(0, 9, 0), Vector3(110, 20, 110), false], "fill": 0.25},
 	"underwater": {"exposure": 1.3, "fog": 0.55, "probe": [Vector3(0, 4.5, 0), Vector3(80, 15, 80), true], "fill": 0.7},
 	"space": {"exposure": 0.8, "contrast": 1.02, "white": 8.0, "sun": 0.7, "aces": 6.0, "probe": [Vector3(0, 6, 0), Vector3(84, 14, 54), true], "fill": 0.35},
 	"rainforest": {"probe": [Vector3(0, 8, 0), Vector3(80, 18, 80), false], "fill": 0.35},

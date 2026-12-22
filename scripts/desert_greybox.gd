@@ -64,6 +64,8 @@ var look_views := [
 var sand: Material
 var stone: Material
 var dark: Material
+var block: Material   # big cut stones: pillars, obelisk (graphics swarm 2026-12-22)
+var brick: Material   # coursed sandstone: towers, raised ruins, part of the outer wall
 var accent: Material
 var cloth: Material
 
@@ -72,6 +74,8 @@ func _ready() -> void:
 	mood = Moods.get_mood()
 	sand = PT.material(PT.sand(mood.sand, 11), 3.0)
 	stone = PT.material(PT.blocks(mood.stone, mood.mortar, 12), 2.0)
+	block = stone
+	brick = stone
 	dark = PT.material(PT.plaster(mood.dark, mood.mortar, 13), 2.5)
 	var acc_ramp := [mood.accent.darkened(0.3), mood.accent.darkened(0.15), mood.accent, mood.accent.lightened(0.15)]
 	accent = PT.material(PT.blocks(acc_ramp, mood.mortar, 14), 1.5)
@@ -81,8 +85,11 @@ func _ready() -> void:
 		sand = RM.surface("desert", "sand", 7.0, {"tint": Color(0.9, 0.76, 0.66), "two_scale": 0.8, "macro": 0.5, "grime": 0.0, "bump": 0.8,
 			"patch": "gravel", "patch_amount": 0.45, "patch_tile": 4.5})
 		# round 2: crumbling plastered adobe like the loading art's ruins, not clean brick
-		stone = RM.surface("desert", "adobe", 3.2, {"tint": Color(0.98, 0.86, 0.74), "cover": 0.7, "grime": 0.8, "macro": 0.6,
-			"patch": "sandstone", "patch_amount": 0.2, "patch_tile": 2.6})
+		stone = RM.surface("desert", "adobe", 3.2, {"tint": Color(0.92, 0.85, 0.8), "cover": 0.7, "grime": 0.8, "macro": 0.6,
+			"patch": "sandstone", "patch_amount": 0.42, "patch_tile": 2.8})
+		block = RM.surface("desert", "slabs", 2.7, {"tint": Color(1.0, 0.9, 0.78), "cover": 0.6, "grime": 0.7, "macro": 0.55, "bump": 1.2})
+		brick = RM.surface("desert", "sandstone", 3.4, {"tint": Color(0.94, 0.88, 0.86), "cover": 0.6, "grime": 0.75, "macro": 0.7, "bump": 1.2,
+			"patch": "adobe", "patch_amount": 0.4, "patch_tile": 3.2})
 		dark = RM.surface("desert", "adobe", 3.0, {"cover": 0.6, "grime": 0.7})
 		accent = RM.surface("desert", "slabs", 2.2, {"tint": Color(0.82, 0.8, 0.78), "cover": 0.5, "grime": 0.6})
 		cloth = RM.surface("desert", "canvas", 1.4, {"tint": Color(0.62, 0.66, 0.5), "grime": 0.3})
@@ -129,6 +136,9 @@ func _environment() -> void:
 	if mood.has("ambient_color"):
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = mood.ambient_color
+	if mood.has("sky_ambient"):   # shade lit by the sky above and the sand below, not one flat brown
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_sky_contribution = mood.sky_ambient
 	if mood.has("air"):
 		Atmos.air(env, mood.air)
 	var we := WorldEnvironment.new()
@@ -185,13 +195,13 @@ func _layout() -> void:
 	_ramp(Vector3(0, -0.05, 15.3), Vector3(0, 3, 6), 3.5, stone)
 	_box(Vector3(-5.5, 3.6, 0), Vector3(1, 1.2, 6), dark)
 	_box(Vector3(5.5, 3.6, 0), Vector3(1, 1.2, 6), dark)
-	_box(Vector3(0, 5.5, 0), Vector3(1.5, 5, 1.5), accent)   # broken obelisk, blocks the straight line
+	_box(Vector3(0, 5.5, 0), Vector3(1.5, 5, 1.5), block)   # broken obelisk, blocks the straight line
 
 	# Sniper towers in opposite corners, reached by long ramps.
-	_box(Vector3(-30, 3.5, -30), Vector3(6, 7, 6), stone)
+	_box(Vector3(-30, 3.5, -30), Vector3(6, 7, 6), brick)
 	_ramp(Vector3(-30, -0.05, -12.7), Vector3(-30, 7, -27), 3, stone)
 	_box(Vector3(-27.3, 7.6, -30.5), Vector3(0.6, 1.2, 5), dark)  # cover on the side facing the middle
-	_box(Vector3(30, 3.5, 30), Vector3(6, 7, 6), stone)
+	_box(Vector3(30, 3.5, 30), Vector3(6, 7, 6), brick)
 	_ramp(Vector3(30, -0.05, 12.7), Vector3(30, 7, 27), 3, stone)
 	_box(Vector3(27.3, 7.6, 30.5), Vector3(0.6, 1.2, 5), dark)
 
@@ -204,12 +214,12 @@ func _layout() -> void:
 	_ramp(Vector3(5.6, 3.0, -5.6), Vector3(19.8, 4.6, -16.0), 2.2, dark)
 	# Support posts under the middle of each bridge.
 	for m in [Vector3(-13.8, 0, 8.7), Vector3(12.7, 0, -10.8)]:
-		_box(m + Vector3(0, 1.8, 0), Vector3(0.5, 3.6, 0.5), stone)
+		_box(m + Vector3(0, 1.8, 0), Vector3(0.5, 3.6, 0.5), block)
 
 	# Pillars and low walls for cover.
 	for p in [Vector3(-12, 0, -8), Vector3(12, 0, 8), Vector3(-14, 0, 24), Vector3(14, 0, -24),
 			Vector3(-26, 0, -6), Vector3(26, 0, 6), Vector3(4, 0, -28), Vector3(-4, 0, 28)]:
-		_box(p + Vector3(0, 2.2, 0), Vector3(1.6, 4.4, 1.6), stone)
+		_box(p + Vector3(0, 2.2, 0), Vector3(1.6, 4.4, 1.6), block)
 	for w in [[Vector3(-8, 0, 18), 0.0], [Vector3(8, 0, -18), 0.0], [Vector3(-18, 0, -18), 90.0],
 			[Vector3(18, 0, 18), 90.0], [Vector3(-34, 0, 4), 90.0], [Vector3(34, 0, -4), 90.0],
 			[Vector3(16, 0, -6), 45.0], [Vector3(-16, 0, 6), 45.0]]:
@@ -233,7 +243,7 @@ func _layout() -> void:
 	# Height with a cost: you see over the sandbags, and both towers see you.
 	for sd: float in [-1.0, 1.0]:
 		var c := Vector3(23, 0, 21) * sd
-		_box(c + Vector3(0, 1.3, 0), Vector3(6, 2.6, 5), stone)
+		_box(c + Vector3(0, 1.3, 0), Vector3(6, 2.6, 5), brick)
 		_ramp(Vector3(c.x, -0.05, c.z + sd * -10.0), Vector3(c.x, 2.6, c.z + sd * -2.5), 2.4, stone)
 		_ramp(Vector3(c.x, -0.05, c.z + sd * 10.0), Vector3(c.x, 2.6, c.z + sd * 2.5), 2.4, stone)
 		_box(c + Vector3(sd * 2.7, 3.2, 0), Vector3(0.6, 1.2, 3.0), dark)
@@ -245,7 +255,7 @@ func _layout() -> void:
 	# It looks along the edge lane at the nearest tower and the ruined room.
 	for sd: float in [-1.0, 1.0]:
 		var c := Vector3(-28, 0, 29) * sd
-		_box(c + Vector3(0, 1.1, 0), Vector3(6, 2.2, 4), stone)
+		_box(c + Vector3(0, 1.1, 0), Vector3(6, 2.2, 4), brick)
 		_ramp(Vector3(c.x, -0.05, c.z + sd * 8.0), Vector3(c.x, 2.2, c.z + sd * 2.0), 2.4, stone)
 		_box(c + Vector3(sd * 2.7, 2.8, 0), Vector3(0.6, 1.2, 4.0), dark)          # wall facing the middle
 		_box(c + Vector3(-sd * 1.5, 2.8, -sd * 1.7), Vector3(2.5, 1.2, 0.6), dark)  # broken wall on the inner side
@@ -296,10 +306,19 @@ func _dressing() -> void:
 		pivot.position = b[0]
 		pivot.rotation.y = PI / 2.0
 		add_child(pivot)
-		var flag := CSGBox3D.new()
-		flag.size = Vector3(1.6, 3.6, 0.1)
-		flag.position = Vector3(0, -1.8, 0)
-		flag.material = cloth
+		var flag := MeshInstance3D.new()   # hanging cloth with folds, a hem and a torn foot
+		flag.mesh = _banner_mesh(Vector2(1.6, 3.6))
+		var fm := StandardMaterial3D.new()
+		fm.albedo_texture = RM.tex("desert", "canvas.jpg")
+		fm.normal_enabled = true
+		fm.normal_texture = RM.tex("desert", "canvas_n.png")
+		fm.vertex_color_use_as_albedo = true
+		fm.vertex_color_is_srgb = true
+		fm.albedo_color = Color(1.9, 1.9, 1.9)
+		fm.uv1_scale = Vector3(1.2, 2.7, 1.0)
+		fm.roughness = 0.95
+		fm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		flag.material_override = fm
 		pivot.add_child(flag)
 		life.add_sway(pivot, 1.3)
 	# Low-poly cacti and rocks in corners where they don't block lines of fire.
@@ -331,12 +350,43 @@ func _dressing() -> void:
 		_real_props(rng)
 
 
+func _banner_mesh(size: Vector2) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nx := 24
+	var ny := 14
+	var red := Color(0.46, 0.13, 0.09)
+	var pale := Color(0.72, 0.58, 0.36)
+	for j in ny + 1:
+		for i in nx + 1:
+			var u := float(i) / nx
+			var v := float(j) / ny
+			var tear := 0.0
+			if j == ny:   # ragged foot
+				tear = 0.32 * absf(sin(u * 23.0) * sin(u * 9.0 + 1.0)) + 0.12 * sin(u * 51.0)
+			var fold := sin(u * 15.0 + v * 1.3) * 0.055 * (0.35 + v) + sin(u * 6.0 - v * 2.0) * 0.05 * v
+			var edge := minf(u, 1.0 - u)
+			var c := pale if (edge > 0.07 and edge < 0.13) or (v > 0.72 and v < 0.76) else red
+			c = c.darkened(0.25 * v * v).lerp(Color(0.62, 0.42, 0.28), 0.35 * v * absf(sin(u * 5.0 + 2.0)))   # dust and fading
+			st.set_color(c)
+			st.set_uv(Vector2(u, v))
+			st.add_vertex(Vector3((u - 0.5) * size.x, -v * size.y + tear, fold))
+	for j in ny:
+		for i in nx:
+			var a := j * (nx + 1) + i
+			for k: int in [a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1]:
+				st.add_index(k)
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
+
+
 ## Meshy props (map upgrade 2026-12-18). Set pieces stand just outside the edge,
 ## seen over the low ruined wall; the few inside sit in dead corners with a
 ## simple solid box so you can't walk through them.
 func _real_props(rng: RandomNumberGenerator) -> void:
 	# Outside the edge: the abandoned army post (tents, wire), a dead giant's ribs, a wrecked truck, an old windpump, junk.
-	Props.place(self, "desert", "bones", Vector3(-47, 0, 14), {"height": 6.5, "yaw": 70, "sink": 0.6, "metal": false})
+	Props.place(self, "desert", "bones", Vector3(-47, 0, 14), {"height": 6.5, "yaw": 70, "sink": 0.6, "metal": false, "tint": Color(0.7, 0.58, 0.44)})
 	Props.place(self, "desert", "truck", Vector3(46, 0, 8), {"height": 2.4, "yaw": -110, "sink": 0.25})
 	Props.place(self, "desert", "windpump", Vector3(14, 0, -48), {"height": 13.0, "yaw": 20})
 	Props.place(self, "desert", "windpump", Vector3(-28, 0, 50), {"height": 11.0, "yaw": 200})
@@ -466,7 +516,8 @@ func _edge_ruins(h: float) -> void:
 			else:
 				c = Vector3(-h + 0.6 if side == 2 else h - 0.6, hgt / 2.0, mid)
 				size = Vector3(1.2, hgt, seg)
-			_box(c, size, dark if rng.randf() < 0.5 else stone)
+			var pick := rng.randf()
+			_box(c, size, brick if pick < 0.35 else (block if pick < 0.5 else stone))
 			along += seg + (rng.randf_range(0.6, 2.0) if rng.randf() < 0.35 else 0.0)
 	# Dunes and rocks outside the edge, then the mesas further out.
 	for i in 22:

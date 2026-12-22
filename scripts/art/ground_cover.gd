@@ -22,7 +22,7 @@ const PLANT := preload("res://shaders/foliage_wind.gdshader")
 ## flat: least upward slope it grows on (keeps it off ramps).
 ## skip: ground with something drawn on it (paths, water), wet: plants crowd round these.
 const COVER := {
-	"desert": {"half": 46.0, "y": [-0.5, 0.6], "wind": 0.09, "flat": 0.93,
+	"desert": {"half": 46.0, "y": [-0.5, 0.46], "wind": 0.09, "flat": 0.93,
 		"blades": {"count": 4400, "h": 0.47, "tip": Color(0.76, 0.63, 0.38), "root": Color(0.42, 0.28, 0.15), "litter": 0.3,
 			"stones": [Color(0.55, 0.34, 0.2), Color(0.42, 0.25, 0.15), Color(0.68, 0.5, 0.34)], "dead": [Color(0.45, 0.32, 0.18), Color(0.62, 0.48, 0.28)]}},
 	"rainforest": {"half": 42.0, "y": [-0.5, 0.6], "wind": 0.06, "lush": 0.7, "wet": [Rect2(28, -39, 6, 78)], "skip": [Rect2(28.2, -39, 5.6, 78)],
