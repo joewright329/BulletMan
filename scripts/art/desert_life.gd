@@ -91,36 +91,83 @@ func _cyl(r_top: float, r_bot: float, h: float, sides := 10) -> CylinderMesh:
 
 func _vultures() -> void:
 	var feather := _mat(Color("2a2420"))
+	feather.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var body := CapsuleMesh.new()
+	body.radius = 0.13
+	body.height = 0.95
+	body.radial_segments = 8
+	body.rings = 2
+	var wings := {-1.0: _wing(-1.0), 1.0: _wing(1.0)}
 	var head := _mat(Color("c87a6a"))
 	for i in 3:
 		var b := Node3D.new()
 		add_child(b)
-		_deco(b, _bx(Vector3(0.25, 0.2, 0.9)), Vector3.ZERO, feather)
+		_deco(b, body, Vector3.ZERO, feather, Vector3(PI / 2.0, 0, 0))
 		for s in [-1.0, 1.0]:
 			var wing := Node3D.new()
 			wing.position = Vector3(s * 0.1, 0.05, 0)
 			b.add_child(wing)
-			_deco(wing, _bx(Vector3(1.6, 0.04, 0.5)), Vector3(s * 0.85, 0, 0), feather)
+			_deco(wing, wings[s], Vector3.ZERO, feather)
 		_deco(b, _bx(Vector3(0.12, 0.12, 0.2)), Vector3(0, 0.05, -0.5), head)
 		_birds.append([b, 18.0 + i * 7.0, 0.12 + i * 0.03, i * 2.1, 26.0 + i * 4.0])
 
 
 func _tumbleweeds() -> void:
-	var dry := _mat(Color("8a6a3a"))
-	dry.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dry.albedo_color.a = 0.85
+	# A tangle of dry stems (graphics swarm, 2026-12-22): one mesh shared by all three.
+	var dry := _mat(Color(0.44, 0.31, 0.17))
+	dry.cull_mode = BaseMaterial3D.CULL_DISABLED
+	dry.vertex_color_use_as_albedo = true
+	var tangle := _tangle()
 	for i in 3:
 		var n := Node3D.new()
 		add_child(n)
-		for k in 3:
-			var s := SphereMesh.new()
-			s.radius = 0.45 - k * 0.06
-			s.height = s.radius * 2.0
-			s.radial_segments = 6
-			s.rings = 4
-			_deco(n, s, Vector3.ZERO, dry, Vector3(k * 0.7, k * 1.1, 0))
+		_deco(n, tangle, Vector3.ZERO, dry, Vector3(i * 1.3, i * 0.7, 0)).scale = Vector3.ONE * (1.0 - i * 0.1)
 		var start := Vector3(0, 0, [-26.0, 9.0, 29.0][i])
 		_weeds.append([n, start, Vector3(1, 0, 0.15 * (i - 1)).normalized(), 2.2 + i * 0.6, i * 31.0])
+
+
+## Bent stems wound round a ball, thicker in the middle of the plant.
+func _tangle() -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 64:
+		var b := Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU))
+		var r := rng.randf_range(0.22, 0.44)
+		var arc := rng.randf_range(1.6, 3.4)
+		var w := rng.randf_range(0.010, 0.020)
+		var tone := rng.randf_range(0.55, 1.25)
+		var off := Vector3(rng.randf_range(-0.06, 0.06), rng.randf_range(-0.06, 0.06), rng.randf_range(-0.06, 0.06))
+		for k in 7:
+			for q in [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]]:
+				var t: float = (k + q[0]) / 7.0
+				var o := Vector3(cos(t * arc), 0, sin(t * arc))
+				var rr := r * (1.0 + 0.10 * sin(t * 9.0 + i))
+				st.set_normal((b * o).normalized())
+				st.set_color(Color(tone, tone, tone))
+				st.add_vertex(b * (o * rr + Vector3(0, q[1] * w * (1.0 - 0.6 * t), 0)) + off)
+	return st.commit()
+
+
+## A bird's wing seen from below: broad, swept, with spread finger feathers. Root at x = 0.
+func _wing(s: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	var lead := [Vector3(0, 0, -0.22), Vector3(0.55, 0.06, -0.36), Vector3(1.15, 0.10, -0.24)]
+	var trail := [Vector3(0, 0, 0.30), Vector3(0.55, 0.05, 0.26), Vector3(1.15, 0.09, 0.18)]
+	var tri := func(a: Vector3, b: Vector3, c: Vector3) -> void:
+		for p in [a, b, c]:
+			st.add_vertex(p * Vector3(s, 1, 1))
+	for i in 2:
+		tri.call(lead[i], lead[i + 1], trail[i + 1])
+		tri.call(lead[i], trail[i + 1], trail[i])
+	for i in 5:
+		var z0 := lerpf(-0.24, 0.10, i / 4.0)
+		var tip := Vector3(1.72 - i * 0.09, 0.20 - i * 0.02, -0.34 + i * 0.17)
+		tri.call(Vector3(1.12, 0.10, z0), tip, Vector3(1.12, 0.09, z0 + 0.085))
+	return st.commit()
 
 
 func _dust() -> void:
@@ -165,25 +212,14 @@ func _dust() -> void:
 
 ## A campfire that is still smoking: someone was here a moment ago.
 func _campfire(c: Vector3) -> void:
-	var rock := _mat(Color("6a5a4a"))
-	for i in 8:
-		var a := TAU * i / 8.0
-		var s := SphereMesh.new()
-		s.radius = 0.22
-		s.height = 0.3
-		s.radial_segments = 6
-		s.rings = 3
-		_deco(self, s, c + Vector3(cos(a) * 0.7, 0.1, sin(a) * 0.7), rock)
-	for i in 3:
-		_deco(self, _cyl(0.07, 0.07, 1.0, 6), c + Vector3(0, 0.12, 0), _mat(Color("3a2a1a")), Vector3(PI / 2.0, i * PI / 3.0, 0))
-	_deco(self, _cyl(0.35, 0.45, 0.06, 8), c + Vector3(0, 0.05, 0), _mat(Color(1.0, 0.35, 0.1), 3.0))
+	add_child(preload("res://scripts/art/campfire.gd").make(c))
 	_fire_light = OmniLight3D.new()
 	_fire_light.position = c + Vector3(0, 0.6, 0)
 	_fire_light.light_color = Color(1.0, 0.5, 0.2)
 	_fire_light.omni_range = 6.0
 	add_child(_fire_light)
 	var smoke := CPUParticles3D.new()
-	smoke.position = c + Vector3(0, 0.3, 0)
+	smoke.position = c + Vector3(0, 0.95, 0)   # off the top of the flame
 	smoke.amount = 16
 	smoke.lifetime = 4.0
 	smoke.preprocess = 4.0

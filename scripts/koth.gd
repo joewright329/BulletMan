@@ -4,6 +4,7 @@ extends Node3D
 ## it, they score a point; two sides in it at once is contested and nobody scores.
 ## The hill moves to the next spot every MOVE_TIME. The host decides; peers show it.
 
+const PadKit := preload("res://scripts/art/pad_kit.gd")
 const Spots := preload("res://scripts/objective_spots.gd")
 const RADIUS := 4.0
 const UP := 3.0              # metres above the ring that still count as on the hill
@@ -42,19 +43,22 @@ func _setup() -> void:
 
 
 func _build() -> void:
+	# The edge of the hill: a lit line on the floor with a low, soft curtain of light standing
+	# on it (knee high, only adds light), and a faint band inside the line.
 	_ring = MeshInstance3D.new()
 	var torus := TorusMesh.new()
-	torus.inner_radius = RADIUS - 0.15
-	torus.outer_radius = RADIUS + 0.15
+	torus.inner_radius = RADIUS - 0.08
+	torus.outer_radius = RADIUS + 0.08
 	torus.rings = 48
+	torus.ring_segments = 6
 	_ring.mesh = torus
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ring)
 	_fill = MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = RADIUS
-	disc.bottom_radius = RADIUS
-	disc.height = 0.04
-	_fill.mesh = disc
+	_fill.mesh = PadKit.energy_mesh(RADIUS, RADIUS, 1.0, [RADIUS], 2, [RADIUS - 0.9, RADIUS + 0.35])
+	_fill.material_override = PadKit.energy_mat({"strength": 0.6, "climb": 0.8, "speed": 0.2, "wrap": 8.0, "soft_edge": 0.0})
+	_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fill.position.y = 0.05
 	add_child(_fill)
 	_beam = Spots.beam(NEUTRAL)
 	add_child(_beam)
@@ -68,11 +72,7 @@ func _colour(c: Color) -> void:
 	m.emission = c
 	m.emission_energy_multiplier = 2.0
 	_ring.material_override = m
-	var f := StandardMaterial3D.new()
-	f.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	f.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	f.albedo_color = Color(c.r, c.g, c.b, 0.18)
-	_fill.material_override = f
+	(_fill.material_override as ShaderMaterial).set_shader_parameter("tint", c)
 	(_beam.material_override as StandardMaterial3D).albedo_color = Color(c.r, c.g, c.b, 0.35)
 
 
