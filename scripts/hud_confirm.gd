@@ -4,12 +4,14 @@ extends Control
 ## the kills come quickly ("x2", "x3"). Fades after a moment.
 
 const Look := preload("res://scripts/ui/menu_look.gd")
+const Style := preload("res://scripts/hud_style.gd")
 const SHOW := 1.6          # seconds a confirmation stays
 const CHAIN := 4.0         # kills this close together count up
 const TAGS := {"head": ["HEADSHOT", Color(1.0, 0.7, 0.2)], "melee": ["BEAT DOWN", Color(1.0, 0.45, 0.3)],
 	"blast": ["BLAST", Color(1.0, 0.55, 0.2)]}
 
 var _label: Label
+var _band: Control
 var _t := 0.0
 var _punch := 0.0
 var _chain := 0
@@ -28,7 +30,16 @@ func _ready() -> void:
 	_label.add_theme_font_override("font", font)
 	_label.add_theme_font_size_override("font_size", 22)
 	_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	_label.add_theme_constant_override("outline_size", 6)
+	_label.add_theme_constant_override("outline_size", 4)
+	var band := Control.new()   # a soft dark band behind the words
+	band.show_behind_parent = true
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	band.draw.connect(func() -> void:
+		var w := font.get_string_size(_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 110.0
+		Style.strip(band, Rect2(_label.size.x / 2.0 - w / 2.0, 1, w, _label.size.y - 2.0), Color(0.04, 0.03, 0.03, 0.55)))
+	_label.add_child(band)
+	_band = band
 	_label.anchor_left = 0.5
 	_label.anchor_right = 0.5
 	_label.anchor_top = 0.5
@@ -54,6 +65,7 @@ func _on_kill(victim: int, how: String) -> void:
 	if _chain > 1:
 		text += "   x%d" % _chain
 	_label.text = text
+	_band.queue_redraw()
 	_label.modulate = tag[1] if not tag.is_empty() else Color(1, 1, 1)
 	_label.visible = true
 	_t = SHOW
