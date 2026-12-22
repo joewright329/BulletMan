@@ -4,7 +4,7 @@ shader_type sky;
 // faint dust to a few bright coloured ones with a small glow. Stars crowd into the band.
 
 uniform sampler2D nebula : source_color, filter_linear_mipmap, repeat_enable;
-uniform float nebula_energy = 0.55;
+uniform float nebula_energy = 0.75;
 uniform float star_energy = 1.0;
 
 vec4 hash4(vec3 p) {
@@ -40,12 +40,12 @@ void sky() {
 	vec3 d = normalize(EYEDIR);
 	vec2 uv = vec2(atan(d.z, d.x) / TAU, 0.5 - asin(clamp(d.y, -1.0, 1.0)) / PI);
 	vec3 n = textureLod(nebula, uv, 0.0).rgb;
-	vec3 c = n * nebula_energy + vec3(0.0012, 0.0018, 0.0035);
+	vec3 c = n * nebula_energy + vec3(0.0016, 0.0026, 0.0056);
 	if (!AT_CUBEMAP_PASS) {
 		float crowd = clamp(dot(n, vec3(1.6)), 0.0, 1.0);
-		c += stars(d, 95.0, 0.22 + 0.5 * crowd, 0.0011, 3.0, 0.0) * 0.45 * star_energy;
-		c += stars(d, 34.0, 0.24, 0.0014, 4.0, 0.03) * 1.3 * star_energy;
-		c += stars(d, 8.0, 0.22, 0.0021, 2.0, 0.10) * 3.2 * star_energy;
+		c += stars(d, 80.0, 0.14 + 0.45 * crowd, 0.0011, 3.5, 0.0) * 0.42 * star_energy;
+		c += stars(d, 30.0, 0.17, 0.0013, 5.0, 0.02) * 1.1 * star_energy;
+		c += stars(d, 7.0, 0.16, 0.0019, 2.0, 0.05) * 3.0 * star_energy;
 	}
 	COLOR = c;
 }

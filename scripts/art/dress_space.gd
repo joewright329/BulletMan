@@ -20,7 +20,7 @@ var lamp_mats: Array[StandardMaterial3D] = []
 const SECTION := {
 	"mid": [Color(0.55, 0.88, 1.0), Color(0.42, 0.50, 0.56)],
 	"east": [Color(1.0, 0.56, 0.16), Color(0.80, 0.50, 0.17)],
-	"west": [Color(0.22, 0.5, 1.0), Color(0.16, 0.32, 0.62)],
+	"west": [Color(0.26, 0.56, 1.0), Color(0.24, 0.38, 0.58)],
 	"pod": [Color(0.25, 1.0, 0.55), Color(0.20, 0.48, 0.31)],
 }
 

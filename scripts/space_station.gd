@@ -93,7 +93,10 @@ func _ready() -> void:
 		floor_m = _clean("floor", 4.0, {"grime": 0.2, "macro": 0.3, "roughness": 0.42, "metal": 0.25, "under": "ceil", "under_tile": 5.0})
 		dark_m = _clean("dark", 2.0, {"grime": 0.2, "macro": 0.25, "roughness": 0.45, "metal": 0.3})
 		ramp_m = _clean("floor", 4.0, {"grime": 0.15, "macro": 0.2, "tint": Color(1.18, 1.18, 1.2), "roughness": 0.5, "metal": 0.2})
-	glass = glass_mat(Color(0.12, 0.2, 0.28, 0.1))   # dark: pale glass lit up as a grey-blue haze over the sky
+	glass = glass_mat(Color(0.17, 0.30, 0.42, 0.13))   # dark: pale glass lit up as a grey-blue haze over the sky
+	glass.metallic = 0.0   # no smeared lamp spots on the roof panes
+	glass.metallic_specular = 0.12
+	glass.roughness = 0.35
 	_environment()
 	_exterior()
 	_atrium()
@@ -123,7 +126,7 @@ func _clean(tex: String, metres: float, opts: Dictionary) -> ShaderMaterial:
 ## Each part of the station has its own light: amber east, blue west, green pods, white atrium.
 func section(at: Vector3) -> Color:
 	if absf(at.x) > A + 0.2:
-		return Color(1.0, 0.56, 0.16) if at.x > 0.0 else Color(0.22, 0.5, 1.0)
+		return Color(1.0, 0.56, 0.16) if at.x > 0.0 else Color(0.26, 0.56, 1.0)
 	if absf(at.z) > A + 0.2:
 		return Color(0.25, 1.0, 0.55)
 	return Color(0.62, 0.88, 1.0)
@@ -139,7 +142,7 @@ func _environment() -> void:
 	sky.sky_material = sm
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.7, 0.75, 0.85)
+	env.ambient_light_color = Color(0.8, 0.81, 0.85)
 	env.ambient_light_energy = 0.35
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
@@ -190,7 +193,7 @@ func _strip(parent: Node3D, center: Vector3, size: Vector3) -> void:
 
 func _light(parent: Node3D, pos: Vector3, col: Color, energy: float, range_: float, shadows := false) -> void:
 	var tint := section(parent.transform * pos)
-	var l := lamp(parent, pos, col.lerp(tint, 0.0 if absf(tint.r - 0.62) < 0.01 else 0.42), energy * 1.5, range_, shadows)
+	var l := lamp(parent, pos, col.lerp(tint, 0.0 if absf(tint.r - 0.62) < 0.01 else 0.28), energy * 1.5, range_, shadows)
 	energy *= 1.5
 	lights.append(l)
 	_light_base[l] = energy
@@ -266,7 +269,7 @@ func _atrium() -> void:
 	_strip(c, Vector3(0, 0.03, A - 3.2), Vector3(A * 2 - 6, 0.05, 0.12))
 	_strip(c, Vector3(0, BAL + 0.03, -A + 0.4), Vector3(A * 2, 0.05, 0.12))
 	_strip(c, Vector3(0, BAL + 0.03, A - 0.4), Vector3(A * 2, 0.05, 0.12))
-	_light(c, Vector3(0, AH - 1.5, 0), Color(0.95, 0.97, 1.0), 2.0, 20.0, true)
+	_light(c, Vector3(0, AH - 1.5, 0), Color(1.0, 0.95, 0.88), 2.0, 20.0, true)
 	_light(c, Vector3(-8, 3.5, 0), Color(0.9, 0.95, 1.0), 0.8, 9.0)
 	_light(c, Vector3(8, 3.5, 0), Color(0.9, 0.95, 1.0), 0.8, 9.0)
 
@@ -476,7 +479,7 @@ func _wing(h: Node3D) -> void:
 		sw.visible = false
 		fin.visible = false
 		h.get_child(h.get_child_count() - 3).visible = false   # the glass nose
-		Props.place(h, "space", "pod", Vector3(1.4, 0, 4.0), {"fit": Vector3(3.6, 2.4, 6.2)})
+		Props.place(h, "space", "pod", Vector3(1.4, 0, 4.0), {"fit": Vector3(3.6, 2.4, 6.2), "tint": Color(0.68, 0.7, 0.74)})
 	# Crates on the ground floor of the near half.
 	for p in [Vector3(-5, 0.6, -6), Vector3(-5, 0.6, 6), Vector3(-2, 0.6, -2.5)]:
 		var cr := box(h, p, Vector3(1.2, 1.2, 1.2), PT.material(PT.planks([Color("6a5a3a"), Color("7a6a48"), Color("8a7a56")], Color("3a3020"), 57), 1.0))
@@ -537,9 +540,9 @@ func _on_phase(state: String, frac: float, _delta: float) -> void:
 		"eclipse": dark = 1.0
 		"dawn": dark = 1.0 - frac
 	sun.light_energy = lerpf(1.15, 0.0, dark)
-	env.ambient_light_energy = lerpf(0.55, 0.1, dark)
+	env.ambient_light_energy = lerpf(0.55, 0.17, dark)
 	for l in lights:
-		l.light_energy = lerpf(float(_light_base[l]), float(_light_base[l]) * 0.12, dark)
+		l.light_energy = lerpf(float(_light_base[l]), float(_light_base[l]) * 0.14, dark)
 	for m in strips:
 		m.emission_energy_multiplier = lerpf(STRIP_DAY, 4.0, dark)
 		m.emission = (m.get_meta("day") as Color).lerp(Color(1.0, 0.25, 0.15), dark)

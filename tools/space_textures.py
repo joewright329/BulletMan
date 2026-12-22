@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Draws Orbital Station's own clean sci-fi surfaces (graphics swarm wave 2, 2026-12-22).
-python3 tools/space_textures.py            writes assets/textures/space/{panel,floor,dark,ceil}.jpg + _n.png
+python3 tools/space_textures.py            writes assets/textures/space/{panel,floor,dark,ceil,hull}.jpg + _n.png
 and assets/textures/backdrop/nebula.jpg. No downloads, no paid assets: everything is computed here.
 panel is a 10 x 10 m tile: two storeys (the maps' floors are 5 m apart), so the skirting, the big
 panels and the head beam always land at the right height on every wall."""
@@ -268,6 +268,21 @@ def nebula():
     Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(OUT + "/backdrop/nebula.jpg", quality=93)
 
 
+def hull():
+    """Outside plating for ships: long pale plates in rows, 6 m a tile."""
+    t = Tile(6.0, 1024, col(0.30), 6)
+    A, B, D = col(0.60, 0.01), col(0.54, 0.02), col(0.40, 0.04)
+    for j, row in enumerate([[2.4, 1.2, 2.4], [1.5, 3.0, 1.5], [3.0, 0.9, 2.1], [1.8, 1.8, 2.4]]):
+        x = 0.0
+        for i, w in enumerate(row):
+            c = [A, B, A, D][(i * 2 + j) % 4]
+            t.plate(x + w / 2, j * 1.5 + 0.75, w - 0.03, 1.47, 0.02, c, bevel=0.02, cut=0.06, edge=0.25)
+            if w < 1.6:
+                t.plate(x + w / 2, j * 1.5 + 0.75, w - 0.4, 1.0, -0.02, None, bevel=0.02, cut=0.1, edge=0.2, shade=0.15)
+            x += w
+    t.save(OUT + "/space/hull", 512, seed=61, bump=1.0)
+
+
 def solar():
     """One solar panel: 6 x 4 dark blue cells with silver lines in a pale frame (uv 0..1)."""
     W, H = 768, 512
@@ -283,13 +298,13 @@ def solar():
             cutc = np.minimum(np.minimum(u + v, cw - u + v), np.minimum(u + ch - v, cw - u + ch - v))
             k = np.clip(np.minimum(a - 3, cutc - 18), 0, 1)[..., None]
             t = r.uniform(0.8, 1.25)
-            c = np.stack([0.055 * t + 0.03 * u / cw, 0.09 * t + 0.05 * v / ch, 0.24 * t + 0.10 * v / ch], -1)
+            c = np.stack([0.12 * t + 0.05 * u / cw, 0.22 * t + 0.08 * v / ch, 0.50 * t + 0.14 * v / ch], -1)
             bus = (np.abs((u % (cw / 3)) - cw / 6) < 1.6)
-            c = np.where(bus[..., None], 0.42, c)
+            c = np.where(bus[..., None], 0.62, c)
             img = img * (1 - k) + c * k
     Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).save(OUT + "/space/solar.jpg", quality=92)
 
 
 if __name__ == "__main__":
-    for f in (sys.argv[1:] or ["panel", "floor", "dark", "ceil", "nebula", "solar"]):
+    for f in (sys.argv[1:] or ["panel", "floor", "dark", "ceil", "hull", "nebula", "solar"]):
         globals()[f]()

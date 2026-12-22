@@ -4,6 +4,7 @@ extends Node
 ##              the north-east windows, a cratered moon to the south-west, solar wings beside
 ##              the hangars and pods
 ##   the pods   a plant column: planted trays, grow-light rings and steel collars in the glass
+##   glass      a low sill along the clear walls of the sky-bridges and tubes, so they read as walls
 ##   crates     moulded cargo crates (crate(), called by space_station.gd)
 ##   fills      light_fix.gd's fill lamps take on their section's colour
 ## Looks only: adds no collision, so it is skipped on servers. --no-detail turns it off for "before" shots.
@@ -34,6 +35,7 @@ func _ready() -> void:
 	_solar_wings()
 	for s: float in [1.0, -1.0]:
 		_plant_column(Vector3(0, 0, -23.0 * s))
+	_glass_sills()
 	for i in 4:   # light_fix.gd adds its fills a frame after the map
 		await get_tree().process_frame
 	if not is_instance_valid(map) or not map.has_method("section"):
@@ -41,7 +43,7 @@ func _ready() -> void:
 	for l in map.find_children("Fill*", "OmniLight3D", true, false) + map.find_children("@OmniLight3D*", "OmniLight3D", true, false):
 		var o := l as OmniLight3D
 		if o.get_script() == null and not o.shadow_enabled and o.light_color.is_equal_approx(Color(0.66, 0.8, 1.0)):
-			o.light_color = o.light_color.lerp(map.section(o.global_position), 0.6)
+			o.light_color = o.light_color.lerp(map.section(o.global_position), 0.3).lerp(Color.WHITE, 0.25)
 
 
 func _process(_delta: float) -> void:
@@ -52,7 +54,7 @@ func _process(_delta: float) -> void:
 	var e := clampf(1.0 - (sun as DirectionalLight3D).light_energy / 1.15, 0.0, 1.0)
 	_planet.set_shader_parameter("eclipse", e)
 	_air.set_shader_parameter("eclipse", e)
-	_grow.emission_energy_multiplier = lerpf(1.7, 0.8, e)
+	_grow.emission_energy_multiplier = lerpf(1.15, 0.6, e)
 
 
 # ---------------------------------------------------------------- outside
@@ -109,8 +111,11 @@ func _solar_wings() -> void:
 		_wing(st, fr, Vector3(s * -14.0, 8.2, s * -29.0), Vector3(s * -1.0, 0.1, s * -0.25).normalized(), Vector3(0.0, 0.75, s * 0.6).normalized(), Vector3(s * -10.2, 8.4, s * -25.8))
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = preload("res://assets/textures/space/solar.jpg")
-	mat.metallic = 0.35
-	mat.roughness = 0.28
+	mat.metallic = 0.1
+	mat.roughness = 0.3
+	mat.emission_enabled = true   # the sheen of cells seen by planet light
+	mat.emission_texture = mat.albedo_texture
+	mat.emission_energy_multiplier = 0.10
 	mat.metallic_specular = 0.7
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -159,6 +164,22 @@ func _mesh(mesh: Mesh, mat: Material, name_: String, shadow: bool) -> MeshInstan
 	return mi
 
 
+## Sky-bridges (x 12.3 to 23.7 each side): a shin-high sill flat against the glass, and slim
+## bright edges where the glass meets its roof.
+func _glass_sills() -> void:
+	var sh := Shape.new()
+	var dark := Color(0.12, 0.13, 0.15)
+	var pale := Color(0.27, 0.29, 0.32)
+	for s: float in [1.0, -1.0]:
+		var x := s * 18.0
+		for z: float in [-1.0, 1.0]:
+			sh.box(Vector3(x, 5.13, z * 1.46), Vector3(11.3, 0.24, 0.07), 0.015, dark)
+			sh.box(Vector3(x, 5.265, z * 1.455), Vector3(11.3, 0.03, 0.085), 0.008, pale)
+			sh.box(Vector3(x, 7.95, z * 1.46), Vector3(11.3, 0.07, 0.07), 0.015, pale)
+			sh.box(Vector3(x, 2.86, s * -8.0 + z * 1.39), Vector3(11.3, 0.06, 0.06), 0.012, pale)   # the tube below
+	_mesh(sh.commit(), Shape.paint(0.2, 0.5), "GlassSills", false)
+
+
 # ---------------------------------------------------------------- hydroponics
 
 ## Fills the glass column (radius 1.1, floor to roof): collars, struts, planted trays and
@@ -205,7 +226,7 @@ func _leaves(sh: Shape, at: Vector3, rng: RandomNumberGenerator) -> void:
 		var out := Vector3(cos(a), 0, sin(a))
 		var w := rng.randf_range(0.08, 0.15)
 		var g := rng.randf_range(0.7, 1.25)
-		var col := Color(0.07 * g, 0.24 * g, 0.06 * g)
+		var col := Color(0.10 * g, 0.36 * g, 0.07 * g)
 		var prev := at
 		var side := Vector3(-out.z, 0, out.x)
 		for k in 3:   # an arching blade in three pieces
@@ -226,6 +247,10 @@ static var _crates := {}
 
 ## A moulded cargo crate, base centre at pos, exactly filling size (it stands over a solid block).
 static func crate(parent: Node3D, pos: Vector3, size: Vector3) -> void:
+	var at := Node3D.new()   # on hosts too: set_dressing.gd keeps its solid props clear of every marked prop
+	at.set_meta("prop", "crates2")
+	at.position = pos
+	parent.add_child(at)
 	if DisplayServer.get_name() == "headless":
 		return
 	if _crate_mat == null:
@@ -237,13 +262,12 @@ static func crate(parent: Node3D, pos: Vector3, size: Vector3) -> void:
 	mi.name = "Crate"
 	mi.mesh = _crates[key]
 	mi.material_override = _crate_mat
-	parent.add_child(mi)
-	mi.position = pos
+	at.add_child(mi)
 
 
 static func _crate_mesh(s: Vector3) -> Mesh:
 	var sh := Shape.new()
-	var shell := Color(0.30, 0.33, 0.36)
+	var shell := Color(0.25, 0.275, 0.30)
 	var dark := Color(0.075, 0.08, 0.09)
 	var trim := Color(0.40, 0.42, 0.44)
 	var paint := Color(0.62, 0.25, 0.04)
@@ -253,6 +277,8 @@ static func _crate_mesh(s: Vector3) -> Mesh:
 	sh.box(Vector3(0, h * 0.62, 0), Vector3(s.x - 0.05, 0.035, s.z - 0.05), 0.01, dark * 0.6)             # lid joint
 	sh.box(Vector3(0, h - 0.13, 0), Vector3(s.x - 0.01, 0.24, s.z - 0.01), 0.05, shell)                   # lid
 	sh.box(Vector3(0, h - 0.02, 0), Vector3(s.x - 0.42, 0.04, s.z - 0.42), 0.015, shell * 0.72)           # lid plate
+	for i in 3:                                                                                               # ribs across the lid
+		sh.box(Vector3((i - 1) * (s.x - 0.42) * 0.3, h - 0.012, 0), Vector3(0.09, 0.035, s.z - 0.52), 0.012, shell, Basis.IDENTITY)
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
 			var c := Vector3(x * (s.x * 0.5 - 0.1), h * 0.5, z * (s.z * 0.5 - 0.1))
