@@ -23,7 +23,7 @@ const STYLE := {
 	"haunted_house": {"pil_w": 0.1, "pil_d": 0.04, "pil_every": 1.8, "trim": ["trim", "tr_darkwood", 0.6], "skirt": 0.22, "crown": 0.16, "cap": 0.08, "posts": true, "rail": 2.1, "pipes": 0.0},
 	"office": {"pil_w": 0.4, "pil_d": 0.08, "pil_every": 6.0, "trim": ["trim", "tr_paintwood", 0.6], "skirt": 0.12, "crown": 0.06, "cap": 0.05, "posts": true,
 		"pipe": ["trim", "tr_galv", 0.5], "pipes": 0.3},
-	"wet_market": {"pil_w": 0.3, "pil_d": 0.08, "pil_every": 4.0, "trim": ["trim", "tr_lacquer", 0.6], "skirt": 0.15, "crown": 0.0, "cap": 0.08, "posts": true,
+	"wet_market": {"pil_w": 0.3, "pil_d": 0.08, "pil_every": 0.0, "trim": ["wet_market", "wood", 1.6], "tint": Color(1.25, 0.8, 0.6), "skirt": 0.15, "crown": 0.0, "cap": 0.08, "posts": true,
 		"pipe": ["trim", "tr_galv", 0.5], "pipes": 0.25},
 	"space": {"pil_w": 0.3, "pil_d": 0.08, "pil_every": 3.0, "trim": ["trim", "tr_alu", 0.6], "skirt": 0.18, "crown": 0.14, "cap": 0.08, "posts": true,
 		"pipe": ["trim", "tr_alu", 0.5], "pipes": 0.4},
