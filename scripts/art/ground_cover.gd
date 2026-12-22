@@ -33,7 +33,7 @@ const COVER := {
 		"blades": {"count": 3400, "h": 0.58, "tip": Color(0.62, 0.64, 0.36), "root": Color(0.3, 0.33, 0.16), "litter": 0.3,
 			"stones": [Color(0.86, 0.8, 0.7), Color(0.7, 0.6, 0.5), Color(0.92, 0.88, 0.82)], "dead": [Color(0.6, 0.48, 0.32), Color(0.48, 0.38, 0.25)]}},
 	"antarctica": {"half": 42.0, "y": [-0.5, 0.6], "wind": 0.0,
-		"clump": {"kit": "antarctica", "prop": "gc_polar", "h": 0.32, "count": 330, "tint": Color(1.25, 1.25, 1.3), "plant": false}},
+		"clump": {"kit": "antarctica", "prop": "gc_polar", "h": 0.32, "count": 330, "tint": Color(1.6, 1.62, 1.7), "plant": false}},
 	"haunted_house": {"half": 34.0, "y": [-0.5, 0.6], "wind": 0.08, "lush": 0.3, "skip": [Rect2(-1.4, 7.5, 2.8, 19)],
 		"blades": {"count": 3200, "h": 0.5, "tip": Color(0.46, 0.45, 0.28), "root": Color(0.15, 0.14, 0.08), "litter": 0.25,
 			"stones": [Color(0.26, 0.26, 0.27), Color(0.35, 0.34, 0.33)], "dead": [Color(0.42, 0.22, 0.09), Color(0.52, 0.34, 0.12), Color(0.25, 0.16, 0.09)]},

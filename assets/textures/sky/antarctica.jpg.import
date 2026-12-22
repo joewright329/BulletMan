@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6k8xle43nsyh"
-path.s3tc="res://.godot/imported/antarctica.jpg-c560a6918f42870fd4eae5991cf5c850.s3tc.ctex"
+path.bptc="res://.godot/imported/antarctica.jpg-c560a6918f42870fd4eae5991cf5c850.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,12 +12,12 @@ metadata={
 [deps]
 
 source_file="res://assets/textures/sky/antarctica.jpg"
-dest_files=["res://.godot/imported/antarctica.jpg-c560a6918f42870fd4eae5991cf5c850.s3tc.ctex"]
+dest_files=["res://.godot/imported/antarctica.jpg-c560a6918f42870fd4eae5991cf5c850.bptc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

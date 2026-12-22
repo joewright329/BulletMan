@@ -13,8 +13,10 @@ static var _tex := {}
 ## parts shine), the texture's average brightness]. opts.roughness still wins.
 const GLOSS := {
 	"antarctica/floor": [0.50, 0.00, 0.20, 0.171],
-	"antarctica/hut": [0.50, 0.25, 0.50, 0.175],
-	"antarctica/hutdark": [0.50, 0.30, 0.50, 0.213],
+	"antarctica/hut": [0.55, 0.10, 0.30, 0.106],
+	"antarctica/deck": [0.50, 0.30, 0.30, 0.171],
+	"antarctica/liner": [0.60, 0.00, 0.20, 0.377],
+	"antarctica/hutdark": [0.52, 0.12, 0.30, 0.207],
 	"antarctica/ice": [0.34, 0.00, -0.05, 0.133],
 	"antarctica/snow": [0.75, 0.00, 0.20, 0.838],
 	"beach/grass": [0.90, 0.00, 0.00, 0.261],
