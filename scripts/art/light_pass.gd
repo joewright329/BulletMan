@@ -39,6 +39,7 @@ const TUNE := {
 const SKY := {
 	"desert": [0.49, 1.0], "rainforest": [0.5, 0.95], "beach": [0.77, 1.0],
 	"antarctica": [0.86, 1.0], "haunted_house": [0.46, 1.1], "steel_mill": [0.49, 1.3],
+	"office": [0.5, 1.1],
 }
 
 var map_id := ""
