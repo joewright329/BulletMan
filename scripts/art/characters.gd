@@ -189,6 +189,10 @@ const MOVES := ["idle", "walk", "back", "strafe", "run", "sprint", "crouch", "cr
 const LOOPS := ["idle", "walk", "back", "strafe", "run", "sprint", "crouch", "crouchgun", "laugh", "dance",
 	"runfl", "runfr", "runbl", "runbr"]
 static var _anims := {}
+## The plain materials the clip files carry. Nothing draws them, but letting go of the last
+## one throws its shader away, and the next clip then has to build it again: about a second
+## each, for every clip. Holding one of each kind keeps loading quick.
+static var _clip_mats := {}
 
 
 static func _clip(id: String, kind: String) -> Animation:
@@ -211,9 +215,20 @@ static func _clip(id: String, kind: String) -> Animation:
 					for k in a.track_get_key_count(t):
 						var v: Vector3 = a.track_get_key_value(t, k)
 						a.track_set_key_value(t, k, Vector3(first.x, v.y, first.z))
+		_keep_mats(inst)
 		inst.free()
 	_anims[key] = a
 	return a
+
+
+static func _keep_mats(inst: Node) -> void:
+	for n in inst.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (n as MeshInstance3D).mesh
+		for i in mesh.get_surface_count() if mesh else 0:
+			var mat := mesh.surface_get_material(i) as BaseMaterial3D
+			if mat:
+				_clip_mats[[mat.cull_mode, mat.transparency, mat.albedo_texture != null, mat.normal_texture != null,
+						mat.metallic_texture != null, mat.roughness_texture != null, mat.emission_enabled]] = mat
 
 
 ## The left-strafe clip mirrored into a right strafe: left and right bone
