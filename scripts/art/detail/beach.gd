@@ -319,11 +319,11 @@ func _inland() -> void:
 		var p := Vector3(_rng.randf_range(-48, 48), 0, _rng.randf_range(36.2, 46))
 		p.y = _land(p.x, p.z) - 0.1
 		_bush(k, p, _rng.randf_range(0.5, 1.5))
-	for i in 170:   # beach grass on the face and lip of the dune, in patches
+	for i in 420:   # beach grass on the face and lip of the dune, in patches
 		var p := Vector3(_rng.randf_range(-45, 45), 0, _rng.randf_range(34.6, 36.6))
-		if _nz(p.x * 1.6, 90.0) > 0.45:
+		if _nz(p.x * 1.6, 90.0) > 0.4:
 			p.y = _land(p.x, p.z) - 0.05
-			_bush(k, p, _rng.randf_range(0.3, 0.65), true)
+			_bush(k, p, _rng.randf_range(0.3, 0.75), true)
 	k.put(self, _plain(0.75, true), "Groves", false)
 
 
@@ -385,25 +385,25 @@ func _boulder(kind: int) -> ArrayMesh:
 	var sp := SphereMesh.new()
 	sp.radius = 1.0
 	sp.height = 2.0
-	sp.radial_segments = 26 if kind < 4 else 11
-	sp.rings = 14 if kind < 4 else 6
+	sp.radial_segments = 24 if kind < 4 else 9
+	sp.rings = 13 if kind < 4 else 5
 	var arr := sp.get_mesh_arrays()
 	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 	var planes: Array = []
-	for i in 15:
-		planes.append([Vector3(r.randf_range(-1, 1), r.randf_range(-0.5, 1), r.randf_range(-1, 1)).normalized(), r.randf_range(0.8, 1.06)])
+	for i in 16:
+		planes.append([Vector3(r.randf_range(-1, 1), r.randf_range(-0.4, 1), r.randf_range(-1, 1)).normalized(), r.randf_range(0.74, 1.0)])
 	var lo := Vector3.ONE * 9.0
 	var hi := -lo
 	for i in vs.size():
 		var p := vs[i].normalized()
 		var a := p.abs()
-		p *= lerpf(1.0, 1.0 / pow(pow(a.x, 5) + pow(a.y, 5) + pow(a.z, 5), 0.2), 0.75)
+		p *= lerpf(1.0, 1.0 / pow(pow(a.x, 5) + pow(a.y, 5) + pow(a.z, 5), 0.2), 0.7)
 		for pl: Array in planes:
 			var over: float = p.dot(pl[0]) - float(pl[1])
 			if over > 0.0:
-				p -= (pl[0] as Vector3) * over * 0.94
-		p *= 1.0 + 0.09 * _noise.get_noise_3d(p.x * 14.0 + kind * 50.0, p.y * 14.0, p.z * 14.0) + 0.05 * _noise.get_noise_3d(p.x * 42.0, p.y * 42.0 + kind * 9.0, p.z * 42.0)
+				p -= (pl[0] as Vector3) * over
+		p *= 1.0 + 0.13 * _noise.get_noise_3d(p.x * 14.0 + kind * 50.0, p.y * 14.0, p.z * 14.0) + 0.05 * _noise.get_noise_3d(p.x * 42.0, p.y * 42.0 + kind * 9.0, p.z * 42.0)
 		vs[i] = p
 		lo = lo.min(p)
 		hi = hi.max(p)
@@ -560,16 +560,16 @@ func _shore_rocks() -> void:
 			if big > 0.42:
 				var k := _rng.randf_range(0.5, 0.9) + big
 				_bank_rock(Vector3(s * 30.0, 0, z), Vector3(-s, 0, 0), _rng.randf_range(0.7, 1.5), k)
-				for i in 5:
-					_bank_rock(Vector3(s * 30.0, 0, z + _rng.randf_range(-1.1, 1.1)), Vector3(-s, 0, 0), _rng.randf_range(0.3, 1.6), _rng.randf_range(0.15, 0.55))
+				for i in 4:
+					_bank_rock(Vector3(s * 30.0, 0, z + _rng.randf_range(-1.1, 1.1)), Vector3(-s, 0, 0), _rng.randf_range(0.85, 1.35), _rng.randf_range(0.25, 0.75))
 			z -= _rng.randf_range(1.1, 2.3)
 	# the island: a spot on its edge and which way is out
 	for c: Array in [[-7, -9.5, -1, 0], [-7, -11.2, -1, 0], [-7, -18.8, -1, 0], [-5.4, -20, 0, -1], [-3.6, -20, 0, -1], [1.0, -20, 0, -1], [5.2, -20, 0, -1], [7, -19.0, 1, 0], [7, -15.8, 1, 0], [7, -14.0, 1, 0], [7, -9.0, 1, 0], [6.2, -8, 0, 1], [4.4, -8, 0, 1], [-5.8, -8, 0, 1], [-4.2, -8, 0, 1]]:
 		var o := Vector3(c[2], 0, c[3])
 		var p := Vector3(c[0], 0.5, c[1])
 		_bank_rock(p, o, _rng.randf_range(0.9, 1.5), _rng.randf_range(0.8, 1.7))
-		for i in 6:
-			_bank_rock(p + Vector3(-o.z, 0, o.x) * _rng.randf_range(-1.1, 1.1), o, _rng.randf_range(0.35, 1.6), _rng.randf_range(0.15, 0.6))
+		for i in 5:
+			_bank_rock(p + Vector3(-o.z, 0, o.x) * _rng.randf_range(-1.2, 1.2), o, _rng.randf_range(0.85, 1.35), _rng.randf_range(0.25, 0.8))
 	# groynes: rows of old piles stepping down into the lagoon
 	for g: Array in [[-1.0, -7.0], [-1.0, -21.0], [1.0, -5.0], [1.0, -26.5]]:
 		for i in 9:
@@ -1010,12 +1010,10 @@ func _tide_line() -> void:
 		spots.append(Vector3(clampf(cos(a) * 9.0, -5.8, 5.8), 0.5, -14.0 + clampf(sin(a) * 8.0, -4.8, 4.8)))
 	for p: Vector3 in spots:
 		var k := _rng.randf()
-		if k < 0.5:
+		if k < 0.62:
 			_shell(p, _rng.randf_range(0.05, 0.11))
-		elif k < 0.6:
+		elif k < 0.7:
 			_starfish(p, _rng.randf_range(0.1, 0.17))
-		elif k < 0.85:
-			_weed(p, _rng.randf_range(0.1, 0.24))
 		else:
 			_rock(p + Vector3(0, 0.02, 0), _rng.randf_range(0.06, 0.18))
 	# driftwood, lying low: x, z, yaw, length
@@ -1062,18 +1060,6 @@ func _starfish(p: Vector3, r: float) -> void:
 		var ra := r if i % 2 else r * 0.36
 		var rb := r * 0.36 if i % 2 else r
 		_cloth.leaf(p + Vector3(cos(a) * ra, 0.012, sin(a) * ra), p + Vector3(cos(b) * rb, 0.012, sin(b) * rb), p + Vector3(0, 0.04, 0), Vector3(cos(a), 1.8, sin(a)).normalized(), c * 0.9, c * 0.9, c * 1.1)
-
-
-func _weed(p: Vector3, r: float) -> void:
-	var c := Color(0.27, 0.19, 0.1).lerp(Color(0.33, 0.29, 0.13), _rng.randf())
-	for i in 14:
-		var a := _rng.randf() * TAU
-		var d := Vector3(cos(a), 0, sin(a))
-		var s := Vector3(-d.z, 0, d.x) * r * 0.05
-		var q := p + d * r * 0.5 + Vector3(0, 0.05, 0) + s * _rng.randf_range(-3, 3)
-		var b := p + Vector3(0, 0.03, 0)
-		_cloth.leaf(b - s, b + s, q + s, Vector3.UP, c, c, c * 1.2)
-		_cloth.leaf(q - s, q + s, p + d * r * _rng.randf_range(0.8, 1.3) + Vector3(0, 0.014, 0), Vector3.UP, c * 1.2, c * 1.2, c * 0.8)
 
 
 ## A line of floats across the mouth of the lagoon; they ride the tide with the water.

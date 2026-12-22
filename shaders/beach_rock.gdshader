@@ -40,6 +40,9 @@ void fragment() {
 	float up = smoothstep(0.35, 0.9, nn.y);
 	c *= mix(0.82, 1.22, up);
 	float m = vnoise(wp.xz * 0.9 + wp.y * 0.7);
+	// strata and darker weathered faces, so big stones aren't one even tone
+	float band = vnoise(vec2(wp.y * 3.2 + m * 1.4, shade * 40.0 + wp.x * 0.25));
+	c *= 0.74 + 0.5 * mix(band, vnoise(wp.xz * 2.3 + wp.y * 1.9), 0.45);
 	// tide mark
 	float shore = 1.0 - smoothstep(6.5, 8.0, wp.z);
 	float wetk = (1.0 - smoothstep(-0.1, 0.45, wp.y + (m - 0.5) * 0.5)) * shore;

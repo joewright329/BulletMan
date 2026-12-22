@@ -72,7 +72,7 @@ void fragment() {
 	// ripples in between, only close by
 	float rp = sin((uv.x * 0.35 + uv.y) * 21.0 + vnoise(wp.xz * 0.9) * 9.0);
 	float rk = near * near * flatk * smoothstep(0.58, 0.4, h0) * (1.0 - w * 0.4);
-	c *= 1.0 + rp * 0.045 * rk;
+	c *= 1.0 + rp * 0.045 * rk * (1.0 - w * 0.7);
 
 	// the last tide's line: weed, twigs and shell grit
 	float line = 1.0 - smoothstep(0.0, 0.32, abs(d + wob * 1.1 - 1.55));
@@ -85,14 +85,14 @@ void fragment() {
 	// damp at the top of the bank, dark and packed at the low-tide line, with old tide lines,
 	// ripple marks and patches of washed-up grit between
 	float deepw = 1.0 - smoothstep(-2.5, -0.5, wp.y + wob * 0.5);
-	float marks = sin((wp.y * 1.6 + (vnoise(wp.xz * 0.5) - 0.5) * 1.6) * 11.0) * 0.5 + 0.5;
+	float marks = sin((wp.y * 1.6 + (vnoise(wp.xz * 0.5) - 0.5) * 2.4) * 7.0) * 0.5 + 0.5;
 	marks = smoothstep(0.72, 1.0, marks) * smoothstep(-2.6, -0.4, wp.y);
 	float patches = vnoise(uv * 0.55 + 11.0) * 0.65 + vnoise(uv * 1.9) * 0.35;
 	vec3 damp = c * mix(vec3(1.0), wet, 0.55 + 0.45 * deepw);
 	damp = mix(damp, vec3(dot(damp, vec3(0.33))) * vec3(1.06, 1.0, 0.93), 0.32 + 0.2 * deepw);
 	damp *= 0.8 + 0.42 * patches;
-	damp *= 1.0 + 0.09 * rp * near * smoothstep(0.4, 0.6, patches);
-	damp = mix(damp, damp * 1.28 + 0.015, marks * 0.55 * w);
+	damp *= 1.0 + 0.04 * rp * near * smoothstep(0.4, 0.6, patches);
+	damp = mix(damp, damp * 1.28 + 0.015, marks * 0.35 * w);
 	float grit = smoothstep(0.66, 0.8, vnoise(uv * 6.0) * 0.55 + vnoise(uv * 15.0) * 0.45) * smoothstep(0.45, 0.7, vnoise(uv * 0.8 + 5.0)) * near;
 	damp = mix(damp, vec3(0.2, 0.17, 0.13), grit * 0.6);
 	c = mix(c, damp, w);
