@@ -403,6 +403,12 @@ func _boulder(kind: int) -> ArrayMesh:
 			var over: float = p.dot(pl[0]) - float(pl[1])
 			if over > 0.0:
 				p -= (pl[0] as Vector3) * over
+		if a.y > 0.0 and vs[i].y < 0.0 and vs[i].normalized().y > -0.96:   # stands on a broad foot, not a round belly
+			var flat := Vector2(vs[i].x, vs[i].z).normalized()
+			var wide := lerpf(1.0, 1.0 / pow(pow(absf(flat.x), 5) + pow(absf(flat.y), 5), 0.2), 0.7) * 0.98
+			var have := Vector2(p.x, p.z).length()
+			var k := maxf(have, lerpf(have, wide, smoothstep(0.0, 0.3, -vs[i].normalized().y)))
+			p = Vector3(flat.x * k, p.y, flat.y * k)
 		p *= 1.0 + 0.13 * _noise.get_noise_3d(p.x * 14.0 + kind * 50.0, p.y * 14.0, p.z * 14.0) + 0.05 * _noise.get_noise_3d(p.x * 42.0, p.y * 42.0 + kind * 9.0, p.z * 42.0)
 		vs[i] = p
 		lo = lo.min(p)
