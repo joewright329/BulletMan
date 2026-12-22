@@ -175,8 +175,8 @@ func _environment() -> void:
 	sky.sky_material = sm
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.6, 0.7, 0.85)
-	env.ambient_light_energy = 0.4
+	env.ambient_light_color = Color(0.56, 0.68, 0.9)
+	env.ambient_light_energy = 0.47
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.25, 0.3, 0.32)
@@ -402,8 +402,8 @@ func _house_shell() -> void:
 					continue
 				var lamp := OmniLight3D.new()   # the glow spills out onto the ground
 				lamp.light_color = Color(1.0, 0.72, 0.4)
-				lamp.light_energy = 0.35
-				lamp.omni_range = 3.5
+				lamp.light_energy = 0.8
+				lamp.omni_range = 4.5
 				lamp.position = Vector3(x, y - 0.2, z + (0.6 if z > 0 else -0.6))
 				add_child(lamp)
 	# front porch with posts and a little roof
@@ -566,7 +566,7 @@ func _ground_floor() -> void:
 		dress(ld, "haunted_house", "chest", {"metal": false})
 	styled.table = box(self, Vector3(7.5, 0.45, -4.5), Vector3(4.0, 0.9, 1.6), dark_wood)        # dining table
 	styled.counter = box(self, Vector3(9.8, 0.5, 6.6), Vector3(4.0, 1.0, 1.0), trim)               # kitchen counter
-	box(self, Vector3(5.0, 0.9, 7.3), Vector3(1.2, 1.8, 0.7), trim)               # old fridge
+	styled.larder = box(self, Vector3(5.0, 0.9, 7.3), Vector3(1.2, 1.8, 0.7), trim)               # old fridge
 	# grand stair up to the landing
 	stairs(self, Vector3(0, 0, 5.0), Vector3(0, UP, -3.0), 2.4, dark_wood)
 	_light(Vector3(0, 5.5, 2.0), 1.5, 11.0)   # the great chandelier

@@ -22,6 +22,9 @@ var map: Node3D
 var _buf := {}            # [material, shadow] -> Part
 var _shadow := false
 var _tan := {}            # materials that need tangents
+var _pal := {}            # plain one-colour materials -> their place in the shared palette
+var _palette: StandardMaterial3D
+var _doors: Array = []    # [slamming door block, its drawn panels, height when sunk]
 var _moon := Vector3(-0.3, -0.64, -0.7)
 var _lamps: Array = []    # [light, base energy, phase, how unsteady]
 var _flame: StandardMaterial3D
@@ -123,6 +126,40 @@ func _pic(n: String, rough := 0.7, bump := "") -> StandardMaterial3D:
 	return m
 
 
+## Plain colours (iron, brass, wax, soot, cloth ...) are drawn with one shared material that
+## looks its colour, gloss and glow up in a strip, so they all go in one draw call.
+func _swatch(col: Color, rough: float, metal := 0.0, glow := Color.BLACK) -> Material:
+	var m := StandardMaterial3D.new()   # only a key: never drawn
+	_pal[m] = [_pal.size(), col, rough, metal, glow]
+	return m
+
+
+func _make_palette() -> void:
+	var n := 16
+	var a := Image.create_empty(n, 1, false, Image.FORMAT_RGBA8)
+	var s := Image.create_empty(n, 1, false, Image.FORMAT_RGBA8)
+	var e := Image.create_empty(n, 1, false, Image.FORMAT_RGBA8)
+	for k in _pal:
+		var p: Array = _pal[k]
+		a.set_pixel(p[0], 0, p[1])
+		s.set_pixel(p[0], 0, Color(1.0, p[2], p[3]))
+		e.set_pixel(p[0], 0, p[4])
+	_palette.albedo_texture = ImageTexture.create_from_image(a)
+	var st := ImageTexture.create_from_image(s)
+	_palette.roughness_texture = st
+	_palette.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	_palette.metallic_texture = st
+	_palette.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	_palette.metallic = 1.0
+	_palette.roughness = 1.0
+	_palette.metallic_specular = 0.35
+	_palette.emission_enabled = true
+	_palette.emission = Color.BLACK
+	_palette.emission_texture = ImageTexture.create_from_image(e)
+	_palette.emission_energy_multiplier = 1.7
+	_palette.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+
+
 func _lit_pic(albedo: String, em: String, energy: float) -> StandardMaterial3D:
 	var m := _pic(albedo, 0.35)
 	m.emission_enabled = true
@@ -141,13 +178,11 @@ func _materials() -> void:
 	red = RM.surface("haunted_house", "wallpaper", 2.0, {"grime": 0.3})
 	green = RM.surface("haunted_house", "wallpaper2", 2.0, {"grime": 0.3})
 	panel = _pic("wainscot.jpg", 0.42, "wainscot_n.png")
-	iron = _std(Color(0.05, 0.05, 0.055), 0.5, 0.6)
-	gold = _std(Color(0.46, 0.35, 0.19), 0.42, 0.6)
-	wax = _std(Color(0.85, 0.78, 0.62), 0.6)
-	(wax as StandardMaterial3D).emission_enabled = true
-	(wax as StandardMaterial3D).emission = Color(1.0, 0.55, 0.2)
-	(wax as StandardMaterial3D).emission_energy_multiplier = 0.35
-	black = _std(Color(0.015, 0.013, 0.012), 0.95)
+	_palette = StandardMaterial3D.new()
+	iron = _swatch(Color(0.05, 0.05, 0.055), 0.5, 0.6)
+	gold = _swatch(Color(0.46, 0.35, 0.19), 0.42, 0.6)
+	wax = _swatch(Color(0.85, 0.78, 0.62), 0.6, 0.0, Color(0.42, 0.25, 0.11))
+	black = _swatch(Color(0.015, 0.013, 0.012), 0.95)
 	shutter = _pic("shutter.jpg", 0.75, "shutter_n.png")
 	lit = _lit_pic("win_lit.jpg", "win_lit_e.jpg", 2.0)
 	dim = _lit_pic("win_lit.jpg", "win_moon_e.jpg", 0.45)
@@ -185,6 +220,10 @@ func _b(mat: Material) -> Part:
 
 
 func _tri(mat: Material, p: Array, n: Array, uv: Array, u2 := Vector2.ZERO) -> void:
+	if _pal.has(mat):
+		var at := Vector2((float(_pal[mat][0]) + 0.5) / 16.0, 0.5)
+		uv = [at, at, at]
+		mat = _palette
 	var b := _b(mat)
 	for i in 3:
 		b.v.append(p[i])
@@ -278,6 +317,7 @@ func _turned(mat: Material, at: Vector3, prof: Array, sides := 10, bas := Basis.
 
 
 func _finish() -> void:
+	_make_palette()
 	for k in _buf:
 		var b: Part = _buf[k]
 		var arr := []
@@ -300,6 +340,8 @@ func _finish() -> void:
 		if not k[1]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		map.add_child(mi)
+		if map is CSGBox3D and not map.has_meta("secret"):
+			_doors.append([map, mi, map.position.y])
 	if OS.get_cmdline_user_args().has("--detail-test"):
 		var t := 0
 		for k in _buf:
@@ -359,6 +401,14 @@ func _front_and_back() -> void:
 		for x: float in [-HX, HX]:   # corner boards
 			_box(paint, Vector3(x - signf(x) * 0.12, TOP / 2.0, z + n.z * 0.03), Vector3(0.34, TOP, 0.06))
 			_box(paint, Vector3(x + signf(x) * 0.03, TOP / 2.0, z - n.z * 0.12), Vector3(0.06, TOP, 0.34))
+	# stone footing, and painted strips over the joints either side of the hall
+	for r in [[-12.3, -7.25, 1.0], [-5.25, -1.4, 1.0], [1.4, 12.3, 1.0], [-12.3, -1.2, -1.0], [1.2, 5.25, -1.0], [7.25, 12.3, -1.0]]:
+		_box(stone, Vector3((r[0] + r[1]) / 2, 0.15, r[2] * (HZ + 0.045)), Vector3(r[1] - r[0], 0.42, 0.09))
+	for r in [[1.0, 5.1, 8.3], [1.0, -2.85, 5.1]]:
+		_box(stone, Vector3(HX + 0.045, 0.15, (r[1] + r[2]) / 2), Vector3(0.09, 0.42, r[2] - r[1]))
+	for x: float in [-3.0, 3.0]:
+		for s: float in [-1.0, 1.0]:
+			_box(paint, Vector3(x, 1.95, s * (HZ + 0.04)), Vector3(0.26, 3.5, 0.08))
 	for z: float in [0.6, 5.0]:
 		_window(Vector3(HX, 5.4, z), Vector3.RIGHT, 0.9, 1.95, lit if z > 1.0 else dim, 0.1)
 	for z: float in [-5.4, -1.8, 5.6]:
@@ -570,7 +620,7 @@ func _glasshouse() -> void:
 	var x1 := -12.2
 	var z0 := -7.0
 	var z1 := 5.0
-	var verdigris := _std(Color(0.12, 0.17, 0.15), 0.6, 0.3)
+	var verdigris := _swatch(Color(0.12, 0.17, 0.15), 0.6, 0.3)
 	var glass := _pic("pane.png", 0.12)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -664,7 +714,10 @@ func _crypt() -> void:
 		_ring(paint, c + Vector3(s * 3.27, 3.75, 0), _on(n), 0.42, 0.42, 0.12, 0.1, 12)
 		var q := c + Vector3(s * 3.27, 3.75, 0)
 		var o := _on(n)
-		_quad(black, q - o.x * 0.4 - o.y * 0.4, q + o.x * 0.4 - o.y * 0.4, q + o.x * 0.4 + o.y * 0.4, q - o.x * 0.4 + o.y * 0.4)
+		var hole: Array = []
+		for k in 12:
+			hole.append(Vector2(cos(TAU * k / 12), sin(TAU * k / 12)) * 0.42)
+		_plate(black, q, o, hole, 0.01)
 		_bar(paint, q - o.x * 0.4 + n * 0.03, q + o.x * 0.4 + n * 0.03, 0.07, 0.06, n)
 		_bar(paint, q - o.y * 0.4 + n * 0.03, q + o.y * 0.4 + n * 0.03, 0.07, 0.06, n)
 		var lo := Vector3(0, 3.06, s * 2.98)
@@ -811,6 +864,8 @@ func _rooms() -> void:
 	for m in map.get("moving"):
 		var b: CSGBox3D = m[0]
 		var secret: bool = m[3] == "secret"
+		if secret:
+			b.set_meta("secret", true)
 		var keep := _buf
 		_buf = {}
 		var s := b.size
@@ -993,10 +1048,7 @@ func _hearth() -> void:
 		_box(black, Vector3(x + s * 0.755, f + 0.55, -0.45), Vector3(0.02, 1.1, 0.48))
 	_box(stone, Vector3(x, f + 0.02, -0.95), Vector3(2.5, 0.05, 0.55))
 	# grate, embers, logs, flames
-	var ember := _std(Color(0.05, 0.02, 0.01), 1.0)
-	ember.emission_enabled = true
-	ember.emission = Color(1.0, 0.26, 0.04)
-	ember.emission_energy_multiplier = 1.6
+	var ember := _swatch(Color(0.05, 0.02, 0.01), 1.0, 0.0, Color(1.0, 0.54, 0.22))
 	_box(ember, Vector3(x, f + 0.1, -0.46), Vector3(1.0, 0.08, 0.3))
 	for k in 7:
 		_box(iron, Vector3(x - 0.54 + k * 0.18, f + 0.13, -0.66), Vector3(0.025, 0.24, 0.025))
@@ -1025,7 +1077,7 @@ func _furniture() -> void:
 	if st.has("table"):
 		var b: CSGBox3D = st.table
 		b.visible = false
-		var cloth := _std(Color(0.62, 0.55, 0.43), 0.95)
+		var cloth := _swatch(Color(0.56, 0.49, 0.38), 0.95)
 		var c: Vector3 = b.global_position + Vector3.UP * 0.45
 		var hx := 1.98
 		var hz := 0.78
@@ -1054,7 +1106,7 @@ func _furniture() -> void:
 		var b: CSGBox3D = st.sofa
 		b.visible = false
 		var c: Vector3 = b.global_position - Vector3.UP * 0.45
-		var v := _std(Color(0.26, 0.035, 0.04), 0.85)
+		var v := _swatch(Color(0.26, 0.035, 0.04), 0.85)
 		_box(v, c + Vector3(0, 0.27, 0.05), Vector3(2.5, 0.3, 0.86))
 		_box(v, c + Vector3(0, 0.6, -0.34), Vector3(2.9, 0.62, 0.26))
 		for s: float in [-1.0, 1.0]:
@@ -1067,6 +1119,38 @@ func _furniture() -> void:
 		for r in 2:
 			for k in 9:
 				_turned(gold, c + Vector3(-1.2 + k * 0.3, 0.62 + r * 0.14, -0.215), [[0.022, 0.0], [0.0, 0.012]], 6, Basis(Vector3.RIGHT, PI / 2))
+	# larder cupboard where the block of the old fridge stands
+	if st.has("larder"):
+		var b: CSGBox3D = st.larder
+		b.visible = false
+		var c: Vector3 = b.global_position
+		_box(wood, c, Vector3(1.16, 1.78, 0.62))
+		_box(wood, c + Vector3(0, 0.87, 0), Vector3(1.3, 0.1, 0.78))
+		_box(wood, c - Vector3(0, 0.83, 0), Vector3(1.24, 0.14, 0.7))
+		var z := -0.325
+		_quad(panel, c + Vector3(0.56, -0.74, z), c + Vector3(-0.56, -0.74, z), c + Vector3(-0.56, 0.8, z), c + Vector3(0.56, 0.8, z), Rect2(0, 0, 2, 2))
+		for s: float in [-1.0, 1.0]:
+			_quad(panel, c + Vector3(s * 0.592, -0.74, s * 0.3), c + Vector3(s * 0.592, -0.74, -s * 0.3), c + Vector3(s * 0.592, 0.8, -s * 0.3), c + Vector3(s * 0.592, 0.8, s * 0.3), Rect2(0, 0, 1, 2))
+			_turned(gold, c + Vector3(s * 0.05, 0.08, z - 0.03), [[0.0, -0.028], [0.028, 0.0], [0.0, 0.028]], 8)
+	# a high shelf of copper and crocks on the kitchen's outside wall
+	var copper := _swatch(Color(0.52, 0.24, 0.12), 0.35, 0.7)
+	var crock := _swatch(Color(0.42, 0.38, 0.30), 0.5)
+	var sh := Vector3(11.66, 2.2, 4.0)
+	_box(wood, sh, Vector3(0.28, 0.05, 4.4))
+	_box(wood, sh + Vector3(0.11, -0.13, 0), Vector3(0.04, 0.2, 4.4))
+	for k in 5:
+		_plate(wood, sh + Vector3(0.13, -0.02, -2.0 + k * 1.0), Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), [Vector2(0, 0), Vector2(0, -0.24), Vector2(0.24, 0)], 0.04)
+	for k in 11:
+		var p := sh + Vector3(-0.01, 0.025, -1.95 + k * 0.39)
+		var r := 0.08 + 0.05 * fmod(k * 0.618, 1.0)
+		if k % 3 == 0:
+			_turned(crock, p, [[r, 0.0], [r * 1.15, 0.1], [r * 1.1, 0.24], [r * 0.6, 0.3], [r * 0.7, 0.34], [0.0, 0.34]], 10)
+		else:
+			_turned(copper, p, [[r, 0.0], [r * 1.05, r * 1.5], [r * 1.12, r * 1.55], [r * 0.4, r * 1.8], [0.02, r * 1.85], [0.0, r * 2.2]], 10)
+	for k in 5:   # pans on hooks under it
+		var r := 0.13 - 0.012 * k
+		_turned(copper, sh + Vector3(0.05, -0.36, -1.5 + k * 0.72), [[0.0, 0.0], [r, 0.0], [r * 1.05, 0.06], [r * 0.98, 0.06], [r * 0.9, 0.012], [0.0, 0.012]], 14, Basis(Vector3.BACK, PI / 2))
+		_box(iron, sh + Vector3(0.06, -0.17, -1.5 + k * 0.72), Vector3(0.012, 0.22, 0.025))
 	# kitchen counter: cupboard doors and a stone top
 	if st.has("counter"):
 		var b: CSGBox3D = st.counter
@@ -1099,7 +1183,7 @@ func _frame(c: Vector3, n: Vector3, w: float, h: float, which: int) -> void:
 var _art_mat: Material
 func _art() -> Material:
 	if _art_mat == null:
-		_art_mat = _pic("paintings.jpg", 0.4)
+		_art_mat = _pic("paintings.jpg", 0.75)
 		(_art_mat as StandardMaterial3D).albedo_color = Color(1.5, 1.45, 1.35)
 	return _art_mat
 
@@ -1230,6 +1314,8 @@ func _process(delta: float) -> void:
 		var p: float = e[2]
 		var k := 1.0 + float(e[3]) * (sin(_t * 7.1 + p) * 0.45 + sin(_t * 12.7 + p * 1.7) * 0.35 + sin(_t * 2.3 + p * 0.6) * 0.5)
 		map._flicker_base[e[0]] = float(e[1]) * k
+	for d in _doors:   # slamming doors: drawn only while they stand above the floor
+		d[1].visible = d[0].position.y > d[2] + 0.02
 	# flames and fire sink with the lamps when the house is haunted
 	var first: Array = _lamps[0]
 	var now := clampf((first[0] as Light3D).light_energy / maxf(float(map._flicker_base[first[0]]), 0.01), 0.0, 1.0)
