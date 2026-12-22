@@ -209,8 +209,10 @@ void fragment() {
 			lens = mix(0.8 + 0.4 * lens, 1.0, smoothstep(0.006, 0.014, px));
 			float rim = smoothstep(0.0, 0.035, side) * smoothstep(0.0, 0.035, ends);
 			e = mix(tint * 0.2 * lens, white_hot * 0.85, tube * 0.85) * mix(0.18, 1.0, rim);
+			e = mix(e, tint * 0.8, smoothstep(0.15, 0.5, px / sz.y));   // far off: one even light
+			e *= peak < 1.6 ? 1.35 : 1.0;
 			float bar = 1.0 - smoothstep(0.018, 0.028, n > 1.5 ? ends : 1.0);
-			e *= 1.0 - bar;
+			e *= 1.0 - bar * (1.0 - smoothstep(0.02, 0.05, px));
 			ALBEDO = vec3(0.12);
 		} else {
 			e = tint * 0.06;

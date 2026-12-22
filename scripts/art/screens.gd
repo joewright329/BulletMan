@@ -126,6 +126,7 @@ func _ready() -> void:
 	_gather()
 	_finish()
 	_shafts()
+	_globe()
 	if dumping():
 		print("SCREENS %s %s materials=%d verts=%d/%d/%d" % [map_id, counts, _mats.size(), _lit.v.size(), _metal.v.size(), _spill.v.size()])
 	_motes()
@@ -274,17 +275,24 @@ func _box(m: StandardMaterial3D, xf: Transform3D, size: Vector3, kit: bool) -> b
 	match kind:
 		STRIP:
 			var w := s.y
-			if w > 0.18:      # far too wide for a light: a metal plate with a narrow light down the middle
-				_block(at - out * 0.012, along, across, out, Vector3(s.x, s.y, s.z), _metal, [0.0, 0.0, 0.0, 0.0])
-				w = 0.11
+			var free := gap > 0.09
+			if w > 0.18:      # far too wide for a light: a metal plate with narrow lights on it
+				var plate := s - Vector3(0, 0, 0.024)
+				_block(at, along, across, out, plate, _metal, [0.0, 0.0, 0.0, 0.0])
+				if absf(out.y) > 0.7:
+					w = 0.11
+				else:         # a sign band or fascia: two tubes, seen from both sides if it stands free
+					for k: float in [-0.28, 0.28]:
+						_block(at + across * s.y * k, along, across, out, Vector3(s.x, 0.09, s.z), _lit, info, -1.0, free)
+					_card(at + out * (s.z * 0.5 - 0.022), along, across, out, s.x, s.y * 0.56, s.y * 0.35, 0.16, info[2], true, gap)
+					return true
 			var channel := w >= 0.058 and s.x > 0.25
 			_block(at, along, across, out, Vector3(s.x, w, s.z), _lit, info, 0.0 if channel else -1.0)
 			if channel:
 				_rails(at, along, across, out, Vector3(s.x, w, s.z), 0.028, 0.012)
-			var free := gap > 0.09
-			_card(back, along, across, out, s.x, w, 0.2 if free else clampf(0.35 + w * 5.0, 0.4, 0.95), 0.13 if w < 0.05 else 0.22, info[2], free, gap)
+			_card(back, along, across, out, s.x, w, 0.2 if free else clampf(0.35 + w * 5.0, 0.4, 0.95), 0.1 if w < 0.05 else 0.22, info[2], free, gap)
 		SCREEN, NEON, FIRE, WINDOW:
-			_block(at, along, across, out, s, _lit, info)
+			_block(at, along, across, out, s, _lit, info, 0.0, kind == NEON and gap > 0.3)
 			_rails(at, along, across, out, s, clampf(minf(s.x, s.y) * 0.09, 0.02, 0.05), 0.016, false)
 			if absf(out.y) < 0.5 and not kit:
 				_card(back, along, across, out, s.x, s.y, 0.45 if kind == SCREEN else 0.9, 0.1 if kind == SCREEN else 0.2, info[2], false, gap)
@@ -339,12 +347,12 @@ func _disc(m: StandardMaterial3D, c: CSGCylinder3D) -> bool:
 # ---------------------------------------------------------------- building
 
 ## A box with its lit face towards `out`. s = along, across, out sizes.
-func _block(at: Vector3, along: Vector3, across: Vector3, out: Vector3, s: Vector3, into: Mesh_, info: Array, side_flag := 0.0) -> void:
+func _block(at: Vector3, along: Vector3, across: Vector3, out: Vector3, s: Vector3, into: Mesh_, info: Array, side_flag := 0.0, both := false) -> void:
 	var h := s * 0.5
 	var side := info.duplicate()
 	side[3] = side_flag
 	_face(into, at + out * h.z, along, across, out, s.x, s.y, info)
-	_face(into, at - out * h.z, along, across, -out, s.x, s.y, side)
+	_face(into, at - out * h.z, along, across, -out, s.x, s.y, info if both else side)
 	for k: float in [1.0, -1.0]:
 		_face(into, at + across * h.y * k, along, out, across * k, s.x, s.z, side)
 		_face(into, at + along * h.x * k, across, out, along * k, s.y, s.z, side)
@@ -512,5 +520,28 @@ func _motes() -> void:
 			m.distance_fade_min_distance = 0.6
 			m.distance_fade_max_distance = 3.0
 			n += 1
+	# breakable panes are made mirror smooth after light_fix.gd has softened the map's own
+	# glass, and turned the nearest lamp into a huge white disc
+	var seen := {}
+	for c in map.find_children("*", "CSGBox3D", true, false):
+		var g := (c as CSGBox3D).material as BaseMaterial3D
+		if g != null and not seen.has(g) and g.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and g.roughness < 0.2:
+			seen[g] = true
+			g.roughness = 0.2
+			g.metallic = 0.0
+			g.metallic_specular = minf(g.metallic_specular, 0.5)
 	if dumping():
 		print("SCREENS %s motes=%d" % [map_id, n])
+
+
+## Orbital Station's hologram was a flat blue ball.
+func _globe() -> void:
+	var h := map.get_node_or_null("Atrium/Holo") as MeshInstance3D
+	if map_id != "space" or h == null or not h.mesh is SphereMesh:
+		return
+	(h.mesh as SphereMesh).radial_segments = 40
+	(h.mesh as SphereMesh).rings = 20
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/holo_globe.gdshader")
+	h.material_override = m
+	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
