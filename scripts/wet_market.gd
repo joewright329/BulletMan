@@ -294,7 +294,7 @@ func _hall() -> void:
 		var tb := box(h, p + Vector3(0, 0.35, 0), Vector3(1.1, 0.7, 0.8), tub)
 		if REAL:   # a crate of fish on ice over the same solid block
 			tb.visible = false
-			Props.place(h, "wet_market", "fishcrate", p, {"fit": Vector3(0.8, 0.74, 1.1), "yaw": 90.0, "metal": false})
+			Props.place(h, "wet_market", "fishcrate", p, {"fit": Vector3(0.8, 0.74, 1.1), "yaw": 90.0, "metal": false, "shadow": false})
 			continue
 		box(h, p + Vector3(0, 0.72, 0), Vector3(1.0, 0.06, 0.7), ice, false)
 	for p in [Vector3(-8.6, 0, 3.0), Vector3(8.6, 0, -3.0)]:
@@ -303,7 +303,7 @@ func _hall() -> void:
 			if REAL:
 				fm.visible = false
 		if REAL:
-			Props.place(h, "wet_market", "foam", p, {"fit": Vector3(1.0, 1.5, 0.75), "metal": false})
+			Props.place(h, "wet_market", "foam", p, {"fit": Vector3(1.0, 1.5, 0.75), "metal": false, "shadow": false})
 	for x in [-6.0, 0.0, 6.0]:
 		lamp(h, Vector3(x, HALL_H - 0.8, 0), Color(1.0, 0.76, 0.48), 1.8, 11.0, x == 0.0)
 		box(h, Vector3(x, HALL_H - 0.6, 0), Vector3(1.6, 0.1, 0.3), glow(Color(1.0, 0.8, 0.52), 2.0), false)
@@ -370,7 +370,7 @@ func _west_dock() -> void:
 	var d := box(self, Vector3(-23, 1.1, 3), Vector3(4, 2.2, 4), wood)
 	if REAL and Props.scene("wet_market", "pallets") != null:
 		d.visible = false
-		Props.place(self, "wet_market", "pallets", Vector3(-23, 0, 3), {"fit": Vector3(4, 2.2, 4), "metal": false})
+		Props.place(self, "wet_market", "pallets", Vector3(-23, 0, 3), {"fit": Vector3(4, 2.2, 4), "metal": false, "tint": Color(1.6, 1.4, 1.2)})
 	wedge(self, Vector3(-17.5, 0, 4), Vector3(-21, 2.2, 4), 1.8, wood)
 	box(self, Vector3(-24.6, 2.6, 3), Vector3(0.8, 0.8, 1.6), wood)   # a crate on top for cover
 
@@ -587,6 +587,7 @@ func _hang_fish(parent: Node3D, rows: Array) -> void:
 	m.roughness = 0.4
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 
 
@@ -635,7 +636,7 @@ func _stalls() -> void:
 		if REAL:
 			cart.visible = false
 			if sx < 0.0:   # round 3: a noodle cart with its steaming pot, over the same solid cart
-				Props.place(self, "wet_market", "noodlecart", Vector3(sx * 22.0, 0, sx * 3.0), {"fit": Vector3(2.2, 2.3, 1.4), "yaw": 90.0})
+				Props.place(self, "wet_market", "noodlecart", Vector3(sx * 22.0, 0, sx * 3.0), {"fit": Vector3(2.2, 2.3, 1.4), "yaw": 90.0, "metal": false, "tint": Color(1.5, 1.35, 1.2)})
 			else:
 				Props.place(self, "wet_market", "cart", Vector3(sx * 22.0, 0, sx * 3.0), {"fit": Vector3(2.2, 1.15, 1.4), "yaw": 90.0 * sx})
 		for p in [Vector3(sx * 24.0, 0, -10.0), Vector3(sx * 20.5, 0, 10.5)]:
@@ -818,7 +819,7 @@ func _clutter() -> void:
 		["wet_market", "pallets", 6, {"height": 1.1, "metal": false, "tint": Color(1.6, 1.4, 1.2)}, "wall"],
 		["wet_market", "stools", 8, {"height": 0.55}, "floor"],
 		["wet_market", "fishcrate", 8, {"height": 0.45}, "wall"],
-		["wet_market", "fishrack", 4, {"height": 2.0, "metal": false, "tint": Color(2.0, 2.05, 2.15)}, "wall"],
+		["wet_market", "fishrack", 4, {"height": 2.0, "metal": false, "tint": Color(1.35, 1.4, 1.5)}, "wall"],
 	]
 	c.decals = [
 		["puddle", 26, 1.5, 3.0, {"alpha": 0.55}],

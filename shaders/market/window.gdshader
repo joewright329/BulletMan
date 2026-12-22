@@ -3,10 +3,14 @@ shader_type spatial;
 // COLOR = the room's light, COLOR.a = how bright, UV2.x = a number of its own.
 render_mode unshaded, shadows_disabled;
 
+varying flat float num;   // flat: a hash of it must be the same all over the pane
+
+void vertex() { num = UV2.x; }
+
 float h1(float p) { return fract(sin(p * 91.7) * 43758.5); }
 
 void fragment() {
-	float s = UV2.x;
+	float s = num;
 	vec2 p = UV;
 	// a lamp hanging somewhere in the room, floor falling into shadow
 	vec2 l = vec2((h1(s) - 0.5) * 1.0, 0.45);

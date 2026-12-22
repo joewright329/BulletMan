@@ -126,7 +126,8 @@ void fragment() {
 			if (length(b - wp) < stop + 1.0) { col += lantern(wp, r, b, 0.32, smear) * 1.7; }
 		}
 	}
-	for (int i = 0; i < spots; i++) {
+	int count = fres * wet > 0.012 ? spots : 0;    // looking straight down at damp tiles shows none of it
+	for (int i = 0; i < count; i++) {
 		vec3 v = spot[i].xyz - wp;
 		float t = dot(v, r);
 		if (t < 0.0 || t > stop + 0.6) { continue; }

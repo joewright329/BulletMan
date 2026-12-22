@@ -36,7 +36,7 @@ void fragment() {
 		col = mix(pale, col, smoothstep(-w, w, d));
 		col = mix(col, col * 0.55, smoothstep(0.93, 0.95, abs(UV.x)));
 	}
-	vec3 n = texture(wear_noise, wp.xz * 0.23 + wp.y * 0.31).rgb;
+	vec3 n = textureLod(wear_noise, wp.xz * 0.23 + wp.y * 0.31, 4.0).rgb;
 	col *= 0.78 + 0.32 * n.r;
 	col = mix(col, vec3(0.13, 0.10, 0.07), 0.4 * smoothstep(0.3, 1.0, n.g));
 	ALBEDO = col;

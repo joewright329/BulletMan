@@ -230,7 +230,7 @@ func _light(at: Vector3, a: Vector3, b: Vector3, n: Vector3, col: Color, strengt
 
 ## The same, but even along its length (a), fading only across (b).
 func _light_strip(at: Vector3, a: Vector3, b: Vector3, n: Vector3, col: Color, strength: float) -> void:
-	_wash.card(at, a, b, n, Color(col, clampf(strength / 8.0, 0.0, 1.0)), Vector2(0.0, b.length()), Vector2(1.0, b.length()))
+	_wash.card(at, a, b, n, Color(col, clampf(strength / 8.0, 0.0, 1.0)), Vector2(a.length(), b.length()), Vector2(-a.length(), b.length()))
 
 
 func _paper(top: Vector3, height: float) -> void:
