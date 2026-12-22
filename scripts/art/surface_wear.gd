@@ -12,7 +12,7 @@ const RealShader := preload("res://shaders/real_world.gdshader")
 const WEAR := {
 	"desert": 0.6, "underwater": 0.35, "space": 0.2, "rainforest": 0.6, "antarctica": 0.45,
 	"steel_mill": 0.8, "data_centre": 0.25, "mine": 0.75, "wet_market": 0.55,
-	"haunted_house": 0.6, "office": 0.15, "beach": 0.5, "casino": 0.15,
+	"haunted_house": 0.6, "office": 0.15, "beach": 0.5, "casino": 0.05,
 }
 ## texture file (kit/name.jpg) -> {param: value}
 const TUNE := {

@@ -33,7 +33,7 @@ const STYLE := {
 	"space": {"kind": "panel", "metal": ["trim", "tr_galv", 0.9, Color(0.66, 0.68, 0.72)], "accent": Color(1.0, 0.42, 0.1)},
 	"data_centre": {"kind": "panel", "metal": ["data_centre", "dc_plate", 2.4, Color(1.3, 1.33, 1.36)], "accent": Color(0.95, 0.62, 0.12)},
 	"office": {"kind": "panel", "metal": ["trim", "tr_galv", 0.8, Color(0.8, 0.8, 0.8)], "wood": ["trim", "tr_paintwood", 0.8, Color(1, 1, 1)], "stone": ["office", "concrete", 2.0, Color(0.9, 0.9, 0.9)]},
-	"casino": {"kind": "panel", "metal": ["trim", "tr_brass", 0.7, Color(0.7, 0.66, 0.6)]},
+	"casino": {"kind": "panel", "metal": ["casino", "brass", 0.8, Color(0.95, 0.95, 0.95)]},
 }
 const STONE := ["stone", "adobe", "sandstone", "slabs", "moss", "rock", "rockdark", "brick", "concrete", "dirt", "asphalt"]
 const WOOD := ["plank", "planks", "wood", "timber", "darkwood", "desk", "bark"]
