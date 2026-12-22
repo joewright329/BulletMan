@@ -193,7 +193,7 @@ func _environment() -> void:
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
 		env.tonemap_exposure = 0.9
 		env.ambient_light_energy = 0.32
-		env.ssao_intensity = 1.8
+		env.ssao_intensity = 1.1
 		env.adjustment_enabled = true
 		env.adjustment_saturation = 0.95
 		env.adjustment_contrast = 1.06
@@ -442,7 +442,13 @@ func _upstairs() -> void:
 			var mt := box(self, Vector3(cx, y + 0.38, cz), Vector3(5.0, 0.76, 2.0), desk)   # meeting table
 			if REAL:
 				mt.visible = false
-				Props.place(self, "office", "meeting", Vector3(cx, y, cz), {"fit": Vector3(5.4, 1.05, 2.6), "metal": false})
+				var set_ := Props.place(self, "office", "meeting", Vector3(cx, y, cz), {"fit": Vector3(5.4, 1.05, 2.6), "metal": false})
+				for mi in set_.find_children("*", "MeshInstance3D", true, false):   # satin, not a mirror: every lamp burnt a white ball into it
+					for k in (mi as MeshInstance3D).mesh.get_surface_count():
+						var sm := (mi as MeshInstance3D).get_active_material(k) as BaseMaterial3D
+						if sm:
+							sm.roughness_texture = null
+							sm.roughness = 0.5
 			box(self, Vector3(cx, y + 1.6, s * (BZ - 0.5)), Vector3(2.4, 1.3, 0.05), glow(Color(0.4, 0.6, 1.0), 0.8), false)  # screen
 	# the corner office gets a leather sofa and a big desk
 	var cs := box(self, Vector3(18.0, y + 0.45, 12.0), Vector3(1.0, 0.9, 3.0), carpet2)
@@ -613,7 +619,10 @@ func _roof() -> void:
 	var deck := _mat("office", "concrete", 3.0, {"grime": 0.9, "macro": 0.8, "tint": Color(0.8, 0.8, 0.79)}, wall_m)
 	var steel := _mat("office", "paintsteel", 2.0, {"grime": 0.4, "macro": 0.3, "tint": Color(0.62, 0.66, 0.7)}, frame)
 	var y := ROOF
-	box(self, Vector3(0, y + 0.01, 0), Vector3(BX * 2 + 1, 0.02, BZ * 2 + 1), deck, false)
+	# in four pieces: one sheet used to pave over the open skylight, so the sun never came in
+	for s in [-1.0, 1.0]:
+		box(self, Vector3(0, y + 0.01, s * (AZ + BZ + 0.5) / 2.0), Vector3(BX * 2 + 1, 0.02, BZ + 0.5 - AZ), deck, false)
+		box(self, Vector3(s * (AX + BX + 0.5) / 2.0, y + 0.01, 0), Vector3(BX + 0.5 - AX, 0.02, AZ * 2), deck, false)
 	box(self, Vector3((BX + WX) / 2.0 + 0.25, y + 0.01, 0), Vector3(WX - BX - 0.5, 0.02, WZ * 2 + 0.5), deck, false)
 	var P := 1.1   # parapet height
 	var e := BX + 0.25

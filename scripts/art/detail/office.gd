@@ -378,11 +378,11 @@ func _cubicles() -> void:
 				glows.sheet(head + Vector3.DOWN * 0.055, Vector3.RIGHT, Vector3.DOWN, 0.12, 0.12, Color.WHITE)
 				var l := SpotLight3D.new()   # shines down only: no orange patch on the ceiling
 				l.light_color = Color(1.0, 0.66, 0.34)
-				l.light_energy = 3.0
+				l.light_energy = 1.3
 				l.spot_range = 4.0
 				l.spot_angle = 68.0
 				l.spot_angle_attenuation = 0.8
-				l.spot_attenuation = 1.0
+				l.spot_attenuation = 0.6
 				l.rotation_degrees.x = -90.0
 				l.light_specular = 0.2
 				l.light_volumetric_fog_energy = 0.3
