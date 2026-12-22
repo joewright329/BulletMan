@@ -1,21 +1,51 @@
 shader_type sky;
-// Black space with crisp pixel stars and a faint band of galaxy.
+// Orbital Station's sky (graphics swarm wave 2, 2026-12-22): a soft band of galaxy with dust
+// lanes (a picture, tools/space_textures.py) and sharp stars drawn here in three layers, from
+// faint dust to a few bright coloured ones with a small glow. Stars crowd into the band.
 
-uniform float star_density = 0.0025;
-uniform vec3 galaxy_tint : source_color = vec3(0.25, 0.18, 0.35);
+uniform sampler2D nebula : source_color, filter_linear_mipmap, repeat_enable;
+uniform float nebula_energy = 0.55;
+uniform float star_energy = 1.0;
 
-float hash(vec3 p) {
-	p = fract(p * 0.3183099 + 0.1);
-	p *= 17.0;
-	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+vec4 hash4(vec3 p) {
+	vec4 q = fract(p.xyzx * vec4(0.1031, 0.1030, 0.0973, 0.1099));
+	q += dot(q, q.wzxy + 33.33);
+	return fract((q.xxyz + q.yzzw) * q.zywx);
+}
+
+// One star at most per square of a grid laid on the six faces of a cube round the camera.
+vec3 stars(vec3 d, float grid, float chance, float size, float power, float halo) {
+	vec3 a = abs(d);
+	float face;
+	vec3 q;
+	if (a.x >= a.y && a.x >= a.z) { face = d.x > 0.0 ? 0.0 : 1.0; q = d.zyx; }
+	else if (a.y >= a.z) { face = d.y > 0.0 ? 2.0 : 3.0; q = d.xzy; }
+	else { face = d.z > 0.0 ? 4.0 : 5.0; q = d.xyz; }
+	vec2 uv = q.xy / abs(q.z);
+	vec2 c = floor(uv * grid);
+	vec4 h = hash4(vec3(c, face * 17.0 + grid));
+	if (h.z > chance) {
+		return vec3(0.0);
+	}
+	vec2 at = (c + 0.2 + 0.6 * h.xy) / grid;
+	float r = length(uv - at) / (1.0 + dot(at, at) * 0.35);
+	float k = h.z / chance;
+	float mag = 0.12 + pow(k, power);
+	float s = size * (0.7 + 0.6 * k);
+	vec3 tint = h.w < 0.5 ? mix(vec3(0.62, 0.76, 1.0), vec3(1.0), h.w * 2.0) : mix(vec3(1.0), vec3(1.0, 0.74, 0.5), h.w * 2.0 - 1.0);
+	return tint * mag * (exp(-r * r / (s * s)) + halo * exp(-r / (s * 3.5)));
 }
 
 void sky() {
 	vec3 d = normalize(EYEDIR);
-	vec3 cell = floor(d * 400.0);
-	float h = hash(cell);
-	float star = step(1.0 - star_density, h);
-	float bright = 0.5 + 0.5 * hash(cell + 7.0);
-	float band = exp(-pow(d.y * 3.0 + d.x * 0.8, 2.0) * 2.0);
-	COLOR = galaxy_tint * band * 0.35 + vec3(star * bright * 1.6);
+	vec2 uv = vec2(atan(d.z, d.x) / TAU, 0.5 - asin(clamp(d.y, -1.0, 1.0)) / PI);
+	vec3 n = textureLod(nebula, uv, 0.0).rgb;
+	vec3 c = n * nebula_energy + vec3(0.0012, 0.0018, 0.0035);
+	if (!AT_CUBEMAP_PASS) {
+		float crowd = clamp(dot(n, vec3(1.6)), 0.0, 1.0);
+		c += stars(d, 95.0, 0.22 + 0.5 * crowd, 0.0011, 3.0, 0.0) * 0.45 * star_energy;
+		c += stars(d, 34.0, 0.24, 0.0014, 4.0, 0.03) * 1.3 * star_energy;
+		c += stars(d, 8.0, 0.22, 0.0021, 2.0, 0.10) * 3.2 * star_energy;
+	}
+	COLOR = c;
 }

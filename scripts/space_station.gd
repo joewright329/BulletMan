@@ -15,8 +15,10 @@ const Loadout := preload("res://scripts/loadout.gd")
 const RM := preload("res://scripts/art/real_mat.gd")
 ## Photographic Meshy surfaces (map upgrade 2026-12-18); false = the old code-drawn look.
 const REAL := true
+const Detail := preload("res://scripts/art/detail/space.gd")
 const SkyShader := preload("res://shaders/space_sky.gdshader")
 
+const STRIP_DAY := 1.3
 const A := 12.0          # atrium half-size
 const AH := 12.0         # atrium height
 const BAL := 5.0         # balcony / upper floor height
@@ -70,6 +72,7 @@ var panel: Material
 var floor_m: Material
 var dark_m: Material
 var stripe: Material
+var ramp_m: Material
 var glass: StandardMaterial3D
 var sun: DirectionalLight3D
 var env: Environment
@@ -84,10 +87,13 @@ func _ready() -> void:
 	dark_m = PT.material(PT.metal([Color("3c4046"), Color("464b51"), Color("50555b")], Color("2a2d31"), 53), 2.0)
 	stripe = PT.material(PT.hazard(), 1.0)
 	if REAL:
-		panel = RM.surface("space", "panel", 2.5, {"grime": 0.6, "macro": 0.6, "tint": Color(0.9, 0.9, 0.92), "patch": "hull", "patch_amount": 0.3, "patch_tile": 3.0})   # levelling: breaks up the repeat
-		floor_m = RM.surface("space", "floor", 2.0, {"grime": 0.3, "tint": Color(1.7, 1.7, 1.75)})   # batch 1: the sharper plate is darker
-		dark_m = RM.surface("space", "dark", 2.0, {"grime": 0.4, "tint": Color(1.4, 1.4, 1.45)})
-	glass = glass_mat(Color(0.7, 0.85, 1.0, 0.1))
+		# graphics swarm wave 2 (2026-12-22): clean plates drawn for this station (tools/space_textures.py).
+		# panel is a 10 m tile, two storeys high, so skirting and head beams land right on every wall.
+		panel = _clean("panel", 10.0, {"grime": 0.22, "macro": 0.3, "roughness": 0.5, "metal": 0.15, "under": "ceil", "under_tile": 5.0})
+		floor_m = _clean("floor", 4.0, {"grime": 0.2, "macro": 0.3, "roughness": 0.42, "metal": 0.25, "under": "ceil", "under_tile": 5.0})
+		dark_m = _clean("dark", 2.0, {"grime": 0.2, "macro": 0.25, "roughness": 0.45, "metal": 0.3})
+		ramp_m = _clean("floor", 4.0, {"grime": 0.15, "macro": 0.2, "tint": Color(1.18, 1.18, 1.2), "roughness": 0.5, "metal": 0.2})
+	glass = glass_mat(Color(0.12, 0.2, 0.28, 0.1))   # dark: pale glass lit up as a grey-blue haze over the sky
 	_environment()
 	_exterior()
 	_atrium()
@@ -107,12 +113,29 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- look
 
+## A drawn plate texture: no close-up copy of itself (it would show tiny doors and vents).
+func _clean(tex: String, metres: float, opts: Dictionary) -> ShaderMaterial:
+	var m := RM.surface("space", tex, metres, opts)
+	m.set_shader_parameter("detail", 0.0)
+	return m
+
+
+## Each part of the station has its own light: amber east, blue west, green pods, white atrium.
+func section(at: Vector3) -> Color:
+	if absf(at.x) > A + 0.2:
+		return Color(1.0, 0.56, 0.16) if at.x > 0.0 else Color(0.22, 0.5, 1.0)
+	if absf(at.z) > A + 0.2:
+		return Color(0.25, 1.0, 0.55)
+	return Color(0.62, 0.88, 1.0)
+
+
 func _environment() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sm := ShaderMaterial.new()
 	sm.shader = SkyShader
+	sm.set_shader_parameter("nebula", preload("res://assets/textures/backdrop/nebula.jpg"))
 	sky.sky_material = sm
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -136,73 +159,15 @@ func _environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-35, -60, 0)
 	sun.light_color = Color(1.0, 0.97, 0.92)
-	sun.light_energy = 1.6
+	sun.light_energy = 1.15
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 120.0
 	add_child(sun)
 
 
-## Planet, moon, solar panels and hull details outside (looks only).
+## Dishes, debris and the hull underneath (looks only). The planet, moon and solar wings are
+## in scripts/art/detail/space.gd.
 func _exterior() -> void:
-	var planet := MeshInstance3D.new()
-	var pm := SphereMesh.new()
-	pm.radius = 420
-	pm.height = 840
-	pm.radial_segments = 48
-	pm.rings = 24
-	planet.mesh = pm
-	var pmat := StandardMaterial3D.new()
-	var img := Image.create(64, 32, false, Image.FORMAT_RGBA8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 77
-	var noise := FastNoiseLite.new()
-	noise.seed = 3
-	noise.frequency = 0.08
-	for y in 32:
-		for x in 64:
-			var n := noise.get_noise_2d(x, y * 2)
-			var c := Color("163558") if n < 0.05 else (Color("2f4a26") if n < 0.3 else Color("7a6c4e"))
-			if absf(y - 16) > 13:
-				c = Color("9aa6ae")  # ice caps
-			if rng.randf() < 0.12:
-				c = c.lerp(Color("b8c0c8"), 0.55)  # clouds
-			img.set_pixel(x, y, c)
-	img.generate_mipmaps()
-	pmat.albedo_texture = ImageTexture.create_from_image(img)
-	pmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	pmat.rim_enabled = true
-	pmat.rim = 0.35
-	pmat.rim_tint = 0.5
-	pmat.roughness = 1.0
-	pmat.metallic_specular = 0.0
-	if REAL:   # levelling pass: a photographic planet (Meshy) in place of the pixel map
-		pmat.albedo_texture = preload("res://assets/textures/backdrop/planet.jpg")
-		pmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		pmat.rim = 0.3
-		pmat.rim_tint = 0.2
-		pmat.albedo_color = Color(0.78, 0.78, 0.8)
-	planet.material_override = pmat
-	planet.position = Vector3(150, -560, -420)
-	planet.rotation_degrees = Vector3(20, 0, 10)
-	add_child(planet)
-	var moon := MeshInstance3D.new()
-	var mm := SphereMesh.new()
-	mm.radius = 18
-	mm.height = 36
-	moon.mesh = mm
-	moon.material_override = PT.material(PT.plaster([Color("8a8a8a"), Color("a0a0a0"), Color("b4b4b4")], Color("606060"), 54), 6.0)
-	if REAL:
-		moon.material_override = RM.surface("space", "moon", 25.0, {"grime": 0.0, "macro": 0.6})
-	moon.position = Vector3(-260, 90, 300)
-	add_child(moon)
-	# Solar panel arms off the atrium roof and the wing ends.
-	var solar := PT.material(PT.grate([Color("1f2f6a"), Color("26387a"), Color("2c428a")], Color("10183a"), 55), 1.0)
-	for z in [-1.0, 1.0]:
-		box(self, Vector3(0, AH + 1.0, z * 20), Vector3(1.0, 1.0, 16), dark_m, false)
-		box(self, Vector3(0, AH + 1.0, z * 30), Vector3(18, 0.2, 12), solar, false)
-	for x in [-1.0, 1.0]:
-		box(self, Vector3(x * 46, 6, 0), Vector3(12, 0.6, 0.6), dark_m, false)
-		box(self, Vector3(x * 52, 6, 0), Vector3(0.2, 10, 14), solar, false)
 	if REAL:   # batch 1 set pieces outside: dishes on the wing roofs, debris drifting by
 		for x in [-1.0, 1.0]:
 			Props.place(self, "space", "satdish", Vector3(x * WING_X, 10.5, x * 6.0), {"height": 5.0, "yaw": 90.0 - x * 60.0})
@@ -216,13 +181,17 @@ func _exterior() -> void:
 
 
 func _strip(parent: Node3D, center: Vector3, size: Vector3) -> void:
-	var m := glow(Color(1.0, 0.25, 0.15), 1.5)
+	var col := section(parent.transform * center)   # section colour by day, emergency red in the eclipse
+	var m := glow(col, STRIP_DAY)
+	m.set_meta("day", col)
 	strips.append(m)
 	box(parent, center, size, m, false)
 
 
 func _light(parent: Node3D, pos: Vector3, col: Color, energy: float, range_: float, shadows := false) -> void:
-	var l := lamp(parent, pos, col, energy, range_, shadows)
+	var tint := section(parent.transform * pos)
+	var l := lamp(parent, pos, col.lerp(tint, 0.0 if absf(tint.r - 0.62) < 0.01 else 0.42), energy * 1.5, range_, shadows)
+	energy *= 1.5
 	lights.append(l)
 	_light_base[l] = energy
 
@@ -264,8 +233,8 @@ func _atrium() -> void:
 	for x in [-A + 3.0, A - 3.0]:
 		box(c, Vector3(x, BAL + 0.95, 0), Vector3(0.08, 0.08, A * 2 - 6), dark_m, false)
 	# Ramps up to the balcony (solid underneath), clear of the doors.
-	wedge(c, Vector3(-8, 0, -A + 4.25), Vector3(4, BAL, -A + 4.25), 2.5, panel)
-	wedge(c, Vector3(8, 0, A - 4.25), Vector3(-4, BAL, A - 4.25), 2.5, panel)
+	wedge(c, Vector3(-8, 0, -A + 4.25), Vector3(4, BAL, -A + 4.25), 2.5, ramp_m)
+	wedge(c, Vector3(8, 0, A - 4.25), Vector3(-4, BAL, A - 4.25), 2.5, ramp_m)
 	# Centrepiece: the hologram globe on its plinth (solid, good cover).
 	var plinth := CSGCylinder3D.new()
 	plinth.radius = 2.0
@@ -363,7 +332,7 @@ func _pod(h: Node3D) -> void:
 	box(h, Vector3(-1.5, BAL + 0.95, -POD_Z + 3.0), Vector3(POD_X * 2 - 3.0 - 2.6, 0.08, 0.08), dark_m, false)   # rails (looks only)
 	box(h, Vector3(POD_X - 3.0, BAL + 0.95, -19.5), Vector3(0.08, 0.08, 9.0), dark_m, false)
 	# ramp up the west side to the far mezzanine
-	wedge(h, Vector3(-POD_X + 1.4, 0, -14.0), Vector3(-POD_X + 1.4, BAL, -POD_Z + 3.0), 2.4, panel)
+	wedge(h, Vector3(-POD_X + 1.4, 0, -14.0), Vector3(-POD_X + 1.4, BAL, -POD_Z + 3.0), 2.4, ramp_m)
 	# planter beds (crouch cover) and a water column (tall cover)
 	var soil := RM.surface("rainforest", "mud", 1.5, {"grime": 0.2}) if REAL else floor_m
 	for b in [Vector3(-3.0, 0, -15.8), Vector3(3.0, 0, -15.8), Vector3(-3.0, 0, -20.0), Vector3(3.0, 0, -20.0)]:
@@ -377,12 +346,12 @@ func _pod(h: Node3D) -> void:
 	col.height = POD_H
 	col.sides = 12
 	col.position = Vector3(0, POD_H / 2.0, -23.0)
-	col.material = glass_mat(Color(0.3, 0.7, 0.6, 0.35))
+	col.material = glass_mat(Color(0.55, 0.95, 0.8, 0.08))   # what grows inside: scripts/art/detail/space.gd
 	col.use_collision = true
 	h.add_child(col)
 	if REAL:
 		Props.place(h, "space", "tank", Vector3(-7.5, 0, -24.5), {"height": 2.4})
-		Props.place(h, "space", "lockers", Vector3(POD_X - 0.6, 0, -15.0), {"height": 2.1, "yaw": -90.0})
+		Props.place(h, "space", "lockers", Vector3(POD_X - 0.6, 0, -15.0), {"height": 2.1, "yaw": -90.0, "tint": Color(0.55, 0.57, 0.6)})
 	_strip(h, Vector3(0, 0.03, -18.0), Vector3(0.12, 0.05, 6.0))
 	_light(h, Vector3(0, POD_H - 1.2, -17.5), Color(0.8, 1.0, 0.85), 1.4, 14.0, true)   # grow lights
 	_light(h, Vector3(-5, 3.6, -21.0), Color(0.85, 1.0, 0.9), 0.7, 8.0)
@@ -401,13 +370,11 @@ func _pod(h: Node3D) -> void:
 	box(h, Vector3(cx1 - 2.3, 1.7, cz + 2.3 + (leg - 2.3) / 2.0), Vector3(0.6, 3.4, leg - 2.3), panel) # west wall
 	box(h, Vector3(POD_X + run / 2.0, 3.6, cz), Vector3(run + 0.6, 0.4, 5.2), panel)
 	box(h, Vector3(cx1, 3.6, cz + 2.0 + (leg - 2.0) / 2.0), Vector3(5.2, 0.4, leg - 2.0), panel)
-	for k in range(int(POD_X) + 3, int(cx1) - 2, 5):   # little portholes
-		box(h, Vector3(k, 2.0, cz - 1.98), Vector3(1.2, 0.8, 0.05), glow(Color(0.6, 0.75, 1.0), 0.5), false)
 	for cc in [Vector3(15.0, 0, -21.0), Vector3(22.0, 0, -19.0), Vector3(cx1 + 1.0, 0, -14.0)]:
 		var cb := box(h, cc + Vector3(0, 0.55, 0), Vector3(1.3, 1.1, 1.5), dark_m)
-		if REAL and Props.scene("space", "crates2") != null:
+		if REAL:
 			cb.visible = false
-			Props.place(h, "space", "crates2", cc, {"fit": Vector3(1.3, 1.1, 1.5)})
+			Detail.crate(h, cc, Vector3(1.3, 1.1, 1.5))
 	_strip(h, Vector3(POD_X + run / 2.0, 0.03, cz), Vector3(run, 0.05, 0.1))
 	_light(h, Vector3(20.0, 3.1, cz), Color(0.9, 0.95, 1.0), 0.7, 8.0)
 	_light(h, Vector3(cx1, 3.1, -14.0), Color(0.9, 0.95, 1.0), 0.7, 8.0)
@@ -441,9 +408,9 @@ func _links(h: Node3D) -> void:
 	# so it is no longer one straight shooting gallery (round 3 heatmap).
 	for c in [Vector3(mid.x - 2.5, 0, -1.25), Vector3(mid.x + 2.5, 0, 1.25)]:
 		var cb := box(h, c + Vector3(0, 0.55, 0), Vector3(1.3, 1.1, 1.5), dark_m)
-		if REAL and Props.scene("space", "crates2") != null:
+		if REAL:
 			cb.visible = false
-			Props.place(h, "space", "crates2", c, {"fit": Vector3(1.3, 1.1, 1.5)})
+			Detail.crate(h, c, Vector3(1.3, 1.1, 1.5))
 	# Layout pass 3 (heavy): a glass maintenance tube at z = -8, a second ground
 	# link between the atrium and the wing, so each corridor is one of two ways
 	# (round 3: every fight between rooms funnelled through the one corridor).
@@ -495,7 +462,7 @@ func _wing(h: Node3D) -> void:
 	box(h, Vector3(3, BAL - 0.2, -7), Vector3(6, 0.4, 6), floor_m)
 	box(h, Vector3(0.05, BAL + 0.95, 2.0), Vector3(0.08, 0.08, 16), dark_m, false)
 	box(h, Vector3(3, BAL + 0.95, -3.95), Vector3(6, 0.08, 0.08), dark_m, false)
-	wedge(h, Vector3(4.75, 0, 8), Vector3(4.75, BAL, -4), 2.5, panel)
+	wedge(h, Vector3(4.75, 0, 8), Vector3(4.75, BAL, -4), 2.5, ramp_m)
 	# Shuttle in the hangar (solid cover).
 	var hull := PT.material(PT.metal([Color("d8d8d0"), Color("e4e4dc"), Color("eeeee6")], Color("9a9a92"), 56), 1.5)
 	if REAL:
@@ -515,7 +482,7 @@ func _wing(h: Node3D) -> void:
 		var cr := box(h, p, Vector3(1.2, 1.2, 1.2), PT.material(PT.planks([Color("6a5a3a"), Color("7a6a48"), Color("8a7a56")], Color("3a3020"), 57), 1.0))
 		if REAL:
 			cr.visible = false
-			Props.place(h, "space", "crates2", p - Vector3(0, 0.6, 0), {"fit": Vector3(1.25, 1.25, 1.25)})
+			Detail.crate(h, p - Vector3(0, 0.6, 0), Vector3(1.25, 1.25, 1.25))
 	_strip(h, Vector3(-7.4, 0.03, 0), Vector3(0.1, 0.05, 20))
 	_strip(h, Vector3(-0.1, BAL + 0.03, 0), Vector3(0.1, 0.05, 20))
 	_light(h, Vector3(-4, 3.8, 0), Color(0.95, 0.97, 1.0), 1.0, 10.0)
@@ -541,12 +508,12 @@ func _clutter() -> void:
 	c.area = Rect2(-40, -12.5, 80, 25)
 	c.levels = [0.0, BAL]
 	c.props = [
-		["space", "lockers", 5, {"height": 2.1}, "wall"],
+		["space", "lockers", 5, {"height": 2.1, "tint": Color(0.55, 0.57, 0.6)}, "wall"],
 		["space", "console2", 4, {"height": 1.4}, "wall"],
 		["space", "plants", 3, {"height": 1.9}, "wall"],
 		["space", "cables", 7, {"height": 0.5}, "floor"],
-		["space", "chairs", 6, {"height": 1.1}, "floor"],
-		["space", "cart", 3, {"height": 1.0}, "floor"],
+		["space", "chairs", 6, {"height": 1.1, "tint": Color(0.5, 0.52, 0.55)}, "floor"],
+		["space", "cart", 3, {"height": 1.0, "tint": Color(0.6, 0.62, 0.65)}, "floor"],
 		["space", "tank", 3, {"height": 2.4}, "corner"],
 		["space", "drone", 3, {"height": 1.0}, "corner"],
 		["space", "robot", 2, {"height": 2.6}, "corner"],
@@ -569,12 +536,14 @@ func _on_phase(state: String, frac: float, _delta: float) -> void:
 		"dusk": dark = frac
 		"eclipse": dark = 1.0
 		"dawn": dark = 1.0 - frac
-	sun.light_energy = lerpf(1.6, 0.0, dark)
-	env.ambient_light_energy = lerpf(0.35, 0.06, dark)
+	sun.light_energy = lerpf(1.15, 0.0, dark)
+	env.ambient_light_energy = lerpf(0.55, 0.1, dark)
 	for l in lights:
 		l.light_energy = lerpf(float(_light_base[l]), float(_light_base[l]) * 0.12, dark)
 	for m in strips:
-		m.emission_energy_multiplier = lerpf(1.5, 4.0, dark)
+		m.emission_energy_multiplier = lerpf(STRIP_DAY, 4.0, dark)
+		m.emission = (m.get_meta("day") as Color).lerp(Color(1.0, 0.25, 0.15), dark)
+		m.albedo_color = m.emission
 
 
 # ---------------------------------------------------------------- pickups and spawns

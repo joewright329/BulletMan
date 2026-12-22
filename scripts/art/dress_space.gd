@@ -16,10 +16,43 @@ const POD_H := 9.0
 var lamp_mats: Array[StandardMaterial3D] = []
 
 
+## Section colours (as space_station.gd section()): lit seams, ribs and painted wall bands.
+const SECTION := {
+	"mid": [Color(0.55, 0.88, 1.0), Color(0.42, 0.50, 0.56)],
+	"east": [Color(1.0, 0.56, 0.16), Color(0.80, 0.50, 0.17)],
+	"west": [Color(0.22, 0.5, 1.0), Color(0.16, 0.32, 0.62)],
+	"pod": [Color(0.25, 1.0, 0.55), Color(0.20, 0.48, 0.31)],
+}
+
+
+func _plain(m: ShaderMaterial) -> ShaderMaterial:
+	m.set_shader_parameter("detail", 0.0)
+	return m
+
+
+## A style in one section's colours: glow on seams, ribs and door frames, and a painted band
+## over the lower hull panels with a thin light line under the head of the wall.
+func _section(st: Dictionary, sec: String, head := 0.0) -> Dictionary:
+	var g := lit(SECTION[sec][0], 1.6)
+	var paint := flat(SECTION[sec][1], 0.45, 0.0)
+	var o := st.duplicate()
+	if o.has("bands"):
+		o.bands = (o.bands as Array) + [[1.02, 1.2, 0.05, paint]]
+	if o.has("seams"):
+		o.seams = [[0.95, 0.035, g]] + ([[head, 0.05, g]] if head > 0.0 else [])
+	if o.has("rib"):
+		o.rib = (o.rib as Dictionary).duplicate()
+		o.rib.glow = g
+	if o.has("frame"):
+		o.frame = (o.frame as Dictionary).duplicate()
+		o.frame.glow = g
+	return o
+
+
 func dress() -> void:
-	var dark := surf("space", "panel", 1.5, {"grime": 0.5, "tint": Color(0.5, 0.52, 0.57)})
-	var plate := surf("space", "dark", 1.2, {"grime": 0.3, "tint": Color(0.75, 0.77, 0.82)})
-	var alu := surf("trim", "tr_alu", 0.6, {"grime": 0.35})
+	var dark := _plain(surf("space", "dark", 2.0, {"grime": 0.15, "tint": Color(1.25, 1.26, 1.3), "roughness": 0.42, "metal": 0.35}))
+	var plate := _plain(surf("space", "dark", 2.5, {"grime": 0.15, "tint": Color(1.15, 1.17, 1.22), "roughness": 0.4, "metal": 0.35}))
+	var alu := surf("trim", "tr_alu", 0.6, {"grime": 0.35, "tint": Color(0.6, 0.62, 0.66)})
 	var cyan := lit(Color(0.35, 0.85, 1.0), 1.2)
 	var amber := lit(Color(1.0, 0.62, 0.2), 2.2)
 	var white := lit(Color(0.92, 0.96, 1.0), 2.4)
@@ -46,7 +79,7 @@ func dress() -> void:
 	var low := st.duplicate()
 	low.erase("ceil_pipes")
 	# Atrium: the solid east and west walls, ground floor and balcony level.
-	var atr := st.duplicate()
+	var atr := _section(st, "mid", 3.56)
 	atr.rib = {"every": 3.0, "w": 0.5, "d": 0.32, "mat": dark, "glow": cyan}
 	room({"rect": Rect2(-A + 0.3, -A + 3.0, A * 2 - 0.6, A * 2 - 6.0), "y": 0.0, "top": BAL - 0.42, "sides": "ew", "ceiling": false}, atr)
 	var up := atr.duplicate()
@@ -57,26 +90,32 @@ func dress() -> void:
 	_atrium_extras(dark, alu, cyan, screen, green, amber, plate)
 	for s: float in [1.0, -1.0]:
 		var wx := WING_X * s
+		var sec := "east" if s > 0 else "west"
 		# wing ground floor under the upper floor
-		room({"rect": _r(s, 24.3, -9.7, 32.0, 9.7), "y": 0.0, "top": BAL - 0.42, "sides": "nsw" if s > 0 else "nse"}, low)
+		room({"rect": _r(s, 24.3, -9.7, 32.0, 9.7), "y": 0.0, "top": BAL - 0.42, "sides": "nsw" if s > 0 else "nse"}, _section(low, sec, 3.56))
 		# wing upper floor
-		room({"rect": _r(s, 24.3, -9.7, 32.0, 9.7), "y": BAL, "top": 9.75, "sides": "nsw" if s > 0 else "nse"}, st)
+		room({"rect": _r(s, 24.3, -9.7, 32.0, 9.7), "y": BAL, "top": 9.75, "sides": "nsw" if s > 0 else "nse"}, _section(st, sec, 3.56))
 		# hangar half, double height: side walls only, gantry beams overhead
-		var hang := st.duplicate()
+		var hang := _section(st, sec, 3.56)
 		hang.erase("items")
 		hang.erase("lights")
 		hang.beam = {"every": 3.2, "d": 0.6, "w": 0.4, "mat": dark, "ibeam": true}
 		room({"rect": _r(s, 32.0, -9.7, 39.7, 9.7), "y": 0.0, "top": 9.75, "sides": "ns", "scan_top": 3.0}, hang)
 		_hangar_lights(wx, s, alu, white)
 		# ground corridor between the atrium and the wing
-		var cor := st.duplicate()
+		var cor := _section(st, sec)
 		cor.beam = {"every": 2.2, "d": 0.3, "w": 0.3, "mat": dark}
 		cor.lights = {"len": 1.6, "w": 0.4, "mat": white, "frame": alu}
 		cor.erase("ceil_pipes")
 		room({"rect": _r(s, 12.3, -2.0, 23.7, 2.0), "y": 0.0, "top": 3.4, "sides": "ns", "ceil": 3.4}, cor)
+		# service corridor from the pod round to the wing (bare walls until wave 2)
+		var svc := cor.duplicate()
+		svc.beam = {"every": 3.2, "d": 0.3, "w": 0.3, "mat": dark}
+		room({"rect": _r(s, 10.3, -22.0, 32.0, -18.0), "y": 0.0, "top": 3.4, "sides": "ns", "ceil": 3.4}, svc)
+		room({"rect": _r(s, 28.0, -18.0, 32.0, -10.3), "y": 0.0, "top": 3.4, "sides": "ew", "ceil": 3.4}, svc)
 	# hydroponics pods (map expansion 2026-12-20), north and south of the atrium: side
 	# walls only (glass roof and glass end), frames to the mezzanine, then up to the roof
-	var pod := st.duplicate()
+	var pod := _section(st, "pod", 3.56)
 	pod.erase("beam")
 	pod.erase("lights")
 	pod.erase("ceil_pipes")
@@ -156,6 +195,6 @@ func _process(_delta: float) -> void:
 	var sun = map.get("sun") if map != null else null
 	if sun == null:
 		return
-	var k := clampf((sun as DirectionalLight3D).light_energy / 1.6, 0.0, 1.0)
+	var k := clampf((sun as DirectionalLight3D).light_energy / 1.15, 0.0, 1.0)
 	for m in lamp_mats:
 		m.emission_energy_multiplier = lerpf(0.25, 2.4, k)
