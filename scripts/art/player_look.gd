@@ -695,7 +695,7 @@ func _spawn_corpse(headshot: bool) -> void:
 		var push := dir.normalized() * 3.2 + Vector3.UP * 0.8 + vel.limit_length(0.4) * 10.0
 		var style := _death_style(headshot, hit_at.y - body.global_position.y)
 		if style == "ragdoll":
-			ragdoll = Ragdoll.make(sk, push, hit_at, ["Head"] if headshot else [])
+			ragdoll = Ragdoll.make(sk, push, hit_at, ["Head"] if headshot else [], p.global_position + Vector3.UP * 0.9)
 		elif ap:
 			_death_reaction(body, ap, sk, style, dir.normalized(), push, hit_at)
 			ap = null   # the reaction drives the body now, then hands over to physics
@@ -736,11 +736,7 @@ func _spawn_corpse(headshot: bool) -> void:
 	tw.tween_callback(func() -> void:
 		var rd = body.get_meta("ragdoll") if body.has_meta("ragdoll") else null
 		if rd is Node and is_instance_valid(rd):
-			for pb in (rd as Node).get_children():
-				if pb is PhysicalBone3D:
-					pb.collision_mask = 0
-					pb.linear_damp = 12.0
-					pb.gravity_scale = 0.6
+			rd.sink()
 		else:
 			body.create_tween().tween_property(body, "position:y", body.position.y - 1.2, 2.0))
 	tw.tween_interval(2.0)
@@ -904,16 +900,22 @@ func _death_reaction(body: Node3D, ap: AnimationPlayer, sk: Skeleton3D, style: S
 		ap.play("m/" + str(moves[randi() % moves.size()]), 0.08, 1.3 if style == "crumple" else 1.0)
 	var hold: float = DEATH_HOLD[style]
 	var flat := Vector3(dir.x, 0, dir.z).normalized() if Vector3(dir.x, 0, dir.z).length() > 0.05 else -body.global_basis.z
+	# Stop short of a wall rather than stagger into it.
+	var room := 0.7
+	var chest := body.global_position + Vector3.UP * 0.9
+	var wall := body.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(chest, chest + flat * 1.1, 1))
+	if not wall.is_empty():
+		room = clampf(chest.distance_to(wall.position) - 0.4, 0.0, 0.7)
 	var tw := body.create_tween().set_parallel(true)
 	match style:
 		"stagger":   # stumbles back along the shot
-			tw.tween_property(body, "global_position", body.global_position + flat * 0.7, hold).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+			tw.tween_property(body, "global_position", body.global_position + flat * room, hold).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 		"spin":      # knocked round by the blow
 			var turn := (PI * 0.85) * (1.0 if randf() < 0.5 else -1.0)
 			tw.tween_property(body, "rotation:y", body.rotation.y + turn, hold).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-			tw.tween_property(body, "global_position", body.global_position + flat * 0.3, hold)
+			tw.tween_property(body, "global_position", body.global_position + flat * minf(room, 0.3), hold)
 		"crumple":   # knees go: sags straight down
-			tw.tween_property(body, "global_position", body.global_position + flat * 0.15, hold)
+			tw.tween_property(body, "global_position", body.global_position + flat * minf(room, 0.15), hold)
 	tw.chain().tween_callback(func() -> void:
 		if not is_instance_valid(sk):
 			return
@@ -934,7 +936,7 @@ func _death_reaction(body: Node3D, ap: AnimationPlayer, sk: Skeleton3D, style: S
 			sk.set_bone_pose_scale(b, Vector3.ONE)   # clips can carry scale keys the ragdoll can't take
 		var shove: Vector3 = {"stagger": push * 0.6, "spin": push * 0.35 + flat.cross(Vector3.UP) * 1.5, "crumple": push * 0.12}[style]
 		var pos := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Spine02")).origin if sk.find_bone("Spine02") >= 0 else hit_at
-		var rd := Ragdoll.make(sk, shove, pos, [])
+		var rd := Ragdoll.make(sk, shove, pos, [], chest)
 		if rd:
 			body.set_meta("ragdoll", rd))
 
