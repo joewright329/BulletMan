@@ -17,11 +17,12 @@ const PLANT := preload("res://shaders/foliage_wind.gdshader")
 ## half: area half-size, y: ground height range, wind: metres the tips sway.
 ## blades: count (High), height m, tip and root colours, litter: how many of the count are
 ## litter instead of grass, stones / dead: litter colours.
-## clump: kit, prop, height m, count (High), tint, plant (false = rocks: no sway or leaf light).
+## clump: kit, prop, height m, sink (share of the height pushed into the ground, for models with a disc of soil), count (High), tint, plant (false = rocks: no sway or leaf light).
 ## lush: growth everywhere, on top of the patches (0 = bare ground between them).
+## flat: least upward slope it grows on (keeps it off ramps).
 ## skip: ground with something drawn on it (paths, water), wet: plants crowd round these.
 const COVER := {
-	"desert": {"half": 46.0, "y": [-0.5, 0.6], "wind": 0.09,
+	"desert": {"half": 46.0, "y": [-0.5, 0.6], "wind": 0.09, "flat": 0.93,
 		"blades": {"count": 4400, "h": 0.47, "tip": Color(0.76, 0.63, 0.38), "root": Color(0.42, 0.28, 0.15), "litter": 0.3,
 			"stones": [Color(0.55, 0.34, 0.2), Color(0.42, 0.25, 0.15), Color(0.68, 0.5, 0.34)], "dead": [Color(0.45, 0.32, 0.18), Color(0.62, 0.48, 0.28)]}},
 	"rainforest": {"half": 42.0, "y": [-0.5, 0.6], "wind": 0.06, "lush": 0.7, "wet": [Rect2(28, -39, 6, 78)], "skip": [Rect2(28.2, -39, 5.6, 78)],
@@ -30,17 +31,17 @@ const COVER := {
 		"clump": {"kit": "rainforest", "prop": "gc_jungle", "h": 0.58, "count": 2900, "tint": Color(0.9, 0.95, 0.9), "plant": true}},
 	"beach": {"half": 46.0, "y": [-0.1, 1.2], "wind": 0.12,
 		"blades": {"count": 3400, "h": 0.58, "tip": Color(0.62, 0.64, 0.36), "root": Color(0.3, 0.33, 0.16), "litter": 0.3,
-			"stones": [Color(0.86, 0.8, 0.7), Color(0.7, 0.6, 0.5), Color(0.92, 0.88, 0.82)], "dead": [Color(0.5, 0.4, 0.26), Color(0.36, 0.28, 0.18)]}},
+			"stones": [Color(0.86, 0.8, 0.7), Color(0.7, 0.6, 0.5), Color(0.92, 0.88, 0.82)], "dead": [Color(0.6, 0.48, 0.32), Color(0.48, 0.38, 0.25)]}},
 	"antarctica": {"half": 42.0, "y": [-0.5, 0.6], "wind": 0.0,
 		"clump": {"kit": "antarctica", "prop": "gc_polar", "h": 0.32, "count": 330, "tint": Color(1.25, 1.25, 1.3), "plant": false}},
 	"haunted_house": {"half": 34.0, "y": [-0.5, 0.6], "wind": 0.08, "lush": 0.3, "skip": [Rect2(-1.4, 7.5, 2.8, 19)],
 		"blades": {"count": 3200, "h": 0.5, "tip": Color(0.46, 0.45, 0.28), "root": Color(0.15, 0.14, 0.08), "litter": 0.25,
 			"stones": [Color(0.26, 0.26, 0.27), Color(0.35, 0.34, 0.33)], "dead": [Color(0.42, 0.22, 0.09), Color(0.52, 0.34, 0.12), Color(0.25, 0.16, 0.09)]},
-		"clump": {"kit": "haunted_house", "prop": "gc_manor", "h": 0.7, "count": 900, "tint": Color(0.8, 0.78, 0.72), "plant": true}},
+		"clump": {"kit": "haunted_house", "prop": "gc_manor", "h": 0.78, "sink": 0.1, "count": 900, "tint": Color(0.8, 0.78, 0.72), "plant": true}},
 }
 const CELL := 12.0    # metres: one mesh per patch this size
-const STRIPS := 26    # blades (or bits of litter) in every tuft: all the same, so patches share one index list
-const FAR_STRIPS := 9 # how many are left far away, one triangle each
+const STRIPS := 46    # blades (or bits of litter) in every tuft: all the same, so patches share one index list
+const FAR_STRIPS := 12 # how many are left far away, one triangle each
 
 var map_id := ""
 var count := 0
@@ -119,11 +120,16 @@ func _survey(c: Dictionary) -> void:
 			# things gather at the foot of walls and rocks, and in hollows
 			var wall := 0.0
 			var around := 0.0
+			var ledge := false
 			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
 				var up: float = tops[Vector2i(x, z) + d] - y
+				if up < -0.4:   # the top of a crate, sandbags, a deck
+					ledge = true
 				if up > 0.5 and up < 40.0:
 					wall = maxf(wall, 1.0 if absi(d.x + d.y) == 1 else 0.45)
 				around += clampf(up, -0.3, 0.3)
+			if ledge:
+				continue
 			w += wall * smoothstep(-0.35, 0.2, fine.get_noise_2d(x + 50, z)) * 1.3 + maxf(around, 0.0) * 0.5
 			for r: Rect2 in c.get("wet", []):
 				if r.grow(1.6).has_point(p):
@@ -175,7 +181,7 @@ func _spots(c: Dictionary, rng: RandomNumberGenerator, n: int, keep_off := 1.3) 
 			if (c.get("skip", []) as Array).any(func(r: Rect2) -> bool: return r.has_point(Vector2(px, pz))):
 				continue
 			var hit := _down(px, pz)
-			if hit.is_empty() or (hit.normal as Vector3).y < 0.85:
+			if hit.is_empty() or (hit.normal as Vector3).y < float(c.get("flat", 0.975)):
 				continue
 			var p: Vector3 = hit.position
 			if p.y < float(c["y"][0]) or p.y > float(c["y"][1]):
@@ -237,7 +243,7 @@ func _clumps(c: Dictionary, rng: RandomNumberGenerator, holder: Node3D, blobs: A
 		var s := base * lerpf(0.6, 1.4, rng.randf())   # many small, a few big
 		var xf := xfs[i]
 		blobs.append(Transform3D(xf.basis.scaled_local(Vector3.ONE * wide * s * 1.05), xf.origin))
-		xfs[i] = Transform3D(xf.basis.scaled_local(Vector3(s, s * rng.randf_range(0.8, 1.2), s)), xf.origin + Vector3(0, -b.position.y * s - 0.02, 0))
+		xfs[i] = Transform3D(xf.basis.scaled_local(Vector3(s, s * rng.randf_range(0.8, 1.2), s)), xf.origin + Vector3(0, -b.position.y * s - 0.02 - b.size.y * s * float(cl.get("sink", 0.0)), 0))
 	count += xfs.size()
 	var cells := _cells(xfs)
 	for key: Vector2i in cells:
@@ -365,7 +371,7 @@ func _tuft(rng: RandomNumberGenerator, shape: int, bl: Dictionary) -> Dictionary
 	var s: Array = [
 		[0.07, 1.0, 0.6, 0.45, 0.01],    # fountain: long blades arching over
 		[0.12, 0.5, 0.75, 0.2, 0.011],    # low spiky cushion
-		[0.3, 0.42, 0.35, 0.3, 0.009],    # loose sprouts over half a metre
+		[0.2, 0.55, 0.5, 0.3, 0.01],    # loose sprouts over half a metre
 		[0.1, 0.85, 0.3, 0.12, 0.009],    # upright, stiff
 		[0.14, 0.62, 1.15, 0.75, 0.012],  # old and flattened
 	][shape]
@@ -376,11 +382,11 @@ func _tuft(rng: RandomNumberGenerator, shape: int, bl: Dictionary) -> Dictionary
 	var wind := rng.randf() * TAU   # each tuft leans a little one way
 	for i in STRIPS:
 		var a := rng.randf() * TAU
-		var r := sqrt(rng.randf()) * float(s[0])
+		var r := pow(rng.randf(), 0.8) * float(s[0])
 		var base := Vector3(cos(a) * r, 0, sin(a) * r)
 		var out := (Vector3(cos(a), 0, sin(a)) + Vector3(cos(wind), 0, sin(wind)) * 0.35 + Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5))).normalized()
 		# the first strips are the ones left far away: keep those tall
-		var bh := h * float(s[1]) * (rng.randf_range(0.85, 1.1) if i < FAR_STRIPS else rng.randf_range(0.4, 1.0))
+		var bh := h * float(s[1]) * (rng.randf_range(0.85, 1.1) if i < FAR_STRIPS else rng.randf_range(0.35, 1.0))
 		var lean := bh * float(s[2]) * rng.randf_range(0.5, 1.2)
 		var side := Vector3(-out.z, 0, out.x).rotated(Vector3.UP, rng.randf_range(-0.9, 0.9)) * float(s[4]) * rng.randf_range(0.7, 1.25)
 		var bs := shade * rng.randf_range(0.78, 1.16)
@@ -413,10 +419,10 @@ func _litter(rng: RandomNumberGenerator, bl: Dictionary) -> Dictionary:
 	while i < STRIPS:
 		var a := rng.randf() * TAU
 		var at := Vector3(cos(a), 0, sin(a)) * sqrt(rng.randf()) * 0.75
-		if i < 8:   # flat strips: twigs (long, thin) and dead leaves (short, wide in the middle)
+		if i < 16:   # flat strips: twigs (long, thin) and dead leaves (short, wide in the middle)
 			var leaf := i % 4 != 0
 			var dir := Vector3(1, 0, 0).rotated(Vector3.UP, rng.randf() * TAU)
-			var length := rng.randf_range(0.05, 0.09) if leaf else rng.randf_range(0.18, 0.4)
+			var length := rng.randf_range(0.06, 0.12) if leaf else rng.randf_range(0.18, 0.4)
 			var side := Vector3(-dir.z, 0, dir.x) * (length * 0.24 if leaf else 0.006)
 			var dead: Array = bl["dead"]
 			var col := (Color(dead[rng.randi() % dead.size()]) * rng.randf_range(0.75, 1.15)).srgb_to_linear()
@@ -433,7 +439,7 @@ func _litter(rng: RandomNumberGenerator, bl: Dictionary) -> Dictionary:
 			i += 1
 			continue
 		# a pebble: two strips, each half of a low six-sided dome
-		var r := lerpf(0.014, 0.055, pow(rng.randf(), 2.2))
+		var r := lerpf(0.016, 0.075, pow(rng.randf(), 2.2))
 		var stones: Array = bl["stones"]
 		var pc := (Color(stones[rng.randi() % stones.size()]) * rng.randf_range(0.8, 1.15)).srgb_to_linear()
 		pc.a = 0.0
