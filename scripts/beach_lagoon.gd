@@ -224,7 +224,7 @@ func _land() -> void:
 		_palm(p, rng.randf_range(-0.25, 0.25), rng.randf_range(6.0, 9.0))
 	for i in 7:  # hills far inland
 		far_shape(Vector3(rng.randf_range(-140, 140), 0, rng.randf_range(110, 160)), rng.randf_range(25, 40), rng.randf_range(18, 35), grass)
-	water_box = box(self, Vector3(0, LOW, -40), Vector3(200, 0.05, 90), water, false)
+	water_box = box(self, Vector3(0, LOW, -197.5), Vector3(700, 0.05, 405), water, false)   # looks only: out to the horizon, so the sea has no edge
 	if REAL:   # next round: ripples, depth, refraction and shore foam
 		water_box.material = preload("res://scripts/art/water.gd").material("lagoon")
 	var sea := StandardMaterial3D.new()

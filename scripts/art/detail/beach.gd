@@ -19,12 +19,13 @@ const IRON := Color(0.2, 0.2, 0.2)
 var _map: Node3D
 var _rng := RandomNumberGenerator.new()
 var _noise := FastNoiseLite.new()
+var _hills := FastNoiseLite.new()
 var _sand := Kit.new()      # everything made of sand
 var _wood := Kit.new()      # bare timber
 var _paint := Kit.new()     # painted timber
 var _cloth := Kit.new()     # plain coloured bits: cloth, rope, shells, weed
 var _straw := Kit.new()     # thatch
-var _rocks: Array = [[], [], [], []]   # transforms per boulder shape
+var _rocks: Array = [[], [], [], [], [], []]   # transforms per boulder shape; the last two are small stones
 
 
 static func attach(map: Node3D) -> void:
@@ -38,7 +39,9 @@ static func attach(map: Node3D) -> void:
 
 func _ready() -> void:
 	_map = get_parent() as Node3D
-	for i in 9:   # after the trim and ramp kits have looked at the boxes, before they are merged
+	await get_tree().physics_frame
+	_hide_posts()   # before the trim kit gives them square bases
+	for i in 8:   # after the trim and ramp kits have looked at the boxes, before they are merged
 		await get_tree().physics_frame
 	if not is_instance_valid(_map):
 		return
@@ -46,6 +49,9 @@ func _ready() -> void:
 	_rng.seed = 2212
 	_noise.seed = 77
 	_noise.frequency = 0.08
+	_hills.seed = 5
+	_hills.frequency = 0.013
+	_hills.fractal_octaves = 2
 	_hide_boxes()
 	_ground()
 	_banks()
@@ -117,10 +123,20 @@ func _hide_boxes() -> void:
 		var m: Material = c.get("material")
 		if m != null and (m == _map.sand or m == _map.wet_sand):
 			c.visible = false
-		elif m is ShaderMaterial and c is CSGBox3D and ((m as ShaderMaterial).get_shader_parameter("albedo_tex") as Resource).resource_path.ends_with("beach/grass.jpg"):
-			c.visible = false
+		elif m is ShaderMaterial and c is CSGBox3D:
+			var t: Texture2D = (m as ShaderMaterial).get_shader_parameter("albedo_tex")
+			if t != null and t.resource_path.ends_with("beach/grass.jpg"):
+				c.visible = false
 		elif c is CSGCylinder3D and (c as CSGCylinder3D).cone and (c as CSGCylinder3D).radius > 15.0:
 			c.visible = false   # the far hills
+
+
+## The square posts under the pier, the bridge and the lifeguard tower: round ones are drawn.
+func _hide_posts() -> void:
+	for n in _map.get_children() + _map.get_node("Lifeguard").get_children():
+		var b := n as CSGBox3D
+		if b != null and b.material == _map.wood and b.size.x < 0.31 and b.size.z < 0.31:
+			b.visible = false
 
 
 ## Hides a holder's boxes whose size on one axis is this.
@@ -157,6 +173,8 @@ func _finish() -> void:
 		mmi.name = "Boulders%d" % i
 		mmi.multimesh = mm
 		mmi.material_override = rm
+		if i > 3:
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mmi)
 
 
@@ -178,9 +196,12 @@ func _ground() -> void:
 	_flat(-2, 2, -8.2, 0.9, 0.5, -2)
 
 
+## The shape of a bank: metres out from the edge, share of the drop. The first two sit on the land.
+const PROFILE := [[-0.5, -0.06], [-0.18, 0.025], [0.06, 0.0], [0.3, 0.07], [0.55, 0.17], [0.85, 0.32], [1.15, 0.52], [1.5, 0.76], [1.85, 1.0]]
+
+
 ## A sloping sand bank down from an edge. pts: points on the edge, out: which way is open.
 func _bank(pts: Array, out: Array, bottom: float, wide := 1.0) -> void:
-	const PROFILE := [[-0.5, -0.06], [-0.18, 0.025], [0.06, 0.0], [0.3, 0.07], [0.55, 0.17], [0.85, 0.32], [1.15, 0.52], [1.5, 0.76], [1.85, 1.0]]
 	var rows: Array = []
 	var cols: Array = []
 	for i in pts.size():
@@ -189,7 +210,7 @@ func _bank(pts: Array, out: Array, bottom: float, wide := 1.0) -> void:
 		var line: Array = []
 		var cl: Array = []
 		var drop := p.y - bottom
-		var k := wide * lerpf(0.62, 1.3, _nz(p.x * 2.6 + o.x * 4.0, p.z * 2.6 + o.z * 4.0))
+		var k := wide * _bank_width(p, o)
 		for j in PROFILE.size():
 			var a: float = PROFILE[j][0]
 			var y: float = PROFILE[j][1]
@@ -247,7 +268,7 @@ func _land(x: float, z: float) -> float:
 	var h := maxf(back, sides)
 	h += smoothstep(38.0, 60.0, z) * 2.2 * _nz(x, z)
 	var far := maxf(smoothstep(70.0, 135.0, z), smoothstep(70.0, 135.0, absf(x)) * smoothstep(-34.0, 0.0, z) * 0.8)
-	h += far * (7.0 + 24.0 * pow(_nz(x * 0.32 + 40.0, z * 0.32), 1.6))
+	h += far * (5.0 + 27.0 * smoothstep(-0.35, 0.65, _hills.get_noise_2d(x, z)) + 2.5 * _nz(x * 0.6, z * 0.6))
 	if z < -30.0:
 		h *= smoothstep(-34.0, -30.0, z)
 	return h
@@ -295,9 +316,14 @@ func _inland() -> void:
 		p.y = _land(p.x, p.z) - 0.2
 		_palm(k, p, _rng.randf_range(5.0, 10.5))
 	for i in 150:   # low bushes along the dune tops
-		var p := Vector3(_rng.randf_range(-48, 48), 0, _rng.randf_range(36.6, 46))
+		var p := Vector3(_rng.randf_range(-48, 48), 0, _rng.randf_range(36.2, 46))
 		p.y = _land(p.x, p.z) - 0.1
 		_bush(k, p, _rng.randf_range(0.5, 1.5))
+	for i in 170:   # beach grass on the face and lip of the dune, in patches
+		var p := Vector3(_rng.randf_range(-45, 45), 0, _rng.randf_range(34.6, 36.6))
+		if _nz(p.x * 1.6, 90.0) > 0.45:
+			p.y = _land(p.x, p.z) - 0.05
+			_bush(k, p, _rng.randf_range(0.3, 0.65), true)
 	k.put(self, _plain(0.75, true), "Groves", false)
 
 
@@ -334,12 +360,14 @@ func _palm(k: Kit, p: Vector3, h: float) -> void:
 			prev = q
 
 
-func _bush(k: Kit, p: Vector3, r: float) -> void:
+func _bush(k: Kit, p: Vector3, r: float, dry := false) -> void:
 	var green := Color(0.22, 0.36, 0.12).lerp(Color(0.45, 0.5, 0.2), _rng.randf())
+	if dry:
+		green = Color(0.45, 0.5, 0.24).lerp(Color(0.68, 0.62, 0.36), _rng.randf())
 	for i in 22:
 		var a := _rng.randf() * TAU
 		var o := Vector3(cos(a), 0, sin(a))
-		var side := Vector3(-o.z, 0, o.x) * r * 0.13
+		var side := Vector3(-o.z, 0, o.x) * r * (0.07 if dry else 0.13)
 		var tip := p + o * r * _rng.randf_range(0.5, 1.0) + Vector3(0, r * _rng.randf_range(0.35, 1.3), 0)
 		var base := p + o * r * 0.15
 		var mid := base.lerp(tip, 0.55) + Vector3(0, r * 0.18, 0)
@@ -357,8 +385,8 @@ func _boulder(kind: int) -> ArrayMesh:
 	var sp := SphereMesh.new()
 	sp.radius = 1.0
 	sp.height = 2.0
-	sp.radial_segments = 34
-	sp.rings = 17
+	sp.radial_segments = 26 if kind < 4 else 11
+	sp.rings = 14 if kind < 4 else 6
 	var arr := sp.get_mesh_arrays()
 	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
@@ -403,15 +431,40 @@ func _boulder(kind: int) -> ArrayMesh:
 	return m
 
 
+func _bank_width(p: Vector3, o: Vector3) -> float:
+	return lerpf(0.62, 1.3, _nz(p.x * 2.6 + o.x * 4.0, p.z * 2.6 + o.z * 4.0))
+
+
+## A rock half sunk in the bank below edge point p; far: how far down the bank (0 top, 1.85 foot).
+func _bank_rock(p: Vector3, o: Vector3, far: float, s: float) -> void:
+	var y := 1.0
+	for j in range(3, PROFILE.size()):
+		if far <= float(PROFILE[j][0]):
+			var a: Array = PROFILE[j - 1]
+			var b: Array = PROFILE[j]
+			y = remap(far, a[0], b[0], a[1], b[1])
+			break
+	_rock(p + o * (far * _bank_width(p, o) - s * 0.16) + Vector3(0, -y * (p.y + 4.2) - s * 0.12, 0), s)
+
+
 func _rock(at: Vector3, s: float, tilt := 0.4, long := 1.35) -> void:
 	var b := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, _rng.randf_range(-tilt, tilt)) * Basis(Vector3.BACK, _rng.randf_range(-tilt, tilt))
-	_rocks[_rng.randi_range(0, 3)].append(Transform3D(b * Basis.from_scale(Vector3(s * long, s, s) * 0.5), at))
+	_rocks[_rng.randi_range(0, 3) if s > 0.5 else _rng.randi_range(4, 5)].append(Transform3D(b * Basis.from_scale(Vector3(s * long, s, s) * 0.5), at))
 
 
 ## The rock and crate models looked like wet clay: same places, same sizes, new shapes.
 func _props() -> void:
 	for h in _map.find_children("*", "Node3D", true, false):
 		var kind := str(h.get_meta("prop", ""))
+		if kind == "boat":   # white hull rather than bare grey
+			for m in h.find_children("*", "MeshInstance3D", true, false):
+				var bm := (m as MeshInstance3D).get_active_material(0)
+				if bm is BaseMaterial3D:
+					var white := (bm as BaseMaterial3D).duplicate() as BaseMaterial3D
+					white.albedo_color = Color(1.0, 0.98, 0.92) * 1.5
+					white.metallic = 0.0
+					white.metallic_texture = null
+					(m as MeshInstance3D).set_surface_override_material(0, white)
 		if kind != "rocks" and kind != "crates":
 			continue
 		for m in h.find_children("*", "MeshInstance3D", true, false):
@@ -506,18 +559,17 @@ func _shore_rocks() -> void:
 			var big := _nz(s * 30.0, z * 2.4)
 			if big > 0.42:
 				var k := _rng.randf_range(0.5, 0.9) + big
-				var out := _rng.randf_range(0.5, 1.5)
-				_rock(Vector3(s * (30.0 - out), -out * 0.95 - k * 0.12, z), k)
-				for i in 2:
-					var o := _rng.randf_range(0.1, 1.4)
-					_rock(Vector3(s * (30.0 - o), -o * 0.95, z + _rng.randf_range(-1, 1)), _rng.randf_range(0.2, 0.5))
+				_bank_rock(Vector3(s * 30.0, 0, z), Vector3(-s, 0, 0), _rng.randf_range(0.7, 1.5), k)
+				for i in 5:
+					_bank_rock(Vector3(s * 30.0, 0, z + _rng.randf_range(-1.1, 1.1)), Vector3(-s, 0, 0), _rng.randf_range(0.3, 1.6), _rng.randf_range(0.15, 0.55))
 			z -= _rng.randf_range(1.1, 2.3)
-	for c: Array in [[-7.2, -9.5], [-7.4, -11.5], [-6.6, -20.4], [-4.0, -20.9], [1.0, -20.8], [4.8, -20.6], [7.0, -19.8], [7.6, -15.5], [7.7, -13.9], [6.9, -8.0], [4.6, -7.3], [-5.0, -7.2]]:
-		var k := _rng.randf_range(0.7, 1.6)
-		_rock(Vector3(c[0], -0.35 - k * 0.3, c[1]), k)
-		var d := Vector3(c[0], 0, c[1] + 14.0).normalized()
-		for i in 2:
-			_rock(Vector3(c[0], -0.7 - _rng.randf() * 0.8, c[1]) + d * _rng.randf_range(0.2, 0.9) + Vector3(-d.z, 0, d.x) * _rng.randf_range(-1.2, 1.2), _rng.randf_range(0.25, 0.6))
+	# the island: a spot on its edge and which way is out
+	for c: Array in [[-7, -9.5, -1, 0], [-7, -11.2, -1, 0], [-7, -18.8, -1, 0], [-5.4, -20, 0, -1], [-3.6, -20, 0, -1], [1.0, -20, 0, -1], [5.2, -20, 0, -1], [7, -19.0, 1, 0], [7, -15.8, 1, 0], [7, -14.0, 1, 0], [7, -9.0, 1, 0], [6.2, -8, 0, 1], [4.4, -8, 0, 1], [-5.8, -8, 0, 1], [-4.2, -8, 0, 1]]:
+		var o := Vector3(c[2], 0, c[3])
+		var p := Vector3(c[0], 0.5, c[1])
+		_bank_rock(p, o, _rng.randf_range(0.9, 1.5), _rng.randf_range(0.8, 1.7))
+		for i in 6:
+			_bank_rock(p + Vector3(-o.z, 0, o.x) * _rng.randf_range(-1.1, 1.1), o, _rng.randf_range(0.35, 1.6), _rng.randf_range(0.15, 0.6))
 	# groynes: rows of old piles stepping down into the lagoon
 	for g: Array in [[-1.0, -7.0], [-1.0, -21.0], [1.0, -5.0], [1.0, -26.5]]:
 		for i in 9:
@@ -535,7 +587,7 @@ func _pile(at: Vector3, top: float, r: float) -> void:
 	for y: float in ys:
 		pts.append(Vector3(at.x, y, at.z))
 		rad.append(r)
-		cols.append(Color(0.34, 0.38, 0.25) if y < -0.1 else base)
+		cols.append(Color(0.68, 0.68, 0.5) if y < -0.1 else base)
 	_wood.tube(pts, rad, cols, 9, true, 1.5)
 
 
@@ -840,6 +892,7 @@ func _lifeguard() -> void:
 	for x: float in [-1.42, 1.42]:
 		for z: float in [-1.42, 1.42]:
 			_paint.board(Transform3D(Basis(Vector3.BACK, PI / 2), o + Vector3(x, 4.1, z)), Vector3(2.2, 0.12, 0.12), WHITE, 3)
+			_wood.tube([o + Vector3(x, 0, z) * 0.916, o + Vector3(x * 0.916, 2.75, z * 0.916)], [0.14, 0.125], [_tone(0.8, 0.9), _tone()], 10, false, 1.5)
 			# braces under the deck, high enough to walk under
 			_wood.beam(o + Vector3(x, 2.15, z) * Vector3(0.9, 1, 0.9), o + Vector3(x * 0.42, 2.72, z * 0.9), 0.09, 0.12, Vector3.UP, _tone(), _row())
 			_wood.beam(o + Vector3(x, 2.15, z) * Vector3(0.9, 1, 0.9), o + Vector3(x * 0.9, 2.72, z * 0.42), 0.09, 0.12, Vector3.UP, _tone(), _row())
@@ -962,7 +1015,7 @@ func _tide_line() -> void:
 		elif k < 0.6:
 			_starfish(p, _rng.randf_range(0.1, 0.17))
 		elif k < 0.85:
-			_weed(p, _rng.randf_range(0.15, 0.4))
+			_weed(p, _rng.randf_range(0.1, 0.24))
 		else:
 			_rock(p + Vector3(0, 0.02, 0), _rng.randf_range(0.06, 0.18))
 	# driftwood, lying low: x, z, yaw, length
@@ -1012,11 +1065,11 @@ func _starfish(p: Vector3, r: float) -> void:
 
 
 func _weed(p: Vector3, r: float) -> void:
-	var c := Color(0.2, 0.17, 0.07).lerp(Color(0.24, 0.27, 0.09), _rng.randf())
-	for i in 9:
+	var c := Color(0.27, 0.19, 0.1).lerp(Color(0.33, 0.29, 0.13), _rng.randf())
+	for i in 14:
 		var a := _rng.randf() * TAU
 		var d := Vector3(cos(a), 0, sin(a))
-		var s := Vector3(-d.z, 0, d.x) * r * 0.09
+		var s := Vector3(-d.z, 0, d.x) * r * 0.05
 		var q := p + d * r * 0.5 + Vector3(0, 0.05, 0) + s * _rng.randf_range(-3, 3)
 		var b := p + Vector3(0, 0.03, 0)
 		_cloth.leaf(b - s, b + s, q + s, Vector3.UP, c, c, c * 1.2)

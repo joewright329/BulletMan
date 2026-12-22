@@ -8,7 +8,7 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, r
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D green_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 dry : source_color = vec3(1.0, 0.95, 0.87);
-uniform vec3 wet : source_color = vec3(0.72, 0.64, 0.55);
+uniform vec3 wet : source_color = vec3(0.76, 0.72, 0.68);
 
 varying vec3 wp;
 varying vec3 wn0;
@@ -82,7 +82,20 @@ void fragment() {
 	float shells = step(0.93, vnoise(wp.xz * 17.0)) * smoothstep(1.3, 0.0, abs(d - 1.3)) * near * flatk * (1.0 - land);
 	c = mix(c, vec3(0.85, 0.8, 0.72), shells * 0.8);
 
-	c = mix(c, c * wet * (0.92 + 0.16 * vnoise(uv * 1.3)), w);
+	// damp at the top of the bank, dark and packed at the low-tide line, with old tide lines,
+	// ripple marks and patches of washed-up grit between
+	float deepw = 1.0 - smoothstep(-2.5, -0.5, wp.y + wob * 0.5);
+	float marks = sin((wp.y * 1.6 + (vnoise(wp.xz * 0.5) - 0.5) * 1.6) * 11.0) * 0.5 + 0.5;
+	marks = smoothstep(0.72, 1.0, marks) * smoothstep(-2.6, -0.4, wp.y);
+	float patches = vnoise(uv * 0.55 + 11.0) * 0.65 + vnoise(uv * 1.9) * 0.35;
+	vec3 damp = c * mix(vec3(1.0), wet, 0.55 + 0.45 * deepw);
+	damp = mix(damp, vec3(dot(damp, vec3(0.33))) * vec3(1.06, 1.0, 0.93), 0.32 + 0.2 * deepw);
+	damp *= 0.8 + 0.42 * patches;
+	damp *= 1.0 + 0.09 * rp * near * smoothstep(0.4, 0.6, patches);
+	damp = mix(damp, damp * 1.28 + 0.015, marks * 0.55 * w);
+	float grit = smoothstep(0.66, 0.8, vnoise(uv * 6.0) * 0.55 + vnoise(uv * 15.0) * 0.45) * smoothstep(0.45, 0.7, vnoise(uv * 0.8 + 5.0)) * near;
+	damp = mix(damp, vec3(0.2, 0.17, 0.13), grit * 0.6);
+	c = mix(c, damp, w);
 	// green growth inland
 	float gr = COLOR.r;
 	if (gr > 0.01) {
@@ -98,6 +111,6 @@ void fragment() {
 		- vec3(g.x, 0.0, g.y) * 0.55 * open);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
 	ALBEDO = c;
-	ROUGHNESS = mix(0.92, 0.42, w * (1.0 - weed));
-	SPECULAR = mix(0.25, 0.5, w);
+	ROUGHNESS = mix(0.92, mix(0.72, 0.52, deepw), w * (1.0 - weed));
+	SPECULAR = mix(0.25, 0.4, w);
 }

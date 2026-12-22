@@ -43,8 +43,8 @@ void fragment() {
 	// tide mark
 	float shore = 1.0 - smoothstep(6.5, 8.0, wp.z);
 	float wetk = (1.0 - smoothstep(-0.1, 0.45, wp.y + (m - 0.5) * 0.5)) * shore;
-	c = mix(c, c * vec3(0.42, 0.43, 0.38), wetk);
-	c = mix(c, vec3(0.055, 0.085, 0.025), wetk * smoothstep(0.45, 0.75, m) * 0.7);
+	c = mix(c, c * mix(vec3(0.74, 0.73, 0.7), vec3(0.45, 0.45, 0.42), 1.0 - smoothstep(-2.4, -0.4, wp.y)), wetk);
+	c = mix(c, vec3(0.075, 0.09, 0.035), wetk * smoothstep(0.55, 0.85, m) * 0.45);
 	// blown sand in the lee and on flat tops
 	float s = smoothstep(0.72, 0.95, nn.y) * smoothstep(0.45, 0.7, m) * (1.0 - wetk) * 0.65;
 	c = mix(c, texture(sand_tex, wp.xz * 0.3).rgb * vec3(0.95, 0.88, 0.78), s);
