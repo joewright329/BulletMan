@@ -87,10 +87,10 @@ def crack(seed, n, steps=40, step=11):
 
 # --- mill floor: 6 m tile (171 px a metre). Trowelled concrete, 3 m saw cuts, oil.
 def mill_floor():
-    v = .47 + .035 * fbm(160, 1) + .022 * fbm(26, 9) + .016 * noise(2.2, 20)
+    v = .47 + .05 * fbm(160, 1) + .035 * fbm(26, 9) + .016 * noise(2.2, 20)
     c = tint(v, (1, .995, .975))
-    c = mix(c, tint(v, (.93, .98, 1.05)), sm(-.3, .8, fbm(240, 30, 2)))
-    oil = sm(.42, .95, fbm(120, 40)) * .55 + sm(.62, 1.0, fbm(46, 44)) * .3
+    c = mix(c, tint(v, (.97, 1.0, 1.02)), sm(-.3, .8, fbm(240, 30, 2)))
+    oil = sm(.2, .9, fbm(130, 40)) * .6 + sm(.45, .9, fbm(46, 44)) * .4
     c = mix(c, tint(v * .5, (1.0, .95, .88)), np.clip(oil, 0, .7))
     pale = sm(.55, 1.05, fbm(90, 50)) * .22
     c = mix(c, tint(v * 1.35, (1, 1, .98)), pale)
@@ -159,7 +159,7 @@ def corrug():
     prof = sm(.08, .26, p) * (1 - sm(.56, .74, p))
     v = .46 + .03 * fbm(260, 300, 3) + .010 * noise(2.5, 304)
     v = v * (.86 + .18 * prof)
-    c = tint(v, (.93, 1.0, 1.06))
+    c = tint(v, (.96, 1.0, 1.03))
     lap = np.exp(-((Y - 20) % N) / 7.)
     bleed = np.exp(-((Y - 20) % N) / 260.) * sm(-.1, .9, noise(20, 310, (16, 1)))
     rust = np.clip(bleed * .6 + sm(.6, 1.1, fbm(120, 315)) * .35, 0, .75)
@@ -194,7 +194,7 @@ def yard():
     st = sm(.75, 1.0, noise(6, 530)) * sm(-.4, .6, fbm(140, 535))
     c = mix(c, tint(v * 1.5, (1, .98, .95)), st * .5)
     cr = lines(crack(9, 8), 2)
-    c *= (1 - .45 * cr)[..., None]
+    c *= (1 - .22 * cr)[..., None]
     save("yard", c, 2.4 * st + .9 * noise(4, 505) + 1.2 * fbm(60, 540) - 3 * cr, .4)
 
 

@@ -25,7 +25,7 @@ void fragment() {
 	float edge = smoothstep(1.2, 1.75, abs(abs(p.x) - 8.0));
 	p.y -= TIME * 0.12;
 	vec2 warp = vec2(fbm(p * 0.8), fbm(p * 0.8 + 21.0)) - 0.5;
-	vec2 q = p * vec2(1.15, 0.85) + warp * 1.1;
+	vec2 q = p * vec2(1.0, 0.7) + warp * 2.0;
 	// crust plates: distance to the nearest border between cells
 	vec2 ci = floor(q);
 	vec2 cf = fract(q);
@@ -45,9 +45,9 @@ void fragment() {
 	float px = length(fwidth(wp.xz));
 	float grain = mix(fbm(p * 5.0), 0.5, smoothstep(0.03, 0.12, px));
 	float hot = heat;
-	float width = mix(0.045, 0.42 + 0.3 * id, hot);
-	float open = 1.0 - smoothstep(width * 0.35, width + 0.05 + px, gap + (grain - 0.5) * 0.22);
-	open *= mix(0.55 + 0.45 * smoothstep(0.35, 0.65, vnoise(p * 0.45 + 40.0)), 1.0, hot);
+	float width = mix(0.012 + 0.035 * vnoise(p * 0.7 + 11.0), 0.24 + 0.34 * id, hot);
+	float open = 1.0 - smoothstep(width * 0.35, width + 0.05 + px, gap + (grain - 0.5) * mix(0.12, 0.24, hot));
+	open *= mix(0.12 + 0.88 * smoothstep(0.38, 0.72, vnoise(p * 0.55 + 40.0)), 1.0, hot);   // mostly frozen over when cold
 	float swirl = fbm(vec2(p.x * 1.6, p.y * 0.7 - TIME * 0.25) + warp * 2.0);
 	// colour by temperature
 	vec3 dull = vec3(0.75, 0.085, 0.012);
@@ -55,11 +55,11 @@ void fragment() {
 	vec3 yellow = vec3(1.0, 0.62, 0.17);
 	vec3 melt = mix(orange, yellow, smoothstep(0.35, 0.75, swirl + mid * 0.18));
 	float cooler = edge * 0.6;
-	vec3 glow_hot = melt * mix(3.6, 1.6, cooler);
-	vec3 glow_cold = mix(dull, orange, open * 0.5) * (1.1 + 0.35 * sin(TIME * 0.9 + id * 20.0));
-	vec3 crust_glow = mix(dull * 0.035, orange * 0.32 * (0.4 + grain), hot);   // heat through the plates
+	vec3 glow_hot = melt * mix(1.75, 1.0, cooler) * (0.7 + 0.6 * swirl);
+	vec3 glow_cold = mix(dull, orange, open * open * 0.45) * (0.95 + 0.35 * sin(TIME * 0.9 + id * 20.0));
+	vec3 crust_glow = mix(dull * 0.012 * smoothstep(0.35, 0.8, grain), orange * 0.42 * (0.3 + grain), hot);   // heat through the plates
 	EMISSION = mix(crust_glow, mix(glow_cold, glow_hot, smoothstep(0.05, 0.6, hot)), open);
-	ALBEDO = mix(vec3(0.075, 0.07, 0.07) * (0.55 + 0.7 * grain) * (0.75 + 0.5 * id), vec3(0.02), open);
+	ALBEDO = mix(vec3(0.052, 0.044, 0.038) * (0.25 + 1.5 * grain * grain * 2.0) * (0.6 + 0.8 * id), vec3(0.02), open);
 	ROUGHNESS = mix(0.62 + 0.25 * grain, 0.5, open);
 	METALLIC = 0.0;
 	SPECULAR = 0.4;

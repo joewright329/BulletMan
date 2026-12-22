@@ -17,7 +17,7 @@ func dress() -> void:
 	var dark := surf("steel_mill", "plate", 2.0, {"grime": 0.5, "tint": Color(0.45, 0.47, 0.5)})
 	var galv := surf("trim", "tr_galv", 0.9, {"grime": 0.6, "tint": Color(0.6, 0.63, 0.68)})
 	var concrete := surf("steel_mill", "mill_floor", 3.0, {"grime": 0.7, "tint": Color(0.8, 0.8, 0.82)})
-	var paint := surf("steel_mill", "plate", 2.0, {"grime": 0.5, "tint": Color(0.86, 1.02, 1.14)})   # painted column steel
+	var paint := surf("steel_mill", "plate", 2.0, {"grime": 0.5, "tint": Color(0.80, 0.90, 0.93)})   # painted column steel
 	var hazard := surf("steel_mill", "hazard", 1.0, {"grime": 0.3})
 	var amber := lit(Color(1.0, 0.6, 0.2), 2.5)
 	var red := lit(Color(1.0, 0.15, 0.05), 2.2)

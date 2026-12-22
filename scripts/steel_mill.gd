@@ -74,7 +74,7 @@ var roof_m: Material
 var scrap_m: Material
 var molten: ShaderMaterial
 var pools: Array[CSGBox3D] = []
-var streams: Array[CSGBox3D] = []
+var streams: Array[MeshInstance3D] = []
 var alarms: Array[OmniLight3D] = []
 var hall_glow: Array[OmniLight3D] = []
 var level := MOLTEN_LOW
@@ -96,11 +96,11 @@ func _ready() -> void:
 		# oily concrete floor (tools/foundry_textures.py), so the hot metal is the only orange.
 		steel = RM.surface("steel_mill", "plate", 3.0, {"grime": 0.4, "macro": 0.2, "tint": Color(1.0, 1.0, 1.0)})
 		dark = RM.surface("steel_mill", "plate", 3.0, {"grime": 0.4, "tint": Color(0.6, 0.62, 0.66)})
-		brick = RM.surface("steel_mill", "brick_soot", 2.2, {"grime": 0.6, "macro": 0.5, "bump": 0.8})
+		brick = RM.surface("steel_mill", "brick_soot", 1.5, {"grime": 0.6, "macro": 0.6, "bump": 0.7, "tint": Color(0.92, 0.84, 0.78)})
 		floor_m = RM.surface("steel_mill", "deck", 2.0, {"grime": 0.3})
-		concrete = RM.surface("steel_mill", "mill_floor", 6.0, {"grime": 0.8, "macro": 0.4})
-		yard_m = RM.surface("steel_mill", "yard", 6.0, {"two_scale": 0.6, "grime": 0.7, "macro": 0.4})
-		roof_m = RM.surface("steel_mill", "corrug", 2.4, {"grime": 0.4, "tint": Color(0.8, 0.84, 0.9)})
+		concrete = RM.surface("steel_mill", "mill_floor", 6.0, {"grime": 1.0, "macro": 0.6, "tint": Color(0.86, 0.85, 0.83)})
+		yard_m = RM.surface("steel_mill", "yard", 6.0, {"two_scale": 0.6, "grime": 0.9, "macro": 0.6, "tint": Color(0.74, 0.73, 0.71)})
+		roof_m = RM.surface("steel_mill", "corrug", 2.4, {"grime": 0.4, "tint": Color(0.72, 0.73, 0.75)})
 		rust = RM.surface("steel_mill", "plate", 2.6, {"grime": 0.5, "tint": Color(0.98, 0.62, 0.46)})   # red oxide paint
 		scrap_m = RM.surface("steel_mill", "rust_dull", 3.0, {"grime": 0.5})
 		stripe = RM.surface("steel_mill", "hazard", 1.2, {"grime": 0.3, "macro": 0.2, "detail": 0.0})
@@ -142,11 +142,11 @@ func _environment() -> void:
 	sky.sky_material = sm
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.64, 0.74, 0.88)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = Color(0.72, 0.77, 0.84)
+	env.ambient_light_energy = 0.42
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.42, 0.48, 0.56)
+	env.fog_light_color = Color(0.31, 0.34, 0.38)
 	env.fog_density = 0.0035
 	env.glow_enabled = true
 	env.glow_intensity = 0.8
@@ -154,8 +154,8 @@ func _environment() -> void:
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
 	# map upgrade round 2 (loading art): smoke and heat haze round the molten metal
-	Atmos.air(env, {"density": 0.013, "albedo": Color(0.78, 0.82, 0.9), "anisotropy": 0.6, "length": 56.0, "ambient": 0.15})
-	Atmos.grade(env, 0.92, 1.08, 1.0)
+	Atmos.air(env, {"density": 0.010, "albedo": Color(0.82, 0.84, 0.88), "anisotropy": 0.6, "length": 56.0, "ambient": 0.15})
+	Atmos.grade(env, 0.84, 1.14, 1.0)
 	we.environment = env
 	Atmos.gi(env)   # round 4 standard: bounce light
 	Atmos.soften.call_deferred(self)   # soft shadows
@@ -166,7 +166,7 @@ func _environment() -> void:
 	add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-56, -30, 0)   # steep enough to fall through the roof light onto the lanes
-	sun.light_color = Color(0.84, 0.92, 1.0)
+	sun.light_color = Color(0.88, 0.94, 1.0)
 	sun.light_energy = 2.0
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 90.0
@@ -238,7 +238,7 @@ func _hall() -> void:
 		box(h, Vector3(0, HH - 2.0, z), Vector3(HX * 2, 0.6, 0.6), steel, false)
 	# lights: dim work lamps
 	for x in [-16.0, 0.0, 16.0]:
-		lamp(h, Vector3(x, HH - 2.5, 0), Color(1.0, 0.93, 0.84), 1.5, 18.0, x == 0.0)
+		lamp(h, Vector3(x, HH - 2.5, 0), Color(1.0, 0.76, 0.48), 1.7, 18.0, x == 0.0)
 	for x in [-CH_X, CH_X]:
 		var g := lamp(h, Vector3(x, 1.5, 0), Color(1.0, 0.45, 0.1), 0.0, 16.0)
 		hall_glow.append(g)
@@ -298,7 +298,19 @@ func _furnace() -> void:
 			dress(lb, "steel_mill", "ladle", {"grow": 1.15})
 			lr.visible = false
 			Props.place(l, "steel_mill", "hook", Vector3(0, 10.6, 0), {"height": 1.6})
-		var st := box(l, Vector3(0, 4.3, 0.9), Vector3(0.6, 8.6, 0.6), glow(Color(1.0, 0.55, 0.1), 5.0), false)
+		var st := MeshInstance3D.new()   # the pour: a thinning rope of metal
+		var rope := CylinderMesh.new()
+		rope.top_radius = 0.3
+		rope.bottom_radius = 0.17
+		rope.height = 9.0
+		rope.radial_segments = 12
+		rope.rings = 24
+		rope.material = ShaderMaterial.new()
+		(rope.material as ShaderMaterial).shader = preload("res://shaders/molten_stream.gdshader")
+		st.mesh = rope
+		st.position = Vector3(0, 4.1, 0.9)
+		st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		l.add_child(st)
 		st.visible = false
 		streams.append(st)
 
@@ -329,7 +341,7 @@ func _cover() -> void:
 			elif sz.y < 1.3:
 				dress(cb, "steel_mill", "ingots")
 			elif sz.x < 1.8:
-				dress(cb, "steel_mill", "valves")
+				dress(cb, "steel_mill", "valves", {"tint": Color(0.62, 0.72, 0.76)})
 			else:
 				dress(cb, "steel_mill", "cylinders")
 

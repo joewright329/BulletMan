@@ -28,7 +28,7 @@ const STYLE := {
 	"haunted_house": {"kind": "timber", "wood": ["haunted_house", "darkwood", 1.2, Color(1.3, 1.25, 1.2)], "stone": ["haunted_house", "stone", 1.4, Color(1, 1, 1)]},
 	"wet_market": {"kind": "steel", "wood": ["wet_market", "wood", 1.2, Color(1.15, 1.1, 1.05)], "metal": ["trim", "tr_galv", 0.7, Color(0.8, 0.82, 0.85)], "accent": Color(0.95, 0.6, 0.12)},
 	"underwater": {"kind": "steel", "metal": ["trim", "tr_ruststeel", 0.8, Color(1.6, 1.52, 1.4)], "accent": Color(1.5, 0.85, 0.2)},
-	"steel_mill": {"kind": "steel", "metal": ["steel_mill", "plate", 1.6, Color(0.95, 0.97, 1.0)], "accent": Color(1.5, 0.95, 0.2)},
+	"steel_mill": {"kind": "steel", "metal": ["steel_mill", "plate", 1.6, Color(0.68, 0.70, 0.73)], "accent": Color(1.5, 0.95, 0.2)},
 	"antarctica": {"kind": "steel", "metal": ["trim", "tr_galv", 0.8, Color(0.78, 0.8, 0.84)], "accent": Color(1.0, 0.55, 0.12)},
 	"space": {"kind": "panel", "metal": ["trim", "tr_galv", 0.9, Color(1.1, 1.12, 1.16)], "accent": Color(1.0, 0.42, 0.1)},
 	"data_centre": {"kind": "panel", "metal": ["trim", "tr_galv", 0.9, Color(0.7, 0.72, 0.76)], "accent": Color(0.95, 0.62, 0.12)},

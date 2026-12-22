@@ -43,6 +43,7 @@ func _ready() -> void:
 	_channels()
 	_floor()
 	_yard()
+	_fence()
 	_skyline()
 	_finish()
 	_shafts()
@@ -52,12 +53,15 @@ func _ready() -> void:
 		if a.begins_with("--phase="):   # dev helper: hold one phase
 			map.set("phases", [[a.substr(8), 1.0e9]])
 	set_process(true)
+	for c in map.find_children("*", "CSGBox3D", false, false):   # fence redrawn above
+		if (c as CSGBox3D).material == map.get("fence_m"):
+			(c as CSGBox3D).visible = false
 	for i in 6:   # LightPass has put the photo sky in by now: cooler, so it isn't one brown wall
 		await get_tree().process_frame
 	for we in map.find_children("*", "WorldEnvironment", true, false):
 		var env: Environment = (we as WorldEnvironment).environment
 		if env and env.sky and env.sky.sky_material is ShaderMaterial:
-			(env.sky.sky_material as ShaderMaterial).set_shader_parameter("tint", Color(0.80, 0.97, 1.22))
+			(env.sky.sky_material as ShaderMaterial).set_shader_parameter("tint", Color(0.86, 0.97, 1.12))
 
 
 func _process(_delta: float) -> void:
@@ -101,6 +105,19 @@ func _quad(mat: Material, o: Vector3, u: Vector3, v: Vector3, n: Vector3, uv1 :=
 		st.add_vertex(p[i])
 
 
+## A painted line on a quad five times as wide (see floor_paint.gdshader).
+func _line(mat: Material, a: Vector3, along: Vector3, across: Vector3, half: float, col: Color) -> void:
+	var st := _tool(mat)
+	var m := half * 5.0
+	for k in [[0.0, -1.0], [1.0, -1.0], [1.0, 1.0], [0.0, -1.0], [1.0, 1.0], [0.0, 1.0]] if across.cross(along).y > 0.0 \
+			else [[0.0, -1.0], [1.0, 1.0], [1.0, -1.0], [0.0, -1.0], [0.0, 1.0], [1.0, 1.0]]:
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(float(k[0]) * along.length(), float(k[1]) * m))
+		st.set_uv2(Vector2(half, 0))
+		st.set_color(col)
+		st.add_vertex(a + along * float(k[0]) + across * float(k[1]) * m)
+
+
 func _finish() -> void:
 	for mat in _st:
 		var mi := MeshInstance3D.new()
@@ -123,7 +140,7 @@ func _shader(path: String, params := {}) -> ShaderMaterial:
 # ---------------------------------------------------------------- hall
 
 func _walls() -> void:
-	var clad := RM.surface("steel_mill", "corrug", 2.4, {"grime": 0.35, "macro": 0.3, "tint": Color(0.84, 0.95, 1.06)})
+	var clad := RM.surface("steel_mill", "corrug", 2.4, {"grime": 0.35, "macro": 0.3, "tint": Color(0.80, 0.85, 0.88)})
 	var girt := RM.surface("steel_mill", "plate", 2.0, {"grime": 0.4, "tint": Color(0.5, 0.53, 0.58)})
 	var glass := _shader("res://shaders/mill_window.gdshader")
 	var glass_out := _shader("res://shaders/mill_window.gdshader", {"energy": 0.22, "day": Vector3(0.6, 0.75, 0.9)})
@@ -182,6 +199,15 @@ func _rails() -> void:
 		var n := maxi(1, roundi((b - a) / 1.5))
 		for i in n + 1:
 			_blk(post, Vector3(lerpf(a, b, float(i) / n), CW + 0.5, z), Vector3(0.08, 1.0, 0.17))
+	# the two shields on the south run: framed plates with a painted foot
+	var haz := RM.surface("steel_mill", "hazard", 0.9, {"grime": 0.4})
+	for s in [[-11.0, HZ - 0.85], [11.0, HZ - 2.15]]:
+		var c := Vector3(s[0], CW + 1.1, s[1])
+		for e: float in [-1.0, 1.0]:
+			_blk(post, c + Vector3(0, 0, e * 0.6), Vector3(0.36, 2.24, 0.1))
+			_blk(post, c + Vector3(0, e * 1.08, 0), Vector3(0.36, 0.1, 1.24))
+		_blk(post, c + Vector3(0, 0.1, 0), Vector3(0.35, 0.08, 1.2))
+		_blk(haz, c + Vector3(0, -0.8, 0), Vector3(0.33, 0.44, 1.12))
 	# the pulpit's front
 	_rod(yellow, Vector3(-2.5, CW + 1.13, 7.9), Vector3(2.5, CW + 1.13, 7.9), 0.05)
 	for x: float in [-2.46, -1.25, 0.0, 1.25, 2.46]:
@@ -192,7 +218,7 @@ func _rails() -> void:
 func _channels() -> void:
 	var lining := RM.surface("steel_mill", "brick_soot", 1.6, {"grime": 0.5, "tint": Color(0.62, 0.5, 0.44)})
 	var lip := RM.surface("steel_mill", "plate", 1.6, {"grime": 0.3, "tint": Color(0.62, 0.64, 0.68)})
-	var floor_glow := _shader("res://shaders/heat_spill.gdshader", {"strength": 0.42, "idle": 0.035})
+	var floor_glow := _shader("res://shaders/heat_spill.gdshader", {"strength": 0.34, "idle": 0.035})
 	var wall_glow := _shader("res://shaders/heat_spill.gdshader", {"strength": 1.3, "idle": 0.30})
 	_spill.append(floor_glow)
 	_spill.append(wall_glow)
@@ -213,11 +239,15 @@ func _floor() -> void:
 	var deck := RM.surface("steel_mill", "deck", 2.0, {"grime": 0.3, "tint": Color(0.95, 0.97, 1.0)})
 	var drain := RM.surface("steel_mill", "deck", 1.0, {"grime": 0.3, "tint": Color(0.4, 0.42, 0.45)})
 	var frame := RM.surface("steel_mill", "plate", 1.6, {"grime": 0.3, "tint": Color(0.8, 0.82, 0.86)})
-	var yel := Color(0.80, 0.50, 0.06, 0.85)
-	var white := Color(0.72, 0.74, 0.74, 0.7)
-	var y := 0.012
+	var yel := Color(0.62, 0.40, 0.08, 0.8).srgb_to_linear()
+	var white := Color(0.62, 0.62, 0.60, 0.6).srgb_to_linear()
+	var y := 0.015
 	var line := func(x0: float, z0: float, x1: float, z1: float, c: Color) -> void:
-		_quad(paint, Vector3(x0, y, z0), Vector3(x1 - x0, 0, 0), Vector3(0, 0, z1 - z0), Vector3.UP, Vector2.ONE, c)
+		var along := Vector3(x1 - x0, 0, 0) if x1 - x0 > z1 - z0 else Vector3(0, 0, z1 - z0)
+		var wide := minf(x1 - x0, z1 - z0)
+		var across := Vector3(0, 0, 1) if along.x > 0.0 else Vector3(1, 0, 0)
+		var mid := Vector3((x0 + x1) / 2.0, y, (z0 + z1) / 2.0)
+		_line(paint, mid - along / 2.0, along, across, wide / 2.0, c)
 	# walkway to the bridges, both sides of the north bays
 	for z: float in [-7.75, -4.35]:
 		for s in [[-15.8, -10.3], [-5.7, 5.7], [10.3, 23.0]]:
@@ -241,7 +271,7 @@ func _floor() -> void:
 		for e: float in [-1.0, 1.0]:
 			_blk(frame, Vector3(cx, 0.005, 9.8 + e * 0.2), Vector3(w, 0.022, 0.06))
 	# plates bolted over pits
-	for p in [[-17.5, 1.0, 2.0, 3.0], [16.6, -8.6, 3.0, 2.0], [-2.0, -11.6, 3.0, 2.0], [1.9, 7.2, 2.0, 2.4], [18.6, 3.4, 2.0, 2.0], [-21.6, 5.2, 2.0, 2.0]]:
+	for p in [[-17.5, 1.0, 2.0, 3.0], [16.6, -8.6, 3.0, 2.0], [-2.0, -11.6, 3.0, 2.0], [1.9, 7.2, 2.0, 2.4], [-21.6, 5.2, 2.0, 2.0]]:
 		_blk(deck, Vector3(p[0], 0.004, p[1]), Vector3(p[2], 0.02, p[3]))
 
 
@@ -298,14 +328,36 @@ func _yard() -> void:
 				_rod(frame, Vector3(wx + e * 3.5, 0.62, bz), Vector3(wx + e * 3.75, 0.62, bz), 0.14)
 
 
+## The yard's wire fence, redrawn with posts and a rail (the map's own box of mesh sparkled).
+func _fence() -> void:
+	var wire := _shader("res://shaders/wire_fence.gdshader")
+	var post := RM.surface("trim", "tr_galv", 1.0, {"grime": 0.5, "tint": Color(0.55, 0.57, 0.6)})
+	var ex := HX + 2.5
+	var z1 := 33.5
+	for s in [[Vector3(-ex, 1.2, HZ), Vector3(-ex, 1.2, z1)], [Vector3(ex, 1.2, HZ), Vector3(ex, 1.2, z1)], [Vector3(-ex, 1.2, z1), Vector3(ex, 1.2, z1)]]:
+		var a: Vector3 = s[0]
+		var b: Vector3 = s[1]
+		var l := a.distance_to(b)
+		_quad(wire, a, b - a, Vector3(0, 1.6, 0), (b - a).cross(Vector3.UP).normalized(), Vector2(l, 1.6))
+		_rod(post, a + Vector3.UP * 1.6, b + Vector3.UP * 1.6, 0.03)
+		_rod(post, a + Vector3.UP * 0.08, b + Vector3.UP * 0.08, 0.02)
+		var n := roundi(l / 2.7)
+		for i in n + 1:
+			var p := a.lerp(b, float(i) / n)
+			_rod(post, p, p + Vector3.UP * 1.72, 0.04)
+
+
 ## The rest of the works, in three layers that fade into the haze: sheds with saw-tooth
 ## roofs, blast furnaces, stoves, stacks, gas holders and pipe bridges. One mesh, no shadows.
 func _skyline() -> void:
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
-	m.roughness = 1.0
-	m.metallic_specular = 0.1
+	# Shade and haze are painted in, so the works always read darker than the sky: the
+	# map's own fog lit far stacks brighter than the clouds behind them.
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.disable_fog = true
+	var haze := Color("565c64")
 	var lit := StandardMaterial3D.new()
 	lit.albedo_color = Color(0.1, 0.05, 0.02)
 	lit.emission_enabled = true
@@ -318,7 +370,7 @@ func _skyline() -> void:
 		parts.append([Transform3D(Basis.from_scale(s), c), col, false])
 	var r := func(p: Vector3, rad: float, h: float, col: Color) -> void:
 		parts.append([Transform3D(Basis.from_scale(Vector3(rad, h, rad)), p + Vector3.UP * h / 2.0), col, true])
-	var shades := [Color("4b525c"), Color("56504c"), Color("454c56"), Color("5c5650")]
+	var shades := [Color("2b2e33"), Color("332e2b"), Color("26292e"), Color("35302c")]
 	# sheds: near row 50-60 m out on three sides, then a taller, sparser row
 	var spots := []
 	for x in range(-84, 85, 24):
@@ -350,11 +402,11 @@ func _skyline() -> void:
 		var p := Vector3(s[0], 0, s[1])
 		r.call(p, float(s[2]) * 1.25, float(s[3]) * 0.5, shades[1])
 		r.call(p, s[2], s[3], shades[0])
-		r.call(p + Vector3.UP * (float(s[3]) - 4.0), float(s[2]) * 1.12, 1.2, Color("8a6a58"))
+		r.call(p + Vector3.UP * (float(s[3]) - 4.0), float(s[2]) * 1.12, 1.2, Color("4a3a32"))
 	# two blast furnaces with their stoves, down-comers and skip bridges
 	for f in [[-18.0, 104.0, 1.0], [52.0, 112.0, -1.0], [-92.0, 46.0, 1.0]]:
 		var p := Vector3(f[0], 0, f[1])
-		var dk := Color("3b424c")
+		var dk := Color("23272c")
 		r.call(p, 6.0, 9.0, dk)
 		r.call(p + Vector3.UP * 9.0, 4.6, 10.0, dk.lightened(0.05))
 		r.call(p + Vector3.UP * 19.0, 3.2, 8.0, dk)
@@ -376,15 +428,15 @@ func _skyline() -> void:
 	# gas holders and a pipe bridge along the back fence
 	for g in [[-62.0, 98.0, 9.0, 16.0], [78.0, 66.0, 8.0, 14.0]]:
 		var p := Vector3(g[0], 0, g[1])
-		r.call(p, g[2], g[3], Color("5d6a70"))
+		r.call(p, g[2], g[3], Color("383f43"))
 		for k in 10:
-			b.call(p + Vector3(cos(k * TAU / 10.0), 0, sin(k * TAU / 10.0)) * (float(g[2]) + 0.8) + Vector3.UP * (float(g[3]) * 0.6), Vector3(0.4, float(g[3]) * 1.2, 0.4), Color("454c56"))
+			b.call(p + Vector3(cos(k * TAU / 10.0), 0, sin(k * TAU / 10.0)) * (float(g[2]) + 0.8) + Vector3.UP * (float(g[3]) * 0.6), Vector3(0.4, float(g[3]) * 1.2, 0.4), Color("2b2f35"))
 	for k in 3:
-		b.call(Vector3(0, 7.2 + k * 0.9, 55.0 + k * 0.5), Vector3(150, 0.6, 0.6), [Color("6b5a50"), Color("59636c"), Color("6a6a66")][k])
+		b.call(Vector3(0, 7.2 + k * 0.9, 55.0 + k * 0.5), Vector3(150, 0.6, 0.6), [Color("463a34"), Color("3a4046"), Color("454542")][k])
 	for x in range(-72, 73, 12):
 		for e: float in [-0.9, 0.9]:
-			b.call(Vector3(x, 3.6, 55.5 + e), Vector3(0.35, 7.2, 0.35), Color("454c56"))
-		b.call(Vector3(x, 6.7, 55.5), Vector3(0.4, 0.35, 2.4), Color("454c56"))
+			b.call(Vector3(x, 3.6, 55.5 + e), Vector3(0.35, 7.2, 0.35), Color("2b2f35"))
+		b.call(Vector3(x, 6.7, 55.5), Vector3(0.4, 0.35, 2.4), Color("2b2f35"))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var ba := _box.get_mesh_arrays()
@@ -396,8 +448,13 @@ func _skyline() -> void:
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 		for i in (arr[Mesh.ARRAY_INDEX] as PackedInt32Array):
-			st.set_normal((nb * ns[i]).normalized())
-			# darker toward the ground, so each block has a foot
-			st.set_color((p[1] as Color).darkened(0.35 * (1.0 - clampf((xf * vs[i]).y / 9.0, 0.0, 1.0))))
-			st.add_vertex(xf * vs[i])
+			var at := xf * vs[i]
+			var n := (nb * ns[i]).normalized()
+			var c: Color = p[1]
+			c = c.lightened(0.10 * maxf(n.dot(Vector3(-0.3, 0.8, 0.5).normalized()), 0.0)).darkened(0.22 * maxf(-n.z, 0.0))
+			var k := 1.0 - exp(-maxf(Vector2(at.x, at.z).length() - 30.0, 0.0) / 85.0)
+			k = clampf(k + 0.12 * (1.0 - clampf(at.y / 12.0, 0.0, 1.0)), 0.0, 0.92)   # thicker low down
+			st.set_normal(n)
+			st.set_color(c.lerp(haze, k))
+			st.add_vertex(at)
 	_st[m] = st
