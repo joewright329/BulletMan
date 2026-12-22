@@ -31,6 +31,12 @@ const UP := 3.5         # lab upper floor
 const HUT_X := 22.0
 const COLD_DPS := 0.0   # looks only (2026-12-20: Joe found the cold damage a surprise); was 6
 const HEAT_R := 3.5
+## Light on a clear evening (graphics swarm wave 2). The whiteout's own values are in _on_phase.
+const SUN := 2.6
+const AMBIENT := 0.5
+const AMBIENT_COL := Color(0.52, 0.68, 1.0)
+const HAZE := Color(0.62, 0.72, 0.88)
+const CLEAR_FOG := 0.0022
 
 ## Team bases (Capture the Flag; team sides split around these).
 const FLAG_BASES := [Vector3(-34, 0.2, 30), Vector3(36, 0.2, -36)]
@@ -65,6 +71,7 @@ var ice: Material
 var hut: Material
 var hut_dark: Material
 var floor_m: Material
+var deck_m: Material       # outdoor ramps and platforms: steel walkway planks (the brown boards stay indoors)
 var trim: Material
 var sun: DirectionalLight3D
 var env: Environment
@@ -84,9 +91,10 @@ func _ready() -> void:
 	if REAL:
 		snow = RM.surface("antarctica", "snow", 5.0, {"two_scale": 0.7, "grime": 0.0, "macro": 0.25})
 		ice = RM.surface("antarctica", "ice", 4.0, {"grime": 0.0, "roughness": 0.35})
-		hut = RM.surface("antarctica", "hut", 2.0, {"grime": 0.6, "cover": 0.8, "cover_name": "snow"})
-		hut_dark = RM.surface("antarctica", "hutdark", 2.0, {"grime": 0.6, "cover": 0.8, "cover_name": "snow"})
-		floor_m = RM.surface("antarctica", "floor", 1.6, {"grime": 0.5, "tint": Color(0.72, 0.66, 0.6)})
+		hut = RM.surface("antarctica", "hut", 2.4, {"grime": 0.45, "macro": 0.3, "cover": 0.8, "cover_name": "snow"})
+		hut_dark = RM.surface("antarctica", "hutdark", 2.4, {"grime": 0.45, "macro": 0.3, "cover": 0.8, "cover_name": "snow"})
+		floor_m = RM.surface("antarctica", "floor", 1.6, {"grime": 0.5, "tint": Color(0.78, 0.76, 0.74)})
+	deck_m = RM.surface("antarctica", "deck", 2.4, {"grime": 0.4, "macro": 0.3, "cover": 0.75, "cover_name": "snow"}) if REAL else floor_m
 	_environment()
 	_ground()
 	_lab()
@@ -125,19 +133,19 @@ func _environment() -> void:
 	sky.sky_material = sm
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.82, 0.95)
-	env.ambient_light_energy = 0.45
+	env.ambient_light_color = AMBIENT_COL   # blue shadows against the warm sun
+	env.ambient_light_energy = AMBIENT
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.82, 0.88, 0.95)
-	env.fog_density = 0.002 if REAL else 0.006
+	env.fog_light_color = HAZE
+	env.fog_density = CLEAR_FOG
 	env.fog_sky_affect = 0.5
 	env.glow_enabled = true
 	env.glow_intensity = 0.4
 	env.ssao_enabled = true
 	var we := WorldEnvironment.new()
 	# map upgrade round 2 (loading art): blowing snow haze
-	Atmos.air(env, {"density": 0.005 if REAL else 0.014, "albedo": Color(0.92, 0.95, 1.0), "anisotropy": 0.4, "length": 80.0, "sky": 0.2})
+	Atmos.air(env, {"density": 0.003 if REAL else 0.014, "albedo": Color(0.86, 0.92, 1.0), "anisotropy": 0.4, "length": 80.0, "sky": 0.2})
 	Atmos.grade(env, 0.85, 1.04)
 	we.environment = env
 	Atmos.gi(env)   # round 4 standard: bounce light
@@ -153,9 +161,9 @@ func _environment() -> void:
 	])   # echo and music by area
 	add_child(we)
 	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-22, 140, 0)  # low polar sun, long shadows
-	sun.light_color = Color(1.0, 0.94, 0.85)
-	sun.light_energy = 1.2
+	sun.rotation_degrees = Vector3(-17, 140, 0)  # low polar sun, long shadows; the sky picture has its sun here
+	sun.light_color = Color(1.0, 0.80, 0.58)
+	sun.light_energy = SUN
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 100.0
 	add_child(sun)
@@ -373,8 +381,8 @@ func _north() -> void:
 	for px in [-2.6, 2.6]:
 		for pz in [-2.6, 2.6]:
 			box(r, Vector3(px, 2.5, pz), Vector3(0.4, 5, 0.4), hut_dark)
-	box(r, Vector3(0, 4.85, 0), Vector3(6.4, 0.3, 6.4), floor_m)
-	wedge(r, Vector3(0, 0, 9.5), Vector3(0, 5.0, 3.2), 2.2, floor_m)
+	box(r, Vector3(0, 4.85, 0), Vector3(6.4, 0.3, 6.4), deck_m)
+	wedge(r, Vector3(0, 0, 9.5), Vector3(0, 5.0, 3.2), 2.2, deck_m)
 	var dome := CSGSphere3D.new()
 	dome.radius = 1.5
 	dome.position = Vector3(1.6, 6.0, -1.6)
@@ -418,9 +426,9 @@ const RIG_H := 3.5
 func _south_rig() -> void:
 	var h := holder("SouthRig", RIG)
 	box(h, Vector3(0, RIG_H / 2.0, 0), Vector3(10, RIG_H, 8), hut_dark)
-	box(h, Vector3(0, RIG_H + 0.02, 0), Vector3(10, 0.04, 8), floor_m, false)
-	wedge(h, Vector3(-13, 0, 0), Vector3(-5, RIG_H, 0), 2.4, floor_m)
-	wedge(h, Vector3(13, 0, 0), Vector3(5, RIG_H, 0), 2.4, floor_m)
+	box(h, Vector3(0, RIG_H + 0.02, 0), Vector3(10, 0.04, 8), deck_m, false)
+	wedge(h, Vector3(-13, 0, 0), Vector3(-5, RIG_H, 0), 2.4, deck_m)
+	wedge(h, Vector3(13, 0, 0), Vector3(5, RIG_H, 0), 2.4, deck_m)
 	# low cover on top: two crate stacks and a parapet facing the station
 	for x in [-3.0, 3.0]:
 		box(h, Vector3(x, RIG_H + 0.6, -3.8), Vector3(3.0, 1.2, 0.4), hut)
@@ -438,7 +446,7 @@ func _south_rig() -> void:
 ## onto its roof, which now leads in through a doorway to the lab's upper floor.
 func _west_roof_ramp() -> void:
 	var h := holder("WestRoofRamp", Vector3.ZERO)
-	wedge(h, Vector3(-12, 0, 9.8), Vector3(-12, 3.5, 1.85), 2.4, floor_m)
+	wedge(h, Vector3(-12, 0, 9.8), Vector3(-12, 3.5, 1.85), 2.4, deck_m)
 	# a low rail along the roof's north edge, so the roof reads as a walkway
 	box(h, Vector3(-12, 3.5 + 0.45, -1.75), Vector3(10, 0.9, 0.1), hut_dark)
 
@@ -454,8 +462,8 @@ func _west_tower() -> void:
 	for px in [-2.6, 2.6]:
 		for pz in [-2.6, 2.6]:
 			box(r, Vector3(px, 2.5, pz), Vector3(0.4, 5, 0.4), hut_dark)
-	box(r, Vector3(0, 4.85, 0), Vector3(6.4, 0.3, 6.4), floor_m)
-	wedge(r, Vector3(0, 0, 9.0), Vector3(0, 5.0, 3.2), 2.2, floor_m)
+	box(r, Vector3(0, 4.85, 0), Vector3(6.4, 0.3, 6.4), deck_m)
+	wedge(r, Vector3(0, 0, 9.0), Vector3(0, 5.0, 3.2), 2.2, deck_m)
 	box(r, Vector3(2.2, 5.5, 3.1), Vector3(1.8, 1.0, 0.15), hut_dark)   # low wall at the ramp top
 	box(r, Vector3(-3.1, 5.5, 0), Vector3(0.15, 1.0, 4.0), hut_dark)    # cover on the west side
 	var tank := CSGCylinder3D.new()   # a fuel tank under the deck (cover on the ground)
@@ -526,10 +534,13 @@ func _on_phase(state: String, frac: float, delta: float) -> void:
 		"whiteout": storm = 1.0
 		"easing": storm = 1.0 - frac
 	flakes.emitting = storm > 0.15
-	env.fog_density = lerpf(0.006, 0.09, storm * storm)
-	env.fog_light_color = Color(0.82, 0.88, 0.95).lerp(Color(0.9, 0.93, 0.97), storm)
-	sun.light_energy = lerpf(1.2, 0.25, storm)
-	env.ambient_light_energy = lerpf(0.45, 0.7, storm)
+	env.fog_density = lerpf(CLEAR_FOG, 0.09, storm * storm)
+	env.fog_aerial_perspective = lerpf(0.55, 0.0, storm)   # far things take the sky's own colour
+	env.fog_sun_scatter = lerpf(0.12, 0.0, storm)
+	env.fog_light_color = HAZE.lerp(Color(0.9, 0.93, 0.97), storm)
+	sun.light_energy = lerpf(SUN, 0.25, storm)
+	env.ambient_light_color = AMBIENT_COL.lerp(Color(0.75, 0.82, 0.95), storm)
+	env.ambient_light_energy = lerpf(AMBIENT, 0.7, storm)
 	if COLD_DPS > 0.0 and state == "whiteout" and multiplayer.has_multiplayer_peer() and multiplayer.is_server():
 		_freeze(delta)
 

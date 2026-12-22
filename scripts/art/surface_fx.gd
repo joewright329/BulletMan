@@ -27,7 +27,7 @@ const KINDS := {
 	"underwater/sand": "sand",
 	"space/hull": "metal", "space/panel": "metal", "space/floor": "metal", "space/dark": "metal",
 	"rainforest/bark": "wood", "rainforest/plank": "wood", "rainforest/mud": "sand", "rainforest/leaf": "cloth",
-	"antarctica/snow": "sand", "antarctica/hut": "metal", "antarctica/hutdark": "metal", "antarctica/floor": "wood",
+	"antarctica/snow": "sand", "antarctica/hut": "metal", "antarctica/hutdark": "metal", "antarctica/floor": "wood", "antarctica/deck": "metal",
 	"steel_mill/dark": "metal", "steel_mill/floor": "metal", "steel_mill/rust": "metal",
 	"mine/timber": "wood", "mine/plank": "wood", "mine/iron": "metal",
 	"data_centre/tile": "metal", "data_centre/rack": "metal", "data_centre/dark": "metal", "data_centre/pipe": "metal",
@@ -37,7 +37,7 @@ const KINDS := {
 
 ## Average colour of each world texture (kit/name), for the dust and chips knocked off it.
 const COLOURS := {
-	"antarctica/floor": "946843", "antarctica/hut": "955252", "antarctica/hutdark": "7c7b7b", "antarctica/ice": "2e6182", "antarctica/snow": "e5ecf4",
+	"antarctica/floor": "946843", "antarctica/hut": "89362c", "antarctica/hutdark": "717d88", "antarctica/deck": "696f75", "antarctica/ice": "2e6182", "antarctica/snow": "e5ecf4",
 	"beach/grass": "91845c", "beach/rock": "847f76", "beach/sand": "e9c589", "beach/thatch": "ccbca2", "beach/wetsand": "5b5954",
 	"beach/wood": "98948f", "casino/carpet": "53322e", "casino/dark": "2c2b2a", "casino/felt": "3a8051", "casino/gold": "bc9058",
 	"casino/reel_strip": "ded2b4", "casino/wall": "47373c", "data_centre/dark": "333638", "data_centre/pipe": "5b8497", "data_centre/rack": "272521",
