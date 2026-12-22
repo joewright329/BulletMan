@@ -92,6 +92,7 @@ var glass: StandardMaterial3D
 var windows: Array = []
 var glass_runs: Array = []
 var desks: Array = []
+var partitions: Array = []   # whole upstairs partition walls [from, to]
 var blinds: Array = []   # [CSGBox3D, top_y, full height]
 var light_k := 1.0   # round 4: REAL look boosts the tubes (ambient is lower)
 var lights: Array[Light3D] = []
@@ -210,8 +211,8 @@ func _environment() -> void:
 		sun.light_energy = 1.9
 		sun.light_volumetric_fog_energy = 0.45
 		env.ambient_light_color = Color(0.82, 0.84, 0.88)
-		env.ambient_light_energy = 0.27   # round 4: less flat fill, lamps do more
-		light_k = 1.5
+		env.ambient_light_energy = 0.23   # round 4: less flat fill, lamps do more
+		light_k = 1.8
 		env.tonemap_exposure = 0.82
 		Atmos.air(env, {"density": 0.025, "albedo": Color(0.85, 0.85, 0.86), "anisotropy": 0.55, "length": 48.0, "ambient": 0.2})
 		Atmos.grade(env, 0.8, 1.08)
@@ -253,6 +254,7 @@ func _window(at: Vector3, size: Vector3) -> void:
 ## A see-through partition from a to b (along x or z): solid sill and head rail,
 ## open between them, with a blind that drops into the gap. door_at < 0 = no door.
 func _glass_wall(a: Vector3, b: Vector3, door_at := -1.0, door_w := 1.6) -> void:
+	partitions.append([a, b])
 	var along := b - a
 	var length := along.length()
 	var dir := along / length

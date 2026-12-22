@@ -305,6 +305,12 @@ func _daylight() -> void:
 # ---------------------------------------------------------------- partitions
 
 func _partition_rails() -> void:
+	# upstairs the walls stop 30 cm short of the ceiling: close the slot, daylight glared through it
+	for p in map.partitions:
+		var a0: Vector3 = p[0]
+		var b0: Vector3 = p[1]
+		var d := (b0 - a0).normalized()
+		metal.box((a0 + b0) * 0.5 + Vector3.UP * 4.342, Vector3(a0.distance_to(b0) + 0.08, 0.29, 0.10), Color(0.22, 0.235, 0.25), Basis(d, Vector3.UP, d.cross(Vector3.UP)))
 	for g in map.glass_runs:
 		var at: Vector3 = g[0]
 		var a: Vector3 = (g[1] as Vector3).normalized()
@@ -378,7 +384,7 @@ func _cubicles() -> void:
 				glows.sheet(head + Vector3.DOWN * 0.055, Vector3.RIGHT, Vector3.DOWN, 0.12, 0.12, Color.WHITE)
 				var l := SpotLight3D.new()   # shines down only: no orange patch on the ceiling
 				l.light_color = Color(1.0, 0.66, 0.34)
-				l.light_energy = 1.3
+				l.light_energy = 1.7
 				l.spot_range = 4.0
 				l.spot_angle = 68.0
 				l.spot_angle_attenuation = 0.8
