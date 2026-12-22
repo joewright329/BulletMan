@@ -75,10 +75,10 @@ func _ready() -> void:
 	iron = PT.material(PT.metal([Color("3a3836"), Color("42403e"), Color("4a4846")], Color("6a3a1e"), 105), 1.0)
 	crystal = glow(Color(0.3, 0.7, 1.0), 2.5)
 	if REAL:
-		rock = RM.surface("mine", "rock", 4.5, {"grime": 0.5, "macro": 0.7})
-		rock_dark = RM.surface("mine", "rockdark", 3.5, {"grime": 0.3, "macro": 0.4})
+		rock = RM.surface("mine", "rock", 3.2, {"grime": 0.5, "macro": 0.7, "bump": 1.3})
+		rock_dark = RM.surface("mine", "rockdark", 3.5, {"grime": 0.3, "macro": 0.6, "two_scale": 0.6, "bump": 1.4, "tint": Color(0.78, 0.76, 0.76)})
 		timber = RM.surface("mine", "timber", 1.5, {"grime": 0.5})
-		plank = RM.surface("mine", "plank", 1.5, {"grime": 0.5})
+		plank = RM.surface("mine", "plank", 1.5, {"grime": 0.5, "macro": 0.6, "tint": Color(0.74, 0.68, 0.62)})
 		iron = RM.surface("mine", "iron", 1.5, {"grime": 0.5})
 	_environment()
 	_shell()
@@ -142,15 +142,15 @@ func _environment() -> void:
 
 
 func _lantern(parent: Node3D, pos: Vector3, energy := 1.4, range_ := 9.0) -> void:
-	energy *= 1.6
-	range_ *= 1.3
+	energy *= 2.0   # graphics swarm wave 2: warm pools with darker rock between
+	range_ *= 1.05
 	var gb := box(parent, pos, Vector3(0.25, 0.35, 0.25), glow(Color(1.0, 0.7, 0.3), 3.0), false)
 	if REAL and Props.scene("mine", "lamp") != null:   # a real hanging lantern, swaying a little
 		gb.visible = false
 		var lh := Props.place(parent, "mine", "lamp", pos - Vector3(0, 0.25, 0), {"height": 0.5, "shadow": false})
 		Props.glow(lh, Color(1.0, 0.6, 0.25), 2.5)
 		_lamps.append(lh)
-	lamp(parent, pos + Vector3(0, -0.2, 0), Color(1.0, 0.72, 0.4), energy, range_)
+	lamp(parent, pos + Vector3(0, -0.2, 0), Color(1.0, 0.75, 0.47), energy, range_)
 
 
 func _shell() -> void:
@@ -178,7 +178,7 @@ func _shell() -> void:
 	for s in [-1.0, 1.0]:
 		for t in [-9.0, 9.0]:
 			for p in [Vector3(t, 0, s * LOOP), Vector3(s * LOOP, 0, t)]:
-				for o in [-1.85, 1.85]:
+				for o: float in ([-1.54, 1.46] if p.x + p.z > 0.0 else [-1.46, 1.54]):   # against the rock on both sides
 					var off := Vector3(0, 0, o) if absf(p.z) == LOOP else Vector3(o, 0, 0)
 					box(self, p + off + Vector3(0, 2.0, 0), Vector3(0.3, 4.0, 0.3), timber, false)
 				box(self, p + Vector3(0, 3.85, 0), Vector3(0.3 if absf(p.z) == LOOP else 4.0, 0.3, 4.0 if absf(p.z) == LOOP else 0.3), timber, false)
@@ -284,7 +284,7 @@ func _chambers() -> void:
 						c.visible = false
 						var cr := Props.place(h, "mine", "crystals", p, {"fit": Vector3(1.3, 2.0, 1.3), "yaw": rad_to_deg(c.rotation.y)})
 						Props.glow(cr, Color(0.3, 0.75, 1.0), 0.45)
-				lamp(h, Vector3(0, 2.5, -4), Color(0.4, 0.7, 1.0), 2.0, 9.0)
+				lamp(h, Vector3(0, 1.6, -4.6), Color(0.32, 0.62, 1.0), 3.2, 9.0)
 			"Dynamite":
 				var crate := PT.material(PT.planks([Color("8a3a22"), Color("943e24")], Color("3a1a10"), 106), 1.0)
 				for p in [Vector3(-3, 0, -6.5), Vector3(-1.5, 0, -6.5), Vector3(3, 0, -3), Vector3(2.5, 0, -6)]:
@@ -445,7 +445,7 @@ func _cart() -> void:
 			n.visible = false
 		var turn := Props.bounds("mine", "cart").size.x > Props.bounds("mine", "cart").size.z
 		Props.place(cart, "mine", "cart", Vector3.ZERO, {"fit": Vector3(2.4, 1.7, 1.5) if turn else Vector3(1.5, 1.7, 2.4), "yaw": 90.0 if turn else 0.0})
-	box(cart, Vector3(0, 1.0, -1.25), Vector3(0.3, 0.3, 0.1), glow(Color(1.0, 0.85, 0.5), 4.0), false)
+	box(cart, Vector3(0, 1.0, -1.25), Vector3(0.18, 0.18, 0.1), glow(Color(1.0, 0.8, 0.45), 2.2), false)
 	var head := SpotLight3D.new()
 	head.position = Vector3(0, 1.0, -1.3)
 	head.light_color = Color(1.0, 0.85, 0.5)
@@ -550,6 +550,7 @@ func _set_pieces() -> void:
 	for p in [Vector3(-R + 1.2, GY, -4), Vector3(R - 1.2, GY, 5), Vector3(3, GY, R - 1.2), Vector3(-6, GY, -R + 1.2)]:
 		var cr := Props.place(self, "mine", "crystals", p, {"height": 1.1, "yaw": p.x * 20.0})
 		Props.glow(cr, Color(0.35, 0.7, 1.0), 0.4)
+		lamp(self, p + (Vector3(-p.x, 0, 0) if absf(p.x) > 10.0 else Vector3(0, 0, -p.z)).normalized() * 0.7 + Vector3(0, 1.1, 0), Color(0.32, 0.62, 1.0), 0.9, 4.5)
 	Props.place(self, "mine", "tools", Vector3(-4.5, 0, -C + 0.7), {"height": 1.6, "metal": false})
 
 
