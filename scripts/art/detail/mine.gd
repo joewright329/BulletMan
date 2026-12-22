@@ -216,6 +216,8 @@ func _face(b: CSGBox3D, mid: Vector3, u: Vector3, v: Vector3, n: Vector3, hu: fl
 			var top_d := corner[k] if low[k] > corner[k] + 0.01 else 9.0
 			var jut := 0.3 * exp(-low[k] * 5.0) + 0.55 * exp(-top_d * 2.4) + 0.16 * exp(-side[k] * 3.0)
 			off += jut * clampf(0.3 + h, 0.2, 1.2)
+			if low[k] < 2.4:
+				off = minf(off, 0.2)   # the timber posts (24 cm) stand clear of it down to the floor
 			if hv < 0.25:
 				off = clampf(h * 0.12, 0.015, 0.1)
 		off = lerpf(0.012, off, smoothstep(0.0, 0.55, free[k]))
@@ -348,7 +350,7 @@ func _patch(p: Vector3) -> Dictionary:
 
 
 func _finish_rock() -> void:
-	var mat := _rock_mat("mine", "rock", 3.2, {"bump": 0.9})
+	var mat := _rock_mat("mine", "rock", 2.7, {"bump": 0.75})
 	for key in _patches:
 		var p: Dictionary = _patches[key]
 		var arr := []
@@ -490,7 +492,7 @@ func _shard(st: SurfaceTool, at: Vector3, dir: Vector3, length: float, r: float)
 # ---------------------------------------------------------------- props and cables
 
 func _props() -> void:
-	var iron := _rock_mat("mine", "iron", 1.3, {"rough": 0.62, "metal": 0.35, "layers": 0.0, "baked": false, "chisel": 0.0, "bump": 1.2, "tint": Color(0.86, 0.84, 0.84)})
+	var iron := _rock_mat("mine", "iron", 1.9, {"mute": 0.5, "rough": 0.62, "metal": 0.35, "layers": 0.0, "baked": false, "chisel": 0.0, "bump": 1.2, "tint": Color(0.66, 0.63, 0.62)})
 	var iron_moving := iron.duplicate() as ShaderMaterial
 	iron_moving.set_shader_parameter("local", true)
 	var wood := _rock_mat("mine", "timber", 1.1, {"rough": 0.85, "layers": 0.0, "baked": false, "chisel": 0.0, "bump": 1.3, "tint": Color(1.0, 0.96, 0.9)})

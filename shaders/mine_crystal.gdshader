@@ -38,10 +38,10 @@ void fragment() {
 	float cloud = n3(inside * vec3(6.0, 2.6, 6.0));
 	float glow = mix(1.0, 0.22, smoothstep(0.0, 0.75, up)) * (0.45 + 0.9 * cloud);
 	vec3 c = mix(deep, heart, clamp(glow * (0.35 + 0.75 * cut), 0.0, 1.0));
-	c = mix(c, edge, clamp(rim * 0.55 + smoothstep(0.86, 1.0, up) * 0.35 * cut, 0.0, 0.8));
+	c = mix(c, edge, clamp(rim * 0.45 + smoothstep(0.86, 1.0, up) * 0.18 * cut, 0.0, 0.8));
 	ALBEDO = c * 0.5;
 	EMISSION = c * power * (0.35 + 0.65 * cut);
 	NORMAL = normalize((VIEW_MATRIX * vec4(fn, 0.0)).xyz);
-	ROUGHNESS = 0.16;
-	SPECULAR = 0.7;
+	ROUGHNESS = 0.38;   // sharper than this and each lamp burns a white dot into a facet
+	SPECULAR = 0.35;
 }

@@ -15,6 +15,7 @@ uniform float layers : hint_range(0.0, 1.0) = 1.0;
 uniform bool local = false;   // things that move carry their texture with them
 uniform bool baked = true;    // the mesh has the vertex colours above
 uniform float chisel : hint_range(0.0, 1.0) = 0.6;   // how flat-sided the broken stone looks
+uniform float mute : hint_range(0.0, 1.0) = 0.0;   // pulls strong colours toward grey
 uniform vec3 crystal_col : source_color = vec3(0.25, 0.62, 1.0);
 
 varying vec3 pos;
@@ -54,7 +55,11 @@ void fragment() {
 		vec3 g = normalize(cross(dFdy(pos), dFdx(pos)));
 		n = normalize(mix(n, g * sign(dot(g, n)), chisel));
 	}
-	vec3 w = pow(abs(n), vec3(5.0));
+	vec3 face = n;
+	if (!baked) {   // props have soft, bent normals: lay the picture on by their true faces
+		face = local ? n : normalize(cross(dFdy(pos), dFdx(pos)));
+	}
+	vec3 w = pow(abs(face), vec3(5.0));
 	w /= w.x + w.y + w.z;
 	w = max(w - 0.06, 0.0);
 	w /= w.x + w.y + w.z;
@@ -86,7 +91,7 @@ void fragment() {
 		d += vec3(t.x, t.y, 0.0) * w.z;
 	}
 	float far = smoothstep(9.0, 34.0, length(VERTEX));
-	col *= tint;
+	col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), mute) * tint;
 	if (layers > 0.0) {
 		// Beds of stone: grey, brown and rusty layers that dip and wander.
 		float dip = pos.y * 0.95 + pos.x * 0.11 - pos.z * 0.07;
