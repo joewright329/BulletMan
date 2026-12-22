@@ -29,8 +29,8 @@ void fragment() {
 		float spark = pow(abs(dot(normalize(NORMAL), normalize(vec3(0.3, 0.5, 0.8)))), 6.0);
 		float low = 1.0 - smoothstep(-0.8, 0.0, p.y);
 		c = mix(vec3(0.80, 0.52, 0.20), vec3(0.75, 0.78, 0.82), cry);
-		e = mix(vec3(0.62, 0.34, 0.10) * (0.12 + 0.5 * spark), vec3(1.0, 0.86, 0.62) * (0.35 + 0.9 * spark + 0.35 * low), cry);
-		e = mix(e, vec3(1.7, 1.25, 0.75), cand);
+		e = mix(vec3(0.62, 0.34, 0.10) * (0.12 + 0.5 * spark), vec3(1.0, 0.86, 0.62) * (0.22 + 0.7 * spark + 0.25 * low), cry);
+		e = mix(e, vec3(1.3, 0.95, 0.55), cand);
 		rough = 0.25;
 		metal = 0.35 * (1.0 - cry);
 		e *= power.x;
@@ -59,9 +59,10 @@ void fragment() {
 		float fr = min(fract(a), 1.0 - fract(a)) / 36.0 * TAU * r;
 		float gold = band * ln(fr, 0.006, px);
 		gold = max(gold, low * max(max(ln(r - 0.42, 0.010, px), ln(r - 0.51, 0.006, px)), max(ln(r - 0.66, 0.012, px), ln(r - 0.80, 0.008, px))));
-		gold = max(gold, 1.0 - step(0.33, r));
-		c = mix(c, vec3(0.80, 0.52, 0.20), gold);
-		e += vec3(0.8, 0.5, 0.18) * gold * 0.12;
+		gold = max(gold, (1.0 - smoothstep(0.33 - px, 0.33 + px, r)) * step(0.14, p.y));
+		c = mix(c, vec3(0.16, 0.012, 0.018), low * (1.0 - step(0.41, r)));
+		c = mix(c, vec3(0.50, 0.36, 0.18), gold);
+		e += vec3(0.8, 0.5, 0.18) * gold * 0.05;
 		metal = gold * 0.4;
 		rough = 0.28;
 		e *= power.x;
@@ -72,8 +73,8 @@ void fragment() {
 		float line = max(ln(r - 0.63, 0.008, px), ln(r - 0.30, 0.007, px));
 		float seat = abs(fract(a / TAU * 5.0) - 0.5) * TAU / 5.0 * 0.48;        // five betting rings
 		line = max(line, ln(length(vec2(seat, r - 0.48)) - 0.055, 0.006, px));
-		c = mix(c * vec3(2.6, 1.5, 1.1), mix(vec3(0.012, 0.20, 0.075), vec3(0.80, 0.66, 0.30), line), felt);
-		e = c * felt * 0.35 * power.x;
+		c = mix(c * vec3(2.6, 1.5, 1.1), mix(vec3(0.010, 0.115, 0.048), vec3(0.50, 0.42, 0.22), line), felt);
+		e = c * felt * 0.12 * power.x;
 		rough = mix(0.35, 0.95, felt);
 	}
 	ALBEDO = c;

@@ -40,6 +40,8 @@ const COLOURS := {
 	"antarctica/floor": "946843", "antarctica/hut": "955252", "antarctica/hutdark": "7c7b7b", "antarctica/ice": "2e6182", "antarctica/snow": "e5ecf4",
 	"beach/grass": "91845c", "beach/rock": "847f76", "beach/sand": "e9c589", "beach/thatch": "ccbca2", "beach/wetsand": "5b5954",
 	"beach/wood": "98948f", "casino/carpet": "53322e", "casino/dark": "2c2b2a", "casino/felt": "3a8051", "casino/gold": "bc9058",
+	"casino/floor_deco": "4e2124", "casino/wall_silk": "432144", "casino/brass": "9f855d", "casino/lacquer_red": "693927", "casino/lacquer_black": "4d3b2c",
+	"casino/lacquer_rail": "693927", "casino/vault_steel": "6c737d", "casino/stainless": "969b9f", "casino/staff_plaster": "aba79b", "casino/cash": "779264",
 	"casino/reel_strip": "ded2b4", "casino/wall": "47373c", "data_centre/dark": "333638", "data_centre/pipe": "5b8497", "data_centre/rack": "272521",
 	"data_centre/status_screen": "17262c", "data_centre/tile": "b7b8b2", "data_centre/wall": "aab4b7", "desert/adobe": "be844f", "desert/canvas": "b37a64",
 	"desert/gravel": "907e68", "desert/planks": "8f887f", "desert/rock": "986d52", "desert/sand": "bf9365", "desert/sandstone": "b48047",

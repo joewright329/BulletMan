@@ -433,5 +433,5 @@ func _map_casino() -> void:
 	for p in [Vector3(16, 0, -13), Vector3(13.5, 0, -11.5), Vector3(11, 0, -10.5)]:
 		var g: Variant = _ground(p.x, p.z, 3.0)
 		if g != null:
-			_decal("chips", (g as Vector3) + Vector3(0, 0.1, 0), Vector2(1.3, 1.3), p.x * 30.0, Color(1, 1, 1, 0.9))
+			_decal("chips", (g as Vector3) + Vector3(0, 0.1, 0), Vector2(1.3, 1.3), p.x * 30.0, Color(0.75, 0.42, 0.26, 0.9))
 	_prop("casino", "stool", 15.0, -15.5, {"height": 0.8, "yaw": 10.0}, Vector3(80, 0, 0))

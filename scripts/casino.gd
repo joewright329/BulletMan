@@ -119,8 +119,8 @@ func _ready() -> void:
 	if REAL:
 		# graphics swarm (2026-12-22): a clean, rich casino instead of a scorched one. Textures
 		# from tools/gen_casino_tex.py: deco carpet, plum silk, polished brass, lacquer panels.
-		carpet = _deco("floor_deco", 2.4, 0.95, 0.0, 0.071, {"grime": 0.1, "macro": 0.2, "under": "coffer", "under_tile": 3.5})
-		gold = _deco("brass", 1.5, 0.34, 0.35, 0.356, {"grime": 0.15})
+		carpet = _deco("floor_deco", 1.8, 0.95, 0.0, 0.040, {"grime": 0.1, "macro": 0.2, "under": "coffer", "under_tile": 3.5})
+		gold = _deco("brass", 1.5, 0.36, 0.3, 0.27, {"grime": 0.2})
 		wall_m = _deco("wall_silk", 2.5, 0.6, 0.0, 0.051, {"grime": 0.15})
 		dark = _deco("lacquer_black", 1.2, 0.3, 0.0, 0.063, {"grime": 0.15})
 		felt = RM.surface("casino", "felt", 1.5, {"grime": 0.0})
@@ -186,10 +186,10 @@ func _environment() -> void:
 		env.glow_intensity = 0.8
 		# round 2 (loading art): dim, smoky, warm; light hangs in the air round the chandeliers
 		env.tonemap_exposure = 1.05
-		amb_base = 0.42   # round 4: less flat fill (colour fix: 0.18 left the far side black)
+		amb_base = 0.36   # round 4: less flat fill (colour fix: 0.18 left the far side black)
 		env.ambient_light_energy = amb_base
 		Atmos.air(env, {"density": 0.014, "albedo": Color(0.85, 0.66, 0.66), "anisotropy": 0.65, "length": 48.0, "ambient": 0.15})
-		Atmos.grade(env, 1.12, 1.06)   # graphics swarm: colour back in; the air cleared
+		Atmos.grade(env, 0.98, 1.08)   # graphics swarm: colour back in; the air cleared
 	var we := WorldEnvironment.new()
 	we.environment = env
 	Atmos.gi(env)   # round 4: bounce light
@@ -211,6 +211,7 @@ func _neon(col: Color, energy := 3.0) -> StandardMaterial3D:
 
 func _main_light(pos: Vector3, col: Color, energy: float, range_: float, shadows := false) -> void:
 	var l := lamp(self, pos, col, energy, range_, shadows)
+	l.light_specular = 0.3   # no white-hot spots on the brass
 	main_lights.append(l)
 	_main_base[l] = energy
 
@@ -238,11 +239,11 @@ func _shell() -> void:
 	# main lights and disco lights
 	for x in [-14.0, 0.0, 14.0]:
 		for z in [-10.0, 10.0]:
-			_main_light(Vector3(x, CH - 1.0, z), Color(1.0, 0.84, 0.62), 2.6 if REAL else 1.4, 14.0, x == 0.0)
+			_main_light(Vector3(x, CH - 1.0, z), Color(1.0, 0.84, 0.62), 1.9 if REAL else 1.4, 14.0, x == 0.0)
 	if REAL:   # colour fix (audit 2, 2026-12-20): the north half (show stage, back slots) sat in
 		# murk past the reach of the main lights, so a row of warm wall washes lights it
 		for x in [-15.0, 0.0, 15.0]:
-			_main_light(Vector3(x, CH - 2.0, -CZ + 3.5), Color(1.0, 0.8, 0.6) if x == 0.0 else Color(1.0, 0.42, 0.72), 2.4, 12.0)
+			_main_light(Vector3(x, CH - 2.0, -CZ + 3.5), Color(1.0, 0.8, 0.6) if x == 0.0 else Color(1.0, 0.5, 0.72), 1.9, 12.0)
 		for z in [-12.0, 12.0]:   # and the far east and west walls past the slot rows
 			for xs in [-1.0, 1.0]:
 				_main_light(Vector3(xs * (CX - 3.5), CH - 2.0, z), Color(0.8, 0.5, 1.0) if xs < 0.0 else Color(0.45, 0.8, 1.0), 2.0, 10.0)
@@ -584,7 +585,7 @@ func _back_of_house() -> void:
 	# staff corridor: lockers (cover), a security desk with screens
 	for z in [12.0, -13.0, -18.5]:
 		box(self, Vector3(BX - 0.6, 1.0, z), Vector3(0.9, 2.0, 3.0), steel)
-	box(self, Vector3(27.5, 0.55, 15.5), Vector3(1.0, 1.1, 4.0), dark)
+	box(self, Vector3(27.5, 0.55, 15.5), Vector3(1.0, 1.1, 4.0), steel)
 	for k in 3:
 		box(self, Vector3(BX - 0.3, 2.4, 14.0 + k * 1.2), Vector3(0.05, 0.7, 1.0), glow(Color(0.5, 0.8, 1.0), 0.8), false)
 	for z in [16.0, 6.0, -2.0, -12.0, -22.0]:
@@ -833,8 +834,8 @@ func _clutter() -> void:
 	c.props = [["casino", "chair", 7, {"height": 1.0, "metal": false}, "floor"]]
 	c.decals = [   # graphics swarm: a kept carpet, not a derelict one
 		["grime", 8, 1.2, 2.6, {"alpha": 0.25}],
-		["chips", 14, 0.7, 1.1, {"alpha": 1.0}],
-		["papers", 8, 0.8, 1.4, {"alpha": 0.8}],
+		["chips", 14, 0.7, 1.1, {"modulate": Color(0.75, 0.42, 0.26, 0.95)}],
+		["papers", 3, 0.8, 1.4, {"modulate": Color(0.7, 0.66, 0.6, 0.6)}],
 	]
 	add_child(c)
 	# round 3: slot jingles along the rows, cigarette smoke over the card tables, ceiling fans

@@ -32,7 +32,7 @@ const TUNE := {
 	"haunted_house": {"probe": [Vector3(0, 3.5, 0), Vector3(60, 15, 60), true], "fill": 0.6},
 	"office": {"exposure": 1.22, "ambient": 1.25, "gi": 0.55, "probe": [Vector3(6, 4.5, 0), Vector3(66, 9.5, 31), true], "fill": 0.45},
 	"beach": {"probe": [Vector3(0, 8, 0), Vector3(90, 18, 90), false], "fill": 0.2},
-	"casino": {"exposure": 1.15, "fog": 0.75, "probe": [Vector3(4, 5, -4), Vector3(66, 10, 52), true], "fill": 0.75},
+	"casino": {"exposure": 1.05, "fog": 0.75, "probe": [Vector3(4, 5, -4), Vector3(66, 10, 52), true], "fill": 0.75},
 }
 
 ## Photo skies (next round, 2026-12-19): [texture in assets/textures/sky, horizon_v, energy].

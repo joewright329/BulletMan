@@ -62,16 +62,16 @@ def carpet():
     n = 2
     u, v = X * n, Y * n
     wave = 0.25 * np.cos(2 * np.pi * v)
-    col = flat((116, 17, 34))
+    col = flat((88, 16, 28))
     weave = 0.5 + 0.5 * np.sin(X * 2 * np.pi * 256) * np.sin(Y * 2 * np.pi * 256)
     d1 = np.abs(((u - 0.25 - wave + 0.25) % 1.0) - 0.5)
     d2 = np.abs(((u + 0.25 + wave - 0.25) % 1.0) - 0.5)
     lat = np.minimum(np.abs(0.5 - d1), np.abs(0.5 - d2))
     # inside alternate ogees a darker plum ground
-    col = mix(col, (82, 14, 44), 0.55 * ss(-0.2, 0.2, np.cos(2 * np.pi * u) * np.cos(2 * np.pi * v)))
-    col = mix(col, (30, 24, 62), 0.85 * line(lat, 0.052))
-    col = mix(col, (186, 134, 58), 0.92 * line(lat, 0.017))
-    for cx, cy, c1, c2 in [(0, 0, (196, 142, 62), (24, 96, 104)), (0.5, 0.5, (202, 92, 60), (170, 34, 96))]:
+    col = mix(col, (60, 14, 32), 0.6 * ss(-0.2, 0.2, np.cos(2 * np.pi * u) * np.cos(2 * np.pi * v)))
+    col = mix(col, (26, 22, 44), 0.8 * line(lat, 0.052))
+    col = mix(col, (128, 96, 58), 0.7 * line(lat, 0.017))
+    for cx, cy, c1, c2 in [(0, 0, (124, 94, 56), (24, 54, 60)), (0.5, 0.5, (124, 82, 54), (92, 26, 42))]:
         a = ((u - cx + 0.5) % 1.0) - 0.5
         b = ((v - cy + 0.5) % 1.0) - 0.5
         r = np.hypot(a, b)
@@ -91,7 +91,7 @@ def carpet():
 
 # ---- wall: plum silk with a gold damask, 1.25 m repeat, no seams or tears
 def wall():
-    col = flat((70, 26, 82))
+    col = flat((62, 28, 66))
     pat = np.zeros((N, N))
     for ox, oy in [(0, 0), (0.5, 0.5)]:
         n = 3
@@ -106,7 +106,7 @@ def wall():
         for s in (-1, 1):
             q = np.hypot(a - s * 0.17, b - 0.27)
             pat = np.maximum(pat, line(q - 0.075, 0.014) * (q < 0.2))
-    col = mix(col, (150, 92, 96), 0.55 * pat)
+    col = mix(col, (122, 78, 96), 0.38 * pat)
     silk = noise(0.8, 60, seed=5)
     col *= (1 + 0.035 * silk + 0.03 * noise(70, seed=6))[..., None]
     save("wall_silk", col, pat * 0.6, 2.0)
@@ -114,10 +114,10 @@ def wall():
 
 # ---- polished brass: brushed, even, warm
 def brass():
-    col = flat((206, 150, 66))
+    col = flat((160, 134, 94))
     b = noise(50, 0.7, seed=8) * 0.6 + noise(12, 0.6, seed=9) * 0.4
-    col *= (1 + 0.045 * b + 0.05 * noise(90, seed=10))[..., None]
-    col = mix(col, (236, 190, 112), 0.25 * ss(0.6, 2.2, b))
+    col *= (1 + 0.025 * b + 0.05 * noise(90, seed=10))[..., None]
+    col = mix(col, (200, 168, 118), 0.15 * ss(0.6, 2.2, b))
     save("brass", col, 0.10 * b, 1.4)
 
 
@@ -165,14 +165,14 @@ def stainless():
 
 # ---- painted plaster and glazed tiles for the staff side
 def service():
-    col = flat((186, 172, 142)) * (1 + 0.025 * noise(60, seed=17) + 0.02 * noise(8, seed=18))[..., None]
+    col = flat((172, 168, 156)) * (1 + 0.025 * noise(60, seed=17) + 0.02 * noise(8, seed=18))[..., None]
     save("staff_plaster", col, 0.05 * noise(5, seed=19), 1.5)
     r = np.floor(Y * 8)
     u = X * 4 + 0.5 * (r % 2)
     a, b = np.abs(u - np.floor(u) - 0.5) / 4, np.abs(Y * 8 - r - 0.5) / 8
     e = np.minimum(0.125 - a, 0.0625 - b)
     ident = np.random.default_rng(3).random((8, 4))[r.astype(int) % 8, np.floor(u).astype(int) % 4]
-    col = flat((26, 104, 100)) * (0.86 + 0.3 * ident)[..., None]
+    col = flat((44, 92, 86)) * (0.86 + 0.3 * ident)[..., None]
     col = mix(col, (150, 146, 132), 1 - ss(0.0025, 0.004, e))
     save("staff_tile", col, ss(0.0, 0.012, e), 5.0)
 
@@ -182,16 +182,16 @@ def coffer():
     a, b = X - 0.5, Y - 0.5
     r, t = np.hypot(a, b), np.arctan2(b, a)
     e = 0.5 - np.maximum(np.abs(a), np.abs(b))
-    col = flat((122, 24, 40))
+    col = flat((86, 20, 32))
     ray = ss(-0.15, 0.15, np.cos(24 * t))
-    col = mix(col, (150, 40, 44), 0.6 * ray * ss(0.2, 0.3, r))
-    gold = (214, 160, 74)
+    col = mix(col, (108, 32, 38), 0.6 * ray * ss(0.2, 0.3, r))
+    gold = (178, 142, 88)
     for rr, w in [(0.40, 0.006), (0.375, 0.003), (0.235, 0.007), (0.10, 0.006)]:
         col = mix(col, gold, line(r - rr, w, 0.002))
     pet = 0.165 + 0.055 * np.abs(np.cos(6 * t))
     k = (1 - ss(-0.003, 0.003, r - pet)) * ss(0.098, 0.102, r)
     col = mix(col, gold, k * (0.55 + 0.45 * ss(0.1, 0.22, r)))
-    col = mix(col, (238, 196, 112), 1 - ss(0.05, 0.055, r))
+    col = mix(col, (200, 168, 118), 1 - ss(0.05, 0.055, r))
     for s in (12,):
         q = np.hypot(r - 0.31, ((t * s / (2 * np.pi)) % 1.0 - 0.5) * 2 * np.pi * 0.31 / s)
         col = mix(col, gold, 1 - ss(0.018, 0.022, q))
@@ -220,7 +220,7 @@ def cash():
 # ---- velvet for the stage drapes
 def velvet():
     b = noise(1.0, 14, seed=21)
-    col = flat((150, 14, 40)) * (1 + 0.07 * b)[..., None]
+    col = flat((104, 12, 26)) * (1 + 0.07 * b)[..., None]
     save("velvet", col, 0.1 * b, 1.0)
 
 
@@ -336,7 +336,7 @@ def pictures():
 
 
 carpet(); wall(); brass()
-lacquer("lacquer_red", (104, 14, 24), (52, 12, 16), (206, 152, 70), (24, 16, 22))
-lacquer("lacquer_black", (30, 26, 36), (16, 14, 20), (206, 152, 70), (110, 16, 40))
-lacquer("lacquer_rail", (104, 14, 24), (52, 12, 16), (206, 152, 70), (24, 16, 22), 0.5)   # for rails half a metre off the grid
+lacquer("lacquer_red", (104, 14, 24), (52, 12, 16), (170, 134, 82), (24, 16, 22))
+lacquer("lacquer_black", (30, 26, 36), (16, 14, 20), (170, 134, 82), (110, 16, 40))
+lacquer("lacquer_rail", (104, 14, 24), (52, 12, 16), (170, 134, 82), (24, 16, 22), 0.5)   # for rails half a metre off the grid
 cash(); steel(); stainless(); service(); coffer(); velvet(); pictures()
