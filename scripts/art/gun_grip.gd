@@ -18,7 +18,8 @@ const TOUCH := 0.011   # a finger joint this close to the gun is touching it
 # tools/hand_fit.gd): right wrist from the grip's middle, left wrist from the
 # point under the barrel.
 const R_FROM_GRIP := Vector3(0.034, 0.008, 0.112)
-const L_FROM_UNDER := Vector3(-0.012, -0.022, 0.08)
+const L_FROM_UNDER := Vector3(-0.066, -0.03, 0.055)   # fingers cross the barrel at 45 degrees
+const R_MOVE := {"pan": Vector3(0, 0.06, 0)}   # guns whose grip isn't where the fit looks
 # How far the fingers may close: [knuckle, middle, tip, spread] at full curl.
 const CLOSED := [95, 105, 60, 0]
 const THUMB_CLOSED := [55, 45, 35, 65]
@@ -36,6 +37,8 @@ static func fit(gun: Node3D, id: String, hand_r: Node3D, hand_l: Node3D, tip: fl
 	var g := _centre(pts, AABB(Vector3(-0.045, -0.15, -0.09), Vector3(0.09, 0.11, 0.2)))
 	if g.size() > 0:
 		out.r = Transform3D(r_default.basis, (g[0] as Vector3) + R_FROM_GRIP)
+	if R_MOVE.has(id):
+		out.r = Transform3D(r_default.basis, (out.r as Transform3D).origin + (R_MOVE[id] as Vector3))
 	# Left hand: under the barrel where the default puts it.
 	var z := l_default.origin.z - 0.08
 	var under := _under(pts, z)
