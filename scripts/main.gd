@@ -210,6 +210,8 @@ func _handle_cmdline() -> void:
 			var ac: Node = load("res://tools/action_cam.gd").new()
 			ac.out = a.get_slice("=", 1)
 			add_child(ac)
+		elif a == "--ragdoll-watch":  # testing: measures every dead body in the match (tools/ragdoll_watch.gd)
+			add_child(load("res://tools/ragdoll_watch.gd").new())
 		elif a.begins_with("--puppet-cam="):  # testing: how a joiner sees other players (tools/puppet_cam.gd)
 			var pc: Node = load("res://tools/puppet_cam.gd").new()
 			pc.out = a.get_slice("=", 1)

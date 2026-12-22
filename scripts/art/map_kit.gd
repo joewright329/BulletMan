@@ -19,6 +19,15 @@ func box(parent: Node3D, center: Vector3, size: Vector3, mat: Material, solid :=
 	return b
 
 
+## The strip of floor inside a doorway: rooms and corridors stop at the faces of
+## the wall between them, which leaves a wall-thick gap in the floor under the
+## door that grenades and bodies drop through. Same middle and size as the floor
+## it belongs to, reaching `reach` further along `along`, a hair lower so the
+## two never flicker.
+func sill(parent: Node3D, center: Vector3, size: Vector3, along: Vector3, mat: Material, reach := 0.35) -> CSGBox3D:
+	return box(parent, center + Vector3.DOWN * 0.02, size + along.abs() * reach * 2.0, mat)
+
+
 ## A walkable slab whose top surface runs from a to b.
 func slab(parent: Node3D, a: Vector3, b: Vector3, width: float, mat: Material) -> CSGBox3D:
 	var d := b - a

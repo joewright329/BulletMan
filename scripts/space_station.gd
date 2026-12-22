@@ -343,6 +343,7 @@ func _pod(h: Node3D) -> void:
 	var zc := (z0 - POD_Z) / 2.0
 	var depth := POD_Z - (A + 0.3)
 	box(h, Vector3(0, -0.25, zc), Vector3(POD_X * 2, 0.5, depth), floor_m)
+	sill(h, Vector3(0, -0.25, zc), Vector3(POD_X * 2, 0.5, depth), Vector3.BACK, floor_m)
 	box(h, Vector3(0, -1.0, zc), Vector3(POD_X * 2 + 1, 1.5, depth), dark_m, false)   # underside hull
 	box(h, Vector3(0, POD_H + 0.1, zc), Vector3(POD_X * 2, 0.2, depth), glass)        # glass roof
 	for x in [-6.0, -2.0, 2.0, 6.0]:
@@ -391,7 +392,9 @@ func _pod(h: Node3D) -> void:
 	var run := cx1 + 2.0 - POD_X     # east-west leg length
 	var leg := -10.3 - cz            # north-south leg length (to the wing wall)
 	box(h, Vector3(POD_X + run / 2.0, -0.25, cz), Vector3(run, 0.5, 4.0), floor_m)
+	sill(h, Vector3(POD_X + run / 2.0, -0.25, cz), Vector3(run, 0.5, 4.0), Vector3.RIGHT, floor_m)
 	box(h, Vector3(cx1, -0.25, cz + 2.0 + (leg - 2.0) / 2.0), Vector3(4.0, 0.5, leg - 2.0), floor_m)
+	sill(h, Vector3(cx1, -0.25, cz + 2.0 + (leg - 2.0) / 2.0), Vector3(4.0, 0.5, leg - 2.0), Vector3.BACK, floor_m)
 	box(h, Vector3(POD_X + run / 2.0, 1.7, cz - 2.3), Vector3(run + 0.6, 3.4, 0.6), panel)            # north wall
 	box(h, Vector3(POD_X + (run - 4.0) / 2.0, 1.7, cz + 2.3), Vector3(run - 4.0, 3.4, 0.6), panel)     # south wall
 	box(h, Vector3(cx1 + 2.3, 1.7, cz + leg / 2.0), Vector3(0.6, 3.4, leg + 4.6), panel)             # east wall
@@ -427,6 +430,7 @@ func _links(h: Node3D) -> void:
 	var length := b.x - a.x
 	# Ground corridor: solid walls with small windows, low ceiling.
 	box(h, mid + Vector3(0, -0.25, 0), Vector3(length, 0.5, 4), floor_m)
+	sill(h, mid + Vector3(0, -0.25, 0), Vector3(length, 0.5, 4), Vector3.RIGHT, floor_m)
 	for z in [-2.3, 2.3]:
 		box(h, mid + Vector3(0, 1.7, z), Vector3(length, 3.4, 0.6), panel)
 	box(h, mid + Vector3(0, 3.6, 0), Vector3(length, 0.4, 5.2), panel)
@@ -445,6 +449,7 @@ func _links(h: Node3D) -> void:
 	# (round 3: every fight between rooms funnelled through the one corridor).
 	var tz := -8.0
 	box(h, Vector3(mid.x, -0.25, tz), Vector3(length, 0.5, 3.0), floor_m)
+	sill(h, Vector3(mid.x, -0.25, tz), Vector3(length, 0.5, 3.0), Vector3.RIGHT, floor_m)
 	for z in [tz - 1.5, tz + 1.5]:
 		box(h, Vector3(mid.x, 0.3, z), Vector3(length, 0.6, 0.3), panel)
 		box(h, Vector3(mid.x, 1.75, z), Vector3(length, 2.3, 0.15), glass)
@@ -456,6 +461,7 @@ func _links(h: Node3D) -> void:
 	_light(h, Vector3(mid.x, 2.6, tz), Color(0.7, 0.9, 1.0), 0.6, 6.0)
 	# Sky-bridge on top: glass sides and roof, narrow (3 m).
 	box(h, mid + Vector3(0, BAL - 0.25, 0), Vector3(length, 0.5, 3), floor_m)
+	sill(h, mid + Vector3(0, BAL - 0.25, 0), Vector3(length, 0.5, 3), Vector3.RIGHT, floor_m)
 	for z in [-1.6, 1.6]:
 		box(h, mid + Vector3(0, BAL + 1.5, z), Vector3(length, 3.0, 0.2), glass)
 	box(h, mid + Vector3(0, BAL + 3.1, 0), Vector3(length, 0.2, 3.4), glass)
