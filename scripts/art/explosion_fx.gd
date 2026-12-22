@@ -323,7 +323,7 @@ static func _scorch(parent: Node, at: Vector3, normal: Vector3, k: float) -> voi
 	dc.texture_albedo = Tex.img("scorch")
 	dc.texture_normal = Tex.img("scorch_n")
 	dc.texture_emission = Tex.img("scorch_glow")   # cracks that still glow for a few seconds
-	dc.emission_energy = 5.0
+	dc.emission_energy = 2.4
 	dc.size = Vector3(4.4 * k, 0.9, 4.4 * k)
 	dc.upper_fade = 0.3
 	dc.lower_fade = 0.3

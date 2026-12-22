@@ -5,6 +5,7 @@ extends RefCounted
 ##
 ##   GunFx.muzzle(muzzle_node, offset, weapon_id)
 ##   GunFx.eject(gun_node, weapon_id)
+##   GunFx.tracer(parent, from, to)
 
 const Tex := preload("res://scripts/art/fx_tex.gd")
 const Bits := preload("res://scripts/art/bits.gd")
@@ -53,8 +54,8 @@ static func muzzle(at: Node3D, offset: Vector3, wid: String) -> void:
 	var k := s * randf_range(0.85, 1.2)
 	# The star, facing the camera.
 	var front := MeshInstance3D.new()
-	front.mesh = Tex.quad(k * 1.5)
-	front.material_override = Tex.flash_mat("flash_front%d" % (randi() % 3), col * 1.5, true)
+	front.mesh = Tex.quad(k * 1.3)
+	front.material_override = Tex.flash_mat("flash_front%d" % (randi() % 3), col * 1.15, true)
 	front.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(front)
 	front.position = Vector3(0, 0, -k * 0.12)
@@ -63,13 +64,13 @@ static func muzzle(at: Node3D, offset: Vector3, wid: String) -> void:
 	for i in 2:
 		var t := MeshInstance3D.new()
 		var q := QuadMesh.new()
-		q.size = Vector2(k * 1.25, k * 2.1)
+		q.size = Vector2(k * 0.85, k * 1.9)
 		t.mesh = q
-		t.material_override = Tex.flash_mat("flash_side%d" % ((pick + i) % 3), col * 1.6, false)
+		t.material_override = Tex.flash_mat("flash_side%d" % ((pick + i) % 3), col * 1.15, false)
 		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(t)
 		t.basis = Basis(Vector3.BACK, i * PI * 0.5) * Basis(Vector3.RIGHT, -PI * 0.5)   # quad's up runs out along -Z
-		t.position = Vector3(0, 0, -k * 1.0)
+		t.position = Vector3(0, 0, -k * 0.9)
 	var light := OmniLight3D.new()
 	light.light_color = col
 	light.light_energy = 1.1 + s * 3.4
@@ -95,7 +96,7 @@ static func muzzle(at: Node3D, offset: Vector3, wid: String) -> void:
 	# Smoke that rolls out of the muzzle, slows and drifts up as it thins.
 	var n: int = SMOKE.get(wid, 1 if randf() < 0.35 else 0)
 	if n > 0:
-		var p := Tex.burst(scene, root.global_position, Tex.quad(0.28 + s * 0.7), Tex.dust_mat(Color(0.7, 0.69, 0.67, 0.4), 0.1), n, 1.2)
+		var p := Tex.burst(scene, root.global_position, Tex.quad(0.18 + s * 0.45), Tex.particle_mat(Tex.puff(8), true), n, 1.2)
 		p.lifetime_randomness = 0.4
 		p.direction = out
 		p.spread = 14.0
@@ -104,15 +105,48 @@ static func muzzle(at: Node3D, offset: Vector3, wid: String) -> void:
 		p.damping_min = 2.5
 		p.damping_max = 4.0
 		p.gravity = Vector3(0, 0.5, 0)
-		p.anim_speed_min = 1.0
-		p.anim_speed_max = 1.0
-		p.anim_offset_min = 0.12
-		p.anim_offset_max = 0.3
 		p.angle_max = 360.0
 		p.scale_amount_min = 0.7
 		p.scale_amount_max = 1.2
 		p.scale_amount_curve = Tex.curve([[0.0, 0.4], [1.0, 1.7]])
-		p.color_ramp = Tex.ramp([[0.0, Color(1, 1, 1, 0.9)], [0.5, Color(1, 1, 1, 0.5)], [1.0, Color(1, 1, 1, 0.0)]])
+		p.color_ramp = Tex.ramp([[0.0, Color(0.8, 0.79, 0.77, 0.4)], [0.5, Color(0.82, 0.81, 0.79, 0.22)], [1.0, Color(0.85, 0.84, 0.82, 0.0)]])
+
+
+static var _dash: Mesh
+static var _wake: Mesh
+
+
+## A bullet's streak: a bright pointed dash that flies from a to b, and a thin line of
+## disturbed air behind it that fades in a blink.
+static func tracer(parent: Node, a: Vector3, b: Vector3) -> void:
+	var length := a.distance_to(b)
+	if length < 0.5 or parent == null or not parent.is_inside_tree():
+		return
+	if _dash == null:
+		_dash = Tex.streak(0.05, 1.0)
+		_wake = Tex.streak(0.016, 1.0)
+	var dir := (b - a) / length
+	var turn := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT) * Basis(Vector3.RIGHT, -PI * 0.5)
+	var dash := minf(length * 0.6, 7.0)
+	var parts := [[_dash, dash, Color(2.6, 1.9, 0.9, 1.0)], [_wake, length, Color(1.0, 0.75, 0.42, 0.3)]]
+	for i in 2:
+		var m := MeshInstance3D.new()
+		m.mesh = parts[i][0]
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.albedo_color = parts[i][2]
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(m)
+		m.global_transform = Transform3D(turn.scaled_local(Vector3(1, parts[i][1], 1)), a + dir * float(parts[i][1]) * 0.5)
+		var tw := m.create_tween()
+		if i == 0:
+			tw.tween_property(m, "global_position", b - dir * dash * 0.5, clampf(length / 400.0, 0.03, 0.12))
+		else:
+			tw.tween_property(mat, "albedo_color:a", 0.0, 0.14)
+		tw.tween_callback(m.queue_free)
 
 
 ## A spent casing kicked out to the right of the gun, spinning, that bounces and rests.

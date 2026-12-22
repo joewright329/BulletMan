@@ -139,7 +139,7 @@ static func particle_mat(tex: Texture2D, lit := false, additive := false) -> Sta
 
 ## Dust, dirt or grey gun smoke: the smoke flipbook in one colour (alpha = how thick),
 ## lit by the map. glow lifts it a little so it stays the colour of what it came off.
-static func dust_mat(col: Color, glow := 0.35) -> StandardMaterial3D:
+static func dust_mat(col: Color, glow := 0.48) -> StandardMaterial3D:
 	col = Color(snappedf(col.r, 0.04), snappedf(col.g, 0.04), snappedf(col.b, 0.04), snappedf(col.a, 0.05))
 	var key := "dust%s_%.2f" % [col.to_html(), glow]
 	if _cache.has(key):

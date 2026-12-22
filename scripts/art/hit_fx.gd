@@ -372,7 +372,7 @@ static func impact(parent: Node, pos: Vector3, normal: Vector3) -> void:
 ## A shot on an energy shield (player.gd): a star of light with sparks skating off it.
 ## burst = the shield just broke: a bigger pop with shards of light flung outwards.
 static func shield_spark(parent: Node, at: Vector3, col: Color, burst := false) -> void:
-	var size := 1.1 if burst else 0.42
+	var size := 0.8 if burst else 0.36
 	var m := MeshInstance3D.new()
 	m.mesh = Tex.quad(size)
 	m.material_override = Tex.shield_mat("flash_front%d" % (randi() % 3), col)

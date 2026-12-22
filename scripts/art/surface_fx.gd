@@ -119,6 +119,11 @@ static func kind_of(collider: Object, fallback := "stone") -> String:
 			return "glass"
 		if b.albedo_texture == null:
 			last_col = Color(b.albedo_color, 1.0)
+		else:
+			var from := b.albedo_texture.resource_path
+			var key := from.get_base_dir().get_file() + "/" + from.get_file().get_basename()
+			if COLOURS.has(key):
+				last_col = Color(COLOURS[key]) * Color(b.albedo_color, 1.0)
 		if b.metallic > 0.5:
 			return "metal"
 	return fallback

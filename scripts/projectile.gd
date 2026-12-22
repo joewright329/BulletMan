@@ -89,27 +89,25 @@ func _build_look() -> void:
 	add_child(l)
 	l.position.z = 0.5
 	_trail = CPUParticles3D.new()
-	_trail.amount = Tex.Gfx.count(42)
+	_trail.amount = Tex.Gfx.count(64)
 	_trail.lifetime = TRAIL_LIFE
 	_trail.local_coords = false
 	_trail.fract_delta = true
-	_trail.mesh = Tex.quad(0.85)
-	_trail.material_override = Tex.dust_mat(Color(0.76, 0.74, 0.72, 0.7), 0.2)
+	_trail.mesh = Tex.quad(0.95)
+	_trail.material_override = Tex.particle_mat(Tex.puff(8), true)   # soft: the puffs join into one line
 	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_trail.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_trail.emission_box_extents = Vector3(0.03, 0.03, 0.3)   # fills the gaps between frames
 	_trail.direction = Vector3.BACK
 	_trail.spread = 20.0
 	_trail.initial_velocity_min = 0.3
 	_trail.initial_velocity_max = 1.2
 	_trail.gravity = Vector3(0, 0.4, 0)
-	_trail.anim_speed_min = 1.0
-	_trail.anim_speed_max = 1.0
-	_trail.anim_offset_min = 0.12
-	_trail.anim_offset_max = 0.3
 	_trail.angle_max = 360.0
 	_trail.scale_amount_min = 0.7
 	_trail.scale_amount_max = 1.2
-	_trail.scale_amount_curve = Tex.curve([[0.0, 0.5], [1.0, 1.8]])
-	_trail.color_ramp = Tex.ramp([[0.0, Color(2.0, 1.3, 0.7, 0.9)], [0.1, Color(1, 1, 1, 0.9)], [0.5, Color(1, 1, 1, 0.5)], [1.0, Color(1, 1, 1, 0.0)]])
+	_trail.scale_amount_curve = Tex.curve([[0.0, 0.65], [0.2, 1.0], [1.0, 1.7]])
+	_trail.color_ramp = Tex.ramp([[0.0, Color(2.0, 1.3, 0.7, 0.7)], [0.08, Color(0.9, 0.88, 0.86, 0.5)], [0.5, Color(0.88, 0.87, 0.86, 0.3)], [1.0, Color(0.85, 0.85, 0.85, 0.0)]])
 	add_child(_trail)
 	_trail.position.z = 0.4
 

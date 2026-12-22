@@ -305,7 +305,8 @@ func board() -> void:
 		var fire := func(k: int) -> void:
 			for i in kinds.size():
 				var at: Vector3 = spot + side * ((i - 2) * 1.4 + [-0.3, 0.3, 0.0, -0.25, 0.3][k]) + Vector3.UP * [1.45, 1.2, 0.95, 0.65, 0.55][k] - fwd * 0.1
-				SurfaceFx.hit(self, at - fwd, at + fwd * 0.02)
+				SurfaceFx.kind_of(pads[i])   # its colour; the kind is ours to say
+				SurfaceFx.play(self, at, -fwd, kinds[i][0], SurfaceFx.last_col)
 			var g: Vector3 = spot - fwd * 1.4 + side * (k - 2) * 1.0
 			SurfaceFx.hit(self, g + Vector3.UP, g)
 		for k in 4:
@@ -338,6 +339,9 @@ func board() -> void:
 				var m := g.get_node_or_null("Muzzle") as Node3D
 				GunFx.muzzle(m if m else g, Vector3(0, 0, -0.02), wid)
 				GunFx.eject(g, wid)
+				if GunFx.new().has_method("tracer"):
+					var muz: Vector3 = (m if m else g).global_position
+					GunFx.tracer(self, muz, muz - g.global_basis.z.normalized() * 24.0)
 				var tag := "guns_%s_%s" % [wid, "3p" if third else "1p"]
 				await _still(tag, 0.017)
 				if wid == "shotgun":
