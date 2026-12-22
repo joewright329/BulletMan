@@ -15,7 +15,6 @@ const MAX := 220
 const LIFE := 45.0
 
 static var _drop_mats := {}
-static var _orm: Texture2D
 static var _drip_tex: Texture2D
 static var _live: Array = []
 
@@ -80,7 +79,9 @@ static func _drop_mat(col: Color) -> StandardMaterial3D:
 ## A splat that sticks to the surface and, on a wall, runs down in drips.
 static func _splat(parent: Node, pos: Vector3, normal: Vector3, col: Color) -> void:
 	var sz := randf_range(0.42, 0.75)
-	var dc := _decal(parent, pos, normal, Vector3(sz, 0.3, sz), Tex.splat(41 + randi() % 4, 256), col, randf() * TAU)
+	var pick := randi() % 4
+	var dc := _decal(parent, pos, normal, Vector3(sz, 0.3, sz) * Vector3(1.35, 1, 1.35), Tex.splat(pick), col, randf() * TAU)
+	dc.texture_normal = Tex.splat_n(pick)   # a thick, wet edge
 	_track(dc)
 	if absf(normal.y) < 0.5 and randf() < 0.6:   # a wall: drips run down from most splats
 		var dl := randf_range(0.3, 0.6)
@@ -97,7 +98,7 @@ static func _splat(parent: Node, pos: Vector3, normal: Vector3, col: Color) -> v
 static func _decal(parent: Node, pos: Vector3, normal: Vector3, size: Vector3, tex: Texture2D, col: Color, spin: float) -> Decal:
 	var dc := Decal.new()
 	dc.texture_albedo = tex
-	dc.texture_orm = _gloss()
+	dc.texture_orm = Tex.gloss()
 	dc.texture_emission = tex   # a little glow so paint stays bright in dark rooms
 	dc.emission_energy = 0.45
 	dc.modulate = col
@@ -130,15 +131,6 @@ static func _track(dc: Decal) -> void:
 		var old = _live.pop_front()
 		if is_instance_valid(old):
 			old.queue_free()
-
-
-## Wet gloss for paint: low roughness, no metal.
-static func _gloss() -> Texture2D:
-	if _orm == null:
-		var img := Image.create(4, 4, false, Image.FORMAT_RGB8)
-		img.fill(Color(1.0, 0.12, 0.0))
-		_orm = ImageTexture.create_from_image(img)
-	return _orm
 
 
 ## Drips: runs of paint from the top edge, uneven widths and lengths, each ending in

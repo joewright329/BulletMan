@@ -4,7 +4,10 @@ extends Node
 ##   res://tools/fx_test.tscn -- --map=desert --part=blast --out=/tmp/fx
 ## Parts: blast (grenade explosion over time), neck (headshot corpse, neck spurt),
 ## blood (body and head hits on a standing character), guns (flashes and casings),
-## paint (paintball splats on a wall, the floor and a character).
+## paint (paintball splats on a wall, the floor and a character), board (bullet hits on
+## every surface, first and third person flashes, a blast, shields, a rocket: the clock
+## stands still while each picture is drawn, so slow renderers show the right moment;
+## run it with --fixed-fps 60 --resolution 960x540 and --only=hits,guns,blast,shield,rocket,blood to pick).
 
 const Maps := preload("res://scripts/maps.gd")
 const Chars := preload("res://scripts/art/characters.gd")
@@ -52,6 +55,7 @@ func _ready() -> void:
 		"blood": await blood()
 		"guns": await guns()
 		"paint": await paint()
+		"board": await board()
 	get_tree().quit()
 
 
@@ -218,3 +222,221 @@ func paint() -> void:
 	shot("paint")
 	await _wait(1.8)
 	shot("paint")
+
+
+# ---------------------------------------------------------------- the board
+
+const SurfaceFx := preload("res://scripts/art/surface_fx.gd")
+
+
+## Lets t seconds pass without drawing, then stops the clock and draws one full picture.
+func _still(tag: String, t: float) -> void:
+	RenderingServer.render_loop_enabled = false
+	Engine.time_scale = 1.0
+	for i in maxi(roundi(t * 60.0), 0):
+		await get_tree().process_frame
+	Engine.time_scale = 0.0
+	RenderingServer.render_loop_enabled = true
+	await _frames(2)
+	if DisplayServer.get_name() == "headless":   # only checks for script errors
+		Engine.time_scale = 1.0
+		return
+	await RenderingServer.frame_post_draw
+	_n += 1
+	get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [out, tag], 0.93)
+	print("SHOT %s draw=%d at %d s" % [tag, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Time.get_ticks_msec() / 1000])
+	RenderingServer.render_loop_enabled = false
+	Engine.time_scale = 1.0
+
+
+func _pad(at: Vector3, tex: String, metal := 0.0, col := Color.WHITE) -> Node3D:
+	var b := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.3, 1.9, 0.2)
+	b.mesh = bm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	if tex != "":
+		m.albedo_texture = load("res://assets/textures/%s.jpg" % tex)
+		m.normal_enabled = true
+		m.normal_texture = load("res://assets/textures/%s_n.png" % tex)
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3.ONE * 0.5
+	if col.a < 1.0:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.metallic = metal
+	m.roughness = 0.6
+	b.material_override = m
+	add_child(b)
+	b.global_position = at
+	b.look_at(at + fwd, Vector3.UP)
+	# Solid, with its picture first in line, so shots find it and know what it is.
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = bm.size
+	cs.shape = box
+	body.add_child(cs)
+	add_child(body)
+	body.global_transform = b.global_transform
+	b.reparent(body)
+	body.move_child(b, 0)
+	return body
+
+
+func board() -> void:
+	seed(7)
+	await _frames(20)   # the map's own late passes
+	RenderingServer.render_loop_enabled = false
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			only = a.substr(7)
+	var side := fwd.cross(Vector3.UP)
+	var want := func(what: String) -> bool: return only == "" or what in only.split(",")
+	if want.call("hits"):
+		var kinds := [["stone", "desert/sandstone"], ["metal", "steel_mill/floor"], ["wood", "desert/planks"], ["cloth", "desert/canvas"], ["glass", ""]]
+		var pads := []
+		for i in kinds.size():
+			var at: Vector3 = spot + side * (i - 2) * 1.4 + Vector3.UP * 0.95
+			pads.append(_pad(at, kinds[i][1], 0.6 if kinds[i][0] == "metal" else 0.0, Color(0.7, 0.85, 0.9, 0.3) if kinds[i][0] == "glass" else Color.WHITE))
+		cam.look_at_from_position(spot - fwd * 4.4 + Vector3.UP * 1.6, spot + Vector3.UP * 0.75)
+		await _wait(0.1)
+		var fire := func(k: int) -> void:
+			for i in kinds.size():
+				var at: Vector3 = spot + side * ((i - 2) * 1.4 + [-0.3, 0.3, 0.0, -0.25, 0.3][k]) + Vector3.UP * [1.45, 1.2, 0.95, 0.65, 0.55][k] - fwd * 0.1
+				SurfaceFx.kind_of(pads[i])   # its colour; the kind is ours to say
+				SurfaceFx.play(self, at, -fwd, kinds[i][0], SurfaceFx.last_col)
+			var g: Vector3 = spot - fwd * 1.4 + side * (k - 2) * 1.0
+			SurfaceFx.hit(self, g + Vector3.UP, g)
+		for k in 4:
+			fire.call(k)
+			await _frames(2)
+		await _still("hits_1", 1.2)
+		fire.call(4)
+		await _still("hits_2", 0.05)
+		await _still("hits_3", 0.13)
+		await _still("hits_4", 0.35)
+		await _still("hits_5", 1.5)
+		cam.look_at_from_position(spot - fwd * 1.7 - side * 1.4 + Vector3.UP * 1.3, spot - side * 1.4 + Vector3.UP * 0.95)
+		await _still("hits_close", 0.02)
+		for b in pads:
+			b.queue_free()
+	if want.call("guns"):
+		GunFx.flash_time = 0.2
+		for wid in ["rifle", "shotgun", "sniper"]:
+			for third in [false, true]:
+				var g: Node3D = Guns.build(wid)
+				add_child(g)
+				if third:   # someone on the right firing across the view
+					cam.look_at_from_position(spot - fwd * 3.6 + Vector3.UP * 1.6, spot + Vector3.UP * 1.25)
+					g.global_position = spot + side * 0.9 + Vector3.UP * 1.4
+					g.look_at(g.global_position - side - fwd * 0.45, Vector3.UP)
+				else:       # your own gun, low on the right
+					cam.look_at_from_position(spot - fwd * 5.0 + Vector3.UP * 1.65, spot + Vector3.UP * 1.3)
+					g.global_transform = cam.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.2, -0.2, -0.45))
+				await _frames(3)
+				var m := g.get_node_or_null("Muzzle") as Node3D
+				GunFx.muzzle(m if m else g, Vector3(0, 0, -0.02), wid)
+				GunFx.eject(g, wid)
+				if GunFx.new().has_method("tracer"):
+					var muz: Vector3 = (m if m else g).global_position
+					GunFx.tracer(self, muz, muz - g.global_basis.z.normalized() * 24.0)
+				var tag := "guns_%s_%s" % [wid, "3p" if third else "1p"]
+				await _still(tag, 0.017)
+				if wid == "shotgun":
+					await _still(tag + "_after", 0.35)
+				await _wait(0.6)
+				g.queue_free()
+	if want.call("shield"):
+		cam.look_at_from_position(spot - fwd * 3.4 + Vector3.UP * 1.5, spot + Vector3.UP * 1.0)
+		var looks := []
+		for i in 3:
+			var m := _corpse(["sheriff", "chef", "alien"][i], spot + side * (i - 1) * 1.3, -fwd)
+			var look = LookScript.new()
+			look.model = m
+			look.p = m
+			look._wear_grime(m)
+			looks.append(look)
+		var set_sh := func(i: int, h: float, pop: float, sw: float) -> void:
+			var sm: ShaderMaterial = looks[i]._shimmer
+			sm.set_shader_parameter("hit", h)
+			sm.set_shader_parameter("pop", pop)
+			sm.set_shader_parameter("sweep", sw)
+		for i in 3:
+			looks[i].shield_hit(spot + side * ((i - 1) * 1.3 + 0.1) + Vector3.UP * 1.2 - fwd * 0.2, i == 1)
+		set_sh.call(0, 1.0, 0.0, 1.3)
+		set_sh.call(1, 1.0, 1.0, 1.3)
+		set_sh.call(2, 0.0, 0.0, 0.55)
+		if Fx.new().has_method("shield_spark"):
+			Fx.shield_spark(self, spot - side * 1.2 + Vector3.UP * 1.2 - fwd * 0.3, Color(0.45, 0.8, 1.0), false)
+			Fx.shield_spark(self, spot + Vector3.UP * 1.2 - fwd * 0.35, Color(0.45, 0.8, 1.0), true)
+		await _still("shield_1", 0.04)
+		set_sh.call(0, 0.45, 0.0, 1.3)
+		set_sh.call(1, 0.3, 0.5, 1.3)
+		set_sh.call(2, 0.0, 0.0, 0.85)
+		await _still("shield_2", 0.1)
+		for l in looks:
+			l.model.queue_free()
+		var domes := []
+		for r in [[2.2, Color(0.4, 0.8, 1.0), -1.6, 18.0], [1.4, Color(0.35, 1.0, 0.45), 2.4, 10.0]]:
+			var mi := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = r[0]
+			sm.height = r[0] * 2.0
+			sm.radial_segments = 48
+			sm.rings = 24
+			mi.mesh = sm
+			var mt := ShaderMaterial.new()
+			mt.shader = load("res://shaders/equipment_shield.gdshader")
+			mt.set_shader_parameter("tint", r[1])
+			mt.set_shader_parameter("strength", 0.8)
+			mt.set_shader_parameter("bands", r[3])
+			mi.material_override = mt
+			add_child(mi)
+			mi.global_position = spot + side * r[2] + Vector3.UP * 0.2
+			domes.append(mi)
+		cam.look_at_from_position(spot - fwd * 5.5 + Vector3.UP * 1.7, spot + Vector3.UP * 1.0)
+		await _still("shield_domes", 0.05)
+		for d in domes:
+			d.queue_free()
+	if want.call("rocket"):
+		var r: Node3D = load("res://scripts/projectile.gd").new()
+		r.wid = "rocket"
+		r.velocity = (-side * 1.0 + fwd * 0.25).normalized() * 22.0
+		r.position = spot + side * 5.5 + Vector3.UP * 1.5
+		add_child(r)
+		cam.look_at_from_position(spot - fwd * 5.0 + Vector3.UP * 1.7, spot + Vector3.UP * 1.3)
+		await _still("rocket", 0.27)
+		if is_instance_valid(r):
+			r.queue_free()
+		await _wait(1.0)
+	if want.call("blood"):
+		cam.look_at_from_position(spot - fwd * 4.0 + side * 1.2 + Vector3.UP * 1.5, spot + Vector3.UP * 1.0)
+		var ids := ["chef", "alien", "fish"]
+		var ms := []
+		for i in 3:
+			ms.append(_corpse(ids[i], spot + side * (i - 1) * 1.4, -fwd))
+		await _frames(4)
+		for i in 3:
+			Fx.blood(self, spot + side * (i - 1) * 1.4 + Vector3.UP * (1.65 if i == 1 else 1.1) - fwd * 0.2, (-fwd * 0.3 + side).normalized(), 1.7 if i == 1 else 1.0, Fx.blood_color(ids[i]))
+		await _still("blood_1", 0.05)
+		await _still("blood_2", 0.12)
+		await _still("blood_3", 0.6)
+		for m in ms:
+			m.queue_free()
+		Fx.gore_death(self, spot + Vector3.UP * 1.2, side, Fx.RED)
+		await _still("blood_kill", 0.15)
+		await _still("blood_pool", 2.5)
+	if want.call("blast"):
+		cam.look_at_from_position(spot - fwd * 9.0 + Vector3.UP * 1.7, spot + Vector3.UP * 1.6)
+		ExplosionFx.play(self, spot + Vector3.UP * 0.15, 5.0)
+		var was := 0.0
+		for t in [0.034, 0.1, 0.25, 0.5, 0.9, 1.6, 3.0, 5.0, 8.5]:
+			await _still("blast_%04d" % int(t * 1000.0), t - was)
+			was = t
+			if t == 0.9 or t == 8.5:   # the mark it leaves, from standing over it
+				var back := cam.global_transform
+				cam.look_at_from_position(spot - fwd * 4.2 + Vector3.UP * 2.6, spot)
+				await _still("scorch_%d" % int(t), 0.0)
+				cam.global_transform = back

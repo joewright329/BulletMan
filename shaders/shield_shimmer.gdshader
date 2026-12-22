@@ -1,11 +1,10 @@
-// Halo-style shield hit: a crackling energy skin that hugs the fighter's own
-// outline (a pass on its materials, pushed out a hair along the normals).
-// Bright at the silhouette edge and around the spot that was hit, with
-// moving crackle lines; a pop floods the whole body, a refill sweeps up it.
+// Halo-style shield hit: an energy skin that hugs the fighter's own outline (a pass on
+// its materials, pushed out a hair along the normals). Bright at the silhouette edge,
+// with hexagon cells lit round the spot that was hit and a ripple running out from it.
+// A pop floods the whole body, then the shell swells off it and burns away in cells;
+// a refill sweeps up it.
 shader_type spatial;
-// Opaque with a dithered cut-out rather than blended: see battle_grime.gdshader
-// (blended passes are hidden by the screen-reading effects in Compatibility).
-render_mode cull_back, unshaded, shadows_disabled;
+render_mode cull_back, unshaded, blend_mix, depth_draw_never, shadows_disabled;
 
 uniform float hit : hint_range(0.0, 1.0) = 0.0;     // fades after each hit
 uniform float pop : hint_range(0.0, 1.0) = 0.0;     // shield broke
@@ -41,7 +40,20 @@ void vertex() {
 	lp = vec3(dot(d, ax), dot(d, ay), dot(d, az));
 	// Push out ~1.5 cm (mesh units can be centimetres: divide by the scale).
 	float s = length(MODEL_MATRIX[0].xyz);
-	VERTEX += NORMAL * (0.015 / max(s, 0.0001));
+	// A broken shield swells off the body as it goes.
+	float out_by = 0.015 + (pop > 0.001 ? (1.0 - pop) * 0.09 : 0.0);
+	VERTEX += NORMAL * (out_by / max(s, 0.0001));
+}
+
+// Hexagon grid: x = 0 in the middle of a cell to 1 at its edge, y = a random number per cell.
+vec2 hex(vec2 p) {
+	const vec2 s = vec2(1.0, 1.7320508);
+	vec4 c = floor(vec4(p, p - vec2(0.5, 0.8660254)) / s.xyxy) + 0.5;
+	vec4 h = vec4(p - c.xy * s, p - (c.zw + 0.5) * s);
+	bool first = dot(h.xy, h.xy) < dot(h.zw, h.zw);
+	vec2 q = abs(first ? h.xy : h.zw);
+	vec2 id = first ? c.xy : c.zw + 0.5;
+	return vec2(max(dot(q, s * 0.5), q.x) * 2.0, fract(sin(dot(id, vec2(27.17, 91.31))) * 4375.5));
 }
 
 void fragment() {
@@ -49,23 +61,24 @@ void fragment() {
 	if (on <= 0.001) {
 		discard;
 	}
-	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 	float t = TIME * 6.0;
-	// Crackle: thin bright lines where moving noise crosses its middle.
 	float n = noise(lp * 9.0 + vec3(0.0, t * 0.35, t * 0.2));
-	float crackle = smoothstep(0.06, 0.0, abs(n - 0.5)) * (0.6 + 0.4 * noise(lp * 23.0 - t));
-	float near = smoothstep(0.55, 0.0, distance(lp, hit_at));
+	float crackle = smoothstep(0.07, 0.0, abs(n - 0.5));
+	vec2 cell = hex(vec2(atan(lp.x, lp.z) * 0.4, lp.y) * 11.0);
+	float lines = smoothstep(0.78, 0.98, cell.x);
+	float d = distance(lp, hit_at);
+	float near = smoothstep(0.6, 0.0, d);
+	float ripple = smoothstep(0.13, 0.0, abs(d - (1.0 - hit) * 1.3));
 	float h = clamp(lp.y / max(height, 0.5), 0.0, 1.0);
-	float band = smoothstep(0.08, 0.0, abs(h - sweep));
-	float a = hit * (rim * 0.7 + crackle * (0.2 + near * 0.8) + near * 0.45)
-		+ pop * (0.5 + rim + crackle * 1.2)
-		+ band * (0.8 + crackle);
+	float band = smoothstep(0.1, 0.0, abs(h - sweep)) * step(-0.1, sweep);
+	float trail = smoothstep(0.35, 0.0, sweep - h) * step(h, sweep) * step(-0.1, sweep) * step(sweep, 1.1);
+	// The broken shell burns away cell by cell.
+	float left = smoothstep(0.0, 0.25, pop * 1.35 - cell.y * 0.8 - 0.1);
+	float a = hit * (rim * 0.85 + near * 0.5 + lines * (near * 0.9 + 0.1) + crackle * (0.12 + near * 0.4) + ripple * 0.5)
+		+ pop * left * (0.3 + rim * 0.7 + lines * 0.5 + crackle * 0.5)
+		+ band * (0.55 + lines * 0.5) + trail * (lines * 0.45 + rim * 0.3);
 	a = clamp(a, 0.0, 1.0);
-	int x = int(mod(FRAGCOORD.x, 4.0));
-	int y = int(mod(FRAGCOORD.y, 4.0));
-	float bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-	if (a * 0.85 <= (bayer[y * 4 + x] + 0.5) / 16.0) {
-		discard;
-	}
-	ALBEDO = tint.rgb * (1.0 + a * 1.5);
+	ALBEDO = mix(tint.rgb * 1.35, vec3(1.7), a * a * a * 0.45);
+	ALPHA = a * 0.9;
 }
