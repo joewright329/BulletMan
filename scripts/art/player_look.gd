@@ -141,6 +141,7 @@ func _rebuild_model() -> void:
 	_meshes.clear()
 	_collect(model)
 	_wear_grime(model)
+	_dimmed = false
 
 
 func _collect(n: Node) -> void:
@@ -803,8 +804,11 @@ func _air_light() -> Vector3:
 		k = w.environment.ambient_light_energy
 		if w.environment.ambient_light_source == Environment.AMBIENT_SOURCE_COLOR:
 			c = w.environment.ambient_light_color.lerp(Color.WHITE, 0.25)
+		elif w.environment.ambient_light_source == Environment.AMBIENT_SOURCE_SKY:
+			c = Color(0.95, 0.88, 0.8)   # outdoors: sunlight bounced up off the ground
+			k = maxf(k, 0.85)
 	c = c.srgb_to_linear()
-	k = clampf(k, 0.3, 0.6)
+	k = clampf(k, 0.3, 0.85)
 	return Vector3(c.r, c.g, c.b) * k
 
 
@@ -812,9 +816,10 @@ func _air_light() -> Vector3:
 # A soft dark patch under each foot and the body, so a fighter stands on the floor instead
 # of floating over it (most lamps on Medium cast no shadows). Projected (Decal), so it bends
 # over steps and never flickers against the floor. Gone in the air, in camo and first person.
-static var _ground_tex: GradientTexture2D = null
+static var _ground_tex: ImageTexture = null
 var _ground: Array[Decal] = []
 var _ground_k := 0.0
+var _dimmed := false
 
 
 func _update_ground(delta: float, camo: float) -> void:
@@ -824,7 +829,7 @@ func _update_ground(delta: float, camo: float) -> void:
 		return
 	if _ground.is_empty():
 		for i in 3:
-			_ground.append(_ground_patch(0.95 if i == 0 else 0.36))
+			_ground.append(_ground_patch(1.3 if i == 0 else 0.46))
 	var show := body.is_visible_in_tree() and camo < 0.01
 	_ground_k = move_toward(_ground_k, 1.0 if _air_t < 0.12 else 0.0, delta * 7.0) if show else 0.0
 	var feet := model.global_position
@@ -835,13 +840,17 @@ func _update_ground(delta: float, camo: float) -> void:
 		if b >= 0:
 			var q := (sk.global_transform * sk.get_bone_global_pose(b)).origin
 			if toe >= 0:
-				q = q.lerp((sk.global_transform * sk.get_bone_global_pose(toe)).origin, 0.6)
+				q = q.lerp((sk.global_transform * sk.get_bone_global_pose(toe)).origin, 0.35)
 			at[i + 1] = q
 	at[0] = (at[1] as Vector3).lerp(at[2], 0.5)
+	if show == _dimmed:   # camo: no edge light and no armband, so nothing outlines them
+		_dimmed = not show
+		Chars.set_look(model, "air", Vector3.ZERO if camo >= 0.01 else _air_light())
+		Chars.set_look(model, "band_on", 0.0 if camo >= 0.01 else 1.0)
 	for i in 3:
 		var d := _ground[i]
 		var lift := 0.0 if i == 0 else maxf((at[i] as Vector3).y - feet.y - 0.06, 0.0)   # a raised foot leaves its patch
-		var a := _ground_k * (0.5 if i == 0 else 0.62 * clampf(1.0 - lift / 0.16, 0.0, 1.0))
+		var a := _ground_k * (0.5 if i == 0 else 0.95 * clampf(1.0 - lift / 0.16, 0.0, 1.0))
 		d.visible = a > 0.02
 		if d.visible:
 			d.modulate.a = a
@@ -850,16 +859,14 @@ func _update_ground(delta: float, camo: float) -> void:
 
 func _ground_patch(size: float) -> Decal:
 	if _ground_tex == null:
-		var g := Gradient.new()
-		g.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
-		g.colors = PackedColorArray([Color(0, 0, 0, 1), Color(0, 0, 0, 0.7), Color(0, 0, 0, 0.18), Color(0, 0, 0, 0)])
-		_ground_tex = GradientTexture2D.new()
-		_ground_tex.gradient = g
-		_ground_tex.width = 64
-		_ground_tex.height = 64
-		_ground_tex.fill = GradientTexture2D.FILL_RADIAL
-		_ground_tex.fill_from = Vector2(0.5, 0.5)
-		_ground_tex.fill_to = Vector2(1.0, 0.5)
+		var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var r := Vector2(x - 31.5, y - 31.5).length() / 31.5
+				var k := clampf((1.0 - r) / 0.75, 0.0, 1.0)
+				img.set_pixel(x, y, Color(0, 0, 0, k * k * (3.0 - 2.0 * k)))
+		img.generate_mipmaps()
+		_ground_tex = ImageTexture.create_from_image(img)
 	var d := Decal.new()
 	d.texture_albedo = _ground_tex
 	d.size = Vector3(size, 0.5, size)

@@ -32,7 +32,7 @@ void fragment() {
 	a += (want - l) * mix(vec3(1.0), clamp(a / max(l, 0.0005), 0.0, 2.2), 0.6) * (1.0 - eye);
 	// Folds hold dirt; trouser legs and boots pick up dust.
 	float fold = 1.0 - m.r;
-	a *= mix(1.0, 0.45, smoothstep(0.08, 0.75, fold));
+	a *= mix(1.0, 0.58, smoothstep(0.08, 0.75, fold));
 	float low = 1.0 - smoothstep(0.02, 0.42, up_h);
 	a = mix(a, dust * 0.55, low * (0.16 + 0.5 * smoothstep(0.05, 0.4, fold)) * (1.0 - eye));
 	float rough = m.g;
@@ -50,17 +50,21 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.35;
 	AO = m.r;
 	AO_LIGHT_AFFECT = 0.35;
-	// Lamps and sun catch the outline.
-	RIM = 0.25 + 0.15 * m.a;
-	RIM_TINT = 0.5;
 
-	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float up = 0.5 + 0.5 * dot(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	float edge = pow(1.0 - facing, 3.0) * (0.35 + 0.65 * up) * m.r;
-	vec3 e = air * edge * 0.42;                    // edge light
+	// Slivers where the mesh folds onto itself have no usable normal (not a number): lamps
+	// ignore that, but a glow would turn it into black specks. Written so NaN fails the test.
+	vec3 n = NORMAL;
+	if (!(dot(n, n) > 0.5 && dot(n, n) < 2.0)) {
+		n = VIEW;
+	}
+	float facing = clamp(dot(n, VIEW), 0.0, 1.0);
+	float up = 0.5 + 0.5 * dot(n, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	float side = 1.0 - facing;
+	float edge = side * side * side * (0.35 + 0.65 * up) * m.r;
+	vec3 e = air * edge * 0.3;                    // edge light
 	e += a * air * (0.35 + 0.65 * up) * m.r * 0.55; // a little fill, like light bounced off the room
 	// Wet eyes: a small catch-light, up and to the left.
-	float glint = pow(max(dot(reflect(-VIEW, NORMAL), normalize(vec3(-0.35, 0.55, 0.75))), 0.0), 90.0);
-	e += eye * glint * (air * 2.0 + 0.12);
-	EMISSION = e;
+	float glint = pow(max(dot(reflect(-VIEW, n), normalize(vec3(-0.35, 0.55, 0.75))), 0.0), 90.0);
+	e += eye * glint * air * 2.6;
+	EMISSION = (e.r + e.g + e.b >= 0.0) ? e : vec3(0.0);
 }

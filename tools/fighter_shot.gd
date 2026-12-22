@@ -3,12 +3,13 @@ extends Node
 ## a row in a real map: close-ups from 3.4 m, the whole row from 10 m, a face and the feet.
 ##   godot --path . res://tools/fighter_shot.tscn -- --map=mine --gfx=medium --out=DIR
 ## --row=x,z,yaw   middle of the row and the way the camera looks (degrees, 0 = -Z)
+## --studio: a plain grey floor with a low step instead of a map (quick)
 ## --shots=near_a,near_b,far,face,feet,back,camo   --hats=a,b,...   --fight (some walk, crouch, aim)
 
 const Maps := preload("res://scripts/maps.gd")
 const Look := preload("res://scripts/art/player_look.gd")
 const Chars := preload("res://scripts/art/characters.gd")
-const ROWS := {"desert": [-23.0, 0.0, -90.0], "mine": [-4.0, 5.0, -40.0], "steel_mill": [-14.0, 2.0, -90.0]}
+const ROWS := {"studio": [0.0, 0.0, 0.0], "desert": [-23.0, 0.0, -90.0], "mine": [-4.0, 5.0, -40.0], "steel_mill": [-14.0, 2.0, -90.0]}
 const GUNS := ["assault_rifle", "shotgun", "sniper", "pistol", "smg"]
 const FakeSrc := """
 extends Node3D
@@ -58,9 +59,37 @@ func _make(id: String, pos: Vector3, yaw: float, wid: String, col: Color, hat: S
 	fakes.append(f)
 
 
+func _studio() -> Node3D:
+	var root := Node3D.new()
+	var we := WorldEnvironment.new()
+	we.environment = Environment.new()
+	we.environment.background_mode = Environment.BG_COLOR
+	we.environment.background_color = Color(0.45, 0.47, 0.5)
+	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	we.environment.ambient_light_color = Color(0.8, 0.85, 0.95)
+	we.environment.ambient_light_energy = 0.5
+	we.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	root.add_child(we)
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(-2, 4, 3)
+	lamp.omni_range = 14.0
+	lamp.light_energy = 3.0
+	root.add_child(lamp)
+	for b in [[Vector3(30, 1, 30), Vector3(0, -0.5, 0)], [Vector3(2.0, 0.3, 8), Vector3(-3.6, 0.0, 0)]]:
+		var c := CSGBox3D.new()
+		c.size = b[0]
+		c.position = b[1]
+		c.use_collision = true
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.5, 0.49, 0.46)
+		c.material = m
+		root.add_child(c)
+	return root
+
+
 func _ready() -> void:
 	var out := "/tmp/fighters"
-	var row: Array = ROWS.get(Maps.chosen(), [0.0, 0.0, 0.0])
+	var row: Array = ROWS.get("studio" if "--studio" in OS.get_cmdline_user_args() else Maps.chosen(), [0.0, 0.0, 0.0])
 	var shots := ["near_a", "near_b", "far", "face", "feet"]
 	var hats := ["none"]
 	var fight := false
@@ -73,7 +102,8 @@ func _ready() -> void:
 		elif a == "--fight": fight = true
 	DirAccess.make_dir_recursive_absolute(out)
 	get_window().size = Vector2i(96, 54)
-	add_child(Maps.build(Maps.chosen()))
+	var studio := "--studio" in OS.get_cmdline_user_args()
+	add_child(_studio() if studio else Maps.build(Maps.chosen()))
 	var cam := Camera3D.new()
 	add_child(cam)
 	var yaw := deg_to_rad(float(row[2]))

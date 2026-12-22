@@ -189,6 +189,10 @@ def bake(cid, m, P, N, W, col):
         if cid == "fish":   # eyeballs only: the dark pupil and orange iris, not the teal lids
             e &= col[:, 0] * 1.15 > col[:, 2]
         rough = np.where(e, 0.04, rough); cloth = np.where(e, 0, cloth); ao = np.where(e, np.maximum(ao, 0.9), ao)
+        # The sculpted glasses shade the face behind them, but real lenses let the light in.
+        if cid in ("businessman", "hitari", "chicken"):
+            lens = (np.minimum(np.hypot(P[:, 0] - x0, P[:, 1] - y), np.hypot(P[:, 0] - x1, P[:, 1] - y)) < 0.075) & (P[:, 2] > J["Head"][2])
+            ao = np.where(lens, 1 - (1 - ao) * 0.2, ao)
     # Armband: a ring round each upper arm, square to the bone.
     band = np.zeros(len(P))
     for s in ("Left", "Right"):

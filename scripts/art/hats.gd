@@ -75,8 +75,13 @@ static func put_on(model: Node3D, id: String) -> Node3D:
 		att.bone_name = "Head"
 		sk.add_child(att)
 		# The attachment sits at the head bone; place the hat relative to its rest.
-		var head_rest := _chain(model, sk) * sk.get_bone_global_rest(hb)
-		hat.transform = head_rest.affine_inverse() * want
+		# Where the head was when the mesh was bound to it (Meshy's rest pose is tilted
+		# differently, which left hats hanging in the air).
+		var bind := _head_bind(model, sk)
+		if bind.is_empty():
+			hat.transform = (_chain(model, sk) * sk.get_bone_global_rest(hb)).affine_inverse() * want
+		else:
+			hat.transform = (bind["pose"] as Transform3D) * FLIP * want
 		att.add_child(hat)
 	else:
 		var head: Node3D = model.find_child("Head", true, false) as Node3D
@@ -86,6 +91,24 @@ static func put_on(model: Node3D, id: String) -> Node3D:
 	model.set_meta("hat", hat)
 	model.set_meta("hat_id", id)
 	return hat
+
+
+const FLIP := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1)), Vector3.ZERO)   # the sculpts face +Z
+
+
+## The sculpted mesh and its bind pose for the Head bone ({} for blocky fighters).
+static func _head_bind(model: Node3D, sk: Skeleton3D) -> Dictionary:
+	if sk == null:
+		return {}
+	var hb := sk.find_bone("Head")
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var skin: Skin = (n as MeshInstance3D).skin
+		if skin == null:
+			continue
+		for i in skin.get_bind_count():
+			if skin.get_bind_name(i) == &"Head" or (skin.get_bind_name(i) == &"" and skin.get_bind_bone(i) == hb):
+				return {"mesh": n, "pose": skin.get_bind_pose(i)}
+	return {}
 
 
 static func take_off(model: Node3D) -> void:
@@ -163,7 +186,13 @@ static func _fit(cid: String, model: Node3D, sk: Skeleton3D) -> Dictionary:
 	var head_y := -1.0
 	var hx := 0.0
 	var hz := 0.0
-	if sk and sk.find_bone("Head") >= 0:
+	var bind := _head_bind(model, sk)
+	if not bind.is_empty():
+		var hp := FLIP * (bind["pose"] as Transform3D).affine_inverse().origin
+		head_y = hp.y
+		hx = hp.x
+		hz = hp.z
+	elif sk and sk.find_bone("Head") >= 0:
 		var hp := (_chain(model, sk) * sk.get_bone_global_rest(sk.find_bone("Head"))).origin
 		head_y = hp.y
 		hx = hp.x
@@ -181,7 +210,8 @@ static func _fit(cid: String, model: Node3D, sk: Skeleton3D) -> Dictionary:
 		var mi := n as MeshInstance3D
 		if mi.mesh == null:
 			continue
-		var xf := _chain(model, mi)
+		# A skinned mesh is drawn where its bones put it, whatever node it hangs under.
+		var xf := FLIP if not bind.is_empty() and mi == bind["mesh"] else _chain(model, mi)
 		for si in mi.mesh.get_surface_count():
 			var arr := mi.mesh.surface_get_arrays(si)
 			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
@@ -203,7 +233,7 @@ static func _fit(cid: String, model: Node3D, sk: Skeleton3D) -> Dictionary:
 			if v.y > band_lo and v.y < band_hi and absf(v.z - hz) < 0.2 and absf(v.x - hx) < 0.25:
 				xmin = minf(xmin, v.x)
 				xmax = maxf(xmax, v.x)
-		var w := clampf(xmax - xmin, 0.14, 0.32) if xmax > xmin else HEAD_W
+		var w := clampf(xmax - xmin, 0.17, 0.26) if xmax > xmin else HEAD_W
 		var crown: float = top
 		var tweak: Dictionary = FIT_TWEAKS.get(cid, {})
 		if tweak.has("crown"):   # the skull top, for fighters who already wear something tall
@@ -214,9 +244,14 @@ static func _fit(cid: String, model: Node3D, sk: Skeleton3D) -> Dictionary:
 	return fit
 
 
-## Per-fighter adjustments: crown = skull top above the head bone (metres) for
-## fighters whose own headwear would push the hat up into the air.
-const FIT_TWEAKS := {}
+## Per-fighter fit: crown = where a hat rests above the head bone (metres; shoulders, spines
+## and combs can stand higher than the skull), z = skull centre from the bone (- is forward).
+const FIT_TWEAKS := {
+	"chef": {"crown": 0.46}, "sheriff": {"crown": 0.28}, "fish": {"crown": 0.27, "z": -0.05},
+	"ape": {"crown": 0.25, "z": -0.09}, "businessman": {"crown": 0.28, "z": -0.08},
+	"skeleton": {"crown": 0.32, "z": -0.05}, "alien": {"crown": 0.31}, "chicken": {"crown": 0.28, "z": -0.02},
+	"hitari": {"crown": 0.32, "z": -0.05}, "wizard": {"crown": 0.38},
+}
 
 
 ## Transform of `node` in `root`'s space (works before either is in the tree).
