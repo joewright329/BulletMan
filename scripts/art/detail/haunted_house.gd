@@ -161,7 +161,8 @@ func _make_palette() -> void:
 
 
 func _lit_pic(albedo: String, em: String, energy: float) -> StandardMaterial3D:
-	var m := _pic(albedo, 0.35)
+	var m := _pic(albedo, 0.6)
+	m.metallic_specular = 0.15
 	m.emission_enabled = true
 	m.emission = Color.BLACK
 	m.emission_texture = _tex(em)

@@ -210,10 +210,10 @@ func _environment() -> void:
 
 func _light(pos: Vector3, energy := 1.2, range_ := 8.0) -> void:
 	# a warm pool that falls off before the corners; the fittings are in detail/haunted_house.gd
-	var l := lamp(self, pos, Color(1.0, 0.66, 0.36), energy * 1.7, range_)
+	var l := lamp(self, pos, Color(1.0, 0.66, 0.36), energy * 2.0, range_)
 	l.omni_attenuation = 1.25
 	flicker.append(l)
-	_flicker_base[l] = energy * 1.7
+	_flicker_base[l] = energy * 2.0
 
 
 func _garden() -> void:
@@ -404,6 +404,7 @@ func _house_shell() -> void:
 				lamp.light_color = Color(1.0, 0.72, 0.4)
 				lamp.light_energy = 0.8
 				lamp.omni_range = 4.5
+				lamp.light_specular = 0.0   # or it shows as a ball in the glass
 				lamp.position = Vector3(x, y - 0.2, z + (0.6 if z > 0 else -0.6))
 				add_child(lamp)
 	# front porch with posts and a little roof
