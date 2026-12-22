@@ -117,9 +117,9 @@ func _blip(at: Vector2, r: float, col: Color) -> void:
 		var d := Control.new()
 		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		d.draw.connect(func() -> void:   # in greys: the tint gives it its colour
-			Style.disc(d, Vector2.ZERO, 3.0, Color(0.8, 0.8, 0.8, 0.5), 7.5)
-			Style.disc(d, Vector2.ZERO, 4.8, Color(0, 0, 0, 0.55))
-			Style.disc(d, Vector2.ZERO, 4.0, Color(0.72, 0.72, 0.72))
+			Style.disc(d, Vector2.ZERO, 4.0, Color(0.9, 0.9, 0.9, 0.55), 8.0)
+			Style.disc(d, Vector2.ZERO, 6.0, Color(0, 0, 0, 0.5))
+			Style.disc(d, Vector2.ZERO, 5.1, Color(0.9, 0.9, 0.9))
 			Style.disc(d, Vector2.ZERO, 1.6, Color.WHITE, 1.4))
 		_dial.add_child(d)
 		_dots.append(d)
@@ -128,7 +128,7 @@ func _blip(at: Vector2, r: float, col: Color) -> void:
 	dot.visible = true
 	dot.position = at
 	dot.scale = Vector2.ONE * r / 5.0
-	dot.modulate = Color(col.lightened(0.25), col.a)
+	dot.modulate = Color(col.lightened(0.1), col.a)
 
 
 ## Smoked glass with a brass rim, a middle ring, four ticks and the wedge you can see.

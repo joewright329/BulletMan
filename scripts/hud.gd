@@ -42,6 +42,8 @@ func _ready() -> void:
 	scope_view = preload("res://scripts/hud_scope.gd").new()
 	scope_view.player = player
 	root.add_child(scope_view)
+	crosshair = preload("res://scripts/hud_reticle.gd").new()
+	root.add_child(crosshair)
 	# Hit markers, damage arrows and the washes round the edges: under the panels, so those stay readable.
 	var combat := preload("res://scripts/hud_combat.gd").new()
 	combat.player = player
@@ -51,8 +53,6 @@ func _ready() -> void:
 	var vitals := preload("res://scripts/hud_vitals.gd").new()
 	vitals.player = player
 	root.add_child(vitals)
-	crosshair = preload("res://scripts/hud_reticle.gd").new()
-	root.add_child(crosshair)
 
 	var ammo_counter := preload("res://scripts/hud_ammo.gd").new()
 	ammo_counter.player = player
@@ -121,6 +121,8 @@ func _ready() -> void:
 	root.add_child(preload("res://scripts/hud_timers.gd").new())
 	medals = preload("res://scripts/hud_medals.gd").new()
 	root.add_child(medals)
+	score_panel.resized.connect(_place_medals)
+	_place_medals()
 	root.add_child(preload("res://scripts/hud_postmatch.gd").new())
 	board = preload("res://scripts/hud_scoreboard.gd").new()
 	root.add_child(board)
@@ -201,6 +203,12 @@ func _process(delta: float) -> void:
 			and not sound_overlay.visible and not voice_overlay.visible
 
 
+## Medals stack just under the standings, however long those are.
+func _place_medals() -> void:
+	medals.offset_top = score_panel.offset_top + score_panel.size.y + 12.0
+	medals.offset_bottom = medals.offset_top + 200.0
+
+
 ## Top right: the goal, the clock and the standings (hud_score.gd draws the rows).
 func _update_score() -> void:
 	var ids := Net.kills.keys()
@@ -251,8 +259,6 @@ func _update_score() -> void:
 			row["dot"] = Net.team_color(id)
 		rows.append(row)
 	score_rows.set_rows(rows)
-	medals.offset_top = score_panel.offset_top + score_panel.size.y + 12.0
-	medals.offset_bottom = medals.offset_top + 200.0
 
 
 ## Match start: "WAITING FOR PLAYERS", then 3, 2, 1, GO! with a tick each second.

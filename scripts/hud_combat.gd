@@ -83,10 +83,10 @@ func _draw() -> void:
 	# Hit marker.
 	if _kill_t > 0.0:
 		var pop := clampf((_kill_t / KILL_TIME - 0.7) / 0.3, 0.0, 1.0)   # lands big, settles at once
-		_draw_x(c, 8.0 + 5.0 * pop, 19.0 + 7.0 * pop, 3.4, Color(1, 0.22, 0.15, clampf(_kill_t / KILL_TIME * 1.6, 0, 1)))
+		_draw_x(c, 8.0 + 5.0 * pop, 21.0 + 7.0 * pop, 3.8, Color(1, 0.22, 0.15, clampf(_kill_t / KILL_TIME * 1.6, 0, 1)))
 	elif _hit_t > 0.0:
 		var pop := clampf((_hit_t / HIT_TIME - 0.6) / 0.4, 0.0, 1.0)
-		_draw_x(c, 7.0 + 2.0 * pop, 15.0 + 3.0 * pop, 2.4, Color(_hit_col, _hit_col.a * clampf(_hit_t / HIT_TIME * 2.5, 0.0, 1.0)))
+		_draw_x(c, 8.0 + 2.0 * pop, 18.0 + 3.0 * pop, 2.8, Color(_hit_col, _hit_col.a * clampf(_hit_t / HIT_TIME * 2.5, 0.0, 1.0)))
 	# Your shield popped: a blue flash round the edges.
 	if _shield_flash > 0.0:
 		Style.rim(self, size, 150.0, Color(0.35, 0.75, 1.0, _shield_flash * 1.25))
