@@ -134,7 +134,7 @@ func _lit_pic(albedo: String, em: String, energy: float) -> StandardMaterial3D:
 
 func _materials() -> void:
 	wood = RM.surface("haunted_house", "moulding", 1.1, {"grime": 0.2, "macro": 0.15})
-	paint = RM.surface("haunted_house", "trim", 1.4, {"grime": 0.5, "tint": Color(0.70, 0.72, 0.70)})
+	paint = RM.surface("haunted_house", "paint", 1.2, {"grime": 0.45, "macro": 0.2, "tint": Color(0.86, 0.87, 0.86)})
 	stone = RM.surface("haunted_house", "stone", 1.8, {"grime": 0.5})
 	siding = RM.surface("haunted_house", "siding", 2.5, {"grime": 0.6})
 	slate = RM.surface("haunted_house", "roof", 2.5, {"grime": 0.3})
@@ -142,7 +142,7 @@ func _materials() -> void:
 	green = RM.surface("haunted_house", "wallpaper2", 2.0, {"grime": 0.3})
 	panel = _pic("wainscot.jpg", 0.42, "wainscot_n.png")
 	iron = _std(Color(0.05, 0.05, 0.055), 0.5, 0.6)
-	gold = _std(Color(0.62, 0.42, 0.16), 0.38, 0.65)
+	gold = _std(Color(0.46, 0.35, 0.19), 0.42, 0.6)
 	wax = _std(Color(0.85, 0.78, 0.62), 0.6)
 	(wax as StandardMaterial3D).emission_enabled = true
 	(wax as StandardMaterial3D).emission = Color(1.0, 0.55, 0.2)
@@ -161,6 +161,7 @@ func _materials() -> void:
 	p.albedo_texture = _tex("win_pool.jpg")
 	p.albedo_color = Color(0.13, 0.19, 0.33)
 	p.disable_fog = true
+	p.cull_mode = BaseMaterial3D.CULL_DISABLED
 	pool = p
 	shaft = ShaderMaterial.new()
 	shaft.shader = preload("res://shaders/manor_shaft.gdshader")
@@ -177,7 +178,7 @@ func _materials() -> void:
 # ------------------------------------------------------------------ building
 
 func _b(mat: Material) -> Part:
-	var k := [mat, _shadow]
+	var k := [mat, _shadow and mat in [paint, stone, siding, slate]]   # the rest is too flat or small to matter
 	if not _buf.has(k):
 		_buf[k] = Part.new()
 	return _buf[k]
@@ -225,6 +226,12 @@ func _on(n: Vector3) -> Basis:
 
 ## A flat convex shape (points anticlockwise seen from the front) with thickness.
 func _plate(mat: Material, o: Vector3, bas: Basis, pts: Array, thick: float) -> void:
+	var area := 0.0
+	for i in pts.size():
+		area += (pts[i] as Vector2).cross(pts[(i + 1) % pts.size()])
+	if (area < 0.0) != (bas.determinant() < 0.0):   # whichever way round it was given
+		pts = pts.duplicate()
+		pts.reverse()
 	var f: Array = []
 	var k: Array = []
 	for p in pts:
@@ -385,17 +392,25 @@ func _front_and_back() -> void:
 		for s: float in [-1.0, 1.0]:
 			var o := Basis(Vector3.BACK, 0.30 * s)
 			var c := Vector3(2.75 * s, 9.75, 8.66)
-			_quad(eyes, c - o.x * 1.15 - o.y * 0.86, c + o.x * 1.15 - o.y * 0.86, c + o.x * 1.15 + o.y * 0.86, c - o.x * 1.15 + o.y * 0.86)
 			var q: Array = []
 			for k in 11:
 				var u := -1.0 + 0.2 * k
 				q.append(Vector2(u * 1.17, (1.0 - pow(absf(u), 1.7)) * 0.70))
-			for k in 10:
+			for k in 10:   # the glass, in upright strips between the lids
+				var q0: Vector2 = q[k]
+				var q1: Vector2 = q[k + 1]
+				var at := func(p: Vector2, v: float) -> Array:
+					var e := Vector2(p.x, p.y * v - 0.085)
+					return [c + o.x * e.x + o.y * e.y, Vector2(0.5 + e.x / 2.3, 0.5 - e.y / 1.72)]
+				var g := [at.call(q0, -1.0), at.call(q1, -1.0), at.call(q1, 1.0), at.call(q0, 1.0)]
+				var nn := [Vector3.BACK, Vector3.BACK, Vector3.BACK]
+				_tri(eyes, [g[0][0], g[3][0], g[2][0]], nn, [g[0][1], g[3][1], g[2][1]])
+				_tri(eyes, [g[0][0], g[2][0], g[1][0]], nn, [g[0][1], g[2][1], g[1][1]])
 				for v: float in [1.0, -1.0]:
 					var a: Vector3 = c + o.x * q[k].x + o.y * (q[k].y * v - 0.085)
 					var b2: Vector3 = c + o.x * q[k + 1].x + o.y * (q[k + 1].y * v - 0.085)
 					_bar(paint, a + Vector3.BACK * 0.04, b2 + Vector3.BACK * 0.04, 0.17 if v > 0 else 0.11, 0.2 if v > 0 else 0.12, Vector3.BACK)
-			_bar(paint, c - o.x * 1.5 * -s + o.y * 1.0 + Vector3.BACK * 0.08, c + o.x * 1.35 * -s + o.y * 0.84 + Vector3.BACK * 0.08, 0.2, 0.3, Vector3.BACK)
+			_bar(paint, c - o.x * 1.5 * -s + o.y * 0.90 + Vector3.BACK * 0.08, c + o.x * 1.35 * -s + o.y * 0.74 + Vector3.BACK * 0.08, 0.2, 0.3, Vector3.BACK)
 	var fz := 8.64
 	for bar in [[-11.6, 8.1, 11.6, 8.1], [-9.3, 10.75, 9.3, 10.75], [0, 8.1, 0, 12.4], [-5.6, 8.1, -5.6, 10.75], [5.6, 8.1, 5.6, 10.75],
 			[-9.9, 8.1, -5.7, 10.7], [9.9, 8.1, 5.7, 10.7], [-1.5, 8.1, 0, 9.4], [1.5, 8.1, 0, 9.4]]:
@@ -471,8 +486,8 @@ func _porch() -> void:
 	var rise := 0.98
 	_plate(siding, Vector3(0, 3.44, z), Basis.IDENTITY, [Vector2(-4.2, 0), Vector2(4.2, 0), Vector2(0, rise)], 0.12)
 	for s: float in [-1.0, 1.0]:
-		var lo := Vector3(s * 4.55, 3.42, 0)
-		var hi := Vector3(0, 3.46 + rise + 0.05, 0)
+		var lo := Vector3(s * 4.55, 3.56, 0)
+		var hi := Vector3(0, 3.56 + rise + 0.05, 0)
 		var f := Vector3(0, 0, z + 0.32)
 		var k := Vector3(0, 0, HZ + 0.02)
 		if s < 0:
@@ -762,7 +777,7 @@ func _rooms() -> void:
 	_wall(Vector2(IX, IZ), Vector2(w, IZ), f, c, green)
 	_wall(Vector2(w, IZ), Vector2(w, t), f, c, green, [[2.9, 4.7, h]])
 	_wall(Vector2(w, t), Vector2(IX, t), f, c, green, [[3.45, 5.25, h]])
-	_wall(Vector2(IX, -IZ), Vector2(IX, -t), f, c, red, [[1.8, 3.8, h + 0.1]])
+	_wall(Vector2(IX, -IZ), Vector2(IX, -t), f, c, red, [[2.8, 4.8, h + 0.1]])
 	_wall(Vector2(w, -IZ), Vector2(IX, -IZ), f, c, red, [[2.3, 3.9, h]])
 	_wall(Vector2(w, -t), Vector2(w, -IZ), f, c, red, [[2.95, 4.75, h]])
 	_wall(Vector2(IX, -t), Vector2(w, -t), f, c, red, [[3.4, 5.2, h]])
@@ -859,10 +874,10 @@ func _stair_carpet() -> void:
 	var w := 0.72
 	var v := 0.0
 	for i in n:
-		var z0 := 5.0 - run * i + 0.03
-		var z1 := 5.0 - run * (i + 1) + 0.03
-		var y0 := UP * (i - 0.5) / n + 0.026 if i > 0 else 0.1
-		var y1 := UP * (i + 0.5) / n + 0.026
+		var z0 := 5.0 - run * i + 0.05
+		var z1 := 5.0 - run * (i + 1) + 0.05
+		var y0 := UP * (i - 0.5) / n + 0.042 if i > 0 else 0.1
+		var y1 := UP * (i + 0.5) / n + 0.042
 		var rise := (y1 - y0) / (w * 2)
 		var go := (z0 - z1) / (w * 2)
 		if y1 > y0:
@@ -1016,7 +1031,7 @@ func _furniture() -> void:
 		var hz := 0.78
 		_box(cloth, c - Vector3.UP * 0.01, Vector3(hx * 2, 0.03, hz * 2))
 		var runner := _pic("runner.jpg", 0.95)
-		_quad(runner, c + Vector3(-hx - 0.01, 0.012, 0.3), c + Vector3(-hx - 0.01, 0.012, -0.3), c + Vector3(hx + 0.01, 0.012, -0.3), c + Vector3(hx + 0.01, 0.012, 0.3), Rect2(0, 0, 1, 6.6))
+		_quad(runner, c + Vector3(-hx - 0.01, 0.012, -0.3), c + Vector3(-hx - 0.01, 0.012, 0.3), c + Vector3(hx + 0.01, 0.012, 0.3), c + Vector3(hx + 0.01, 0.012, -0.3), Rect2(0, 0, 1, 6.6))
 		var edge: Array = []
 		for side in [[Vector3(-hx, 0, hz), Vector3(hx, 0, hz)], [Vector3(hx, 0, hz), Vector3(hx, 0, -hz)], [Vector3(hx, 0, -hz), Vector3(-hx, 0, -hz)], [Vector3(-hx, 0, -hz), Vector3(-hx, 0, hz)]]:
 			var m := int((side[0] as Vector3).distance_to(side[1]) / 0.07)
@@ -1027,8 +1042,8 @@ func _furniture() -> void:
 		for k in e:
 			var p: Array = edge[k]
 			var q: Array = edge[(k + 1) % e]
-			var w0 := 0.045 * sin(k * 1.05) + 0.02 * sin(k * 0.37)
-			var w1 := 0.045 * sin(((k + 1) % e) * 1.05) + 0.02 * sin(((k + 1) % e) * 0.37)
+			var w0 := 0.024 * sin(k * 1.05) + 0.014 * sin(k * 0.37)
+			var w1 := 0.024 * sin(((k + 1) % e) * 1.05) + 0.014 * sin(((k + 1) % e) * 0.37)
 			var lo := Vector3.DOWN * 0.79
 			_quad(cloth, c + p[0] + lo + p[1] * (0.03 + w0), c + q[0] + lo + q[1] * (0.03 + w1), c + q[0], c + p[0])
 		for s in [Vector3(-1.45, 0, 0.52), Vector3(-0.45, 0, 0.52), Vector3(0.5, 0, 0.52), Vector3(1.45, 0, 0.52), Vector3(-1.45, 0, -0.52), Vector3(-0.45, 0, -0.52), Vector3(0.5, 0, -0.52), Vector3(1.45, 0, -0.52)]:
@@ -1200,11 +1215,9 @@ func _fittings() -> void:
 
 
 func _cellar() -> void:
-	# timbers under the floor, and stone brackets carrying them
+	# timbers under the floor
 	for x: float in [-8.4, -6.0, -3.0, 0.0, 3.0, 6.0, 8.6]:
 		_box(wood, Vector3(x, -0.42, 0), Vector3(0.26, 0.24, 13.0))
-		for s: float in [-1.0, 1.0]:
-			_plate(stone, Vector3(x + 0.15, -0.54, s * 6.5), Basis(Vector3(0, 0, -s), Vector3.UP, Vector3(0, 0, -s).cross(Vector3.UP)), [Vector2(0, 0), Vector2(0, -0.5), Vector2(0.42, 0)] if s > 5.0 else [Vector2(0, -0.5), Vector2(0.42, 0), Vector2(0, 0)], 0.3)
 
 
 # ------------------------------------------------------------------ life

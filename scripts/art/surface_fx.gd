@@ -44,7 +44,7 @@ const COLOURS := {
 	"data_centre/status_screen": "17262c", "data_centre/tile": "b7b8b2", "data_centre/wall": "aab4b7", "desert/adobe": "be844f", "desert/canvas": "b37a64",
 	"desert/gravel": "907e68", "desert/planks": "8f887f", "desert/rock": "986d52", "desert/sand": "bf9365", "desert/sandstone": "b48047",
 	"desert/slabs": "b89364", "haunted_house/darkwood": "37251b", "haunted_house/dirt": "5c4d42", "haunted_house/floor": "573720", "haunted_house/roof": "555656",
-	"haunted_house/siding": "71736f", "haunted_house/stone": "5e6056", "haunted_house/trim": "c4beb0", "haunted_house/wallpaper": "64201b", "haunted_house/wallpaper2": "244334",
+	"haunted_house/siding": "4c5250", "haunted_house/stone": "5e6056", "haunted_house/trim": "c4beb0", "haunted_house/wallpaper": "64201b", "haunted_house/wallpaper2": "244334",
 	"haunted_house/window_view": "524032", "mine/iron": "645143", "mine/plank": "917860", "mine/rock": "5e4f3e", "mine/rockdark": "2a2b2a",
 	"mine/timber": "332e27", "office/carpet": "5b666a", "office/carpet2": "938283", "office/ceiling": "cfcec9", "office/concrete": "908e88",
 	"office/desk": "c5ac8c", "office/frame": "868480", "office/partition": "6f7779", "office/tower": "677883", "office/wall": "d6d3cc",

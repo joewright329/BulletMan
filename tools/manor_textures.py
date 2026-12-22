@@ -102,10 +102,10 @@ def siding():
     n = 1024
     val, off, gap, fy = boards(n, 16, 2, 5, 1.6)
     g = shifted_grain(n, off, 20)
-    paint = mix(hexc("767d7d"), hexc("8f938d"), val * 0.7 + g * 0.3)
-    wood = mix(hexc("4a443d"), hexc("6c6257"), g)
+    paint = mix(hexc("4b5557"), hexc("5f6965"), val * 0.7 + g * 0.3)
+    wood = mix(hexc("37332e"), hexc("554c43"), g)
     peel = noise(n, n, 34, 7, 31) * 0.62 + noise(n, n, 7, 2.2, 32) * 0.24 + g * 0.14
-    pk = step(0.60, 0.63, peel + (fy - 0.5) * 0.05)
+    pk = step(0.60, 0.63, peel - 0.015 + (fy - 0.5) * 0.05)
     col = mix(paint, wood, pk)
     col *= (0.90 + 0.16 * noise(n, n, 90, 60, 33))[..., None]
     lap = step(0.0, 0.16, fy)              # shadow under the board above
@@ -146,7 +146,7 @@ def darkwood():
 def moulding():
     n = 512
     g = grain(n, n, 60)
-    col = mix(hexc("3a2015"), hexc("6b3f28"), g)
+    col = mix(hexc("422519"), hexc("613925"), g)
     col *= (0.9 + 0.2 * noise(n, n, 60, 40, 61))[..., None]
     save("moulding", col)
     normal("moulding", g * 0.8, 0.7)
@@ -218,6 +218,17 @@ def paper(name, cols, rows, dark, light, gold, stripe):
     normal(name, gaussian_filter(m, 1.0, mode="wrap") * 1.6 + noise(n, n, 2, 2, 75) * 0.5, 0.8)
 
 
+def paint():
+    """Old white lead paint on carved wood: soft streaks, hairline cracks, a few chips."""
+    n = 512
+    g = grain(n, n, 190)
+    col = mix(hexc("8f8f86"), hexc("aeaca0"), g * .5 + noise(n, n, 40, 40, 191) * .5)
+    chip = step(.70, .74, noise(n, n, 7, 3, 192) * .7 + noise(n, n, 2.5, 1.5, 193) * .3)
+    col = mix(col, hexc("6e675b"), chip * .7)
+    save("paint", col)
+    normal("paint", g * .5 - chip * 1.0, .7)
+
+
 def wallpaper():
     paper("wallpaper", 4, 3, hexc("581416"), hexc("7a2020"), hexc("b0793c"), False)
 
@@ -241,10 +252,10 @@ def wainscot():
     gh = grain(w, h, 82)
     rail = (dy < 30) & True
     g = np.where(rail, gh, gv)
-    col = mix(hexc("40241a"), hexc("7d4b31"), g)
+    col = mix(hexc("4a2b1e"), hexc("6f422c"), g)
     ao = gaussian_filter(hgt, 9, mode="nearest") - hgt
     col *= np.clip(1 - np.clip(ao, 0, 10) * 0.075, 0.35, 1)[..., None]
-    col *= (1 + 0.22 * ((d > 24) & (d < 62) & (y > h * 0.7)) + 0.10 * (d > 62))[..., None]
+    col *= (1 + 0.22 * ((d > 24) & (d < 62) & (y > h * 0.7) & (dy - 30 <= dx - 52)) + 0.10 * (d > 62))[..., None]
     seam = 1 - step(0.5, 2.5, dx)
     seam = np.maximum(seam, (np.abs(dy - 30) < 1.4) * (dx > 52) * 0.0)
     joint = (np.abs(dx - 52) < 1.3) & rail
@@ -287,7 +298,7 @@ def coffer():
 
 def rug():
     w, h, s = 512, 768, 2
-    pal = [hexc(c) for c in ("4a0f12", "15203c", "b08a4e", "7c2a20", "d0bd92")]
+    pal = [hexc(c) for c in ("3a1012", "161c2b", "8a6d42", "5e241d", "a3926f")]
     y, x = np.mgrid[0:h, 0:w].astype(float)
     d = np.minimum(np.minimum(x, w - x), np.minimum(y, h - y))
     im = Image.new("L", (w * s, h * s), 0)
@@ -367,12 +378,13 @@ def lancet(w, h, s):
         pts.append((x1, bot))
         d.polygon([(p[0] * s, p[1] * s) for p in pts], fill=fill)
     arch(26, w - 26, 20, h - 26, 90)            # the stone or timber tracery field
-    m = 14
+    m = 16
+    mu = 17
     mid = w / 2
-    arch(26 + m, mid - m / 2, h * 0.27, h - 40, 255)
-    arch(mid + m / 2, w - 26 - m, h * 0.27, h - 40, 255)
-    r = w * 0.125
-    cy = h * 0.225
+    arch(26 + m, mid - mu, h * 0.27, h - 40, 255)
+    arch(mid + mu, w - 26 - m, h * 0.27, h - 40, 255)
+    r = w * 0.10
+    cy = h * 0.205
     for k in range(4):
         a = k * np.pi / 2 + np.pi / 4
         cx, yy = mid + np.cos(a) * r * 0.55, cy + np.sin(a) * r * 0.55
@@ -398,17 +410,16 @@ def window():
     wood = mix(hexc("2b211b"), hexc("4b3b30"), np.rot90(grain(h, w, 120)))
     # lit room: glow low down, curtains gathered at the sides, a figure of nothing at all
     cx = (x - w / 2) / (w / 2)
-    glow = np.exp(-((x - w * 0.42) ** 2 / (2 * 150 ** 2) + (y - h * 0.66) ** 2 / (2 * 230 ** 2)))
+    glow = np.exp(-((x - w * 0.46) ** 2 / (2 * 260 ** 2) + (y - h * 0.68) ** 2 / (2 * 250 ** 2))) * np.where(y < h * 0.27, 0.35, 1.0)
     room = mix(hexc("5a2508"), hexc("ffb95a"), np.clip(glow * 0.95 + 0.12, 0, 1))
-    open_ = 0.30 + 0.38 * np.clip((y / h - 0.55) / -0.3, -1, 0) * -0.35
-    edge = np.abs(cx) - (0.52 - 0.16 * np.exp(-((y / h - 0.62) ** 2) / 0.012) + 0.0 * open_)
+    edge = np.abs(cx) - (0.70 + 0.10 * np.clip((y / h - 0.5) * 2, -1, 1) ** 2)
     folds = 0.62 + 0.38 * np.sin(cx * 58 + np.sin(y / 90) * 1.2)
     curt = np.stack([0.42 * folds, 0.10 * folds, 0.05 * folds], -1) * (0.5 + 0.8 * glow)[..., None]
     room = mix(room, curt, step(-0.02, 0.02, edge))
     room *= (0.72 + 0.5 * pane)[..., None]
     dirt = step(0.45, 0.8, noise(w, h, 40, 60, 121))
     room *= (1 - 0.45 * dirt)[..., None]
-    k = glass * (1 - lead * 0.92) * (1 - bars)
+    k = glass * (1 - lead * 0.92) * (1 - bars) * np.where(y < h * 0.262, 0.22, 1.0)
     em = room * k[..., None]
     alb = mix(wood * np.where(field > 0.5, 0.8, 1.0)[..., None], np.array([0.03, 0.035, 0.045]), glass)
     alb = mix(alb, np.array([0.05, 0.05, 0.055]), glass * np.maximum(lead, bars))
@@ -607,7 +618,7 @@ def pane():
     save("pane", np.concatenate([col, a[..., None]], -1))
 
 
-ALL = [siding, floor, darkwood, moulding, wallpaper, wallpaper2, wainscot, coffer, rug, runner, window, rose, eye, shutter, paintings, hedge, frond, pane]
+ALL = [siding, floor, darkwood, moulding, paint, wallpaper, wallpaper2, wainscot, coffer, rug, runner, window, rose, eye, shutter, paintings, hedge, frond, pane]
 want = sys.argv[1:]
 for f in ALL:
     if not want or f.__name__ in want:

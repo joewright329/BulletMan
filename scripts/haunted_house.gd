@@ -521,7 +521,7 @@ func _cellar() -> void:
 		Props.place(self, "haunted_house", "candles", Vector3(-3.0, y + 1.4, -4.8), {"height": 0.5, "metal": false})
 		Props.place(self, "haunted_house", "chest", Vector3(-8.5, y, -5.0), {"height": 0.8, "metal": false})
 	for p in [Vector3(-6, y + 2.5, 0), Vector3(3, y + 2.5, 0), Vector3(NORTH_X, y + 2.5, -7.5), Vector3(9.0, y + 2.4, -3.5)]:
-		_light(p, 0.8, 7.0)
+		_light(p, 1.1, 7.5)
 
 
 func _door(pos: Vector3, size: Vector3, kind: String) -> void:
@@ -536,7 +536,7 @@ func _door(pos: Vector3, size: Vector3, kind: String) -> void:
 
 func _ground_floor() -> void:
 	# expansion: a thicker floor over the cellar, with the kitchen stairwell cut out
-	_ground([-HX - 0.2, -HZ - 0.2, HX + 0.2, HZ + 0.2], [[KITCHEN_X0, KITCHEN_Z - 1.0, KITCHEN_X1 + 0.2, KITCHEN_Z + 1.0]], 0.1, 0.4, floor_m)
+	_ground([-HX - 0.2, -HZ - 0.2, HX + 0.2, HZ + 0.2], [[KITCHEN_X0, KITCHEN_Z - 1.0, KITCHEN_X1 + 0.2, KITCHEN_Z + 1.0]], 0.1, 0.4, RM.surface("haunted_house", "floor", 1.8, {"grime": 0.5, "under": "darkwood", "under_tile": 1.8}) if REAL else floor_m)
 	var h := 3.5
 	# hall walls (x = ±3): parlour door slams, kitchen door slams, the others stay open
 	for x in [-3.0, 3.0]:
