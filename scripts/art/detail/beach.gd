@@ -403,7 +403,7 @@ func _boulder(kind: int) -> ArrayMesh:
 			var over: float = p.dot(pl[0]) - float(pl[1])
 			if over > 0.0:
 				p -= (pl[0] as Vector3) * over
-		if a.y > 0.0 and vs[i].y < 0.0 and vs[i].normalized().y > -0.96:   # stands on a broad foot, not a round belly
+		if vs[i].y < 0.0 and vs[i].normalized().y > -0.96:   # stands on a broad foot, not a round belly
 			var flat := Vector2(vs[i].x, vs[i].z).normalized()
 			var wide := lerpf(1.0, 1.0 / pow(pow(absf(flat.x), 5) + pow(absf(flat.y), 5), 0.2), 0.7) * 0.98
 			var have := Vector2(p.x, p.z).length()
