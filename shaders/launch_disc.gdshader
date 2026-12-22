@@ -28,7 +28,7 @@ void fragment() {
 		float n1 = texture(wear_noise, vec2(a / 6.2832 * 2.0 + r * 1.1 - TIME * 0.10, r * 0.45 + TIME * 0.12)).r;
 		float n2 = texture(wear_noise, vec2(a / 6.2832 * 3.0 + r * 1.6 - TIME * 0.17, r * 0.3 + TIME * 0.2)).g;
 		// blend the seam where the angle wraps (both repeat a whole number of times)
-		lit = pow(n1 * n2, 1.2) * 1.5 * smoothstep(0.0, 0.35, r) + 0.9 * pow(max(0.0, 1.0 - r * 1.9), 2.0);
+		lit = pow(max(0.0, n1 * n2), 1.2) * 1.5 * smoothstep(0.0, 0.35, r) + 0.9 * pow(max(0.0, 1.0 - r * 1.9), 2.0);
 	}
 	lit += rim * (0.8 + 0.2 * sin(TIME * 3.0 + a * 2.0));
 	vec3 white = mix(tint, vec3(1.0), 0.35 * smoothstep(0.5, 1.2, lit));

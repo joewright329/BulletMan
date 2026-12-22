@@ -23,8 +23,8 @@ static func make(pos: Vector3, yaw_deg: float) -> Node3D:
 	s.rotation_degrees.y = yaw_deg
 	var steel := Color(0.50, 0.53, 0.54)      # posts and frames: weathered grey paint
 	var dark := Color(0.17, 0.19, 0.20)
-	var cream := Color(0.66, 0.65, 0.58)      # the boards: enamel gone dull in the weather
-	var green := Color(0.075, 0.27, 0.115)
+	var cream := Color(0.74, 0.73, 0.66)      # the boards: enamel gone dull in the weather
+	var green := Color(0.085, 0.36, 0.15)
 	var k := MeshKit.new()
 	# station sign: an enamel board held in a steel frame between two posts, with a rain
 	# hood, bolts, the green line stripe and the green Line 9 roundel on both faces
@@ -63,7 +63,7 @@ static func make(pos: Vector3, yaw_deg: float) -> Node3D:
 		var y := 0.25 - i * 0.12
 		k.tube(at + Vector3(0.02, y, 0.19), at + Vector3(0.03, y, 0.19), 0.026, green.darkened(0.3), 12)
 		k.tube(at + Vector3(0.03, y, 0.19), at + Vector3(0.033, y, 0.19), 0.015, cream.lightened(0.2), 10)
-		k.box(Transform3D(Basis.IDENTITY, at + Vector3(0.0205, y - 0.06, -0.07)), Vector3(0.003, 0.006, 0.36), cream.darkened(0.45), 0.0)
+		k.box(Transform3D(Basis.IDENTITY, at + Vector3(0.0205, y - 0.06, -0.07)), Vector3(0.003, 0.012, 0.34), cream.darkened(0.3), 0.0)
 	for y in [-0.25, 0.25]:   # straps back to the post
 		k.box(Transform3D(Basis.IDENTITY, tp + Vector3(0.025, 1.58 + y, 0)), Vector3(0.09, 0.04, 0.10), dark, 0.006)
 	# bench legs: two steel frames, bolted down
@@ -74,7 +74,7 @@ static func make(pos: Vector3, yaw_deg: float) -> Node3D:
 		for x in [-0.36, -0.03]:
 			k.box(Transform3D(Basis.IDENTITY, Vector3(x, 0.012, z)), Vector3(0.13, 0.024, 0.11), dark, 0.005)
 			k.bolt(Vector3(x + 0.045, 0.024, z), Vector3.UP, 0.012)
-	_put(s, k.commit(), PadKit.metal_mat({"wear": 0.72, "rust": 0.55, "dirt": 0.38, "metal": 0.05, "rough": 0.5,
+	_put(s, k.commit(), PadKit.metal_mat({"wear": 0.72, "rust": 0.42, "dirt": 0.38, "metal": 0.05, "rough": 0.5,
 		"chip_color": Color(0.24, 0.20, 0.17)}))
 	# bench slats: weathered timber, one mesh
 	var w := MeshKit.new()

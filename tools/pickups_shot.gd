@@ -45,9 +45,7 @@ func _ready() -> void:
 		"pads": [AT + Vector3(10.5, 2.6, -2.5), AT + Vector3(11, 0.3, 4.5)],
 	}
 	# an empty stand, and each mode's marker at its own spot
-	(row.get_child(1) as Node3D)._pad.set_live(false)
-	(row.get_child(1) as Node3D)._mesh.visible = false
-	(row.get_child(1) as Node3D)._glow.light_energy = 0.0
+	row.get_child(1).server_take()
 	for m in ["koth", "oddball", "ctf"]:
 		if "--" + m in OS.get_cmdline_user_args():
 			var o: Node3D = load("res://scripts/%s.gd" % m).new()

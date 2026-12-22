@@ -33,7 +33,8 @@ var _power := 1.0
 ## radius and height of the stand; item: how far over its top the item floats.
 func setup(radius: float, height: float, item: float) -> void:
 	name = "Pad"
-	_metal = metal_mat({"lift": 0.10, "rust": 0.12, "wear": 0.75})
+	_metal = metal_mat({"lift": 0.08, "rust": 0.10, "wear": 0.92, "dirt": 0.25, "metal": 0.4, "rough": 0.42,
+		"chip_color": Color(0.62, 0.62, 0.60)})
 	var body := MeshInstance3D.new()
 	body.mesh = _stand_mesh(radius, height)
 	body.material_override = _metal
@@ -150,8 +151,8 @@ static func _stand_mesh(r: float, h: float) -> ArrayMesh:
 		return _meshes[key]
 	var k := MeshKit.new()
 	var dark := Color(0.13, 0.14, 0.15)
-	var body := Color(0.36, 0.38, 0.39)
-	var pale := Color(0.50, 0.52, 0.52)
+	var body := Color(0.27, 0.30, 0.31)
+	var pale := Color(0.37, 0.40, 0.41)
 	var well := Color(0.10, 0.11, 0.12)
 	k.lathe(Transform3D.IDENTITY, [
 		[r, 0.0, dark, 0.0, 0.0],

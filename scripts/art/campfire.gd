@@ -19,7 +19,15 @@ static func make(at: Vector3, seed_ := 5) -> Node3D:
 	ember.shader = preload("res://shaders/ember.gdshader")
 	ember.set_shader_parameter("wood", load("res://assets/textures/trim/tr_driftwood.jpg"))
 	ember.set_shader_parameter("wear_noise", load(NOISE))
-	_put(root, _logs(rng), ember)
+	_put(root, _logs(rng), ember).position.y = 0.06   # sand is banked up a little inside the ring
+	var burnt := Decal.new()   # blackened ground
+	burnt.texture_albedo = load("res://assets/textures/decals/soot.png")
+	burnt.size = Vector3(2.6, 0.6, 2.6)
+	burnt.modulate = Color(0.10, 0.08, 0.07, 0.8)
+	burnt.cull_mask = 1
+	burnt.distance_fade_enabled = true
+	burnt.distance_fade_begin = 35.0
+	root.add_child(burnt)
 	var fire := ShaderMaterial.new()
 	fire.shader = preload("res://shaders/fire.gdshader")
 	fire.set_shader_parameter("wear_noise", load(NOISE))
@@ -27,7 +35,7 @@ static func make(at: Vector3, seed_ := 5) -> Node3D:
 	q.size = Vector2(0.85, 0.95)
 	q.center_offset = Vector3(0, 0.475, 0)
 	var flame := _put(root, q, fire)
-	flame.position.y = 0.10
+	flame.position.y = 0.13
 	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flame.extra_cull_margin = 0.6
 	_sparks(root)
@@ -38,6 +46,7 @@ static func _put(p: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = mat
+	mi.layers = 2   # decals only draw on layer 1
 	p.add_child(mi)
 	return mi
 
@@ -75,8 +84,8 @@ static func _stones(rng: RandomNumberGenerator) -> ArrayMesh:
 		var c := Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.67, 0.76) + Vector3.UP * size.y * 0.55
 		var turn := Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)))
 		var chops := []
-		for j in 7:
-			chops.append([Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.4, 1), rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.62, 0.86)])
+		for j in 9:
+			chops.append([Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.4, 1), rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.42, 0.74)])
 		var tone := rng.randf_range(0.75, 1.1)
 		var out := []
 		var col := []
@@ -85,7 +94,7 @@ static func _stones(rng: RandomNumberGenerator) -> ArrayMesh:
 			for ch in chops:   # cut off whatever sticks out past each plane
 				var over: float = v.dot(ch[0]) - ch[1]
 				if over > 0.0:
-					v -= ch[0] * over * 0.92
+					v -= ch[0] * over
 			var w := c + turn * (v * size)
 			out.append(w)
 			var inward := clampf((0.74 - Vector2(w.x, w.z).length()) / 0.22, 0.0, 1.0)

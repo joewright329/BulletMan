@@ -95,6 +95,7 @@ func _sparks(at: Vector3, c: Color, r: float, speed: float, height := 0.2) -> vo
 		_spark_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		_spark_mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 		_spark_mat.billboard_keep_scale = true
+		_spark_mat.disable_fog = true
 		_spark_mat.vertex_color_use_as_albedo = true
 		var gt := GradientTexture2D.new()
 		gt.gradient = FxTex.ramp([[0.0, Color(1, 1, 1, 1)], [1.0, Color(1, 1, 1, 0)]])

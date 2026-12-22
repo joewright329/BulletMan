@@ -47,7 +47,7 @@ void fragment() {
 	// thin run marks down upright faces, scuffs across flat ones
 	float runs = texture(wear_noise, vec2(p.y * 0.16, p.x * 1.6)).b;
 	float up = abs(ln.y);
-	vec3 paint = COLOR.rgb * (0.80 + 0.34 * big.g) * mix(1.0, 0.90 + 0.2 * fine.b, near);
+	vec3 paint = COLOR.rgb * (0.88 + 0.22 * big.g) * mix(1.0, 0.90 + 0.2 * fine.b, near);
 	vec3 bare = chip_color * (0.75 + 0.5 * fine.b);
 	vec3 rusty = mix(vec3(0.24, 0.095, 0.035), vec3(0.40, 0.19, 0.07), fine.g);
 	float r = rust * smoothstep(0.55, 0.95, runs) * (1.0 - up) * 0.8;

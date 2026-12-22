@@ -47,8 +47,8 @@ func _build() -> void:
 	# on it (knee high, only adds light), and a faint band inside the line.
 	_ring = MeshInstance3D.new()
 	var torus := TorusMesh.new()
-	torus.inner_radius = RADIUS - 0.08
-	torus.outer_radius = RADIUS + 0.08
+	torus.inner_radius = RADIUS - 0.05
+	torus.outer_radius = RADIUS + 0.05
 	torus.rings = 48
 	torus.ring_segments = 6
 	_ring.mesh = torus
@@ -56,7 +56,7 @@ func _build() -> void:
 	add_child(_ring)
 	_fill = MeshInstance3D.new()
 	_fill.mesh = PadKit.energy_mesh(RADIUS, RADIUS, 1.0, [RADIUS], 2, [RADIUS - 0.9, RADIUS + 0.35])
-	_fill.material_override = PadKit.energy_mat({"strength": 0.6, "climb": 0.8, "speed": 0.2, "wrap": 8.0, "soft_edge": 0.0})
+	_fill.material_override = PadKit.energy_mat({"strength": 0.32, "climb": 0.8, "speed": 0.2, "wrap": 8.0, "soft_edge": 0.0})
 	_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fill.position.y = 0.05
 	add_child(_fill)
@@ -67,10 +67,10 @@ func _build() -> void:
 
 func _colour(c: Color) -> void:
 	var m := StandardMaterial3D.new()
-	m.albedo_color = c
+	m.albedo_color = c.darkened(0.4)
 	m.emission_enabled = true
 	m.emission = c
-	m.emission_energy_multiplier = 2.0
+	m.emission_energy_multiplier = 0.7
 	_ring.material_override = m
 	(_fill.material_override as ShaderMaterial).set_shader_parameter("tint", c)
 	(_beam.material_override as StandardMaterial3D).albedo_color = Color(c.r, c.g, c.b, 0.35)
