@@ -53,14 +53,14 @@ void sky() {
 	vec3 lit = mix(vec3(0.055, 0.060, 0.085), vec3(0.30, 0.155, 0.070), city * exp(-up * 2.6));
 	col = mix(col, lit * (0.35 + 1.1 * fine), body * 0.88);
 	col += vec3(0.34, 0.17, 0.070) * city * exp(-up * 9.0) * 0.55;
-	if (d.y > -0.05) {
+	{   // below the horizon it is all dark blocks, so nothing glows through the fence
 		vec3 b = blocks(az, 96.0, 0.05, 0.19, 2.0);
 		if (d.y < b.x) {
 			col = mix(vec3(0.050, 0.040, 0.045), vec3(0.020, 0.024, 0.034), smoothstep(0.0, 0.14, d.y));
 			vec2 w = vec2(b.z * 7.0, d.y * 95.0);
 			float on = step(0.80, hash(floor(w) + b.y * 13.0));
 			vec2 q = abs(fract(w) - 0.5);
-			col += mix(vec3(0.62, 0.42, 0.20), vec3(0.36, 0.50, 0.62), step(0.7, hash(floor(w) + 77.0))) * on * smoothstep(0.38, 0.22, q.x) * smoothstep(0.36, 0.2, q.y) * 0.62;
+			col += mix(vec3(0.62, 0.42, 0.20), vec3(0.36, 0.50, 0.62), step(0.7, hash(floor(w) + 77.0))) * on * smoothstep(0.38, 0.22, q.x) * smoothstep(0.36, 0.2, q.y) * 0.62 * step(0.0, d.y);
 		}
 		vec3 n = blocks(az + 0.003, 58.0, 0.03, 0.115, 11.0);
 		if (d.y < n.x) {
@@ -68,7 +68,7 @@ void sky() {
 			vec2 w = vec2(n.z * 11.0, d.y * 80.0);
 			float on = step(0.90, hash(floor(w) + n.y * 7.0));
 			vec2 q = abs(fract(w) - 0.5);
-			col += vec3(0.72, 0.50, 0.26) * on * smoothstep(0.40, 0.26, q.x) * smoothstep(0.36, 0.2, q.y) * 0.6;
+			col += vec3(0.72, 0.50, 0.26) * on * smoothstep(0.40, 0.26, q.x) * smoothstep(0.36, 0.2, q.y) * 0.6 * step(0.0, d.y);
 		}
 	}
 	COLOR = col;
