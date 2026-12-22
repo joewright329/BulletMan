@@ -30,7 +30,7 @@ const STYLE := {
 	"underwater": {"kind": "steel", "metal": ["trim", "tr_ruststeel", 0.8, Color(1.6, 1.52, 1.4)], "accent": Color(1.5, 0.85, 0.2)},
 	"steel_mill": {"kind": "steel", "metal": ["trim", "tr_ruststeel", 0.8, Color(1.2, 1.15, 1.1)], "accent": Color(1.5, 0.95, 0.2)},
 	"antarctica": {"kind": "steel", "metal": ["trim", "tr_galv", 0.8, Color(0.78, 0.8, 0.84)], "accent": Color(1.0, 0.55, 0.12)},
-	"space": {"kind": "panel", "metal": ["trim", "tr_galv", 0.9, Color(0.85, 0.87, 0.9)], "accent": Color(1.0, 0.42, 0.1)},
+	"space": {"kind": "panel", "metal": ["trim", "tr_galv", 0.9, Color(1.1, 1.12, 1.16)], "accent": Color(1.0, 0.42, 0.1)},
 	"data_centre": {"kind": "panel", "metal": ["trim", "tr_galv", 0.9, Color(0.7, 0.72, 0.76)], "accent": Color(0.95, 0.62, 0.12)},
 	"office": {"kind": "panel", "metal": ["trim", "tr_galv", 0.8, Color(0.8, 0.8, 0.8)], "wood": ["trim", "tr_paintwood", 0.8, Color(1, 1, 1)], "stone": ["office", "concrete", 2.0, Color(0.9, 0.9, 0.9)]},
 	"casino": {"kind": "panel", "metal": ["trim", "tr_brass", 0.7, Color(0.7, 0.66, 0.6)]},
@@ -51,6 +51,7 @@ var _rng := RandomNumberGenerator.new()
 # what is being built now
 var _kind := ""
 var _mat: Material
+var _own: Material       # what the ramp itself is made of (panel ramps keep it on their plates)
 var _o := Vector3.ZERO    # frame for flat (2D) work: origin, right, up, outwards
 var _x := Vector3.RIGHT
 var _y := Vector3.UP
@@ -153,13 +154,17 @@ func _ramp(w: CSGPolygon3D) -> void:
 		return
 	found["stairs" if stair else "ramps"] += 1
 	_use(kind)
+	_own = w.material
 	var ex := g.basis.x.normalized()
 	var ez := g.basis.z.normalized()
 	for s in 2:
 		var o := g.origin - ez * (w.depth if s == 1 else 0.0)
 		var out := ez if s == 0 else -ez
 		_frame(o, ex, Vector3.UP, out)
-		for r in _open_runs(w, ln, h):
+		var runs := _open_runs(w, ln, h)
+		if stair:   # steps are drawn boxes, which zfight_fix may grow by up to 3 cm
+			_o += _z * 0.028
+		for r in runs:
 			found.open_sides += 1
 			_ramp_side(ln, h, r[0], r[1], 0.12 if stair else 0.035)
 	_ramp_back(w, g.origin, ex, ez, ln, h)
@@ -312,9 +317,12 @@ func _face(face: PackedVector2Array, x0: float, x1: float, y0: float, top_at: Ca
 				if maxf(ta, tb) < 0.3:
 					continue
 				var yy := y0 + 0.18
+				var metal := _mat
+				_mat = _own
 				while yy < maxf(ta, tb):
-					_clip(_rect(a, yy, b, yy + 1.1), plate, 0.0, 0.036, _shade(0.78, 0.95))
+					_clip(_rect(a, yy, b, yy + 1.1), plate, 0.0, 0.036, _shade(1.75, 2.0))   # 2 = the ramp's own brightness
 					yy += 1.15
+				_mat = metal
 
 
 ## The upright end under a ramp's high edge, when it stands free under a deck.
@@ -419,7 +427,7 @@ func _slab(b: CSGBox3D) -> void:
 			var p: Vector3 = _o + _x * (ln * (i + 0.5) / n)
 			var side := p - up * minf(th * 0.5, 0.1)
 			var hit := _ray(side + _z * NEAR, side - _z * 0.05)
-			var drop := _ray(p + _z * 0.3 + Vector3.UP * 0.2, p + _z * 0.3 - Vector3.UP * (1.4 if thin else 0.9))
+			var drop := _ray(p + _z * 0.3 + Vector3.UP * 0.2, p + _z * 0.3 - Vector3.UP * (1.4 if thin else 1.15))
 			ok.append(not hit.is_empty() and hit.collider == b and drop.is_empty())
 		for r in _runs(ok, ln):
 			open += 1
