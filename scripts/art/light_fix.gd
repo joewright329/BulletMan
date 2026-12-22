@@ -17,16 +17,16 @@ extends Node
 ## fog, 1 = Godot's default), shafts (daylight spot lamps from above: position, energy).
 ## Fill spots from tools/dark_spots.gd + tools/dark_fills.py, checked by eye.
 const STYLE := {
-	"underwater": {"color": Color(0.62, 0.86, 1.0), "fog": 0.18, "spec": 0.12, "sun_spec": 0.08, "glass_rough": 0.3,
+	"underwater": {"color": Color(0.62, 0.86, 1.0), "fog": 0.18, "spec": 0.0, "sun_spec": 0.0, "glass_rough": 0.3,
 		"fills": [[Vector3(-19.8, 3.4, 19.4), 0.92, 8.0], [Vector3(19.4, 3.4, 19.8), 0.94, 8.0], [Vector3(22.0, 2.8, -32.9), 0.69, 8.0], [Vector3(0.9, -0.8, 0.6), 0.95, 8.0], [Vector3(-24.9, 2.8, -31.7), 0.64, 8.0], [Vector3(-23.4, 2.8, 31.8), 0.79, 8.0], [Vector3(32.7, 2.8, -20.7), 0.58, 8.0], [Vector3(19.7, 3.4, -19.4), 0.94, 8.0],
 			[Vector3(32.8, 2.8, 21.7), 0.74, 8.0], [Vector3(-19.4, 3.4, -22.0), 0.97, 8.0], [Vector3(-32.7, 2.8, 21.6), 0.74, 8.0]]},
-	"space": {"color": Color(0.66, 0.8, 1.0), "fog": 0.5, "glass_rough": 0.18,
+	"space": {"color": Color(0.66, 0.8, 1.0), "fog": 0.5, "glass_rough": 0.18, "spec": 0.1, "sun_spec": 0.0,
 		"fills": [[Vector3(-10.6, 3.1, 18.8), 1.20, 8.0], [Vector3(25.7, 3.4, -7.4), 1.20, 8.0], [Vector3(9.8, 2.9, -20.3), 1.20, 8.0], [Vector3(-26.2, 3.4, 7.7), 1.20, 8.0], [Vector3(7.9, 3.4, -13.1), 1.20, 8.0], [Vector3(7.2, 3.4, 10.8), 1.20, 8.0], [Vector3(-34.5, 3.4, 6.6), 1.20, 8.0], [Vector3(0.1, 3.4, -10.7), 1.20, 8.0],
 			[Vector3(-10.6, 3.4, 10.6), 1.20, 8.0], [Vector3(-28.2, 3.4, -6.6), 1.20, 8.0], [Vector3(38.7, 3.4, -3.7), 1.20, 8.0], [Vector3(26.2, 3.4, 7.7), 1.20, 8.0], [Vector3(-3.1, 3.4, 10.9), 1.20, 8.0]], 
 		"beacons": [[Vector3(-34.5, 3.6, 6.6), 1.5], [Vector3(25.7, 3.6, -7.4), 1.5], [Vector3(9.8, 3.1, -20.3), 1.5], [Vector3(-10.6, 3.3, 18.8), 1.5]]},
 	"rainforest": {"color": Color(0.92, 1.0, 0.78), "fog": 0.6,
 		"shafts": [[Vector3(-21.5, 0.0, -24.0), 4.0], [Vector3(15.2, 0.0, -27.2), 4.0], [Vector3(-19.4, 0.2, 21.5), 4.0], [Vector3(19.7, 0.2, -22.4), 4.0], [Vector3(19.3, 0.2, 19.1), 4.0], [Vector3(11.0, 0.0, 9.6), 4.0], [Vector3(-26.9, 0.0, -31.0), 4.0]]},
-	"antarctica": {"color": Color(0.8, 0.9, 1.0),
+	"antarctica": {"color": Color(0.8, 0.9, 1.0), "sun_spec": 0.12, "lake_rough": 0.22,
 		"fills": [[Vector3(-5.5, 3.2, 6.5), 1.00, 8.0], [Vector3(-13.2, 3.2, 10.8), 1.00, 8.0], [Vector3(-16.0, 3.2, 3.7), 1.00, 8.0], [Vector3(-12.2, 3.2, -27.6), 1.00, 8.0], [Vector3(-6.6, 3.2, 19.4), 1.00, 8.0], [Vector3(-32.6, 3.2, -27.2), 1.00, 8.0], [Vector3(-3.9, 3.2, -24.2), 1.00, 8.0], [Vector3(-5.7, 2.8, -1.5), 1.00, 8.0],
 			[Vector3(-24.5, 3.2, 7.5), 1.00, 8.0], [Vector3(-11.2, 3.5, -33.7), 1.00, 8.0], [Vector3(-7.5, 6.7, 1.3), 1.00, 8.0], [Vector3(15.6, 3.2, 4.2), 1.00, 8.0], [Vector3(-5.9, 3.2, 25.0), 1.00, 8.0]]},
 	"steel_mill": {"color": Color(1.0, 0.78, 0.55), "fog": 0.6,
@@ -70,10 +70,14 @@ func _ready() -> void:
 	var map := get_parent() as Node3D
 	var id := str(get_meta("map_id"))
 	var st: Dictionary = STYLE[id]
-	if st.has("fog"):
-		_fog_halos(map, float(st.fog), float(st.get("spec", 1.0)))
+	_fog_halos(map, float(st.get("fog", 1.0)), float(st.get("spec", 0.3)))
 	if st.has("glass_rough"):
 		_soften_glass(map, float(st.glass_rough))
+	if st.has("lake_rough"):   # the frozen lake was a mirror: the sun burnt a white disc into it
+		for node in map.find_children("*", "CSGShape3D", true, false):
+			var m := node.get("material") as StandardMaterial3D
+			if m != null and m.roughness < float(st.lake_rough):
+				m.roughness = float(st.lake_rough)
 	if st.has("sun_spec"):
 		for node in map.find_children("*", "DirectionalLight3D", true, false):
 			(node as DirectionalLight3D).light_specular = float(st.sun_spec)
@@ -106,8 +110,9 @@ func _fog_halos(map: Node3D, k: float, spec: float) -> void:
 			continue
 		var r: float = l.omni_range if l is OmniLight3D else (l as SpotLight3D).spot_range
 		l.light_volumetric_fog_energy = minf(l.light_volumetric_fog_energy, k * (1.6 if r > 14.0 else 1.0))
-		if r <= 12.0:
-			l.light_specular = minf(l.light_specular, spec)
+		# every lamp: a bare point lamp's highlight on a wet floor, glass or ice is a white
+		# disc that looks like a ball floating there (2026-12-22). Reflections still show the room.
+		l.light_specular = minf(l.light_specular, spec if r <= 12.0 else maxf(spec, 0.15) if spec > 0.0 else 0.0)
 
 
 ## Mirror-smooth glass turns every lamp it reflects into a small blinding dot that
