@@ -16,8 +16,8 @@ const WEAR := {
 }
 ## texture file (kit/name.jpg) -> {param: value}
 const TUNE := {
-	"mine/rock.jpg": {"rocky": 0.9},
-	"mine/rockdark.jpg": {"rocky": 0.6},
+	"mine/rock.jpg": {"rocky": 0.0},
+	"mine/rockdark.jpg": {"rocky": 0.0},
 	"rainforest/stone.jpg": {"rocky": 0.35, "box_vary": 0.5},
 	"rainforest/moss.jpg": {"rocky": 0.3},
 	"beach/rock.jpg": {"rocky": 0.8},
