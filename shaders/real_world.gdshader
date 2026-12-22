@@ -277,11 +277,13 @@ void fragment() {
 	wn = normalize(wn + (ta * (vnoise(wuv * 23.0) - 0.5) - tb * (vnoise(wuv * 19.0 + 4.0) - 0.5)) * edge_k * 0.9);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	float met = metal * smoothstep(0.35, 0.95, rel) * (1.0 - settle) * (under ? 0.0 : 1.0);
-	ALBEDO = col * (1.0 + met * 0.6);   // metal gives up plain brightness for reflections
+	ALBEDO = col * (1.0 + met * 0.7);   // metal gives up plain brightness for reflections
 	METALLIC = met;
-	// Cracks and mortar don't shine.
-	SPECULAR = 0.5 * smoothstep(0.1, 0.7, rel);
+	// Cracks and mortar shine less, except where the dark parts are the wet ones.
+	SPECULAR = rough_var < 0.0 ? 0.45 : mix(0.2, 0.45, smoothstep(0.1, 0.7, rel));
 	float rough = under ? 0.9 : roughness_value - rough_var * (rel - 1.0) * 0.4;
 	rough += (0.5 - m) * 0.35 - stain * dirty * 0.1 + edge_k * 0.1;
-	ROUGHNESS = clamp(mix(rough, 0.95, settle), 0.24, 1.0);
+	// Ridged walls (shutters, corrugated iron) would glitter from far away: duller with distance.
+	rough += wall * 0.3 * smoothstep(0.006, 0.03, px);
+	ROUGHNESS = clamp(mix(rough, 0.95, settle), 0.3, 1.0);
 }
