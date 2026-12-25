@@ -268,6 +268,9 @@ func _build_title() -> Control:
 	col.add_theme_constant_override("separation", 2)
 	s.add_child(col)
 	var logo := Look.heading("BULLETMAN", 84)
+	logo.add_theme_font_override("font", Look.LOGO)
+	logo.add_theme_constant_override("outline_size", 0)  # an outline and a deep shadow would fill the bullets in the B
+	logo.add_theme_constant_override("shadow_offset_y", 2)
 	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	col.add_child(logo)
 	var rule := ColorRect.new()
