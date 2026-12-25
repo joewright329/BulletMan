@@ -14,6 +14,7 @@ const PLAYER_COLOURS := [Color("a4161a"), Color("2f5d8a"), Color("3f7d3a"), Colo
 
 const CINZEL := preload("res://fonts/Cinzel.ttf")
 const OSWALD := preload("res://fonts/Oswald.ttf")
+const LOGO := preload("res://fonts/BulletManLogo.ttf")  # only B U L E T M A N; the B's gaps are bullets (tools/logo/)
 
 
 static func serif(weight := 900) -> Font:
